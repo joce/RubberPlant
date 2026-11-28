@@ -1,17 +1,16 @@
 # Roadmap
 
-**Current version: 0.2.** ABOP Chapters 1–3 are implemented, with SVG, OBJ and glTF output.
+**Current status: `v0.3` implemented on `master` — ABOP string L-system coverage complete.** ABOP Chapters 1–6 and the Chapter 8 self-similar L-system models are implemented, with SVG, OBJ, and glTF output, Native AOT CLI + `batch`, execution budgets + `rubberplant stats`, and the OpenGL 3.3 `RubberPlant.Viewer`.
 
-Version numbers below 1.0 are notional: "0.4" means "all of ABOP, but not the
-final product". What matters is the milestones and their order.
+Version numbers below 1.0 are notional. What matters is the milestones and their order; see [`battle-plan.md`](battle-plan.md) for the post-ABOP phases (`BP.3.5`–`BP.5`).
 
 | Version | Scope | Status |
 |---|---|---|
 | 0.1 | ABOP Chapter 1 | ✅ released |
 | 0.2 | 3D output (OBJ, glTF); ABOP Chapters 2–3 | ✅ released |
-| 0.3 | ABOP Chapters 4–6 | next |
-| 0.4 | ABOP Chapters 7–8: **all of ABOP covered** | |
-| 1.0 | L-Py / lpfg-level capability, including scripting | |
+| 0.3 | ABOP Chapters 4–6 & Ch 8 L-system closeout; budgets/`stats`; 3D GPU viewer (**ABOP L-system coverage complete**) | ✅ implemented |
+| `BP.3.5`–`BP.5` | Post-ABOP language polish (`BP.3.5`) and AI/ML workflows (`BP.4`–`BP.5`) | next ([`battle-plan.md`](battle-plan.md)) |
+| 1.0 | L-Py / lpfg-level capability, including scripting (post-Model v1) | planned |
 
 ## 0.1: Chapter 1 ✅
 
@@ -40,23 +39,26 @@ final product". What matters is the milestones and their order.
   ([`backends.md`](backends.md)).
 - ✅ The Chapter 3 figures as examples, with golden outputs, checked against cpfg.
 
-## 0.3: Chapters 4–6
+## 0.3: Chapters 4–6, Ch 8 L-system closeout & tooling ✅
 
-Phyllotaxis (Ch 4), models of plant organs and predefined surfaces such as
-`~H` (Ch 5), and animation of plant development (Ch 6).
-
-Also:
-
+- ✅ Core hardening (`BP.1`, [`core-hardening.md`](core-hardening.md)): `--max-modules` / `--max-primitives` execution budgets and deterministic `rubberplant stats` JSON morphology telemetry.
+- ✅ Direct-from-`.rp` 3D viewer (`BP.2`, [`viewer.md`](viewer.md)): OpenGL 3.3 `RubberPlant.Viewer` (interactive window with `--watch`, headless `snapshot` / 2×2 `contact-sheet` / binary `silhouette` / `sequence`, stateful `batch`, and Windows Native AOT).
+- ✅ Generalized cylinders (`StartGC`/`EndGC`, closed `Circle` + open `Flat`/`UCup`/`VFold` contours), predefined bicubic Bézier `.s` surfaces (`include` + `~H`), `width_scale`, and deterministic `exp`/`log` (`BP.3`, [`v0.3-organs-animation.md`](v0.3-organs-animation.md)).
+- ✅ ABOP Chapter 4 (phyllotaxis), Chapter 5 (organs & surfaces), Chapter 6 (timed DOL-systems `at`, `--time`, developmental stepping & `sequence`), and Chapter 8 L-system closeout (Eqs 8.1–8.2 / Fig 8.5 scale equivalence and Eq 8.4 / Fig 8.6 turtle composition).
 - ✅ CLI startup time, which was about 180 ms of a typical run: a native (Native AOT)
   executable runs in about 35 ms, and `rubberplant batch` runs many commands in one
   process ([`README.md`](../README.md)).
 
-## 0.4: Chapters 7–8
+## ABOP Scope Boundary (Out of Scope for `.rp`)
 
-Map L-systems and cellular layers (Ch 7), and fractal properties of plants
-(Ch 8). With this, all of ABOP is covered.
+With `v0.3` and the Chapter 8 closeout, **100% of ABOP's string L-system chapters (Chapters 1–6 and Chapter 8's L-system models)** are covered. Two separate non-`Pfg` formalisms from the end of ABOP are explicitly **out of scope** for `.rp` (the former `0.4` slot is dropped):
 
-## 1.0: lpfg-level capability
+- **Chapter 7 — Map & cellwork L-systems (`Mapl`):** Even in ABOP (Appendix A), planar/spherical cellular layers and 3D cellworks were simulated by a separate program (`Mapl`), not `Pfg`. Adding a second graph-rewriting and dynamic mass-spring/osmotic-pressure paradigm to `.rp` would permanently expand AST, parser, and `stats` complexity with zero reuse in `BP.3.5`–`BP.5` (`RubberPlant.Synth` and Model v1).
+- **Chapter 8 — Iterated Function Systems (`Ifsg`):** Standalone affine-matrix / finite-automaton IFS rendering (`Ifsg`, Figs 8.2–8.3, 8.7–8.8) and Rayshade escape-time / distance-field scenes (Figs 8.4, 8.9) are outside `.rp`'s scope. Chapter 8's L-system results (Eqs 8.1–8.2 / Fig 8.5 elongating-internode vs decreasing-apex equivalence, Eq 8.4 / Fig 8.6 turtle composition, and Ch 1 fractals) work natively in `.rp` and are verified by examples and Core tests.
+
+## Next: Post-ABOP Polish (`BP.3.5`) → AI/ML (`BP.4`–`BP.5`) → `1.0`
+
+Next up is [`battle-plan.md`](battle-plan.md) Phase 3.5 (`BP.3.5`: `clamp`/`lerp`/`smoothstep`, pure `fn` helpers, pinched `!(0)` closed-contour fruits/buds, and `?P`/`?H` environmental queries), followed by `BP.4`–`BP.5` and then `1.0`:
 
 Feature parity with L-Py / lpfg, including scripting: an extension point where
 expression evaluation can call host functions, in the spirit of lpfg's
