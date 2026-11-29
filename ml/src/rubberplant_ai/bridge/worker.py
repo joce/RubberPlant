@@ -113,12 +113,21 @@ class _ProcessHandle:
         )
         self._stop_event = threading.Event()
         self.stdout_queue: queue.Queue[bytes | _OversizedLine | None] = queue.Queue(maxsize=4)
+        self._stdin_queue: queue.Queue[tuple[bytes, threading.Event] | None] = queue.Queue(
+            maxsize=1
+        )
+        self._stdin_error: OSError | None = None
         self._stderr_lock = threading.Lock()
         self._stderr_chunks: deque[bytes] = deque()
         self._stderr_bytes = 0
         self._stderr_truncated = False
         self._closed_pipes = False
 
+        self._stdin_thread = threading.Thread(
+            target=self._drain_stdin,
+            name=f"rp-stdin-{self.proc.pid}",
+            daemon=True,
+        )
         self._stdout_thread = threading.Thread(
             target=self._drain_stdout,
             name=f"rp-stdout-{self.proc.pid}",
@@ -129,6 +138,7 @@ class _ProcessHandle:
             name=f"rp-stderr-{self.proc.pid}",
             daemon=True,
         )
+        self._stdin_thread.start()
         self._stdout_thread.start()
         self._stderr_thread.start()
 
@@ -185,6 +195,34 @@ class _ProcessHandle:
         except (OSError, ValueError):
             return
 
+    def _drain_stdin(self) -> None:
+        stdin = self.proc.stdin
+        if stdin is None:
+            return
+        try:
+            while not self._stop_event.is_set():
+                try:
+                    item = self._stdin_queue.get(timeout=0.1)
+                except queue.Empty:
+                    continue
+                if item is None:
+                    return
+                line_bytes, done_ev = item
+                try:
+                    stdin.write(line_bytes)
+                    stdin.flush()
+                except OSError as exc:
+                    self._stdin_error = exc
+                    done_ev.set()
+                    return
+                except ValueError as exc:
+                    self._stdin_error = OSError(str(exc))
+                    done_ev.set()
+                    return
+                done_ev.set()
+        except Exception as exc:  # pragma: no cover - defensive guard
+            self._stdin_error = OSError(str(exc))
+
     def stderr_tail(self) -> str:
         with self._stderr_lock:
             raw = b"".join(self._stderr_chunks)
@@ -194,12 +232,29 @@ class _ProcessHandle:
             return f"[...stderr truncated to last 64 KiB...]\n{text}"
         return text
 
-    def write_line(self, line_bytes: bytes) -> None:
-        stdin = self.proc.stdin
-        if stdin is None:
-            raise BrokenPipeError("worker stdin is closed")
-        stdin.write(line_bytes)
-        stdin.flush()
+    def write_line(self, line_bytes: bytes, deadline: float) -> None:
+        if self._stdin_error is not None:
+            raise self._stdin_error
+        if not self._stdin_thread.is_alive():
+            raise BrokenPipeError("worker stdin writer thread is not running")
+        done_ev = threading.Event()
+        while not self._stop_event.is_set():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("timed out queuing request to worker stdin")
+            try:
+                self._stdin_queue.put((line_bytes, done_ev), timeout=min(remaining, 0.1))
+                break
+            except queue.Full:
+                if not self._stdin_thread.is_alive():
+                    raise self._stdin_error or BrokenPipeError("worker stdin closed") from None
+        while not done_ev.is_set():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("timed out writing request to worker stdin")
+            done_ev.wait(timeout=min(remaining, 0.1))
+        if self._stdin_error is not None:
+            raise self._stdin_error
 
     def read_line(self, deadline: float) -> bytes | _OversizedLine | None:
         while True:
@@ -216,7 +271,7 @@ class _ProcessHandle:
         if self._closed_pipes:
             return
         self._closed_pipes = True
-        if self.proc.stdin is not None:
+        if self.proc.stdin is not None and not self._stdin_thread.is_alive():
             with contextlib.suppress(OSError, RuntimeError, ValueError):
                 self.proc.stdin.close()
         if self.proc.stdout is not None and not self._stdout_thread.is_alive():
@@ -227,21 +282,26 @@ class _ProcessHandle:
                 self.proc.stderr.close()
 
     def _close_stdin(self) -> None:
-        if self.proc.stdin is not None:
-            with contextlib.suppress(OSError):
+        if self.proc.stdin is not None and not self._stdin_thread.is_alive():
+            with contextlib.suppress(OSError, RuntimeError, ValueError):
                 self.proc.stdin.close()
+
+    def _signal_stdin_stop(self) -> None:
+        with contextlib.suppress(queue.Full):
+            self._stdin_queue.put_nowait(None)
 
     def kill(self, *, exit_grace_s: float = 0.0) -> int | None:
         if exit_grace_s > 0 and self.proc.poll() is None:
             with contextlib.suppress(subprocess.TimeoutExpired):
                 self.proc.wait(timeout=exit_grace_s)
         self._stop_event.set()
-        self._close_stdin()
+        self._signal_stdin_stop()
         if self.proc.poll() is None:
             with contextlib.suppress(OSError):
                 self.proc.kill()
         with contextlib.suppress(subprocess.TimeoutExpired):
             self.proc.wait(timeout=_WAIT_KILL_TIMEOUT_S)
+        self._stdin_thread.join(timeout=_READER_JOIN_TIMEOUT_S)
         self._stdout_thread.join(timeout=_READER_JOIN_TIMEOUT_S)
         self._stderr_thread.join(timeout=_READER_JOIN_TIMEOUT_S)
         self._close_pipes()
@@ -251,8 +311,11 @@ class _ProcessHandle:
         quit_bytes = b'{"cmd":"quit"}\n'
         try:
             if self.proc.poll() is None:
-                with contextlib.suppress(OSError):
-                    self.write_line(quit_bytes)
+                with contextlib.suppress(OSError, TimeoutError):
+                    self.write_line(quit_bytes, time.monotonic() + 0.5)
+                self._stop_event.set()
+                self._signal_stdin_stop()
+                self._stdin_thread.join(timeout=0.5)
                 self._close_stdin()
                 try:
                     self.proc.wait(timeout=_QUIT_WAIT_TIMEOUT_S)
@@ -266,6 +329,8 @@ class _ProcessHandle:
                     self.proc.kill()
                     self.proc.wait(timeout=_WAIT_KILL_TIMEOUT_S)
             self._stop_event.set()
+            self._signal_stdin_stop()
+            self._stdin_thread.join(timeout=_READER_JOIN_TIMEOUT_S)
             self._stdout_thread.join(timeout=_READER_JOIN_TIMEOUT_S)
             self._stderr_thread.join(timeout=_READER_JOIN_TIMEOUT_S)
             self._close_pipes()
@@ -469,7 +534,10 @@ class _JsonBatchWorker:
 
         deadline = time.monotonic() + timeout_s
         try:
-            handle.write_line(line_bytes)
+            handle.write_line(line_bytes, deadline)
+        except TimeoutError as exc:
+            _, tail = self._kill_locked()
+            raise WorkerTimeoutError(cmd, timeout_s, tail) from exc
         except OSError as exc:
             rc, tail = self._kill_locked()
             raise WorkerCrashedError(
@@ -963,6 +1031,9 @@ class ViewerWorker(_JsonBatchWorker):
         load_timeout_s: float | None,
         render_fn: Callable[[], BatchResponse],
     ) -> tuple[BatchResponse, BatchResponse | None]:
+        with self._lock:
+            can_retry = not self._has_config_state and "--keep-camera" not in load_args
+
         restarts = 0
         while True:
             try:
@@ -980,7 +1051,7 @@ class ViewerWorker(_JsonBatchWorker):
                 render_resp = render_fn()
                 return load_resp, render_resp
             except WorkerCrashedError as exc:
-                if restarts >= self.max_restarts:
+                if not can_retry or restarts >= self.max_restarts:
                     raise WorkerCrashedError(
                         exc.base_message,
                         returncode=exc.returncode,

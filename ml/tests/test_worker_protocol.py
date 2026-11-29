@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import sys
 import textwrap
+import time
 from pathlib import Path
 
 import pytest
@@ -366,4 +367,57 @@ def test_viewer_atomic_restart_count_and_config_crash_no_silent_reset(tmp_path: 
         assert viewer.load(source="ok").ok
         with pytest.raises(WorkerCrashedError):
             viewer.grid(False)
+    assert count_file.read_text() == "1"
+
+
+def test_large_stdin_write_respects_wall_clock_timeout(tmp_path: Path) -> None:
+    cmd = _write_mock_script(
+        tmp_path,
+        """
+        import sys, time
+        # Stall without reading stdin so >1 MiB write would block the pipe
+        time.sleep(5.0)
+        """,
+    )
+
+    large_source = "F" * (1024 * 1024)
+    with CliWorker(cmd, timeout_s=0.15, append_batch_args=False) as worker:
+        started = time.monotonic()
+        with pytest.raises(WorkerTimeoutError) as exc_info:
+            worker.check(source=large_source, timeout_s=0.15)
+        elapsed = time.monotonic() - started
+        assert exc_info.value.command == "check"
+        assert elapsed < 1.5
+        assert worker.pid is None
+
+
+def test_viewer_atomic_load_and_render_does_not_drop_prior_config(tmp_path: Path) -> None:
+    count_file = tmp_path / "spawns.txt"
+    cmd = _write_mock_script(
+        tmp_path,
+        f"""
+        import json, pathlib, sys
+        p = pathlib.Path({str(count_file)!r})
+        n = int(p.read_text()) if p.exists() else 0
+        p.write_text(str(n + 1))
+        for raw in sys.stdin.buffer:
+            req = json.loads(raw.decode("utf-8"))
+            if req["cmd"] == "quit":
+                sys.stdout.buffer.write(b'{{"exit":0,"stdout":"","stderr":""}}\\n')
+                sys.stdout.buffer.flush()
+                break
+            if req["cmd"] == "snapshot":
+                sys.stderr.buffer.write(b"snap boom\\n")
+                sys.stderr.buffer.flush()
+                sys.exit(4)
+            sys.stdout.buffer.write(b'{{"exit":0,"stdout":"","stderr":""}}\\n')
+            sys.stdout.buffer.flush()
+        """,
+    )
+
+    with ViewerWorker(cmd, max_restarts=2, append_batch_args=False) as viewer:
+        assert viewer.size(128).ok
+        with pytest.raises(WorkerCrashedError):
+            viewer.load_and_snapshot(source="axiom: F;", inline_png=True)
+    # Must NOT have respawned and silently dropped size(128)
     assert count_file.read_text() == "1"
