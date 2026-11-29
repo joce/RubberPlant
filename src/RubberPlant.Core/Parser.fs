@@ -44,7 +44,7 @@ let private isDigit c = c >= '0' && c <= '9'
 let private ruleKeywords = set [ "as"; "when"; "else"; "weight"; "at" ]
 
 /// Keywords that start a prelude statement.
-let private declKeywords = set [ "settings"; "let"; "include"; "ignore"; "consider"; "axiom" ]
+let private declKeywords = set [ "settings"; "let"; "fn"; "include"; "ignore"; "consider"; "axiom" ]
 
 /// The empty module string (v0.2, "empty" in Appendix A.1).
 [<Literal>]
@@ -236,7 +236,7 @@ let private nameThenSeparator (s: CharStream<unit>) =
     hit
 
 /// True if a prelude statement starts here (`settings {`, `let x =`,
-/// `axiom:`, `ignore:`), so a `;` before it is probably missing.
+/// `fn f(`, `axiom:`, `ignore:`), so a `;` before it is probably missing.
 let private statementAhead (s: CharStream<unit>) =
     let mutable start = s.State
     let k = peekName s
@@ -245,25 +245,31 @@ let private statementAhead (s: CharStream<unit>) =
         match k with
         | "let" ->
             s.Skip k.Length
-            skipTrivia s |> ignore
-            nameLength s > 0 && nameThenSeparator s
+            (skipTrivia s).Status = Ok && nameLength s > 0 && nameThenSeparator s
+        | "fn" ->
+            s.Skip k.Length
+
+            if (skipTrivia s).Status = Ok && nameLength s > 0 then
+                s.Skip(nameLength s)
+                (skipTrivia s).Status = Ok && s.Peek() = '('
+            else
+                false
         | "include" ->
             s.Skip k.Length
-            skipTrivia s |> ignore
-
-            if s.IsEndOfStream then
-                false
-            else
-                let len = nameLength s
-
-                if len > 0 then
-                    nameThenSeparator s
+            (skipTrivia s).Status = Ok
+            && (if s.IsEndOfStream then
+                    false
                 else
-                    // Single-character symbol surface name, e.g. `include @ = "leaf.s";`.
-                    let struct (scalarLen, _) = Unicode.scalarAt (s.Peek()) (s.Peek 1)
-                    s.Skip scalarLen
-                    let r = skipTrivia s
-                    r.Status = Ok && (s.Peek() = '=' || s.Peek() = ':')
+                    let len = nameLength s
+
+                    if len > 0 then
+                        nameThenSeparator s
+                    else
+                        // Single-character symbol surface name, e.g. `include @ = "leaf.s";`.
+                        let struct (scalarLen, _) = Unicode.scalarAt (s.Peek()) (s.Peek 1)
+                        s.Skip scalarLen
+                        let r = skipTrivia s
+                        r.Status = Ok && (s.Peek() = '=' || s.Peek() = ':'))
         | "settings" ->
             s.Skip k.Length
             (skipTrivia s).Status = Ok && s.Peek() = '{'
@@ -996,6 +1002,95 @@ let private letStatement: P<Item> =
         identOrWild Bind "a constant name"
         >>= fun (n, _) -> equalsAfter $"`%s{n}`" >>. expr .>> exprSemicolon |>> fun e -> Let(n, e, p)
 
+let private fnParam (fnName: string) : P<string * Pos> =
+    fun s ->
+        let r = identOrWild Bind "a parameter name" s
+
+        if r.Status = Ok || r.Status = FatalError then
+            r
+        else
+            fatal Codes.InvalidFn $"expected a parameter name in `fn %s{fnName}`, got %s{describeHere s}" s
+
+let private fnParams (fnName: string) : P<(string * Pos) list> =
+    fun s ->
+        if s.Peek() = '=' then
+            fatal
+                Codes.InvalidFn
+                $"`fn %s{fnName}` needs a parameter list like `fn %s{fnName}(x) = ...;`; use `let %s{fnName} = ...;` for a constant"
+                s
+        elif s.Peek() <> '(' then
+            fatal
+                Codes.InvalidFn
+                $"expected `(` for the parameter list of `fn %s{fnName}`, got %s{describeHere s}"
+                s
+        else
+            s.Skip()
+            let w = ws s
+
+            if w.Status <> Ok then
+                Reply(w.Status, w.Error)
+            elif s.Peek() = ')' then
+                fatal
+                    Codes.InvalidFn
+                    $"`fn %s{fnName}` needs at least one parameter; use `let %s{fnName} = ...;` for a constant"
+                    s
+            else
+                let first = fnParam fnName s
+
+                if first.Status <> Ok then
+                    Reply(first.Status, first.Error)
+                else
+                    let ps = ResizeArray<string * Pos>()
+                    ps.Add first.Result
+                    let mutable err: Reply<(string * Pos) list> option = None
+
+                    while err.IsNone && s.Peek() = ',' do
+                        s.Skip()
+                        let w2 = ws s
+
+                        if w2.Status <> Ok then
+                            err <- Some(Reply(w2.Status, w2.Error))
+                        else
+                            let next = fnParam fnName s
+
+                            if next.Status <> Ok then
+                                err <- Some(Reply(next.Status, next.Error))
+                            else
+                                ps.Add next.Result
+
+                    match err with
+                    | Some r -> r
+                    | None ->
+                        if s.Peek() = ')' then
+                            s.Skip()
+                            let w3 = ws s
+
+                            if w3.Status = Ok then
+                                Reply(List.ofSeq ps)
+                            else
+                                Reply(w3.Status, w3.Error)
+                        else
+                            fatal
+                                Codes.InvalidFn
+                                $"expected `)` to close the parameter list of `fn %s{fnName}`, got %s{describeHere s}"
+                                s
+
+let private fnStatement: P<Item> =
+    preludeKeyword "fn"
+    >>= fun p ->
+        identOrWild Bind "a function name"
+        >>= fun (name, namePos) ->
+            fnParams name
+            >>= fun ps ->
+                equalsAfter $"`fn %s{name}(...)`" >>. expr .>> exprSemicolon
+                |>> fun body ->
+                    Fn
+                        { Name = name
+                          NamePos = namePos
+                          Params = ps
+                          Body = body
+                          Pos = p }
+
 /// The value of a scalar setting. A vector there gets a targeted error.
 let private scalarValue (key: string) : P<Expr> =
     fun s ->
@@ -1199,6 +1294,7 @@ let private item: P<Item> =
         match peekName s with
         | "settings" -> settingsBlock s
         | "let" -> letStatement s
+        | "fn" -> fnStatement s
         | "include" -> includeStatement s
         | "ignore" -> ignoreStatement s
         | "consider" -> considerStatement s

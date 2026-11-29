@@ -132,9 +132,19 @@ type SettingEntry =
     | ScalarEntry of ScalarKey * Expr * pos: Pos
     | VectorEntry of VectorKey * x: Expr * y: Expr * z: Expr * pos: Pos
 
+/// Pure, non-recursive prelude helper: `fn name(p1, p2) = expr;` (BP.3.5).
+type FnDecl =
+    { Name: string
+      NamePos: Pos
+      Params: (string * Pos) list
+      Body: Expr
+      Pos: Pos }
+
 type Item =
     | Settings of SettingEntry list * pos: Pos
     | Let of name: string * Expr * pos: Pos
+    /// `fn name(p1, …) = expr;` (BP.3.5)
+    | Fn of FnDecl
     /// `include Name = "path.s";` (v0.3)
     | Include of name: string * namePos: Pos * path: string * pos: Pos
     | Ignore of (string * Pos) list * pos: Pos

@@ -1,0 +1,66 @@
+(* Pure-.rp Generalized Cylinder organ (BP.3.5): branching cluster of pinched berries.
+   Demonstrates `fn` profile curves, `clamp`/`lerp`/`smoothstep`, and watertight
+   `!(0)`-pinched closed `Circle` pole welding on plump spherical-oblate berries. *)
+settings {
+  derivations = 18;
+  width_scale = 1;
+}
+
+let segs = 10;
+let stem_segs = 5;
+
+fn berry_w(t) =
+  0.86
+  * sqrt(clamp(1 - (2 * clamp(t, 0, 1) - 1)^2, 0, 1))
+  * lerp(1.06, 0.94, smoothstep(0.15, 0.85, t));
+
+fn berry_ds(t) = lerp(0.055, 0.115, sin(180 * clamp(t, 0, 1)));
+
+fn stem_w(t) = lerp(0.18, 0.08, smoothstep(0, 1, t));
+
+fn leaf_w(t) = 0.72 * sin(180 * clamp(t, 0, 1)) * lerp(0.65, 1.0, smoothstep(0.1, 0.45, t));
+
+axiom:
+  '(2) ContourSides(10) ContourCircle !(stem_w(0)) StartGC
+  Stem(0);
+
+Stem(k) :
+  when k < stem_segs ->
+    &(6)
+    !(stem_w((k + 1) / stem_segs))
+    F(0.64)
+    [ /(137.5 * k) +(48) &(18) EndGC Pedicel(0.86 - 0.05 * k) ]
+    [ /(137.5 * k + 180) +(56) &(12) EndGC Leaf ]
+    Stem(k + 1)
+  else ->
+    &(8) !(0.06) F(0.42) EndGC Berry(1.0);
+
+Pedicel(s) ->
+  '(1) ContourSides(8) ContourCircle !(0.07) StartGC
+  &(12) !(0.06) F(0.42 * s)
+  &(18) !(0.05) F(0.40 * s)
+  EndGC
+  Berry(s);
+
+Berry(s) ->
+  [ '(1) Calyx /(72) Calyx /(72) Calyx /(72) Calyx /(72) Calyx ]
+  '(4) ContourSides(14) ContourCircle !(0) StartGC B(0, s);
+
+B(k, s) :
+  when k < segs - 1 ->
+    !(berry_w((k + 1) / segs) * s)
+    F(berry_ds((k + 0.5) / segs) * s)
+    B(k + 1, s)
+  else ->
+    !(0) F(berry_ds(0.95) * s) EndGC;
+
+Calyx as
+  [ &(72) ContourV(0.25) !(0.12) StartGC F(0.16) &(14) !(0) F(0.18) EndGC ];
+
+Leaf as
+  '(1) ContourCup(0.2) !(0.06) StartGC
+  &(7) !(leaf_w(0.25)) F(0.32)
+  &(8) !(leaf_w(0.55)) F(0.36)
+  &(9) !(leaf_w(0.80)) F(0.32)
+  &(10) !(0) F(0.26)
+  EndGC;

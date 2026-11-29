@@ -8,14 +8,25 @@ open RubberPlant.LString
 open RubberPlant.Geometry
 
 /// A resolved expression. Formal parameters are slots into the rule's
-/// binding array; defines are folded to numbers.
+/// or `fn`'s binding array; defines are folded to numbers.
 type CExpr =
     | CNum of float
     | CParam of slot: int
     | CCall of Builtin * CExpr[]
+    | CUserCall of fnIndex: int * args: CExpr[]
     | CNeg of CExpr
     | CNot of CExpr
     | CBin of BinOp * CExpr * CExpr
+
+/// A compiled pure user-defined prelude helper (BP.3.5).
+/// Parameter slots `0 .. Arity - 1` index the call's argument array;
+/// earlier `let` constants are already folded to `CNum`, and earlier `fn`
+/// calls reference strictly smaller indices in `Model.Functions`.
+type CFn =
+    { Name: string
+      Arity: int
+      Body: CExpr
+      Pos: Pos }
 
 type CPattern =
     | Bind of slot: int
@@ -137,6 +148,7 @@ let turtleModuleNames =
 
 type Model =
     { Settings: Settings
+      Functions: CFn[]
       Includes: IncludeDecl list
       Surfaces: Map<string, BezierSurface>
       Context: ContextFilter

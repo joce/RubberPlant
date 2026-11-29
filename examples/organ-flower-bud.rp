@@ -1,0 +1,56 @@
+(* Pure-.rp Generalized Cylinder organ (BP.3.5): sculpted flower bud with clasping sepals.
+   Demonstrates `fn` helper composition, `clamp`/`lerp`/`smoothstep`, and smooth
+   `!(0)`-pinched closed `Circle` poles on both the receptacle and pointed ovoid bud. *)
+settings {
+  derivations = 14;
+  width_scale = 1;
+}
+
+let bud_segs = 12;
+let sepal_segs = 8;
+
+fn bud_w(t) =
+  1.16
+  * sqrt(clamp(smoothstep(0.0, 0.36, t), 0, 1))
+  * lerp(1.0, 0.0, smoothstep(0.30, 1.0, clamp(t, 0, 1)))
+  * lerp(1.10, 0.92, smoothstep(0.15, 0.75, t));
+
+fn sepal_w(t) =
+  0.48 * sin(180 * clamp(t, 0, 1)) * lerp(1.25, 0.45, smoothstep(0.35, 0.95, t));
+
+fn sepal_pitch(t) = lerp(-14, 15, smoothstep(0.22, 0.92, t));
+
+axiom:
+  '(1) ContourSides(12) ContourCircle
+  !(0.20) StartGC
+  &(4) !(0.18) F(1.1)
+  &(5) !(0.17) F(1.0)
+  &(4) !(0.24) F(0.42)
+  !(0.44) F(0.24)
+  !(0.52) F(0.18)
+  !(0.40) F(0.10)
+  !(0) F(0.06)
+  EndGC
+  [ Sepal ] /(72) [ Sepal ] /(72) [ Sepal ] /(72) [ Sepal ] /(72) [ Sepal ]
+  '(6) ContourSides(16) ContourCircle !(0) StartGC Bud(0);
+
+Bud(k) :
+  when k < bud_segs - 1 ->
+    !(bud_w((k + 1) / bud_segs))
+    F(0.19)
+    Bud(k + 1)
+  else ->
+    !(0) F(0.22) EndGC;
+
+Sepal ->
+  '(1) ContourCup(0.35) &(44) !(0.18) StartGC S(0);
+
+S(k) :
+  when k < sepal_segs - 1 ->
+    ^(sepal_pitch((k + 1) / sepal_segs))
+    ContourCup(lerp(0.42, 0.14, smoothstep(0.2, 0.9, (k + 1) / sepal_segs)))
+    !(sepal_w((k + 1) / sepal_segs))
+    F(0.26)
+    S(k + 1)
+  else ->
+    ^(14) !(0) F(0.24) EndGC;

@@ -602,6 +602,190 @@ let budgets =
               Expect.isOk (Derivation.deriveWith Limits.unlimited m) "unlimited"
           } ]
 
+let bp35 =
+    testList
+        "BP.3.5 fn evaluation, call-by-value, attribution, and limits"
+        [ test "fn works in guards, weights, production successors, and as interpretation rules" {
+              let src =
+                  """
+settings { derivations = 3; }
+fn ramp(t) = lerp(1, 5, smoothstep(0, 2, clamp(t, 0, 2)));
+fn step_ok(t) = t < 2;
+axiom: A(0);
+A(t) :
+  when step_ok(t) weight ramp(t) -> B(ramp(t)) A(t + 1)
+  else                           -> C(ramp(t));
+B(x) as F(x * 2);
+C(x) as F(x + 10);
+"""
+
+              Expect.equal (derived src) "B(1)B(3)C(5)" "derived with fn in guard/weight/succ"
+              Expect.equal (drawing src) "F(2)F(6)F(15)" "as rules evaluate fn"
+          }
+
+          test "call-by-value: k(1/0) reports RP0201 without blaming fn k" {
+              let src =
+                  """
+settings { derivations = 1; }
+fn k(x) = 42;
+axiom: A(0);
+A(x) -> F(k(1 / x));
+"""
+
+              let d = runtimeError src
+              Expect.equal d.Code Codes.DivisionByZero "RP0201"
+              Expect.equal (d.Pos |> Option.map _.Line) (Some 5) "rule line"
+              Expect.isFalse (d.Message.Contains "fn k") $"must not blame k: %s{d.Message}"
+          }
+
+          test "innermost-only fn error tagging across RP0201, RP0202, and RP0209" {
+              let nestedDiv =
+                  """
+settings { derivations = 1; }
+fn bad(x) = 1 / x;
+fn mid(x) = bad(x);
+fn top(x) = mid(x);
+axiom: A(0);
+A(x) -> F(top(x));
+"""
+
+              let d1 = runtimeError nestedDiv
+              Expect.equal d1.Code Codes.DivisionByZero "RP0201"
+              Expect.stringContains d1.Message "fn bad" "tags innermost fn bad"
+              Expect.isFalse (d1.Message.Contains "fn mid") $"no outer mid tag: %s{d1.Message}"
+              Expect.isFalse (d1.Message.Contains "fn top") $"no outer top tag: %s{d1.Message}"
+
+              let nestedDomain =
+                  """
+settings { derivations = 1; }
+fn bad(x) = clamp(x, 2, 1);
+fn outer(x) = bad(x);
+axiom: A(0.5);
+A(x) -> F(outer(x));
+"""
+
+              let d2 = runtimeError nestedDomain
+              Expect.equal d2.Code Codes.DomainError "RP0209"
+              Expect.stringContains d2.Message "fn bad" "tags innermost fn bad"
+              Expect.isFalse (d2.Message.Contains "fn outer") $"no outer tag: %s{d2.Message}"
+
+              let nestedNan =
+                  """
+settings { derivations = 1; }
+fn bad(x) = sqrt(x);
+fn outer(x) = bad(x);
+axiom: A(-1);
+A(x) -> F(outer(x));
+"""
+
+              let d3 = runtimeError nestedNan
+              Expect.equal d3.Code Codes.NotANumber "RP0202"
+              Expect.stringContains d3.Message "fn bad" "tags innermost fn bad"
+              Expect.isFalse (d3.Message.Contains "fn outer") $"no outer tag: %s{d3.Message}"
+
+              // Error in argument to inner g inside h blames h, not g
+              let argInCaller =
+                  """
+settings { derivations = 1; }
+fn g(x) = x;
+fn h(x) = g(1 / x);
+axiom: A(0);
+A(x) -> F(h(x));
+"""
+
+              let d4 = runtimeError argInCaller
+              Expect.equal d4.Code Codes.DivisionByZero "RP0201"
+              Expect.stringContains d4.Message "fn h" "tags caller h"
+              Expect.isFalse (d4.Message.Contains "fn g") $"must not blame g: %s{d4.Message}"
+          }
+
+          test "runtime RP0209 domain errors in rules report rule line" {
+              let d1 = runtimeError "settings { derivations = 1; }\naxiom: A(2, 1);\nA(lo, hi) -> F(clamp(0.5, lo, hi));"
+              Expect.equal d1.Code Codes.DomainError "clamp RP0209"
+              Expect.equal (d1.Pos |> Option.map _.Line) (Some 3) "rule line"
+
+              let d2 =
+                  runtimeError "settings { derivations = 1; }\naxiom: A(1, 0);\nA(e0, e1) -> F(smoothstep(e0, e1, 0.5));"
+
+              Expect.equal d2.Code Codes.DomainError "smoothstep RP0209"
+              Expect.equal (d2.Pos |> Option.map _.Line) (Some 3) "rule line"
+          }
+
+          test "exponential DAG DoS fails fast with RP0210 during derivation" {
+              let sb = System.Text.StringBuilder()
+              sb.AppendLine("settings { derivations = 1; }") |> ignore
+              sb.AppendLine("fn f0(x) = x + 1;") |> ignore
+
+              for i in 1..30 do
+                  sb.AppendLine($"fn f%d{i}(x) = f%d{i - 1}(x) + f%d{i - 1}(x);") |> ignore
+
+              sb.AppendLine("axiom: A(1);") |> ignore
+              sb.AppendLine("A(x) -> F(f30(x));") |> ignore
+
+              let m, _ = compileOk (sb.ToString())
+              let sw = System.Diagnostics.Stopwatch.StartNew()
+
+              match Derivation.derive m with
+              | Error [ d ] ->
+                  sw.Stop()
+                  Expect.equal d.Code Codes.EvalLimitExceeded "RP0210"
+                  Expect.isLessThan sw.Elapsed.TotalMilliseconds 500.0 "aborts in milliseconds"
+              | r -> failtestf "expected RP0210, got %A" r
+          }
+
+          test "call depth guard: depth 64 succeeds, depth 65 raises RP0210 without stack overflow" {
+              let buildChain (n: int) (inPrelude: bool) =
+                  let sb = System.Text.StringBuilder()
+                  sb.AppendLine("settings { derivations = 1; }") |> ignore
+                  sb.AppendLine("fn f1(x) = x + 1;") |> ignore
+
+                  for i in 2..n do
+                      sb.AppendLine($"fn f%d{i}(x) = f%d{i - 1}(x) + 1;") |> ignore
+
+                  if inPrelude then
+                      sb.AppendLine($"let res = f%d{n}(0);") |> ignore
+                      sb.AppendLine("axiom: F(res);") |> ignore
+                  else
+                      sb.AppendLine("axiom: A(0);") |> ignore
+                      sb.AppendLine($"A(x) -> F(f%d{n}(x));") |> ignore
+
+                  sb.ToString()
+
+              // depth = 64 succeeds in both prelude and derivation
+              let m64p, _ = compileOk (buildChain 64 true)
+              Expect.equal (LString.format m64p.Axiom) "F(64)" "depth 64 prelude"
+              Expect.equal (derived (buildChain 64 false)) "F(64)" "depth 64 derivation"
+
+              // depth = 65 fails with RP0210 in both prelude and derivation (innermost-only tag)
+              expectCodes [ Codes.EvalLimitExceeded ] (buildChain 65 true)
+              let d65 = runtimeError (buildChain 65 false)
+              Expect.equal d65.Code Codes.EvalLimitExceeded "depth 65 derivation -> RP0210"
+              let tagCount = (d65.Message.Split([| "in `fn" |], System.StringSplitOptions.None).Length) - 1
+              Expect.isLessThanOrEqual tagCount 1 $"innermost-only tag on RP0210: %s{d65.Message}"
+          }
+
+          test "call count boundary: 10000 calls per expression succeeds, 10001 fails with RP0210" {
+              let header =
+                  """
+settings { derivations = 1; }
+fn c1(x) = x;
+fn c10(x) = c1(x)+c1(x)+c1(x)+c1(x)+c1(x)+c1(x)+c1(x)+c1(x)+c1(x);
+fn c100(x) = c10(x)+c10(x)+c10(x)+c10(x)+c10(x)+c10(x)+c10(x)+c10(x)+c10(x)+c1(x)+c1(x)+c1(x)+c1(x)+c1(x)+c1(x)+c1(x)+c1(x)+c1(x);
+fn c1000(x) = c100(x)+c100(x)+c100(x)+c100(x)+c100(x)+c100(x)+c100(x)+c100(x)+c100(x)+c10(x)+c10(x)+c10(x)+c10(x)+c10(x)+c10(x)+c10(x)+c10(x)+c10(x)+c1(x)+c1(x)+c1(x)+c1(x)+c1(x)+c1(x)+c1(x)+c1(x)+c1(x);
+axiom: A(1);
+"""
+
+              let expr10k = "c1000(x)+c1000(x)+c1000(x)+c1000(x)+c1000(x)+c1000(x)+c1000(x)+c1000(x)+c1000(x)+c1000(x)"
+              // Two separate top-level expressions of 10,000 calls each both succeed
+              let okSrc = header + $"A(x) -> F(%s{expr10k}) F(%s{expr10k});"
+              let okRes = derived okSrc
+              Expect.equal okRes "F(9000)F(9000)" "10000 calls succeeds with exact value"
+
+              let failSrc = header + $"A(x) -> F(%s{expr10k} + c1(x));"
+              let d = runtimeError failSrc
+              Expect.equal d.Code Codes.EvalLimitExceeded "10001 calls -> RP0210"
+          } ]
+
 [<Tests>]
 let tests =
-    testList "Derivation" [ d0l; parametric; context; stochastic; runtime; interpretation; format; cut; consider; emptyString; book; budgets ]
+    testList "Derivation" [ d0l; parametric; context; stochastic; runtime; interpretation; format; cut; consider; emptyString; book; budgets; bp35 ]

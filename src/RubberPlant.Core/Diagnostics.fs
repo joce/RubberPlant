@@ -92,6 +92,12 @@ module Codes =
     [<Literal>]
     let InvalidTimedRule = "RP0024"
 
+    // RP0025 reserved for `?P`/`?H` query syntax (BP.3.5 PR 3).
+
+    /// Malformed `fn` declaration (BP.3.5).
+    [<Literal>]
+    let InvalidFn = "RP0026"
+
     // Static checks (checker)
     [<Literal>]
     let NamespaceClash = "RP0101"
@@ -162,6 +168,14 @@ module Codes =
     [<Literal>]
     let InvalidTimedModule = "RP0123"
 
+    [<Literal>]
+    let DuplicateFn = "RP0124"
+
+    // RP0125-RP0126 reserved for `?P`/`?H` query checks (BP.3.5 PR 3).
+
+    [<Literal>]
+    let FnUsedBeforeDefinition = "RP0127"
+
     // Evaluation (derivation, interpretation)
     [<Literal>]
     let DivisionByZero = "RP0201"
@@ -186,6 +200,12 @@ module Codes =
 
     [<Literal>]
     let SurfaceLoadError = "RP0208"
+
+    [<Literal>]
+    let DomainError = "RP0209"
+
+    [<Literal>]
+    let EvalLimitExceeded = "RP0210"
 
     // Warnings
     [<Literal>]

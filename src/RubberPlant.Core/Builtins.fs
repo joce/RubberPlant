@@ -2,6 +2,10 @@
 module RubberPlant.Builtins
 
 open System
+open System.Globalization
+
+/// Raised by built-ins on invalid domain arguments (caught by `Eval` as `RP0209`).
+exception DomainError of string
 
 type Builtin =
     | Sin
@@ -20,6 +24,9 @@ type Builtin =
     | Round
     | Min
     | Max
+    | Clamp
+    | Lerp
+    | Smoothstep
 
 let private table =
     [ "sin", Sin, 1
@@ -37,7 +44,10 @@ let private table =
       "ceil", Ceil, 1
       "round", Round, 1
       "min", Min, 2
-      "max", Max, 2 ]
+      "max", Max, 2
+      "clamp", Clamp, 3
+      "lerp", Lerp, 3
+      "smoothstep", Smoothstep, 3 ]
 
 /// Name → (function, arity).
 let byName: Map<string, Builtin * int> =
@@ -452,6 +462,66 @@ let log (x: float) : float =
             else
                 dk * Ln2HiPos - ((s * (f - r) - dk * Ln2LoPos) - f)
 
+let private fmt (v: float) =
+    v.ToString("R", CultureInfo.InvariantCulture)
+
+/// Clamps `x` to `[lo, hi]` using IEEE-754 comparisons only (BP.3.5 §4.1).
+/// Raises `DomainError` when `lo > hi` or either bound is NaN.
+let clamp (x: float) (lo: float) (hi: float) : float =
+    if Double.IsNaN lo || Double.IsNaN hi || lo > hi then
+        raise (DomainError $"`clamp` requires `lo <= hi`, got lo=%s{fmt lo}, hi=%s{fmt hi}")
+    elif Double.IsNaN x then
+        nan
+    elif x < lo then
+        lo
+    elif x > hi then
+        hi
+    else
+        x
+
+/// Exact, monotonic IEEE-754 linear interpolation following C++20 `std::lerp`
+/// with a leading NaN guard (BP.3.5 §4.1).
+let lerp (a: float) (b: float) (t: float) : float =
+    if Double.IsNaN a || Double.IsNaN b || Double.IsNaN t then
+        nan
+    elif (a <= 0.0 && b >= 0.0) || (a >= 0.0 && b <= 0.0) then
+        t * b + (1.0 - t) * a
+    elif t = 1.0 && Double.IsFinite a then
+        b
+    else
+        let x = a + t * (b - a)
+
+        if (t > 1.0) = (b > a) then
+            Math.Max(b, x)
+        else
+            Math.Min(b, x)
+
+/// Cubic Hermite ramp on `[edge0, edge1]` using IEEE-754 arithmetic only (BP.3.5 §4.1).
+/// Raises `DomainError` when edges are non-finite or `edge0 >= edge1`.
+let smoothstep (edge0: float) (edge1: float) (x: float) : float =
+    if not (Double.IsFinite edge0 && Double.IsFinite edge1) || edge0 >= edge1 then
+        raise (
+            DomainError
+                $"`smoothstep` requires finite edges with `edge0 < edge1`, got edge0=%s{fmt edge0}, edge1=%s{fmt edge1}"
+        )
+    elif Double.IsNaN x then
+        nan
+    elif x <= edge0 then
+        0.0
+    elif x >= edge1 then
+        1.0
+    else
+        let span = edge1 - edge0
+
+        let rawT =
+            if Double.IsFinite span then
+                (x - edge0) / span
+            else
+                (0.5 * x - 0.5 * edge0) / (0.5 * edge1 - 0.5 * edge0)
+
+        let t = if rawT < 0.0 then 0.0 elif rawT > 1.0 then 1.0 else rawT
+        t * t * (3.0 - 2.0 * t)
+
 let apply (f: Builtin) (args: float[]) : float =
     match f with
     | Sin -> sinDeg args[0]
@@ -471,3 +541,6 @@ let apply (f: Builtin) (args: float[]) : float =
     | Round -> Math.Round(args[0], MidpointRounding.AwayFromZero)
     | Min -> Math.Min(args[0], args[1])
     | Max -> Math.Max(args[0], args[1])
+    | Clamp -> clamp args[0] args[1] args[2]
+    | Lerp -> lerp args[0] args[1] args[2]
+    | Smoothstep -> smoothstep args[0] args[1] args[2]
