@@ -568,6 +568,208 @@ let private v03GC =
               Expect.equal (ws |> List.map _.Code) [ Codes.ExtraTurtleParameters; Codes.ExtraTurtleParameters; Codes.ExtraTurtleParameters ] "RP0302 per shape"
           } ]
 
+let private abopCh8 =
+    let closeTol (eps: float) (a: Vec3) (b: Vec3) =
+        abs (a.X - b.X) <= eps && abs (a.Y - b.Y) <= eps && abs (a.Z - b.Z) <= eps
+
+    let elongatingSrc (n: int) (angle: float) (r: float) =
+        $"settings {{ derivations = %d{n}; angle = %.17g{angle}; }}\n\
+          let R = %.17g{r};\n\
+          axiom: A;\n\
+          A -> F(1) [ + A ] [ - A ] F(1) A;\n\
+          F(a) -> F(a * R);"
+
+    let decreasingSrc (n: int) (angle: float) (r: float) =
+        $"settings {{ derivations = %d{n}; angle = %.17g{angle}; }}\n\
+          let R = %.17g{r};\n\
+          axiom: A(1);\n\
+          A(s) -> F(s) [ + A(s / R) ] [ - A(s / R) ] F(s) A(s / R);"
+
+    /// Extracts the rigid 3D transformation M(mu1): q -> P1 + q.X * (-L1) + q.Y * H1 + q.Z * U1
+    /// induced by interpreting `mu1` from the initial turtle state (ABOP Eq 8.4, p. 183).
+    let transformOf (mu1: string) : Vec3 -> Vec3 =
+        // Probe the final turtle pose black-box via three unit segments along H1, -L1, and U1.
+        let baseCount = draw $"axiom: %s{mu1};" |> fst |> segments |> List.length
+        let probed = draw $"axiom: %s{mu1} [ F(1) ] [ -(90) F(1) ] [ ^(90) F(1) ];" |> fst |> segments
+        let probes = probed |> List.skip baseCount
+
+        match probes with
+        | [ (p1, pH); (_, pNegL); (_, pU) ] ->
+            let h1 = pH - p1
+            let negL1 = pNegL - p1
+            let u1 = pU - p1
+            fun (q: Vec3) -> p1 + q.X * negL1 + q.Y * h1 + q.Z * u1
+        | other -> failtestf "expected 3 pose probe segments, got %A" other
+
+    testList
+        "ABOP Ch 8 fractals"
+        [ test "Eq (8.1) <-> Eq (8.2) scale equivalence across dyadic, non-dyadic, and edge cases" {
+              // Edge case n = 0: both emit empty geometry.
+              Expect.isEmpty (draw (elongatingSrc 0 45.0 2.0) |> fst) "n = 0 elongating is empty"
+              Expect.isEmpty (draw (decreasingSrc 0 45.0 2.0) |> fst) "n = 0 decreasing is empty"
+
+              let cases =
+                  [ // Dyadic R = 2 (Fig 5.11a / Fig 8.5): exact power-of-2 scaling
+                    2.0, 45.0, [ 1..6 ], 1e-12
+                    // Non-dyadic 1/R or R and non-45° angle: tests float drift under repeated *R vs /R
+                    1.5, 37.5, [ 1..5 ], 1e-10
+                    1.36, 60.0, [ 1..5 ], 1e-10
+                    // Edge case R = 1: identical unscaled geometry
+                    1.0, 45.0, [ 1..4 ], 1e-12 ]
+
+              for r, angle, steps, relTol in cases do
+                  for n in steps do
+                      let segsA = draw (elongatingSrc n angle r) |> fst |> segments
+                      let segsB = draw (decreasingSrc n angle r) |> fst |> segments
+                      let expectedCount = pown 3 n - 1
+                      Expect.equal segsA.Length expectedCount $"Eq (8.1) segment count for R=%g{r}, n=%d{n}"
+                      Expect.equal segsB.Length expectedCount $"Eq (8.2) segment count for R=%g{r}, n=%d{n}"
+
+                      let scale = pown r (n - 1)
+                      let tol = relTol * max 1.0 scale
+
+                      for (a0, a1), (b0, b1) in List.zip segsA segsB do
+                          Expect.isTrue
+                              (closeTol tol a0 (scale * b0) && closeTol tol a1 (scale * b1))
+                              $"R=%g{r}, angle=%g{angle}, n=%d{n}: %A{(a0, a1)} vs scale*%A{(b0, b1)}"
+
+                      // Main-axis height of Eq (8.2) equals the finite geometric series 2 * sum_{k=0}^{n-1} R^-k.
+                      let maxY = segsB |> List.collect (fun (p0, p1) -> [ p0.Y; p1.Y ]) |> List.max
+
+                      let expectedHeight =
+                          if r = 1.0 then
+                              2.0 * float n
+                          else
+                              2.0 * (1.0 - pown (1.0 / r) n) / (1.0 - 1.0 / r)
+
+                      Expect.floatClose
+                          (Accuracy.veryHigh)
+                          maxY
+                          expectedHeight
+                          $"Eq (8.2) height for R=%g{r}, n=%d{n}"
+          }
+
+          test "checked-in fig8-5a and fig8-5b examples are exact 2^(n-1) scaled copies" {
+              let dir = System.IO.Path.Combine(__SOURCE_DIRECTORY__, "../../examples")
+              let srcA = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "fig8-5a-elongating-leaf.rp"))
+              let srcB = System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "fig8-5b-decreasing-leaf.rp"))
+              let mA, wsA = compileOk srcA
+              let mB, wsB = compileOk srcB
+              Expect.isEmpty wsA "fig8-5a compiles cleanly"
+              Expect.isEmpty wsB "fig8-5b compiles cleanly"
+              Expect.equal mA.Settings.Derivations mB.Settings.Derivations "same derivation count"
+
+              let n = mA.Settings.Derivations
+              let outA = Pipeline.run mA |> Expect.wantOk <| "run 8-5a"
+              let outB = Pipeline.run mB |> Expect.wantOk <| "run 8-5b"
+              Expect.isEmpty outA.Warnings "fig8-5a draws with no warnings"
+              Expect.isEmpty outB.Warnings "fig8-5b draws with no warnings"
+              let segsA = segments outA.Geometry
+              let segsB = segments outB.Geometry
+
+              Expect.equal segsA.Length (pown 3 n - 1) "3^n - 1 segments in 8-5a"
+              Expect.equal segsB.Length (pown 3 n - 1) "3^n - 1 segments in 8-5b"
+
+              let scale = pown 2.0 (n - 1)
+
+              for (a0, a1), (b0, b1) in List.zip segsA segsB do
+                  Expect.isTrue
+                      (closeTol 1e-11 a0 (scale * b0) && closeTol 1e-11 a1 (scale * b1))
+                      $"8-5a vs 8-5b segment mismatch: %A{(a0, a1)} vs %A{(scale * b0, scale * b1)}"
+
+              let maxYB = segsB |> List.collect (fun (p0, p1) -> [ p0.Y; p1.Y ]) |> List.max
+              let expectedHeight = 2.0 * (1.0 - pown 0.5 n) / 0.5
+              Expect.floatClose Accuracy.veryHigh maxYB expectedHeight "8-5b finite geometric-series height"
+          }
+
+          test "Eq (8.5) / p. 185 IFS contractions T1, T2, T3 reconstruct A_n(s) from A_{n-1}(s)" {
+              for r, delta, s in [ 2.0, 45.0, 1.0; 1.5, 35.0, 1.25 ] do
+                  let struct (sn, cs) = Builtins.sinCosDeg delta
+                  let invR = 1.0 / r
+                  // Exact ABOP p. 185 row-vector affine contractions T1 (+delta), T2 (-delta), T3 (axial).
+                  let t1 (p: Vec3) = v (invR * (p.X * cs - p.Y * sn)) (invR * (p.X * sn + p.Y * cs) + s) p.Z
+                  let t2 (p: Vec3) = v (invR * (p.X * cs + p.Y * sn)) (invR * (-p.X * sn + p.Y * cs) + s) p.Z
+                  let t3 (p: Vec3) = v (invR * p.X) (invR * p.Y + 2.0 * s) p.Z
+                  let mapSegs f segs = segs |> List.map (fun (a, b) -> f a, f b)
+
+                  let runS n =
+                      let src =
+                          $"settings {{ derivations = %d{n}; angle = %.17g{delta}; }}\n\
+                            let R = %.17g{r};\n\
+                            axiom: A(%.17g{s});\n\
+                            A(x) -> F(x) [ + A(x / R) ] [ - A(x / R) ] F(x) A(x / R);"
+
+                      draw src |> fst |> segments
+
+                  for n in 1..4 do
+                      let prev = runS (n - 1)
+                      let cur = runS n
+
+                      let reconstructed =
+                          [ v 0.0 0.0 0.0, v 0.0 s 0.0 ]
+                          @ mapSegs t1 prev
+                          @ mapSegs t2 prev
+                          @ [ v 0.0 s 0.0, v 0.0 (2.0 * s) 0.0 ]
+                          @ mapSegs t3 prev
+
+                      Expect.equal cur.Length reconstructed.Length $"n=%d{n} segment count"
+
+                      for (c0, c1), (r0, r1) in List.zip cur reconstructed do
+                          Expect.isTrue
+                              (closeTol 1e-11 c0 r0 && closeTol 1e-11 c1 r1)
+                              $"Eq (8.5) mismatch at R=%g{r}, n=%d{n}: %A{(c0, c1)} vs %A{(r0, r1)}"
+          }
+
+          test "Eq (8.4) / Fig 8.6: J(mu1 mu2) = J(mu1) U J(mu2) M(mu1) in 2D and 3D" {
+              // Exact ABOP Fig 8.6 words (p. 183): mu1 = F(1) -(45), mu2 = [-(45) F(0.5)] F(0.5).
+              let mu1 = "F(1) -(45)"
+              let mu2 = "[ -(45) F(0.5) ] F(0.5)"
+              let combined = draw $"axiom: %s{mu1} %s{mu2};" |> fst |> segments
+              let segs1 = draw $"axiom: %s{mu1};" |> fst |> segments
+              let segs2 = draw $"axiom: %s{mu2};" |> fst |> segments
+              let m1 = transformOf mu1
+              let expected = segs1 @ (segs2 |> List.map (fun (a, b) -> m1 a, m1 b))
+
+              Expect.equal combined.Length expected.Length "Fig 8.6 segment count"
+
+              for (a0, a1), (e0, e1) in List.zip combined expected do
+                  Expect.isTrue (close a0 e0 && close a1 e1) $"Fig 8.6 Eq (8.4): %A{(a0, a1)} vs %A{(e0, e1)}"
+
+              // Also check exact closed-form Fig 8.6 coordinates:
+              // seg 0: (0,0) -> (0,1); seg 1: (0,1) -> (0.5, 1) (turned -90° total);
+              // seg 2: (0,1) -> (sqrt(2)/4, 1 + sqrt(2)/4) (turned -45°).
+              let s45 = 0.5 * sqrt 0.5
+
+              match combined with
+              | [ (p00, p01); (p10, p11); (p20, p21) ] ->
+                  Expect.isTrue (close p00 (v 0.0 0.0 0.0) && close p01 (v 0.0 1.0 0.0)) "mu1 vertical stem"
+                  Expect.isTrue (close p10 (v 0.0 1.0 0.0) && close p11 (v 0.5 1.0 0.0)) "Fig 8.6 horizontal branch"
+                  Expect.isTrue (close p20 (v 0.0 1.0 0.0) && close p21 (v s45 (1.0 + s45) 0.0)) "Fig 8.6 45-deg tip"
+              | other -> failtestf "expected 3 segments for Fig 8.6, got %A" other
+
+              // Full 3D generalization with turns, pitches, rolls, branches, moves, and polygons in both words.
+              let mu1_3d = "F(1.2) +(30) &(25) /(40) [ +(60) F(0.4) ] { . f(0.2) +(90) f(0.2) } f(0.5)"
+              let mu2_3d = "[ -(35) ^(20) F(0.7) ] F(0.8) \\(50) { . f(0.3) +(90) f(0.3) } F(0.3)"
+              let gCombined = draw $"axiom: %s{mu1_3d} %s{mu2_3d};" |> fst
+              let g1 = draw $"axiom: %s{mu1_3d};" |> fst
+              let g2 = draw $"axiom: %s{mu2_3d};" |> fst
+              let m3d = transformOf mu1_3d
+
+              let expSegs3d = segments g1 @ (segments g2 |> List.map (fun (a, b) -> m3d a, m3d b))
+              let actSegs3d = segments gCombined
+              Expect.equal actSegs3d.Length expSegs3d.Length "3D Eq (8.4) segment count"
+
+              for (a0, a1), (e0, e1) in List.zip actSegs3d expSegs3d do
+                  Expect.isTrue (close a0 e0 && close a1 e1) $"3D Eq (8.4) segment: %A{(a0, a1)} vs %A{(e0, e1)}"
+
+              let expPolys3d = polygonsOf g1 @ (polygonsOf g2 |> List.map (List.map m3d))
+              let actPolys3d = polygonsOf gCombined
+              Expect.equal actPolys3d.Length expPolys3d.Length "3D Eq (8.4) polygon count"
+
+              for ap, ep in List.zip actPolys3d expPolys3d do
+                  expectVertices ep ap
+          } ]
+
 [<Tests>]
 let tests =
     testList
@@ -1027,4 +1229,5 @@ p2
 
           testProperty "rotations keep the frame orthonormal and right-handed" frameStaysOrthonormal
           v02
-          v03GC ]
+          v03GC
+          abopCh8 ]

@@ -1,0 +1,11 @@
+(* ABOP Eq (8.2) / Fig 8.5b: self-similar compound leaf with decreasing apices
+   (equivalent to Eq (8.1) up to uniform scale R^(n-1); book p. 182).
+   Renders stage n = 8 (Fig 8.5 shows n = 1..3; limit height = 2 / (1 - 1/R) = 4).
+   `angle = 45` is a RubberPlant addition matching Fig 8.5 and Fig 5.11a.
+*)
+settings { derivations = 8; angle = 45; }
+
+let R = 2;    (* apex contraction divisor *)
+
+axiom: A(1);
+A(s) -> F(s) [ + A(s / R) ] [ - A(s / R) ] F(s) A(s / R);
