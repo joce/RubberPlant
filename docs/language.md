@@ -1,6 +1,6 @@
 # RubberPlant L-system language
 
-Status: **v0.3, implemented** (with **BP.3.5** additions specified in [`bp3.5-language-polish.md`](bp3.5-language-polish.md) and marked **(BP.3.5)** below). v0.1 covers ABOP Chapter 1 (§1.1–§1.10), v0.2 adds Chapters 2–3, and v0.3 adds Chapters 4–6 & Ch 8 L-systems ([`v0.3-organs-animation.md`](v0.3-organs-animation.md)). Geometry and output backends are specified in [`backends.md`](backends.md).
+Status: **v0.3 + BP.3.5, implemented** (BP.3.5 additions are specified in [`bp3.5-language-polish.md`](bp3.5-language-polish.md) and marked **(BP.3.5)** below). v0.1 covers ABOP Chapter 1 (§1.1–§1.10), v0.2 adds Chapters 2–3, and v0.3 adds Chapters 4–6 & Ch 8 L-systems ([`v0.3-organs-animation.md`](v0.3-organs-animation.md)). Geometry and output backends are specified in [`backends.md`](backends.md).
 
 Source of truth for semantics: *The Algorithmic Beauty of Plants* (Prusinkiewicz & Lindenmayer, 1990), "ABOP" below. Section refs like §1.8 point there.
 

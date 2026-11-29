@@ -1,0 +1,61 @@
+(* Environmentally-sensitive L-system (BP.3.5): crown-enveloped tree.
+   Demonstrates `?P` queries combined with an explicit 3D crown-envelope `fn`
+   (`in_crown(x, y, z)`) using `clamp`/`lerp`/`smoothstep`: radial scaffold limbs
+   branch freely in 3D inside a sculpted ovoid dome and prune cleanly at its
+   boundary, where foliage clusters scale with crown height via an `as`
+   left-context query. *)
+settings {
+  derivations = 9;
+  tropism = (0, 1, 0);
+  elasticity = 0.04;
+}
+
+let cy = 5.2;
+let rx = 2.9;
+let ry = 2.6;
+let min_y = 2.6;
+let div_angle = 137.5;
+
+fn crown_radius(y) =
+  rx * lerp(1.04, 0.74, smoothstep(cy - ry, cy + ry, y));
+
+fn in_crown(x, y, z) =
+  y >= min_y
+  && (x * x + z * z) / (crown_radius(y) * crown_radius(y)) + ((y - cy) / ry)^2 <= 1;
+
+fn leaf_scale(y) =
+  lerp(0.42, 0.28, smoothstep(cy - ry, cy + ry, y));
+
+axiom:
+  '(2)
+  !(14) F(1.25)
+  !(12) F(1.10)
+  !(10) F(0.55)
+  [ /(0)   &(46) ?P(0, 0, 0) Bud(0.88, 6.2, 0) ]
+  [ /(72)  &(48) ?P(0, 0, 0) Bud(0.86, 6.0, 1) ]
+  [ /(144) &(46) ?P(0, 0, 0) Bud(0.88, 6.2, 2) ]
+  [ /(216) &(48) ?P(0, 0, 0) Bud(0.86, 6.0, 3) ]
+  [ /(288) &(46) ?P(0, 0, 0) Bud(0.88, 6.2, 4) ]
+  !(8.5) F(0.75)
+  ?P(0, 0, 0) Bud(0.92, 6.8, 5);
+
+?P(x, y, z) < Bud(l, w, k) :
+  when !in_crown(x, y, z) ->
+    ?P(0, 0, 0) TipLeaf
+  when w < 1.2 ->
+    '(2) !(w) F(l * 0.70) ?P(0, 0, 0) TipLeaf
+  else ->
+    '(2) !(w) F(l)
+    [ /(div_angle * k) &(36) ?P(0, 0, 0) Bud(l * 0.78, w * 0.68, k + 1) ]
+    [ /(div_angle * k + 135) &(40) ?P(0, 0, 0) Bud(l * 0.74, w * 0.64, k + 2) ]
+    /(div_angle) &(6)
+    ?P(0, 0, 0)
+    Bud(l * 0.84, w * 0.76, k + 1);
+
+?P(_, _, _) > Bud(_, _, _) -> empty;
+
+?P(_, y, _) < TipLeaf as
+  '(1)
+  [ +(28) { . +(25) f(leaf_scale(y)) -(50) f(leaf_scale(y)) -(130) f(leaf_scale(y)) -(50) f(leaf_scale(y)) } ]
+  [ -(28) /(120) { . +(25) f(leaf_scale(y)) -(50) f(leaf_scale(y)) -(130) f(leaf_scale(y)) -(50) f(leaf_scale(y)) } ]
+  [ &(22) /(240) { . +(25) f(leaf_scale(y)) -(50) f(leaf_scale(y)) -(130) f(leaf_scale(y)) -(50) f(leaf_scale(y)) } ];

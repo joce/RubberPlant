@@ -704,6 +704,83 @@ let batchTests =
                   let svg = Path.Combine(dir, "timed.svg")
                   Expect.equal (run [ "render"; timed; "--time"; "2.5"; "-o"; svg ]) 0 "render timed svg"
                   Expect.stringContains (File.ReadAllText svg) "<svg" "wrote svg")
+          }
+
+          test "BP.3.5 ?P/?H queries: CLI overrides flow through derive, stats, render, and batch" {
+              withTempDir (fun dir ->
+                  let qp = Path.Combine(dir, "query.rp")
+
+                  File.WriteAllText(
+                      qp,
+                      """settings { derivations = 1; angle = 90; step = 1; }
+axiom: StartGC + F ?P(0, 0, 0) ?H(0, 0, 0) A EndGC;
+?P(x, y, _) ?H(hx, hy, _) < A :
+  when y > 2 -> F(y)
+  else       -> F(1);
+?P(_, _, _) -> empty;
+?H(_, _, _) -> empty;
+"""
+                  )
+
+                  // Default derive: angle=90, step=1 -> P=(-1,0,0), y=0 <= 2 -> A becomes F(1)
+                  let cDef, outDef, errDef = captured (fun () -> run [ "derive"; qp ])
+                  Expect.equal cDef 0 "default derive exit 0"
+                  Expect.equal errDef [||] "no stderr"
+                  Expect.equal outDef [| "StartGC+F F(1)EndGC" |] "default derive output"
+
+                  // Overriding --angle 0 --step 3 -> P=(0,3,0), y=3 > 2 -> A becomes F(3)
+                  let cOv, outOv, errOv =
+                      captured (fun () -> run [ "derive"; qp; "--angle"; "0"; "--step"; "3" ])
+
+                  Expect.equal cOv 0 "override derive exit 0"
+                  Expect.equal errOv [||] "no stderr"
+                  Expect.equal outOv [| "StartGC+F F(3)EndGC" |] "--angle and --step affect query pass"
+
+                  // Tropism + elasticity override flows into derive, stats, render, and batch
+                  let qt = Path.Combine(dir, "qtrop.rp")
+                  File.WriteAllText(qt, "settings { derivations = 1; }\naxiom: F(1) F(1) ?P(0, 0, 0) A;\n?P(x, _, _) < A : when x > 0.4 -> F(2) else -> F(1);\n?P(_, _, _) -> empty;\n")
+
+                  let cT0, outT0, _ = captured (fun () -> run [ "derive"; qt ])
+                  Expect.equal cT0 0 "no tropism"
+                  Expect.equal outT0 [| "F(1)F(1)F(1)" |] "x = 0 -> F(1)"
+
+                  let cT1, outT1, _ =
+                      captured (fun () -> run [ "derive"; qt; "--tropism"; "1,0,0"; "--elasticity"; "0.5" ])
+
+                  Expect.equal cT1 0 "with tropism"
+                  Expect.equal outT1 [| "F(1)F(1)F(2)" |] "bent x = 0.5 > 0.4 -> F(2)"
+
+                  // stats reflects the overridden query branch (total length 1 + 1 + 2 = 4)
+                  let cSt, rawSt, errSt =
+                      capturedRaw (fun () -> run [ "stats"; qt; "--tropism"; "1,0,0"; "--elasticity"; "0.5" ])
+
+                  Expect.equal cSt 0 "stats exit 0"
+                  Expect.equal errSt "" "stats no stderr"
+                  use doc = JsonDocument.Parse rawSt
+                  Expect.floatClose Accuracy.high (doc.RootElement.GetProperty("geometry").GetProperty("total_segment_length").GetDouble()) 4.0 "stats sees tropism-driven branch"
+
+                  // render with override succeeds
+                  let outSvg = Path.Combine(dir, "qtrop.svg")
+                  Expect.equal (run [ "render"; qt; "--tropism"; "1,0,0"; "--elasticity"; "0.5"; "-o"; outSvg ]) 0 "render exit 0"
+                  Expect.stringContains (File.ReadAllText outSvg) "<svg" "wrote svg"
+
+                  // batch honors overrides and --max-modules on query pass
+                  let qAs = Path.Combine(dir, "qas.rp")
+                  File.WriteAllText(qAs, "axiom: A ?P(0, 0, 0);\nA as F F F F;\n")
+
+                  let cb, bout, berr =
+                      batch
+                          [ $"derive \"%s{qt}\" --tropism 1,0,0 --elasticity 0.5"
+                            $"derive \"%s{qAs}\" --max-modules 4"
+                            $"derive \"%s{qAs}\" --max-modules 5" ]
+
+                  Expect.equal cb 0 "batch ok"
+                  Expect.equal bout[0] "F(1)F(1)F(2)" "batch tropism override"
+                  Expect.equal bout[1] "exit 0" "cmd 1 ok"
+                  Expect.equal bout[2] "exit 1" "cmd 2 RP0206"
+                  Expect.equal bout[3] "A?P(0,4,0)" "cmd 3 succeeds at exact limit 5"
+                  Expect.equal bout[4] "exit 0" "cmd 3 ok"
+                  Expect.stringContains berr[0] "RP0206" "batch reports RP0206 in query pass")
           } ]
 
 // Native AOT: F# printf-style formatting of a value type (`%d`, `%g`, `%c`, `%x`, …) builds its

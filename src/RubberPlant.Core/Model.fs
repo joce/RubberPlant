@@ -146,9 +146,15 @@ module ContextFilter =
 let turtleModuleNames =
     set [ "F"; "f"; "G"; "."; "$"; "+"; "-"; "&"; "^"; "\\"; "/"; "|"; "{"; "}"; "!"; "'"; "~" ]
 
+/// Environmentally-sensitive turtle query module names (BP.3.5).
+/// Kept distinct from `turtleModuleNames` so timed DOL-systems cannot
+/// pass `?P`/`?H` through untimed.
+let queryModuleNames = set [ "?P"; "?H" ]
+
 type Model =
     { Settings: Settings
       Functions: CFn[]
+      HasQueries: bool
       Includes: IncludeDecl list
       Surfaces: Map<string, BezierSurface>
       Context: ContextFilter

@@ -786,6 +786,561 @@ axiom: A(1);
               Expect.equal d.Code Codes.EvalLimitExceeded "10001 calls -> RP0210"
           } ]
 
+let bp35Queries =
+    let deriveWithTraceOk (src: string) =
+        let m, _ = compileOk src
+
+        match Derivation.deriveWithTrace Limits.defaults m with
+        | Ok r -> r
+        | Error ds -> failtestf "derivation failed:\n%s" (formatDiags ds)
+
+    let deriveErr (limits: Limits) (src: string) =
+        let m, _ = compileOk src
+
+        match Derivation.deriveWith limits m with
+        | Ok s -> failtestf "expected error, got: %s" (LString.format s)
+        | Error [ d ] -> d
+        | Error ds -> failtestf "expected single error, got:\n%s" (formatDiags ds)
+
+    let deriveStepsOk (src: string) =
+        let m, _ = compileOk src
+
+        match Derivation.deriveSteps m with
+        | Ok ss -> ss
+        | Error ds -> failtestf "deriveSteps failed:\n%s" (formatDiags ds)
+
+    let extractQueryArgs (name: string) (s: LString.LString) =
+        s
+        |> Array.choose (function
+            | LString.Mod(n, args) when n = name -> Some args
+            | _ -> None)
+
+    testList
+        "BP.3.5 queries (?P / ?H)"
+        [ test "stage 0 axiom population: derivations = 0, deriveStepsWith index 0, and query-free axiom skip" {
+              // derivations = 0 populates ?P and ?H in both derive and deriveStepsWith[0]
+              let src0 = "settings { derivations = 0; }\naxiom: F(2) +(90) F(3) ?P(0, 0, 0) ?H(0, 0, 0);"
+              Expect.equal (derived src0) "F(2)+(90)F(3)?P(-3,2,0)?H(-1,0,0)" "derive at n=0"
+              let steps = deriveStepsOk src0
+              Expect.equal steps.Length 1 "one step"
+              Expect.equal (LString.format steps[0]) "F(2)+(90)F(3)?P(-3,2,0)?H(-1,0,0)" "deriveStepsWith index 0 populated"
+
+              // Query-free axiom skip: HasQueries = true from production, but axiom has no ?P/?H
+              // so Stage 0 is skipped and `A as F(1/0)` does NOT run at n = 0.
+              let skipSrc =
+                  """
+settings { derivations = 0; }
+axiom: A;
+A -> ?P(0, 0, 0);
+A as F(1 / 0);
+"""
+
+              let mSkip, _ = compileOk skipSrc
+              Expect.isTrue mSkip.HasQueries "HasQueries = true from production"
+              Expect.equal (derived skipSrc) "A" "stage 0 skipped for query-free axiom"
+              Expect.equal (deriveStepsOk skipSrc |> List.map LString.format) [ "A" ] "deriveStepsWith skips stage 0"
+          }
+
+          test "all 12 kinematic commands, brackets, tropism, and non-kinematic no-ops match Turtle.interpret bit-for-bit" {
+              let src =
+                  """
+settings {
+  derivations = 0;
+  angle = 35;
+  step = 1.25;
+  tropism = (0.3, -1.0, 0.2);
+  elasticity = 0.22;
+}
+axiom:
+  !(5) '(2) ContourSides(8) ContourCircle StartGC
+  F +(20) f(0.8) -(15) G(1.5)
+  [ &(40) /(55) F(1.1) $ ?P(0, 0, 0) ?H(0, 0, 0) F(0.9) ^ \(30) | ?P(0, 0, 0) ?H(0, 0, 0) ]
+  { . f(0.5) +(45) f(0.5) }
+  ScaleContour(1.2, 0.7) ContourCup(0.4) ~ % UserMod(99)
+  F(1.3) &(25) /(137.5) $ F(0.7)
+  EndGC
+  ?P(0, 0, 0) ?H(0, 0, 0);
+"""
+
+              let m, ws = compileOk src
+              Expect.isEmpty ws "no compile warnings"
+              let derivedStr = Derivation.derive m |> Expect.wantOk <| "derive"
+              let ps = extractQueryArgs "?P" derivedStr
+              let hs = extractQueryArgs "?H" derivedStr
+              Expect.equal ps.Length 3 "3 ?P queries"
+              Expect.equal hs.Length 3 "3 ?H queries"
+
+              // Run an equivalent string through Turtle.interpretWithTrace, inserting a 1-unit
+              // probe segment `[ F(1) ]` at each query point (before tropism bends that probe's H,
+              // the segment start is exact P and `(p1 - p0)` is exact H!).
+              let probeSrc =
+                  """
+settings {
+  derivations = 0;
+  angle = 35;
+  step = 1.25;
+  tropism = (0.3, -1.0, 0.2);
+  elasticity = 0.22;
+}
+axiom:
+  F +(20) f(0.8) -(15) G(1.5)
+  [ &(40) /(55) F(1.1) $ [ F(1) ] F(0.9) ^ \(30) | [ F(1) ] ]
+  { . f(0.5) +(45) f(0.5) }
+  F(1.3) &(25) /(137.5) $ F(0.7)
+  [ F(1) ];
+"""
+
+              let pm, _ = compileOk probeSrc
+              let pout = Pipeline.run pm |> Expect.wantOk <| "probe run"
+
+              let segs =
+                  pout.Geometry
+                  |> List.choose (function
+                      | Geometry.Segment(a, b, _, _) -> Some(a, b)
+                      | _ -> None)
+
+              // Segments: F(0), G(1), F1.1(2), probe0(3), F0.9(4), probe1(5), F1.3(6), F0.7(7), probe2(8)
+              let probes = [ segs[3]; segs[5]; segs[8] ]
+
+              for idx, (p0, p1) in List.indexed probes do
+                  let h = p1 - p0
+                  let qp = ps[idx]
+                  let qh = hs[idx]
+                  Expect.equal qp[0] (Turtle.normalizeZero p0.X) $"P[%d{idx}].X bit-identical"
+                  Expect.equal qp[1] (Turtle.normalizeZero p0.Y) $"P[%d{idx}].Y bit-identical"
+                  Expect.equal qp[2] (Turtle.normalizeZero p0.Z) $"P[%d{idx}].Z bit-identical"
+                  Expect.floatClose Accuracy.veryHigh qh[0] h.X $"H[%d{idx}].X matches"
+                  Expect.floatClose Accuracy.veryHigh qh[1] h.Y $"H[%d{idx}].Y matches"
+                  Expect.floatClose Accuracy.veryHigh qh[2] h.Z $"H[%d{idx}].Z matches"
+
+              // Full Pipeline.run silently ignores ?P/?H with zero warnings on clean query model.
+              let cleanOut =
+                  Pipeline.run (compileOk "axiom: F(1) ?P(0, 0, 0) ?H(0, 0, 0) F(1);" |> fst)
+                  |> Expect.wantOk
+                  <| "clean run"
+
+              Expect.isEmpty cleanOut.Warnings "no warnings from ?P/?H in Turtle.interpret"
+              Expect.equal cleanOut.Geometry.Length 2 "only the 2 F segments emitted"
+          }
+
+          test "step-composition invariant D(D(w, k), m) = D(w, k + m) and query-pass idempotence" {
+              let makeSrc (n: int) (axiomStr: string) =
+                  $"""
+settings {{ derivations = %d{n}; tropism = (0, -1, 0); elasticity = 0.18; }}
+axiom: %s{axiomStr};
+?P(_, y, _) ?H(_, hy, _) < A(l) :
+  when y < 2.5 && hy > 0 -> Stem(l) [ &(35) ?P(0, 0, 0) ?H(0, 0, 0) A(l * 0.85) ] /(137.5) ?P(0, 0, 0) ?H(0, 0, 0) A(l * 0.9)
+  else                   -> End;
+?P(_, _, _) -> empty;
+?H(_, _, _) -> empty;
+?P(_, y, _) < Stem(l) as F(l * (1 + 0.05 * y));
+Stem(l) as F(l);
+"""
+
+              let initial = "Stem(1) ?P(0, 0, 0) ?H(0, 0, 0) A(0.8)"
+              let d5 = derived (makeSrc 5 initial)
+              let d2 = derived (makeSrc 2 initial)
+              let d2Then3 = derived (makeSrc 3 d2)
+              Expect.equal d2Then3 d5 "D(D(w, 2), 3) = D(w, 5) bit-identical"
+
+              // Idempotence: running 0 steps on already-populated D(w, 2) leaves it bit-identical
+              let d2Again = derived (makeSrc 0 d2)
+              Expect.equal d2Again d2 "populateQueries(populateQueries(s)) = populateQueries(s)"
+
+              // deriveStepsWith[k] matches deriveWith at step k
+              let allSteps = deriveStepsOk (makeSrc 5 initial) |> List.map LString.format
+              Expect.equal allSteps.Length 6 "steps 0..5"
+              Expect.equal allSteps[2] d2 "step 2 matches"
+              Expect.equal allSteps[5] d5 "step 5 matches"
+          }
+
+          test "FixedPointReached is evaluated after populateQueries" {
+              // 1. Rewritten query landing at identical position reaches fixed point
+              let srcSame =
+                  """
+settings { derivations = 2; }
+axiom: F(1) ?P(0, 0, 0);
+?P(x, y, z) -> ?P(0, 0, 0);
+"""
+
+              let s1, tr1 = deriveWithTraceOk srcSame
+              Expect.equal (LString.format s1) "F(1)?P(0,1,0)" "populated"
+              Expect.isTrue tr1.FixedPointReached "fixed point reached after populateQueries"
+
+              // 2. Unchanged pass (not anyChanged) reaches fixed point
+              let srcNoChange =
+                  """
+settings { derivations = 2; }
+axiom: F(1) ?P(0, 0, 0);
+A -> B;
+"""
+
+              let s2, tr2 = deriveWithTraceOk srcNoChange
+              Expect.equal (LString.format s2) "F(1)?P(0,1,0)" "unchanged"
+              Expect.isTrue tr2.FixedPointReached "not anyChanged -> fixed point"
+
+              // 3. Moving position prevents fixed point even when ?P stays untouched
+              let srcMoving =
+                  """
+settings { derivations = 2; }
+axiom: F(1) ?P(0, 0, 0);
+F(l) -> F(l + 1);
+"""
+
+              let s3, tr3 = deriveWithTraceOk srcMoving
+              Expect.equal (LString.format s3) "F(3)?P(0,3,0)" "moved to y=3"
+              Expect.isFalse tr3.FixedPointReached "moving position -> not fixed point"
+          }
+
+          test "ignore: and consider: interact cleanly with ?P and ?H" {
+              // ignore: + - allows ?P < A to see across turns
+              let ignTurn =
+                  """
+settings { derivations = 1; }
+ignore: + -;
+axiom: F(2) ?P(0, 0, 0) +(45) A;
+?P(_, y, _) < A -> B(y);
+?P(_, _, _) -> empty;
+"""
+
+              Expect.equal (derived ignTurn) "F(2)+(45)B(2)" "ignore + skips turn before A"
+
+              // ignore: ?P hides ?P from other context rules
+              let ignQuery =
+                  """
+settings { derivations = 1; }
+ignore: ?P;
+axiom: F(1) X(7) ?P(0, 0, 0) A;
+X(v) < A -> B(v);
+"""
+
+              Expect.equal (derived ignQuery) "F(1)X(7)?P(0,1,0)B(7)" "ignore ?P lets X see A"
+
+              // consider: ?P A sees only ?P and A
+              let consQuery =
+                  """
+settings { derivations = 1; }
+consider: ?P A;
+axiom: F(3) ?P(0, 0, 0) G(1) +(30) A;
+?P(_, y, _) < A -> B(y);
+?P(_, _, _) -> empty;
+"""
+
+              Expect.equal (derived consQuery) "F(3)G(1)+(30)B(3)" "consider ?P A skips G and +"
+          }
+
+          test "cut (%) triggered by ?P/?H and % ignored by query turtle until next step" {
+              // ?P triggers % on step 1; % drops trailing branch content on step 2
+              let srcCut =
+                  """
+settings { derivations = 2; }
+axiom: F(2) [ ?P(0, 0, 0) A B ] F(1);
+?P(_, y, _) : when y >= 2 -> %;
+"""
+
+              let steps = deriveStepsOk srcCut |> List.map LString.format
+              Expect.equal steps[0] "F(2)[?P(0,2,0)A B]F(1)" "stage 0"
+              Expect.equal steps[1] "F(2)[%A B]F(1)" "step 1 emits %"
+              Expect.equal steps[2] "F(2)[]F(1)" "step 2 cuts A B"
+
+              // % in axiom is ignored by query turtle at stage 0 (matching Turtle.fs), then cuts at step 1
+              let srcExistingCut =
+                  """
+settings { derivations = 1; }
+axiom: F(1) [ % F(4) ?P(0, 0, 0) ] F(1);
+"""
+
+              let steps2 = deriveStepsOk srcExistingCut |> List.map LString.format
+              Expect.equal steps2[0] "F(1)[%F(4)?P(0,5,0)]F(1)" "stage 0 query turtle ignores %"
+              Expect.equal steps2[1] "F(1)[]F(1)" "step 1 executes %"
+          }
+
+          test "on-the-fly as interpretation in populateQueries: left-context visibility, EvalError, and exact MaxModules parity" {
+              // 1. Populated ?P is immediately visible to subsequent `as` left contexts without mutating derived string
+              let srcAs =
+                  """
+settings { derivations = 1; }
+axiom: F(2) ?P(0, 0, 0) Step ?P(0, 0, 0) Done;
+?P(_, y, _) < Done -> Mark(y);
+?P(_, y, _) < Step as F(y);
+"""
+
+              let dStr = derived srcAs
+              Expect.equal dStr "F(2)?P(0,2,0)Step?P(0,4,0)Mark(4)" "second ?P sees y=4 from on-the-fly as, Step unmutated"
+              Expect.equal (drawing srcAs) "F(2)?P(0,2,0)F(2)?P(0,4,0)Mark(4)" "final drawing expands Step"
+
+              // 2. EvalError inside `as` guard and inside `as` successor args attributes to Some rule.Pos
+              let asGuardErr =
+                  """
+settings { derivations = 0; }
+axiom: A(0) ?P(0, 0, 0);
+A(x) : when 1 / x > 0 as F(1);
+"""
+
+              let dg = deriveErr Limits.defaults asGuardErr
+              Expect.equal dg.Code Codes.DivisionByZero "as guard RP0201"
+              Expect.equal (dg.Pos |> Option.map _.Line) (Some 4) "points at as rule line"
+
+              let asSuccErr =
+                  """
+settings { derivations = 0; }
+axiom: A(0) ?P(0, 0, 0);
+A(x) as NonKinematic(1 / x);
+"""
+
+              let ds = deriveErr Limits.defaults asSuccErr
+              Expect.equal ds.Code Codes.DivisionByZero "as successor non-kinematic arg RP0201"
+              Expect.equal (ds.Pos |> Option.map _.Line) (Some 4) "points at as rule line"
+
+              // 3. Exact virtual-length MaxModules parity with Derivation.interpretWith
+              // `A` expands to 4 symbols (`F F F F`), `?P` counts as 1 -> virtual length = 5
+              let budgetSrc =
+                  """
+settings { derivations = 0; }
+axiom: A ?P(0, 0, 0);
+A as F F F F;
+"""
+
+              let mBudget, _ = compileOk budgetSrc
+              Expect.isOk (Derivation.deriveWith { Limits.defaults with MaxModules = Some 5 } mBudget) "exact virtual length 5 succeeds"
+              Expect.isOk (Derivation.interpretWith { Limits.defaults with MaxModules = Some 5 } mBudget mBudget.Axiom) "interpretWith agrees at 5"
+
+              let dLim = deriveErr { Limits.defaults with MaxModules = Some 4 } budgetSrc
+              Expect.equal dLim.Code Codes.ModuleLimitExceeded "virtual length 5 fails at limit 4"
+              Expect.stringContains dLim.Message "query pass (the axiom)" "names query pass stage"
+
+              match Derivation.interpretWith { Limits.defaults with MaxModules = Some 4 } mBudget mBudget.Axiom with
+              | Error [ d ] -> Expect.equal d.Code Codes.ModuleLimitExceeded "interpretWith agrees at 4"
+              | r -> failtestf "expected RP0206, got %A" r
+
+              // `A as empty;` counts 0 toward virtual length
+              let emptyAsSrc =
+                  """
+settings { derivations = 0; }
+axiom: A ?P(0, 0, 0);
+A as empty;
+"""
+
+              let mEmptyAs, _ = compileOk emptyAsSrc
+              // Axiom has 2 symbols (fits in limit 2); virtual length is 0 + 1 = 1
+              Expect.isOk (Derivation.deriveWith { Limits.defaults with MaxModules = Some 2 } mEmptyAs) "as empty counts 0"
+
+              // Limit check happens before evaluating overflowing symbol's args (matching interpretWith)
+              let orderSrc1 =
+                  """
+settings { derivations = 0; }
+axiom: A ?P(0, 0, 0);
+A as F(1) F(1) F(1 / 0);
+"""
+
+              let orderSrc2 =
+                  """
+settings { derivations = 0; }
+axiom: A ?P(0, 0, 0);
+A as F(1 / 0) F(1) F(1);
+"""
+
+              Expect.equal (deriveErr { Limits.defaults with MaxModules = Some 2 } orderSrc1).Code Codes.ModuleLimitExceeded "overflowing symbol triggers RP0206 before eval"
+              Expect.equal (deriveErr { Limits.defaults with MaxModules = Some 2 } orderSrc2).Code Codes.DivisionByZero "in-budget symbol triggers RP0201"
+          }
+
+          test "-0.0 normalization in ?P and ?H coordinates" {
+              // +(90) +(90) produces H.X = 0 * (-1) = -0.0 in raw arithmetic; must normalize to +0.0
+              let src = "settings { derivations = 0; }\naxiom: +(90) +(90) F(0) ?P(0, 0, 0) ?H(0, 0, 0);"
+              let m, _ = compileOk src
+              let s = Derivation.derive m |> Expect.wantOk <| "derive"
+              let formatted = LString.format s
+              Expect.isFalse (formatted.Contains "-0") $"must not contain -0: %s{formatted}"
+              Expect.equal formatted "+(90)+(90)F(0)?P(0,0,0)?H(0,-1,0)" "clean +0.0 formatting"
+
+              for q in [ "?P"; "?H" ] do
+                  for args in extractQueryArgs q s do
+                      for v in args do
+                          if v = 0.0 then
+                              Expect.equal (System.BitConverter.DoubleToInt64Bits v) 0L $"%s{q} zero must be +0.0"
+          }
+
+          test "RP0205 non-finite move/turn/overflow/settings in query pass and dummy arg eval in productions" {
+              // Position overflow
+              Expect.equal (deriveErr Limits.defaults "axiom: F(1e308) F(1e308) ?P(0, 0, 0);").Code Codes.InvalidGeometry "position overflow"
+              // Non-finite move & turn args
+              Expect.equal (deriveErr Limits.defaults "axiom: F(exp(1000)) ?P(0, 0, 0);").Code Codes.InvalidGeometry "non-finite F"
+              Expect.equal (deriveErr Limits.defaults "axiom: +(log(0)) ?P(0, 0, 0);").Code Codes.InvalidGeometry "non-finite +"
+              // Non-finite default step / angle consumed
+              Expect.equal (deriveErr Limits.defaults "settings { step = exp(1000); }\naxiom: F ?P(0, 0, 0);").Code Codes.InvalidGeometry "non-finite step"
+              Expect.equal (deriveErr Limits.defaults "settings { angle = exp(1000); }\naxiom: + ?P(0, 0, 0);").Code Codes.InvalidGeometry "non-finite angle"
+              // Non-finite inside on-the-fly `as`
+              Expect.equal (deriveErr Limits.defaults "axiom: A ?P(0, 0, 0);\nA as F(exp(1000));").Code Codes.InvalidGeometry "non-finite in as"
+
+              // Invalid tropism / elasticity overridden directly on Model.Settings
+              let mBase, _ = compileOk "axiom: F(1) ?P(0, 0, 0);"
+
+              match Derivation.derive { mBase with Settings = { mBase.Settings with Tropism = Geometry.Vec3.zero } } with
+              | Error [ d ] -> Expect.equal d.Code Codes.InvalidGeometry "zero tropism -> RP0205"
+              | r -> failtestf "expected RP0205, got %A" r
+
+              match Derivation.derive { mBase with Settings = { mBase.Settings with Elasticity = infinity } } with
+              | Error [ d ] -> Expect.equal d.Code Codes.InvalidGeometry "infinite elasticity -> RP0205"
+              | r -> failtestf "expected RP0205, got %A" r
+
+              // Dummy arguments in production successor are still evaluated
+              let dDummy = runtimeError "settings { derivations = 1; }\naxiom: A(0);\nA(x) -> ?P(1 / x, 0, 0);"
+              Expect.equal dDummy.Code Codes.DivisionByZero "production dummy arg evaluated"
+              Expect.equal (dDummy.Pos |> Option.map _.Line) (Some 3) "points at production line"
+          }
+
+          test "zero-overhead fast path when HasQueries = false skips kinematics entirely" {
+              let m, _ = compileOk "settings { derivations = 2; }\naxiom: F A;\nA -> F A;\nA as F(1 / 0);"
+              Expect.isFalse m.HasQueries "HasQueries = false"
+
+              // Even with invalid Tropism on Settings and failing `as` rule, Derivation.derive
+              // takes the fast path without touching kinematics or `as`.
+              let badTropism = { m with Settings = { m.Settings with Tropism = Geometry.Vec3.zero } }
+              let s = Derivation.derive badTropism |> Expect.wantOk <| "fast path ignores kinematics"
+              Expect.equal (LString.format s) "F F F A" "derived cleanly on fast path"
+          }
+
+          test "settings overrides (angle, step, tropism, elasticity) flow into query pass" {
+              let src = "settings { derivations = 1; angle = 90; step = 1; }\naxiom: + F ?P(0, 0, 0) A;\n?P(x, y, _) < A -> M(x, y);"
+              let m, _ = compileOk src
+              let defStr = Derivation.derive m |> Expect.wantOk <| "default"
+              Expect.equal (LString.format defStr) "+F?P(-1,0,0)M(-1,0)" "default settings"
+
+              let overridden =
+                  { m with
+                      Settings =
+                          { m.Settings with
+                              Angle = 0.0
+                              Step = 3.0
+                              Tropism = Geometry.Vec3.create 1.0 0.0 0.0
+                              Elasticity = 0.5 } }
+
+              let ovStr = Derivation.derive overridden |> Expect.wantOk <| "overridden"
+              // First move is along H=(0,1,0) by 3.0 -> P=(0,3,0) (tropism bends AFTER move)
+              Expect.equal (LString.format ovStr) "+F?P(0,3,0)M(0,3)" "overridden angle & step"
+
+              // Second move reflects bent heading from overridden tropism & elasticity
+              let src2 = "settings { derivations = 0; }\naxiom: F(1) F(1) ?P(0, 0, 0);"
+              let m2, _ = compileOk src2
+              let m2Ov = { m2 with Settings = { m2.Settings with Tropism = Geometry.Vec3.create 1.0 0.0 0.0; Elasticity = 0.5 } }
+              let s2 = Derivation.derive m2Ov |> Expect.wantOk <| "tropism override"
+              let p = (extractQueryArgs "?P" s2)[0]
+              // After first F(1): P=(0,1,0), bent toward +X by sin=0.5, cos=sqrt(3)/2 -> second F(1) lands at (0.5, 1 + sqrt(3)/2, 0)
+              Expect.floatClose Accuracy.veryHigh p[0] 0.5 "bent X"
+              Expect.floatClose Accuracy.veryHigh p[1] (1.0 + sqrt 0.75) "bent Y"
+          }
+
+          test "on-the-fly as edge cases: kinematic overrides, guard fall-through, 1-pass non-iteration, right-context, and immutability" {
+              // 1. Overriding & suppressing kinematic F inside on-the-fly `as`
+              let ovF = "settings { derivations = 0; }\naxiom: F(2) ?P(0, 0, 0);\nF(l) as F(l * 3);"
+              Expect.equal (derived ovF) "F(2)?P(0,6,0)" "F(l) as F(l*3) overrides kinematics"
+
+              let supF = "settings { derivations = 0; }\naxiom: F(2) ?P(0, 0, 0);\nF(l) as empty;"
+              Expect.equal (derived supF) "F(2)?P(0,0,0)" "F(l) as empty suppresses kinematics"
+
+              // 2. Guard fall-through across two `as` rules and 1-pass non-iteration (`A as B; B as F(5);`)
+              let fallThrough =
+                  """
+settings { derivations = 0; }
+axiom: A(0) ?P(0, 0, 0) C ?P(0, 0, 0);
+A(x) : when x > 0 as F(10);
+A(x) as F(3);
+C as D;
+D as F(5);
+"""
+
+              Expect.equal (derived fallThrough) "A(0)?P(0,3,0)C?P(0,3,0)" "guard falls through to rule 2; C as D does not iterate to F(5)"
+
+              // 3. `as` right-context matching (`*` and non-query module across ignored `?P`)
+              let rightCtx =
+                  """
+settings { derivations = 0; }
+ignore: ?P;
+axiom: A ?P(0, 0, 0) B ?P(0, 0, 0);
+A > B as F(5);
+B > * as F(2);
+"""
+
+              Expect.equal (derived rightCtx) "A?P(0,5,0)B?P(0,5,0)" "A > B matches across ignored ?P; B > * fails at end"
+
+              let rightStar =
+                  """
+settings { derivations = 0; }
+axiom: A ?P(0, 0, 0);
+A > * as F(4);
+"""
+
+              Expect.equal (derived rightStar) "A?P(0,4,0)" "A > * matches ?P as wildcard"
+
+              // 4. Model.Axiom stays unmutated across repeated Derivation.derive calls
+              let mImm, _ = compileOk "settings { derivations = 0; }\naxiom: F(3) ?P(0, 0, 0);"
+              Expect.equal (LString.format mImm.Axiom) "F(3)?P(0,0,0)" "axiom starts at 0,0,0"
+              let r1 = Derivation.derive mImm |> Expect.wantOk <| "run 1"
+              let r2 = Derivation.derive mImm |> Expect.wantOk <| "run 2"
+              Expect.equal (LString.format r1) "F(3)?P(0,3,0)" "run 1 populated"
+              Expect.equal (LString.format r2) "F(3)?P(0,3,0)" "run 2 identical"
+              Expect.equal (LString.format mImm.Axiom) "F(3)?P(0,0,0)" "Model.Axiom unmutated"
+
+              // 5. Mid-derivation `hasQueryOut = false` transition skips query pass on later steps
+              let pruneSrc =
+                  """
+settings { derivations = 2; }
+axiom: ?P(0, 0, 0) A;
+?P(_, _, _) -> empty;
+A -> B;
+B as F(1 / 0);
+"""
+
+              // Step 1 prunes ?P and turns A -> B (hasQueryOut = false -> query pass skipped!).
+              // Step 2 has no changes -> skips query pass -> `B as F(1/0)` never runs in `derive`!
+              Expect.equal (derived pruneSrc) "B" "query pass skipped once queries are pruned"
+          }
+
+          test "adversarial numeric/budget edge cases and included surface ~S parity in query pass" {
+              // Negative and zero MaxModules on query model
+              Expect.equal (deriveErr { Limits.defaults with MaxModules = Some -1 } "axiom: ?P(0, 0, 0);").Code Codes.ModuleLimitExceeded "negative limit"
+              Expect.equal (deriveErr { Limits.defaults with MaxModules = Some 0 } "axiom: ?P(0, 0, 0);").Code Codes.ModuleLimitExceeded "zero limit"
+
+              // Subnormal tropism normalizes cleanly without underflow/division-by-zero
+              let mSub, _ = compileOk "settings { derivations = 0; }\naxiom: F(1) F(1) ?P(0, 0, 0);"
+              let subRes =
+                  Derivation.derive
+                      { mSub with
+                          Settings =
+                              { mSub.Settings with
+                                  Tropism = Geometry.Vec3.create 1e-320 0.0 0.0
+                                  Elasticity = 0.5 } }
+                  |> Expect.wantOk
+                  <| "subnormal tropism"
+
+              let pSub = (extractQueryArgs "?P" subRes)[0]
+              Expect.floatClose Accuracy.veryHigh pSub[0] 0.5 "subnormal tropism normalized to (1,0,0)"
+
+              // NaN tropism / NaN elasticity raise RP0205
+              match Derivation.derive { mSub with Settings = { mSub.Settings with Tropism = Geometry.Vec3.create nan 1.0 0.0 } } with
+              | Error [ d ] -> Expect.equal d.Code Codes.InvalidGeometry "NaN tropism -> RP0205"
+              | r -> failtestf "expected RP0205, got %A" r
+
+              match Derivation.derive { mSub with Settings = { mSub.Settings with Elasticity = nan } } with
+              | Error [ d ] -> Expect.equal d.Code Codes.InvalidGeometry "NaN elasticity -> RP0205"
+              | r -> failtestf "expected RP0205, got %A" r
+
+              // Included `.s` surface `~S` in a query model matches `Pipeline.run` bit-for-bit
+              let pts =
+                  [ for i in 0..3 do
+                        for j in 0..3 -> $"%g{float j / 3.0} %g{float i / 3.0} 0" ]
+                  |> String.concat "\n"
+
+              let surfText =
+                  $"0 1 0 1 0 0\nCONTACT POINT: 0 0 0\nEND POINT: 0 1 0\nHEADING: 0 1 0\nUP: 0 0 1\nSIZE: 1\np0\n%s{pts}\n"
+
+              let mSurfRaw, _ = compileOk "include S = \"leaf.s\";\naxiom: F(2) ~S(1.5) +(90) F(3) ?P(0, 0, 0) ?H(0, 0, 0);"
+              let mSurf, _ = Pipeline.loadSurfaces (fun _ -> Ok surfText) mSurfRaw |> Expect.wantOk <| "load surface"
+              let outSurf = Pipeline.run mSurf |> Expect.wantOk <| "run with ~S"
+              Expect.isEmpty outSurf.Warnings "no warnings with ~S and ?P/?H"
+              Expect.equal (LString.format outSurf.Derived) "F(2)~S(1.5)+(90)F(3)?P(-3,2,0)?H(-1,0,0)" "~S does not disturb query kinematics"
+          } ]
+
 [<Tests>]
 let tests =
-    testList "Derivation" [ d0l; parametric; context; stochastic; runtime; interpretation; format; cut; consider; emptyString; book; budgets; bp35 ]
+    testList "Derivation" [ d0l; parametric; context; stochastic; runtime; interpretation; format; cut; consider; emptyString; book; budgets; bp35; bp35Queries ]

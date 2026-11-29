@@ -1,6 +1,6 @@
 # Post-ABOP Language Polish: Pinched Contours, Math Helpers, Pure `fn` & `?P`/`?H` Queries (BP.3.5)
 
-Status: **proposed (spec locked for implementation)** (Phase 3.5 of [`battle-plan.md`](battle-plan.md), the final engine polish before `BP.4` seed corpus / CMA-ES and `BP.5` Model v1 training).
+Status: **implemented** (Phase 3.5 of [`battle-plan.md`](battle-plan.md), the final engine polish before `BP.4` seed corpus / CMA-ES and `BP.5` Model v1 training).
 
 This document specifies **BP.3.5**:
 1. **Pinched-end closed generalized cylinders** (`SweptMesh.fs` collapsed-pole welding for fruits, berries, buds, pods, and smooth twig tips),

@@ -25,6 +25,7 @@ let turtleNames =
 let private isInvalidIncludeName (name: string) =
     Builtins.isBuiltin name
     || turtleModuleNames.Contains name
+    || queryModuleNames.Contains name
     || List.contains name turtleNames
     || (SettingKey.tryParse name).IsSome
 
@@ -784,6 +785,11 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                     Codes.InvalidTimedModule
                     r.NamePos
                     $"turtle symbol `%s{r.Name}` cannot be the predecessor of an `at` production"
+            elif queryModuleNames.Contains r.Name then
+                ctx.Error
+                    Codes.InvalidTimedModule
+                    r.NamePos
+                    $"query module `%s{r.Name}` cannot be the predecessor of an `at` production"
 
             let betaOpt =
                 resolve ctx defines fnEnv None Map.empty r.TerminalAge
@@ -844,7 +850,12 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                     "the cut `%` cannot appear in a timed `axiom:` or `at` successor"
 
             for m, vals in mods do
-                if not (turtleModuleNames.Contains m.Name) then
+                if queryModuleNames.Contains m.Name then
+                    ctx.Error
+                        Codes.InvalidTimedModule
+                        m.Pos
+                        $"query module `%s{m.Name}` cannot appear in a timed model"
+                elif not (turtleModuleNames.Contains m.Name) then
                     if m.Args.Length <> 1 then
                         ctx.Error
                             Codes.InvalidTimedModule
@@ -888,6 +899,81 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
         for rule, succMods, succHasCut in timedRules do
             checkTimedMods false rule.Pos succHasCut succMods
 
+        for item in file do
+            match item with
+            | Ignore(names, _)
+            | Consider(names, _) ->
+                for n, p in names do
+                    if queryModuleNames.Contains n then
+                        ctx.Error
+                            Codes.InvalidTimedModule
+                            p
+                            $"query module `%s{n}` cannot appear in a timed model"
+            | RuleItem r ->
+                for m in headModules (Rule.head r) do
+                    if queryModuleNames.Contains m.Name then
+                        ctx.Error
+                            Codes.InvalidTimedModule
+                            m.Pos
+                            $"query module `%s{m.Name}` cannot appear in a timed model"
+
+                for s in successors r do
+                    for m in actualModules s do
+                        if queryModuleNames.Contains m.Name then
+                            ctx.Error
+                                Codes.InvalidTimedModule
+                                m.Pos
+                                $"query module `%s{m.Name}` cannot appear in a timed model"
+            | _ -> ()
+
+    if not isTimed then
+        let checkQueryArity (name: string) (arity: int) (pos: Pos) =
+            if queryModuleNames.Contains name && arity <> 3 then
+                ctx.Error
+                    Codes.InvalidQueryArity
+                    pos
+                    $"query module `%s{name}` must have arity 3, got %s{string arity}"
+
+        for item in file do
+            match item with
+            | Axiom(a, _) ->
+                for m in actualModules a do
+                    checkQueryArity m.Name m.Args.Length m.Pos
+            | RuleItem(Production(h, _, _) as r) ->
+                for m in headModules h do
+                    checkQueryArity m.Name m.Params.Length m.Pos
+
+                for s in successors r do
+                    for m in actualModules s do
+                        checkQueryArity m.Name m.Args.Length m.Pos
+            | RuleItem(Interpretation(h, _, _) as r) ->
+                for e in h.Left do
+                    match e with
+                    | LModule m -> checkQueryArity m.Name m.Params.Length m.Pos
+                    | LAny -> ()
+
+                if queryModuleNames.Contains h.Pred.Name then
+                    ctx.Error
+                        Codes.QueryNotAllowed
+                        h.Pred.Pos
+                        $"query module `%s{h.Pred.Name}` cannot be the predecessor of an `as` interpretation rule"
+
+                for m in rightModules h.Right do
+                    if queryModuleNames.Contains m.Name then
+                        ctx.Error
+                            Codes.QueryNotAllowed
+                            m.Pos
+                            $"query module `%s{m.Name}` cannot appear in the right context of an `as` interpretation rule"
+
+                for s in successors r do
+                    for m in actualModules s do
+                        if queryModuleNames.Contains m.Name then
+                            ctx.Error
+                                Codes.QueryNotAllowed
+                                m.Pos
+                                $"query module `%s{m.Name}` cannot appear in an `as` interpretation successor"
+            | _ -> ()
+
     let checkedSettings =
         let s = checkSettings ctx scalars vectors
 
@@ -918,9 +1004,36 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
             elif fnCount = fnBuf.Length then fnBuf
             else Array.sub fnBuf 0 fnCount
 
+        let hasQueries =
+            let symIsQuery =
+                function
+                | Mod(name, _) -> queryModuleNames.Contains name
+                | _ -> false
+
+            let csymIsQuery =
+                function
+                | TMod(name, _) -> queryModuleNames.Contains name
+                | _ -> false
+
+            let succHasQuery (s: Successor) = s |> Array.exists csymIsQuery
+
+            let bodyHasQuery =
+                function
+                | Simple s -> succHasQuery s
+                | Guarded(bs, e) ->
+                    (bs |> List.exists (fun (_, s) -> succHasQuery s))
+                    || (e |> Option.exists succHasQuery)
+                | Weighted(bs, e) ->
+                    (bs |> List.exists (fun b -> succHasQuery b.Successor))
+                    || (e |> Option.exists succHasQuery)
+
+            (fst axiom.Value |> Array.exists symIsQuery)
+            || (productions |> Seq.exists (fun r -> bodyHasQuery r.Body))
+
         Ok(
             { Settings = checkedSettings
               Functions = compiledFunctions
+              HasQueries = hasQueries
               Includes = List.ofSeq includes
               Surfaces = Map.empty
               Context = context

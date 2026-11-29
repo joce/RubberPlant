@@ -1,7 +1,7 @@
 # RubberPlant → AI/ML L-System Battle Plan
 
-> **Current state:** `BP.1`, `BP.2`, `BP.3` (`v0.3`), and the ABOP Ch 8 L-system closeout are **implemented** — **ABOP string L-system coverage is complete** (Ch 1–6 + Ch 8 L-systems; Ch 7 `Mapl` and Ch 8 `Ifsg` explicitly out of scope for `.rp`), alongside execution budgets + `rubberplant stats`, Native AOT + `batch`, direct-from-`.rp` OpenGL 3.3 `RubberPlant.Viewer` (headless + interactive + `--watch`), generalized cylinders (closed + open contours), predefined `.s` bicubic Bézier surfaces, and timed DOL-systems.
-> **Next up:** **Pre-ML Language Polish (`BP.3.5`)** → `BP.4` (Zero-training AI + seed corpus + CMA-ES) → `BP.5` (Synthetic data + Model v1 training).
+> **Current state:** `BP.1`, `BP.2`, `BP.3` (`v0.3`), the ABOP Ch 8 L-system closeout, and **`BP.3.5` (post-ABOP language polish)** are **implemented** — **ABOP string L-system coverage is complete** (Ch 1–6 + Ch 8 L-systems; Ch 7 `Mapl` and Ch 8 `Ifsg` explicitly out of scope for `.rp`), alongside execution budgets + `rubberplant stats`, Native AOT + `batch`, direct-from-`.rp` OpenGL 3.3 `RubberPlant.Viewer` (headless + interactive + `--watch`), generalized cylinders (closed + open contours, with pinched `!(0)` closed-`Circle` pole welding), predefined `.s` bicubic Bézier surfaces, timed DOL-systems, `clamp`/`lerp`/`smoothstep`, pure prelude `fn` helpers, and `?P`/`?H` environmental queries.
+> **Next up:** `BP.4` (Zero-training AI + seed corpus + CMA-ES) → `BP.5` (Synthetic data + Model v1 training).
 > **Hardware split:** Local **RTX 4070 Laptop (8 GB VRAM, 64 GB RAM)** for fast 3D rendering, synthetic dataset generation, local small-model inference, and training-script smoke tests; **Google Colab compute units (L4 24 GB / A100 40–80 GB)** (or rented 24–48 GB cloud GPU, ~USD 20–50 fallback) for real fine-tuning runs.
 
 ---
@@ -67,8 +67,9 @@ flowchart LR
 
 ---
 
-## Phase 3.5 (`BP.3.5`): High-Gain Post-ABOP Language Polish (Pre-`BP.4` / Pre-`BP.5`)
+## Phase 3.5 (`BP.3.5`): High-Gain Post-ABOP Language Polish (Pre-`BP.4` / Pre-`BP.5`) ✅
 
+**Status:** Implemented ([`bp3.5-language-polish.md`](bp3.5-language-polish.md)).
 **Goal:** Pull in the highest-leverage post-1990 procedural botany features that stay **100% pure, deterministic, and bounded** in `.rp`—giving a big leap in botanical expressiveness (fruits, buds, smooth profiles, root systems, crown shaping) right before authoring the 40–60 seed plant families (`BP.4`) and training Model v1 (`BP.5`).
 
 ### Scope (`RubberPlant.Core` + `RubberPlant.Backends` verification)
@@ -174,6 +175,6 @@ flowchart LR
 | **BP.2** | ✅ Done | `v0.3` (tooling) | 3D viewer | `RubberPlant.Viewer` (OpenGL 3.3, window + headless, 2×2 contact sheet) | Spec | Optional | `/boost` → `/plan` |
 | **BP.3** | ✅ Done | `v0.3` (ABOP Ch 4–6) | ABOP v0.3 + 3D | Generalized cylinders (closed + open), `.s` compat, Ch 4–6, timed DOL | Yes | Yes | `/boost` → `/teamwork` / `/goal` |
 | **Ch 8** | ✅ Done | `v0.3` (ABOP closeout) | Finish ABOP | `fig8-5a`/`fig8-5b` examples + Eq (8.1)↔(8.2) & Eq (8.4) tests *(Ch 7 `Mapl` & Ch 8 `Ifsg` out of scope)* | No | No | Direct 1-PR closeout |
-| **BP.3.5** | Next | Pre-ML polish | Post-ABOP gains | `clamp`/`lerp`/`smoothstep`, pure `fn` helpers, pinched `!(0)` verification, `?P`/`?H` queries | **Yes** *(interleaved `?P`/`?H` semantics & `fn` scoping)* | No *(tight core PRs)* | `/grill-me` or `/boost` (spec) → `/plan` |
-| **BP.4** | Upcoming | AI/ML track | Zero-training AI | Python agent editor, 40–60 seed families, CMA-ES image fitter, benchmark | **Yes** (CMA-ES loss & eval design) | **Yes — killer fit** (40–60 plant families + harness + CMA-ES in parallel) | `/teamwork` + `/boost` |
+| **BP.3.5** | ✅ Done | Pre-ML polish | Post-ABOP gains | `clamp`/`lerp`/`smoothstep`, pure `fn` helpers, pinched `!(0)` pole welding, `?P`/`?H` queries | **Yes** *(interleaved `?P`/`?H` semantics & `fn` scoping)* | No *(tight core PRs)* | `/grill-me` or `/boost` (spec) → `/plan` |
+| **BP.4** | Next | AI/ML track | Zero-training AI | Python agent editor, 40–60 seed families, CMA-ES image fitter, benchmark | **Yes** (CMA-ES loss & eval design) | **Yes — killer fit** (40–60 plant families + harness + CMA-ES in parallel) | `/teamwork` + `/boost` |
 | **BP.5** | Upcoming | AI/ML track | Model v1 training | F# AST mutator, RTX 4070 synthetic data, Colab LoRA (+ Native AOT GRPO) | **Yes** (family splits, leakage prevention, GRPO rewards) | **Yes** (mutator, dataset builder, eval harness) | `/boost` (design) → `/teamwork` (pipeline) |

@@ -1036,4 +1036,35 @@ let gpuTests =
 
                   Expect.equal (File.ReadAllBytes snapAfterSeq) (File.ReadAllBytes snapStep16) "batch sequence restores active scene"
                   Expect.isGreaterThan (countNonBackgroundRgb (PngTests.decodePng (File.ReadAllBytes timedSnap))) 50 "timed snapshot after failed step works")
+          }
+
+          test "BP.3.5 ?P/?H queries honor --tropism/--elasticity overrides in RubberPlant.Viewer" {
+              withTempDir (fun dir ->
+                  let rp = Path.Combine(dir, "qtrop.rp")
+
+                  File.WriteAllText(
+                      rp,
+                      "settings { derivations = 1; }\naxiom: F(1) F(1) ?P(0, 0, 0) A;\n?P(x, _, _) < A : when x > 0.4 -> F(2) else -> F(1);\n?P(_, _, _) -> empty;\n"
+                  )
+
+                  let outPng = Path.Combine(dir, "qtrop.png")
+
+                  let code, outStr, errStr =
+                      runCli
+                          [ "snapshot"
+                            rp
+                            "-o"
+                            outPng
+                            "--size"
+                            "128"
+                            "--tropism"
+                            "1,0,0"
+                            "--elasticity"
+                            "0.5"
+                            "--stats" ]
+
+                  Expect.equal code 0 $"viewer snapshot exit 0 (stderr: %s{errStr})"
+                  Expect.isTrue (File.Exists outPng) "snapshot PNG written"
+                  use doc = JsonDocument.Parse(outStr)
+                  Expect.floatClose Accuracy.high (doc.RootElement.GetProperty("geometry").GetProperty("total_segment_length").GetDouble()) 4.0 "viewer honors tropism/elasticity in query pass")
           } ]

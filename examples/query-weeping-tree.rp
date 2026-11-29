@@ -1,0 +1,69 @@
+(* Environmentally-sensitive L-system (BP.3.5): ground-aware weeping tree.
+   Demonstrates `?P` and `?H` queries with gravitropism (`tropism = (0, -1, 0)`):
+   arching scaffold limbs spawn cascading green weeping curtains whose tips halt
+   cleanly above the ground plane (y = 0) whenever `y <= clearance && hy < 0`. *)
+settings {
+  derivations = 20;
+  tropism = (0, -1, 0);
+  elasticity = 0.28;
+}
+
+let div_angle = 137.5;
+
+fn ground_clearance(x, z) =
+  lerp(0.95, 0.72, smoothstep(1.0, 4.5, sqrt(x * x + z * z)));
+
+fn leaf_len(y) = lerp(0.24, 0.34, smoothstep(0.6, 5.5, y));
+
+axiom:
+  '(2)
+  !(14) F(1.4)
+  !(12) F(1.3)
+  !(10) F(1.1)
+  [ /(20) &(46) ?P(0, 0, 0) ?H(0, 0, 0) Limb(0.88, 6.4, 5) ]
+  [ /(92) &(50) ?P(0, 0, 0) ?H(0, 0, 0) Limb(0.84, 6.0, 5) ]
+  [ /(164) &(44) ?P(0, 0, 0) ?H(0, 0, 0) Limb(0.90, 6.4, 5) ]
+  [ /(236) &(52) ?P(0, 0, 0) ?H(0, 0, 0) Limb(0.82, 5.8, 5) ]
+  [ /(308) &(48) ?P(0, 0, 0) ?H(0, 0, 0) Limb(0.86, 6.1, 5) ]
+  !(8) F(0.85)
+  [ /(55) &(52) ?P(0, 0, 0) ?H(0, 0, 0) Limb(0.76, 5.0, 4) ]
+  [ /(175) &(54) ?P(0, 0, 0) ?H(0, 0, 0) Limb(0.76, 5.0, 4) ]
+  [ /(295) &(52) ?P(0, 0, 0) ?H(0, 0, 0) Limb(0.74, 4.8, 4) ];
+
+?P(_, y, _) ?H(_, hy, _) < Limb(l, w, k) :
+  when k <= 0 || (y <= 1.6 && hy < 0) ->
+    $ &(48) ?P(0, 0, 0) ?H(0, 0, 0) Weep(0.42, 1.3, 18)
+  else ->
+    '(2) !(w) F(l)
+    [ +(28) $ &(42) ?P(0, 0, 0) ?H(0, 0, 0) Weep(0.42, 1.3, 18) ]
+    [ -(28) $ &(42) ?P(0, 0, 0) ?H(0, 0, 0) Weep(0.42, 1.3, 18) ]
+    [ /(div_angle * k) &(34) ?P(0, 0, 0) ?H(0, 0, 0) SubLimb(l * 0.72, w * 0.65, k - 2) ]
+    /(32)
+    ?P(0, 0, 0) ?H(0, 0, 0)
+    Limb(l * 0.88, w * 0.78, k - 1);
+
+?P(_, y, _) ?H(_, hy, _) < SubLimb(l, w, k) :
+  when k <= 0 || (y <= 1.5 && hy < 0) ->
+    $ &(48) ?P(0, 0, 0) ?H(0, 0, 0) Weep(0.42, 1.2, 16)
+  else ->
+    '(2) !(w) F(l)
+    [ $ &(46) ?P(0, 0, 0) ?H(0, 0, 0) Weep(0.42, 1.2, 17) ]
+    /(55)
+    ?P(0, 0, 0) ?H(0, 0, 0)
+    SubLimb(l * 0.86, w * 0.76, k - 1);
+
+?P(x, y, z) ?H(_, hy, _) < Weep(l, w, n) :
+  when n <= 0 || (y <= ground_clearance(x, z) && hy < 0) ->
+    Leaf(leaf_len(y))
+  else ->
+    '(1) !(w) F(l)
+    [ +(36) Leaf(leaf_len(y)) ]
+    [ -(36) Leaf(leaf_len(y)) ]
+    /(85)
+    ?P(0, 0, 0) ?H(0, 0, 0)
+    Weep(l * 0.97, w * 0.95, n - 1);
+
+?P(_, _, _) -> empty;
+?H(_, _, _) -> empty;
+
+Leaf(s) as '(1) { . +(16) f(s * 0.55) -(32) f(s * 0.55) -(148) f(s * 0.55) -(32) f(s * 0.55) };
