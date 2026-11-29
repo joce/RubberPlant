@@ -144,8 +144,8 @@ let private matchRight (s: Subject) (right: CRight list) (i: int) (binds: float[
 
 /// Picks the successor of a rule whose head matched, or None if no branch
 /// fires (every guard false and no `else`).
-let private choose (body: Body) (binds: float[]) (rng: Rng) : struct (Successor option * Rng) =
-    let eval = Eval.eval binds
+let private choose (fns: CFn[]) (body: Body) (binds: float[]) (rng: Rng) : struct (Successor option * Rng) =
+    let eval = Eval.eval fns binds
 
     match body with
     | Simple succ -> struct (Some succ, rng)
@@ -221,7 +221,7 @@ let private checkLimit (maxModules: int option) (count: int) (stage: string) =
         )
     | _ -> ()
 
-let private emit (addSym: Sym -> unit) (ensureRoom: unit -> unit) (succ: Successor) (binds: float[]) =
+let private emit (fns: CFn[]) (addSym: Sym -> unit) (ensureRoom: unit -> unit) (succ: Successor) (binds: float[]) =
     for t in succ do
         ensureRoom ()
 
@@ -229,7 +229,7 @@ let private emit (addSym: Sym -> unit) (ensureRoom: unit -> unit) (succ: Success
         | TPush -> addSym Push
         | TPop -> addSym Pop
         | TCut -> addSym Cut
-        | TMod(name, args) -> addSym (Mod(name, args |> Array.map (Eval.eval binds)))
+        | TMod(name, args) -> addSym (Mod(name, args |> Array.map (Eval.eval fns binds)))
 
 let private symEqual (a: Sym) (b: Sym) =
     match a, b with
@@ -273,6 +273,7 @@ let private lstringEqual (a: LString) (b: LString) =
 /// Returns the rewritten string, updated RNG, and whether any rule fired or
 /// any `%` cut occurred on this pass.
 let private rewrite
+    (fns: CFn[])
     (index: RuleIndex)
     (context: ContextFilter)
     (cut: bool)
@@ -364,12 +365,12 @@ let private rewrite
                             && matchLeft subject rule.Left i binds
                             && matchRight subject rule.Right i binds
                         then
-                            let struct (succ, rng') = choose rule.Body binds rng
+                            let struct (succ, rng') = choose fns rule.Body binds rng
                             rng <- rng'
 
                             match succ with
                             | Some succ ->
-                                emit out.Add ensureRoom succ binds
+                                emit fns out.Add ensureRoom succ binds
                                 fired <- true
                                 anyChanged <- true
 
@@ -410,7 +411,17 @@ let deriveStepsWith (limits: Limits) (model: Model) : Result<LString list, Diagn
             let stage = $"derivation step %s{string step}"
 
             let struct (next, rng', _) =
-                rewrite index model.Context true ValueNone limits.MaxModules stage $"rewriting (%s{stage})" rng current
+                rewrite
+                    model.Functions
+                    index
+                    model.Context
+                    true
+                    ValueNone
+                    limits.MaxModules
+                    stage
+                    $"rewriting (%s{stage})"
+                    rng
+                    current
 
             rng <- rng'
             current <- next
@@ -440,6 +451,7 @@ let deriveWithTrace (limits: Limits) (model: Model) : Result<LString * Derivatio
 
             let struct (next, rng', anyChanged) =
                 rewrite
+                    model.Functions
                     index
                     model.Context
                     true
@@ -494,6 +506,7 @@ let interpretWith (limits: Limits) (model: Model) (derived: LString) : Result<LS
             // Interpretation rules have no weights, so the generator is never used.
             let struct (drawing, _, _) =
                 rewrite
+                    model.Functions
                     index
                     model.Context
                     false

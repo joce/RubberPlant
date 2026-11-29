@@ -32,6 +32,25 @@ let internal normalize (v: Vec3) =
         let w, _ = scaled v
         (1.0 / Vec3.length w) * w
 
+/// Euclidean length of `v` using power-of-two scaling (matching `Stats.fs` / `Mesh.fs`),
+/// so tiny (`~1e-200`) cap normals never underflow `Vec3.length`.
+let private scaleSafeLength (v: Vec3) : float =
+    if not (Vec3.isFinite v) then
+        infinity
+    else
+        let m = max (abs v.X) (max (abs v.Y) (abs v.Z))
+
+        if m = 0.0 then
+            0.0
+        elif m > 1e-150 && m < 1e150 then
+            Vec3.length v
+        else
+            let e = Math.ILogB m
+            let sx = Math.ScaleB(v.X, -e)
+            let sy = Math.ScaleB(v.Y, -e)
+            let sz = Math.ScaleB(v.Z, -e)
+            Math.ScaleB(sqrt (sx * sx + sy * sy + sz * sz), e)
+
 /// (cos, sin) of 360° j / s, for j = 0 … s − 1.
 let internal ringDirections (sides: int) =
     Array.init sides (fun j ->
@@ -171,8 +190,12 @@ let private isNonDegenerateTri (a: Vec3) (b: Vec3) (c: Vec3) : struct (bool * Ve
         if nTri = Vec3.zero then
             struct (false, Vec3.zero)
         else
-            let se1 = if isSafe e1 then e1 else fst (scaled e1)
-            let se2 = if isSafe e2 then e2 else fst (scaled e2)
+            let isSafe4 (v: Vec3) =
+                let m = max (abs v.X) (max (abs v.Y) (abs v.Z))
+                m > 1e-70 && m < 1e70
+
+            let se1 = if isSafe4 e1 then e1 else fst (scaled e1)
+            let se2 = if isSafe4 e2 then e2 else fst (scaled e2)
             let sn = Vec3.cross se1 se2
             let l1Sq = Vec3.dot se1 se1
             let l2Sq = Vec3.dot se2 se2
@@ -186,6 +209,7 @@ let private isNonDegenerateTri (a: Vec3) (b: Vec3) (c: Vec3) : struct (bool * Ve
 let private emitStrip
     (groupOf: int -> GroupBuilder)
     (sections: CrossSection[])
+    (tangents: Vec3[])
     (framesL: Vec3[])
     (framesU: Vec3[])
     (widthScale: float)
@@ -197,11 +221,15 @@ let private emitStrip
     let ringLen = strip.Count
     let totalVerts = m * ringLen
     let positions = Array.zeroCreate<Vec3> totalVerts
+    let isCollapsed = Array.zeroCreate<bool> m
+    let hasArea = Array.zeroCreate<bool> m
 
     for k = 0 to m - 1 do
         let sec = sections[a + k]
         let sL = widthScale * sec.Width * sec.ScaleL
         let sU = widthScale * sec.Width * sec.ScaleU
+        isCollapsed[k] <- strip.Closed && sL = 0.0 && sU = 0.0
+        hasArea[k] <- sL > 0.0 && sU > 0.0
         let d = depthOf sec.Contour
         let nL = framesL[k]
         let nU = framesU[k]
@@ -302,24 +330,85 @@ let private emitStrip
             let hasNormal = Array.zeroCreate<bool> totalVerts
             let normals = Array.zeroCreate<Vec3> totalVerts
             let rowHasNormal = Array.zeroCreate<bool> m
+            let weldedRow = Array.zeroCreate<bool> m
             let mutable needFallback = false
 
+            let spanHasTris (s: int) =
+                s >= 0 && s < m - 1 && spanTriangles[s].Count > 0
+
+            // One-sided collapsed-pole welding for pinched closed `Circle` sweeps (BP.3.5 §3.2).
+            if strip.Closed then
+                for k = 0 to m - 1 do
+                    if isCollapsed[k] then
+                        let hasPrev = spanHasTris (k - 1)
+                        let hasNext = spanHasTris k
+
+                        if hasPrev <> hasNext then
+                            let adjSpan = if hasPrev then k - 1 else k
+                            let adjRow = if hasPrev then k - 1 else k + 1
+
+                            if hasArea[adjRow] then
+                                weldedRow[k] <- true
+                                let row = k * ringLen
+                                let pole = row
+                                let rowEnd = row + ringLen
+                                let tris = spanTriangles[adjSpan]
+
+                                for tIdx = 0 to tris.Count - 1 do
+                                    let struct (ia, ib, ic) = tris[tIdx]
+                                    let ia' = if ia >= row && ia < rowEnd then pole else ia
+                                    let ib' = if ib >= row && ib < rowEnd then pole else ib
+                                    let ic' = if ic >= row && ic < rowEnd then pole else ic
+                                    tris[tIdx] <- struct (ia', ib', ic')
+
+                                let mutable poleSum = Vec3.zero
+                                let mutable sumLen = 0.0
+
+                                for j = 0 to ringLen - 1 do
+                                    let idx = row + j
+                                    let nTri = accumNormals[idx]
+                                    poleSum <- poleSum + nTri
+                                    sumLen <- sumLen + scaleSafeLength nTri
+                                    accumNormals[idx] <- Vec3.zero
+                                    usedVerts[idx] <- false
+
+                                usedVerts[pole] <- true
+
+                                let axialFallback =
+                                    if hasNext then Vec3.zero - tangents[k + 1] else tangents[k - 1]
+
+                                let poleNormal =
+                                    if tris.Count = ringLen then
+                                        let poleLen = scaleSafeLength poleSum
+
+                                        if Double.IsFinite poleLen && Double.IsFinite sumLen && poleLen > 1e-12 * sumLen then
+                                            let n = normalize poleSum
+                                            if Vec3.isFinite n then n else axialFallback
+                                        else
+                                            axialFallback
+                                    else
+                                        axialFallback
+
+                                normals[pole] <- poleNormal
+                                hasNormal[pole] <- true
+
             for k = 0 to m - 1 do
-                let row = k * ringLen
+                if not weldedRow[k] then
+                    let row = k * ringLen
 
-                for j = 0 to ringLen - 1 do
-                    let idx = row + j
+                    for j = 0 to ringLen - 1 do
+                        let idx = row + j
 
-                    if accumNormals[idx] <> Vec3.zero then
-                        let n = normalize accumNormals[idx]
+                        if accumNormals[idx] <> Vec3.zero then
+                            let n = normalize accumNormals[idx]
 
-                        if Vec3.isFinite n then
-                            hasNormal[idx] <- true
-                            normals[idx] <- n
-                            rowHasNormal[k] <- true
+                            if Vec3.isFinite n then
+                                hasNormal[idx] <- true
+                                normals[idx] <- n
+                                rowHasNormal[k] <- true
 
-                    if usedVerts[idx] && not hasNormal[idx] then
-                        needFallback <- true
+                        if usedVerts[idx] && not hasNormal[idx] then
+                            needFallback <- true
 
             if needFallback then
                 let prevSec = Array.create totalVerts -1
@@ -332,7 +421,7 @@ let private emitStrip
                         let idx = row + j
 
                         prevSec[idx] <-
-                            if hasNormal[idx] then k
+                            if not weldedRow[k] && hasNormal[idx] then k
                             elif k > 0 then prevSec[idx - ringLen]
                             else -1
 
@@ -343,7 +432,7 @@ let private emitStrip
                         let idx = row + j
 
                         nextSec[idx] <-
-                            if hasNormal[idx] then k
+                            if not weldedRow[k] && hasNormal[idx] then k
                             elif k < m - 1 then nextSec[idx + ringLen]
                             else -1
 
@@ -507,7 +596,7 @@ let internal addCylinder
                     framesU[k] <- nu
 
             for strip in strips do
-                emitStrip groupOf sections framesL framesU widthScale a b strip
+                emitStrip groupOf sections tangents framesL framesU widthScale a b strip
 
         let mutable startIdx = 0
 

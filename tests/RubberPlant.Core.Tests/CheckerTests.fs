@@ -451,4 +451,187 @@ let tests =
                     let m, _ = compileOk "include L = \"leaf.s\";\nsettings { time = 1; }\naxiom: a(0);\na at 1 -> a(0);\na(t) as ~L(t);"
                     Expect.isTrue (Model.isTimed m) "timed model with include"
                     compileOk "settings { time = 1; }\naxiom: ~ a(0);" |> ignore
+                } ]
+
+          testList
+              "BP.3.5 fn and math built-ins"
+              [ test "valid prelude interleaving, compiled CFn[], and calls from let/settings/axiom/rules" {
+                    let src =
+                        """
+let scale = 2;
+fn sq(x) = x * x;
+let s2 = sq(scale + 1);
+fn blend(t) = lerp(1, s2, smoothstep(0, 1, clamp(t, 0, 1)));
+settings { angle = blend(0.5) * 10; derivations = 2; }
+axiom: F(blend(0.25)) A(0.5);
+A(t) -> F(blend(t)) A(clamp(t + 0.25, 0, 1));
+F(t) as F(sq(t));
+"""
+
+                    let m, ws = compileOk src
+                    Expect.isEmpty ws "no warnings"
+                    Expect.equal m.Functions.Length 2 "two compiled CFns"
+                    Expect.equal m.Functions[0].Name "sq" "fn 0"
+                    Expect.equal m.Functions[0].Arity 1 "fn 0 arity"
+                    Expect.equal m.Functions[1].Name "blend" "fn 1"
+                    Expect.equal m.Functions[1].Arity 1 "fn 1 arity"
+                    // s2 = 9, blend(0.5) = lerp(1, 9, 0.5) = 5 -> angle = 50
+                    Expect.floatClose Accuracy.veryHigh m.Settings.Angle 50.0 "settings called fn"
+
+                    match m.Axiom with
+                    | [| LString.Mod("F", [| v |]); LString.Mod("A", [| 0.5 |]) |] ->
+                        // smoothstep(0, 1, 0.25) = 0.15625, lerp(1, 9, 0.15625) = 2.25
+                        Expect.floatClose Accuracy.veryHigh v 2.25 "axiom called fn"
+                    | a -> failtestf "unexpected axiom %A" a
+                }
+
+                test "source-order visibility: self-recursion, mutual recursion, and forward calls -> RP0127" {
+                    expectMessage
+                        Codes.FnUsedBeforeDefinition
+                        [ "h"; "recursively" ]
+                        "fn h(x) = h(x - 1);\naxiom: F;"
+
+                    expectError Codes.FnUsedBeforeDefinition 1 "fn a(x) = b(x);\nfn b(x) = a(x);\naxiom: F;"
+                    expectError Codes.FnUsedBeforeDefinition 1 "let y = h(1);\nfn h(x) = x;\naxiom: F;"
+                    expectError Codes.FnUsedBeforeDefinition 1 "settings { angle = h(1); }\nfn h(x) = x;\naxiom: F;"
+                    expectError Codes.FnUsedBeforeDefinition 1 "axiom: F(h(1));\nfn h(x) = x;"
+                    expectError Codes.LetUsedBeforeDefinition 1 "fn h(x) = x + k;\nlet k = 1;\naxiom: F;"
+                }
+
+                test "duplicate fn -> RP0124" {
+                    expectError Codes.DuplicateFn 2 "fn h(x) = x;\nfn h(y) = y * 2;\naxiom: F;"
+                }
+
+                test "single-namespace clashes with fn and fn params -> RP0101 (single diagnostic on let/fn)" {
+                    // let/fn clash emits exactly ONE RP0101 in either declaration order
+                    expectCodes [ Codes.NamespaceClash ] "let k = 1;\nfn k(x) = x;\naxiom: F;"
+                    expectCodes [ Codes.NamespaceClash ] "fn k(x) = x;\nlet k = 1;\naxiom: F;"
+
+                    // fn vs module, turtle (F, f, StartGC), include, built-in, rule param
+                    expectError Codes.NamespaceClash 1 "fn A(x) = x;\naxiom: A;"
+                    expectError Codes.NamespaceClash 1 "fn F(x) = x;\naxiom: F;"
+                    expectError Codes.NamespaceClash 1 "fn f(x) = x;\naxiom: F;"
+                    expectError Codes.NamespaceClash 1 "fn StartGC(x) = x;\naxiom: F;"
+                    expectError Codes.NamespaceClash 2 "include Leaf = \"leaf.s\";\nfn Leaf(x) = x;\naxiom: ~Leaf;"
+                    expectError Codes.NamespaceClash 1 "fn sin(x) = x;\naxiom: F;"
+                    expectError Codes.NamespaceClash 1 "fn clamp(x) = x;\naxiom: F;"
+                    expectError Codes.NamespaceClash 1 "fn lerp(x) = x;\naxiom: F;"
+                    expectError Codes.NamespaceClash 1 "fn smoothstep(x) = x;\naxiom: F;"
+                    expectError Codes.NamespaceClash 3 "fn h(x) = x;\naxiom: A(1);\nA(h) -> F;"
+
+                    // fn param vs module, turtle, include, let (earlier & later), fn (earlier, self, later), built-in
+                    expectError Codes.NamespaceClash 1 "fn h(A) = A;\naxiom: A;"
+                    expectError Codes.NamespaceClash 1 "fn h(F) = F;\naxiom: F;"
+                    expectError Codes.NamespaceClash 2 "include Leaf = \"leaf.s\";\nfn h(Leaf) = Leaf;\naxiom: ~Leaf;"
+                    expectError Codes.NamespaceClash 2 "let k = 1;\nfn h(k) = k;\naxiom: F;"
+                    expectError Codes.NamespaceClash 1 "fn h(k) = k;\nlet k = 1;\naxiom: F;"
+                    expectError Codes.NamespaceClash 1 "fn h(h) = h;\naxiom: F;"
+                    expectError Codes.NamespaceClash 2 "fn g(x) = x;\nfn h(g) = g;\naxiom: F;"
+                    expectError Codes.NamespaceClash 1 "fn h(g) = g;\nfn g(x) = x;\naxiom: F;"
+                    expectError Codes.NamespaceClash 1 "fn h(sin) = sin;\naxiom: F;"
+                    expectError Codes.NamespaceClash 1 "fn h(clamp) = clamp;\naxiom: F;"
+
+                    // modules named like new built-ins
+                    expectError Codes.NamespaceClash 1 "axiom: clamp;"
+                    expectError Codes.NamespaceClash 1 "axiom: lerp;"
+                    expectError Codes.NamespaceClash 1 "axiom: smoothstep;"
+                }
+
+                test "duplicate fn parameter -> RP0102 and local parameter reuse across fns/rules succeeds" {
+                    expectError Codes.DuplicateParameter 1 "fn h(x, x) = x;\naxiom: F;"
+
+                    let m, _ =
+                        compileOk
+                            "fn h(t) = t * 2;\nfn g(t) = h(t) + 1;\naxiom: A(3);\nA(t) -> F(g(t));\nF(t) as F(h(t));"
+
+                    Expect.equal m.Functions.Length 2 "two fns share local param name t"
+                }
+
+                test "wrong arity (RP0107), bare fn value including forward bare fn (RP0111), declaration after rules (RP0113)" {
+                    expectError Codes.WrongArity 2 "fn h(x) = x;\nlet a = h();\naxiom: F;"
+                    expectError Codes.WrongArity 2 "fn h(x) = x;\nlet a = h(1, 2);\naxiom: F;"
+                    expectError Codes.WrongArity 2 "fn h(x, y) = x + y;\nlet a = h(1);\naxiom: F;"
+                    expectError Codes.WrongArity 1 "let a = clamp(1, 2);\naxiom: F;"
+                    expectError Codes.WrongArity 1 "let a = lerp(1, 2);\naxiom: F;"
+                    expectError Codes.WrongArity 1 "let a = smoothstep(0, 1);\naxiom: F;"
+                    expectError Codes.UnknownFunction 1 "fn h(x) = x(1);\naxiom: F;"
+                    // Calling a fn with duplicate params from a prelude let reports RP0102 without IndexOutOfRangeException
+                    expectError Codes.DuplicateParameter 1 "fn h(x, x, y) = y;\nlet z = h(1, 2, 3);\naxiom: F;"
+
+                    // Bare fn as value (after definition, forward, and inside own body)
+                    expectError Codes.NotAValue 2 "fn h(x) = x;\nlet y = h;\naxiom: F;"
+                    expectError Codes.NotAValue 1 "let y = h;\nfn h(x) = x;\naxiom: F;"
+                    expectError Codes.NotAValue 1 "fn h(x) = h + x;\naxiom: F;"
+
+                    // Declaration after rules
+                    expectError Codes.DeclarationAfterRules 3 "axiom: A;\nA -> B;\nfn h(x) = x;"
+                }
+
+                test "2000 fn declarations compile in linear time without quadratic reallocation" {
+                    let sb = System.Text.StringBuilder()
+
+                    for i in 1..2000 do
+                        sb.AppendLine($"fn fn%d{i}(x) = x + %d{i};") |> ignore
+
+                    sb.AppendLine("let last = fn2000(1);") |> ignore
+                    sb.AppendLine("axiom: F(last);") |> ignore
+
+                    let sw = System.Diagnostics.Stopwatch.StartNew()
+                    let m, _ = compileOk (sb.ToString())
+                    sw.Stop()
+
+                    Expect.equal m.Functions.Length 2000 "2000 compiled functions"
+                    Expect.equal (LString.format m.Axiom) "F(2001)" "fn2000(1) = 2001"
+                    Expect.isLessThan sw.Elapsed.TotalSeconds 2.0 "compiles in linear time"
+                }
+
+                test "compile-time domain error (RP0209) and call-by-value attribution in prelude" {
+                    expectError Codes.DomainError 1 "let a = clamp(0.5, 2, 1);\naxiom: F;"
+                    expectError Codes.DomainError 1 "let a = smoothstep(1, 0, 0.5);\naxiom: F;"
+                    expectError Codes.DomainError 1 "settings { angle = smoothstep(1, 1, 0.5); }\naxiom: F;"
+                    expectError Codes.DomainError 1 "axiom: F(clamp(0.5, 2, 1));"
+
+                    // k(1/0) fails with RP0201 without blaming k
+                    match compileErrors "fn k(x) = 42;\nlet a = k(1 / 0);\naxiom: F;" with
+                    | [ d ] ->
+                        Expect.equal d.Code Codes.DivisionByZero "RP0201"
+                        Expect.equal (d.Pos |> Option.map _.Line) (Some 2) "points at let"
+                        Expect.isFalse (d.Message.Contains "fn k") $"must not blame k: %s{d.Message}"
+                    | ds -> failtestf "expected single RP0201, got:\n%s" (formatDiags ds)
+                }
+
+                test "compile-time exponential DAG DoS fails fast with RP0210" {
+                    let sb = System.Text.StringBuilder()
+                    sb.AppendLine("fn f0(x) = x + 1;") |> ignore
+
+                    for i in 1..30 do
+                        sb.AppendLine($"fn f%d{i}(x) = f%d{i - 1}(x) + f%d{i - 1}(x);") |> ignore
+
+                    sb.AppendLine("let boom = f30(1);") |> ignore
+                    sb.AppendLine("axiom: F;") |> ignore
+
+                    let sw = System.Diagnostics.Stopwatch.StartNew()
+                    let ds = compileErrors (sb.ToString())
+                    sw.Stop()
+
+                    Expect.equal (ds |> List.map _.Code) [ Codes.EvalLimitExceeded ] "RP0210"
+                    Expect.isLessThan sw.Elapsed.TotalMilliseconds 500.0 "fails in milliseconds"
+                }
+
+                test "timed models can call fn helpers in settings, axiom, at rules, and as rules" {
+                    let src =
+                        """
+fn dur(k) = clamp(k, 0.5, 2.0);
+fn grow(tau) = lerp(0.5, 2.5, smoothstep(0, 1, tau));
+settings { time = dur(1.5); }
+axiom: a(0);
+a at dur(1.0) -> a(0) b(0);
+a(tau) as F(grow(tau));
+b(tau) as F(grow(tau * 0.5));
+"""
+
+                    let m, _ = compileOk src
+                    Expect.isTrue (Model.isTimed m) "timed model"
+                    Expect.equal m.Settings.Time (Some 1.5) "settings time used fn"
+                    Expect.equal m.TimedProductions[0].TerminalAge 1.0 "at terminal age used fn"
                 } ] ]

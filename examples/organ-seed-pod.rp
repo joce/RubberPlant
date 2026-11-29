@@ -1,0 +1,52 @@
+(* Pure-.rp Generalized Cylinder organ (BP.3.5): arching beaded legume seed pod.
+   Demonstrates `fn` composition, `clamp`/`lerp`/`smoothstep`, elliptical `ScaleContour`
+   flattening, and `!(0)`-pinched closed `Circle` pole welding along a curved spine. *)
+settings {
+  derivations = 20;
+  width_scale = 1;
+}
+
+let segs = 18;
+
+fn pod_env(t) =
+  sin(180 * clamp(t, 0, 1)) * lerp(0.82, 1.15, smoothstep(0.12, 0.65, t));
+
+fn seed_bump(t) =
+  smoothstep(0.10, 0.22, t)
+  * (1 - smoothstep(0.76, 0.88, t))
+  * (0.5 + 0.5 * cos(360 * 4.0 * (t - 0.16)));
+
+fn pod_w(t) = 0.78 * pod_env(t) * (1.0 + 0.30 * seed_bump(t));
+
+fn pod_thickness(t) = lerp(0.32, 0.76, clamp(0.25 * pod_env(t) + 0.75 * seed_bump(t), 0, 1));
+
+fn pod_bend(t) = lerp(3.5, 11.5, smoothstep(0.30, 0.95, t));
+
+axiom:
+  /(90)
+  '(2) ContourSides(10) ContourCircle
+  !(0.12) StartGC
+  &(10) !(0.11) F(0.55)
+  &(14) !(0.10) F(0.45)
+  EndGC
+  [ '(1) Calyx /(90) Calyx /(90) Calyx /(90) Calyx ]
+  '(1) ContourSides(14) ContourCircle
+  ScaleContour(1.0, 0.40)
+  !(0) StartGC
+  Pod(0);
+
+Pod(k) :
+  when k < segs - 1 ->
+    &(pod_bend((k + 1) / segs))
+    ScaleContour(1.0, pod_thickness((k + 1) / segs))
+    !(pod_w((k + 1) / segs))
+    F(0.24)
+    Pod(k + 1)
+  else ->
+    &(18)
+    ScaleContour(1.0, 0.35)
+    !(0) F(0.22)
+    EndGC;
+
+Calyx as
+  [ &(55) ContourV(0.25) !(0.14) StartGC F(0.18) &(12) !(0) F(0.16) EndGC ];

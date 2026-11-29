@@ -824,6 +824,306 @@ let private gcTests =
               for n in g.Normals do
                   Expect.isTrue (Vec3.isFinite n) "finite normal"
                   close (Vec3.length n) 1.0 "unit normal"
+          }
+
+          test "pinched-both-ends closed Circle welds to watertight Euler-2 manifold with exact axial pole normals" {
+              let assertWatertightClosedManifold (g: MeshGroup) (label: string) =
+                  let vCount = g.Positions.Length
+                  let fCount = g.Triangles.Length / 3
+                  let directed = System.Collections.Generic.HashSet<struct (int * int)>()
+                  let undirected = System.Collections.Generic.Dictionary<struct (int * int), int>()
+
+                  for t in 0 .. fCount - 1 do
+                      let a, b, c = g.Triangles[3 * t], g.Triangles[3 * t + 1], g.Triangles[3 * t + 2]
+                      Expect.notEqual a b $"%s{label}: distinct indices ab"
+                      Expect.notEqual b c $"%s{label}: distinct indices bc"
+                      Expect.notEqual c a $"%s{label}: distinct indices ca"
+
+                      for u, w in [ a, b; b, c; c, a ] do
+                          Expect.isTrue (directed.Add(struct (u, w))) $"%s{label}: unique oriented half-edge (%d{u},%d{w})"
+                          let key = if u < w then struct (u, w) else struct (w, u)
+                          undirected[key] <- (match undirected.TryGetValue key with true, n -> n + 1 | _ -> 1)
+
+                  for kv in undirected do
+                      Expect.equal kv.Value 2 $"%s{label}: every edge shared by 2 triangles"
+
+                  for struct (u, w) in directed do
+                      Expect.isTrue (directed.Contains(struct (w, u))) $"%s{label}: consistent outward orientation"
+
+                  let eCount = undirected.Count
+                  Expect.equal (vCount - eCount + fCount) 2 $"%s{label}: Euler characteristic V - E + F = 2"
+
+              // 1. Straight 5-section closed berry (s = 12)
+              let s = 12
+
+              let berry =
+                  GeneralizedCylinder
+                      { Sides = s
+                        Sections =
+                          [ sec (v 0.0 0.0 0.0) h0 l0 u0 0.0 1.0 1.0 4 Circle
+                            sec (v 0.0 0.4 0.0) h0 l0 u0 0.7 1.0 1.0 4 Circle
+                            sec (v 0.0 1.0 0.0) h0 l0 u0 1.0 1.0 1.0 4 Circle
+                            sec (v 0.0 1.6 0.0) h0 l0 u0 0.7 1.0 1.0 4 Circle
+                            sec (v 0.0 2.0 0.0) h0 l0 u0 0.0 1.0 1.0 4 Circle ] }
+
+              let g = build (explicitScale 1.0) [ berry ] |> ok |> single
+              Expect.equal g.Positions.Length (1 + 3 * s + 1) "welded vertex count: 1 + (m-2)s + 1"
+              Expect.equal (g.Triangles.Length / 3) (2 * 3 * s) "triangle count: 2(m-2)s"
+              assertWatertightClosedManifold g "straight berry"
+
+              let botIdx = g.Positions |> Array.findIndex (fun p -> Vec3.length (p - v 0.0 0.0 0.0) < 1e-12)
+              let topIdx = g.Positions |> Array.findIndex (fun p -> Vec3.length (p - v 0.0 2.0 0.0) < 1e-12)
+              closeVec g.Normals[botIdx] (v 0.0 -1.0 0.0) "bottom pole normal = -T"
+              closeVec g.Normals[topIdx] (v 0.0 1.0 0.0) "top pole normal = +T"
+
+              for n in g.Normals do
+                  Expect.isTrue (Vec3.isFinite n) "finite normal"
+                  close (Vec3.length n) 1.0 "unit normal"
+
+              // 2. Curved + elliptical pinched closed Circle sweep (verifies Stokes' theorem)
+              let norm (w: Vec3) = (1.0 / Vec3.length w) * w
+              let p0 = v 0.0 0.0 0.0
+              let p1 = v 0.0 1.0 0.0
+              let p2 = v 0.6 1.8 0.3
+              let p3 = v 1.4 2.2 0.8
+              let d0 = norm (p1 - p0)
+              let d1 = norm (p2 - p1)
+              let d2 = norm (p3 - p2)
+              let t1 = norm (d0 + d1)
+              let t2 = norm (d1 + d2)
+
+              let curvedElliptical =
+                  GeneralizedCylinder
+                      { Sides = 10
+                        Sections =
+                          [ sec p0 d0 l0 u0 0.0 1.6 0.45 1 Circle
+                            sec p1 t1 l0 u0 0.9 1.6 0.45 1 Circle
+                            sec p2 t2 l0 u0 0.8 1.6 0.45 1 Circle
+                            sec p3 d2 l0 u0 0.0 1.6 0.45 1 Circle ] }
+
+              let gc = build (explicitScale 1.0) [ curvedElliptical ] |> ok |> single
+              Expect.equal gc.Positions.Length (1 + 2 * 10 + 1) "curved elliptical welded vertices"
+              Expect.equal (gc.Triangles.Length / 3) (2 * 2 * 10) "curved elliptical triangles"
+              assertWatertightClosedManifold gc "curved elliptical pod"
+
+              let botC = gc.Positions |> Array.findIndex (fun p -> Vec3.length (p - p0) < 1e-12)
+              let topC = gc.Positions |> Array.findIndex (fun p -> Vec3.length (p - p3) < 1e-12)
+              closeVec gc.Normals[botC] (Vec3.zero - t1) "curved elliptical bottom pole = -T_adj"
+              closeVec gc.Normals[topC] t2 "curved elliptical top pole = +T_adj"
+          }
+
+          test "tiny ~1e-100 cap scale-safe normals and ultra-slender cancellation fallback" {
+              // Cap triangles have ~1e-200 cross-product magnitude (underflows naive Vec3.length)
+              let tinyCap =
+                  GeneralizedCylinder
+                      { Sides = 8
+                        Sections =
+                          [ sec (v 0.0 0.0 0.0) h0 l0 u0 0.0 1.0 1.0 0 Circle
+                            sec (v 0.0 1e-100 0.0) h0 l0 u0 1e-100 1.0 1.0 0 Circle
+                            sec (v 0.0 1.0 0.0) h0 l0 u0 1.0 1.0 1.0 0 Circle ] }
+
+              let gTiny = build (explicitScale 1.0) [ tinyCap ] |> ok |> single
+              Expect.equal gTiny.Positions.Length (1 + 8 + 8) "welded tiny start pole"
+              let botIdx = gTiny.Positions |> Array.findIndex (fun p -> p = v 0.0 0.0 0.0)
+              closeVec gTiny.Normals[botIdx] (v 0.0 -1.0 0.0) "tiny cap pole normal = -T"
+
+              // Ultra-flat ellipse (ScaleU = 1e-14) where all 4 cap triangles survive isNonDegenerateTri,
+              // but the Stokes axial sum is ~1e-14 * sumLen (< 1e-12) so the cancellation guard falls back to ∓T.
+              let slender =
+                  GeneralizedCylinder
+                      { Sides = 4
+                        Sections =
+                          [ sec (v 0.0 0.0 0.0) h0 l0 u0 0.0 1.0 1e-14 0 Circle
+                            sec (v 0.0 1.0 0.0) h0 l0 u0 1.0 1.0 1e-14 0 Circle
+                            sec (v 0.0 2.0 0.0) h0 l0 u0 0.0 1.0 1e-14 0 Circle ] }
+
+              let gSlender = build (explicitScale 1.0) [ slender ] |> ok |> single
+              Expect.equal gSlender.Positions.Length (1 + 4 + 1) "ultra-flat ellipse welds both poles"
+              Expect.equal (gSlender.Triangles.Length / 3) (2 * 4) "all 8 cap triangles survive"
+
+              for n in gSlender.Normals do
+                  Expect.isTrue (Vec3.isFinite n) "slender finite normal"
+                  close (Vec3.length n) 1.0 "slender unit normal"
+
+              let sBot = gSlender.Positions |> Array.findIndex (fun p -> p = v 0.0 0.0 0.0)
+              let sTop = gSlender.Positions |> Array.findIndex (fun p -> p = v 0.0 2.0 0.0)
+              closeVec gSlender.Normals[sBot] (v 0.0 -1.0 0.0) "slender bottom fallback = -T"
+              closeVec gSlender.Normals[sTop] (v 0.0 1.0 0.0) "slender top fallback = +T"
+          }
+
+          test "partial-cap fallback welds cleanly to axial tangent when < ringLen cap triangles survive" {
+              // Extreme aspect + long step causes 4 of 12 cap triangles to fail sin(theta) > 1e-12
+              // while the other 8 survive and adjRow still has strictly positive area.
+              let partialCap =
+                  GeneralizedCylinder
+                      { Sides = 12
+                        Sections =
+                          [ sec (v 0.0 0.0 0.0) h0 l0 u0 0.0 100.0 1.0 0 Circle
+                            sec (v 0.0 1e13 0.0) h0 l0 u0 1.0 100.0 1.0 0 Circle ] }
+
+              let g = build (explicitScale 1.0) [ partialCap ] |> ok |> single
+              let triCount = g.Triangles.Length / 3
+              Expect.isGreaterThan triCount 0 "some cap triangles survived"
+              Expect.isLessThan triCount 12 "strictly fewer than ringLen survived (partial cap)"
+              let poleVerts = g.Positions |> Array.indexed |> Array.filter (fun (_, p) -> p = v 0.0 0.0 0.0)
+              Expect.equal poleVerts.Length 1 "partial cap still welds to 1 canonical pole vertex"
+              let poleIdx = fst poleVerts[0]
+              closeVec g.Normals[poleIdx] (v 0.0 -1.0 0.0) "partial cap falls back to -tangents[adjRow]"
+          }
+
+          test "interior hourglass two-sided pinch does not weld or cancel radial normals" {
+              let hourglass =
+                  GeneralizedCylinder
+                      { Sides = 8
+                        Sections =
+                          [ sec (v 0.0 0.0 0.0) h0 l0 u0 1.0 1.0 1.0 0 Circle
+                            sec (v 0.0 1.0 0.0) h0 l0 u0 0.0 1.0 1.0 0 Circle
+                            sec (v 0.0 2.0 0.0) h0 l0 u0 1.0 1.0 1.0 0 Circle ] }
+
+              let g = build (explicitScale 1.0) [ hourglass ] |> ok |> single
+              Expect.equal g.Positions.Length (3 * 8) "two-sided pinch preserves 8 distinct middle vertices"
+              Expect.equal (g.Triangles.Length / 3) (2 * 8) "16 cap triangles (8 below + 8 above)"
+
+              let midIdxs =
+                  g.Positions
+                  |> Array.indexed
+                  |> Array.choose (fun (i, p) -> if abs (p.Y - 1.0) < 1e-9 then Some i else None)
+
+              Expect.equal midIdxs.Length 8 "8 vertices at pinch"
+
+              for idx in midIdxs do
+                  let n = g.Normals[idx]
+                  Expect.isTrue (Vec3.isFinite n) "finite hourglass normal"
+                  close (Vec3.length n) 1.0 "unit hourglass normal"
+                  Expect.isLessThan (abs n.Y) 1e-6 "outward radial normal, no axial cancellation"
+          }
+
+          test "consecutive !(0) multi-lobe sweep with angled zero-width gap welds each lobe cleanly" {
+              let multiLobe =
+                  GeneralizedCylinder
+                      { Sides = 8
+                        Sections =
+                          [ sec (v 0.0 0.0 0.0) h0 l0 u0 1.0 1.0 1.0 0 Circle
+                            sec (v 0.0 1.0 0.0) h0 l0 u0 0.0 1.0 1.0 0 Circle
+                            sec (v 1.0 2.0 0.0) h0 l0 u0 0.0 1.0 1.0 0 Circle // 45° invisible bend across gap
+                            sec (v 1.0 3.0 0.0) h0 l0 u0 1.0 1.0 1.0 0 Circle ] }
+
+              let g = build (explicitScale 1.0) [ multiLobe ] |> ok |> single
+              Expect.equal g.Positions.Length (8 + 1 + 1 + 8) "two separate welded poles + two active rings"
+              Expect.equal (g.Triangles.Length / 3) (8 + 8) "two 8-triangle caps, zero gap triangles"
+
+              let topLobePole = g.Positions |> Array.findIndex (fun p -> Vec3.length (p - v 0.0 1.0 0.0) < 1e-12)
+              let botLobePole = g.Positions |> Array.findIndex (fun p -> Vec3.length (p - v 1.0 2.0 0.0) < 1e-12)
+              // Adjacent active rows are vertical (+Y), immune to the 45° invisible gap bend
+              closeVec g.Normals[topLobePole] (v 0.0 1.0 0.0) "lower lobe top pole = +T_0"
+              closeVec g.Normals[botLobePole] (v 0.0 -1.0 0.0) "upper lobe bottom pole = -T_3"
+          }
+
+          test "ScaleContour(1, 0) flat circular slit does not weld or cancel normals" {
+              let slit =
+                  GeneralizedCylinder
+                      { Sides = 8
+                        Sections =
+                          [ sec (v 0.0 0.0 0.0) h0 l0 u0 1.0 1.0 0.0 0 Circle
+                            sec (v 0.0 1.0 0.0) h0 l0 u0 0.0 1.0 1.0 0 Circle ] }
+
+              let g = build (explicitScale 1.0) [ slit ] |> ok |> single
+              let apexVerts = g.Positions |> Array.filter (fun p -> Vec3.length (p - v 0.0 1.0 0.0) < 1e-12)
+              Expect.isGreaterThan apexVerts.Length 1 "hasArea=false prevents pole welding on flat slit"
+
+              for n in g.Normals do
+                  Expect.isTrue (Vec3.isFinite n) "finite slit normal"
+                  close (Vec3.length n) 1.0 "unit slit normal"
+          }
+
+          test "mid-sweep color switch on pinched closed Circle keeps each pole in strictly one palette group" {
+              let twoToneBerry =
+                  GeneralizedCylinder
+                      { Sides = 8
+                        Sections =
+                          [ sec (v 0.0 0.0 0.0) h0 l0 u0 0.0 1.0 1.0 1 Circle
+                            sec (v 0.0 1.0 0.0) h0 l0 u0 1.0 1.0 1.0 4 Circle
+                            sec (v 0.0 2.0 0.0) h0 l0 u0 1.0 1.0 1.0 4 Circle
+                            sec (v 0.0 3.0 0.0) h0 l0 u0 0.0 1.0 1.0 4 Circle ] }
+
+              let m = build (explicitScale 1.0) [ twoToneBerry ] |> ok
+              Expect.equal (m.Groups |> List.map _.Color) [ 1; 4 ] "two palette groups"
+              let g1, g4 = m.Groups[0], m.Groups[1]
+              Expect.equal g1.Positions.Length (1 + 8) "color 1: welded bottom pole + ring 1"
+              Expect.equal (g1.Triangles.Length / 3) 8 "color 1: 8 bottom cap triangles"
+              Expect.equal g4.Positions.Length (8 + 8 + 1) "color 4: ring 1 + ring 2 + welded top pole"
+              Expect.equal (g4.Triangles.Length / 3) (16 + 8) "color 4: barrel + top cap"
+              let botIdx = g1.Positions |> Array.findIndex (fun p -> p = v 0.0 0.0 0.0)
+              let topIdx = g4.Positions |> Array.findIndex (fun p -> p = v 0.0 3.0 0.0)
+              closeVec g1.Normals[botIdx] (v 0.0 -1.0 0.0) "bottom pole normal"
+              closeVec g4.Normals[topIdx] (v 0.0 1.0 0.0) "top pole normal"
+          }
+
+          test "5000-section pinched-both-ends closed Circle welds in linear time" {
+              let n = 5000
+              let s = 8
+
+              let sections =
+                  [ for i in 0 .. n - 1 ->
+                        let w = if i = 0 || i = n - 1 then 0.0 else 1.0
+                        sec (v 0.0 (float i) 0.0) h0 l0 u0 w 1.0 1.0 0 Circle ]
+
+              let sw = System.Diagnostics.Stopwatch.StartNew()
+              let g = build (explicitScale 1.0) [ GeneralizedCylinder { Sides = s; Sections = sections } ] |> ok |> single
+              sw.Stop()
+
+              Expect.isLessThan sw.Elapsed.TotalSeconds 1.0 "completes in < 1s"
+              Expect.equal g.Positions.Length (1 + (n - 2) * s + 1) "exact welded vertex count"
+              Expect.equal (g.Triangles.Length / 3) (2 * (n - 2) * s) "exact triangle count"
+              let botIdx = g.Positions |> Array.findIndex (fun p -> p = v 0.0 0.0 0.0)
+              let topIdx = g.Positions |> Array.findIndex (fun p -> p = v 0.0 (float (n - 1)) 0.0)
+              closeVec g.Normals[botIdx] (v 0.0 -1.0 0.0) "bottom pole -T"
+              closeVec g.Normals[topIdx] (v 0.0 1.0 0.0) "top pole +T"
+          }
+
+          test "edge pole geometries: s=3 single-span cone, ScaleContour(0,0), and 180-degree hairpin + pinched pole" {
+              // 1. Minimum sides (s = 3), single-span cone (m = 2)
+              let cone =
+                  GeneralizedCylinder
+                      { Sides = 3
+                        Sections =
+                          [ sec (v 0.0 0.0 0.0) h0 l0 u0 1.0 1.0 1.0 0 Circle
+                            sec (v 0.0 1.0 0.0) h0 l0 u0 0.0 1.0 1.0 0 Circle ] }
+
+              let gCone = build (explicitScale 1.0) [ cone ] |> ok |> single
+              Expect.equal gCone.Positions.Length 4 "3 base verts + 1 welded apex"
+              Expect.equal (gCone.Triangles.Length / 3) 3 "3 cap triangles"
+              let apexIdx = gCone.Positions |> Array.findIndex (fun p -> p = v 0.0 1.0 0.0)
+              closeVec gCone.Normals[apexIdx] (v 0.0 1.0 0.0) "s=3 cone apex = +T"
+
+              // 2. Collapsed via ScaleContour(0, 0) instead of !(0)
+              let scaleZero =
+                  GeneralizedCylinder
+                      { Sides = 6
+                        Sections =
+                          [ sec (v 0.0 0.0 0.0) h0 l0 u0 1.0 0.0 0.0 0 Circle
+                            sec (v 0.0 1.0 0.0) h0 l0 u0 1.0 1.0 1.0 0 Circle
+                            sec (v 0.0 2.0 0.0) h0 l0 u0 1.0 0.0 0.0 0 Circle ] }
+
+              let gScaleZero = build (explicitScale 1.0) [ scaleZero ] |> ok |> single
+              Expect.equal gScaleZero.Positions.Length (1 + 6 + 1) "ScaleContour(0,0) welds both poles"
+              Expect.equal (gScaleZero.Triangles.Length / 3) 12 "12 cap triangles"
+
+              // 3. 180-degree hairpin split (second sub-sweep has a > 0) ending at a pinched pole
+              let hairpinPinch =
+                  GeneralizedCylinder
+                      { Sides = 6
+                        Sections =
+                          [ sec (v 0.0 0.0 0.0) h0 l0 u0 1.0 1.0 1.0 0 Circle
+                            sec (v 0.0 1.0 0.0) h0 l0 u0 1.0 1.0 1.0 0 Circle
+                            sec (v 0.0 0.0 0.0) (v 0.0 -1.0 0.0) (v 1.0 0.0 0.0) u0 0.0 1.0 1.0 0 Circle ] }
+
+              let gHairpin = build (explicitScale 1.0) [ hairpinPinch ] |> ok |> single
+              // Sub-sweep 0 (0..1): 12 verts, 12 tris. Sub-sweep 1 (1..2, downward -Y): 6 + 1 verts, 6 tris.
+              Expect.equal (gHairpin.Triangles.Length / 3) (12 + 6) "cylinder + downward pinched cap"
+              let downPole = gHairpin.Positions |> Array.indexed |> Array.filter (fun (_, p) -> p = v 0.0 0.0 0.0)
+              Expect.equal downPole.Length 1 "hairpin downward pole welded cleanly"
+              closeVec gHairpin.Normals[fst downPole[0]] (v 0.0 -1.0 0.0) "downward pole normal = -Y"
           } ]
 
 [<Tests>]

@@ -413,6 +413,7 @@ let prelude =
                   |> List.map (function
                       | Settings _ -> "settings"
                       | Let(n, _, _) -> n
+                      | Fn d -> d.Name
                       | Include _ -> "include"
                       | Ignore _ -> "ignore"
                       | Consider _ -> "consider"
@@ -862,11 +863,73 @@ let v03 =
                 }
                 test "invalid include names emit RP0119" {
                     expectParseError Codes.InvalidIncludeName (1, 9) "include let = \"a.s\";"
+                    expectParseError Codes.InvalidIncludeName (1, 9) "include fn = \"a.s\";"
                     expectParseError Codes.InvalidIncludeName (1, 9) "include angle = \"a.s\";"
                     expectParseError Codes.InvalidIncludeName (1, 9) "include module = \"a.s\";"
                     expectParseError Codes.InvalidIncludeName (1, 9) "include _ = \"a.s\";"
                 } ] ]
 
+let bp35 =
+    testList
+        "BP.3.5 fn declarations"
+        [ test "parses single and multi-parameter fn interleaved with prelude" {
+              let src =
+                  "let a = 1;\nfn sq(x) = x * x;\nsettings { angle = 30; }\nfn blend(u, v, t) = lerp(u, v, smoothstep(0, 1, t));\naxiom: F(sq(a));\nF(x) -> F(blend(x, 2, 0.5));"
+
+              let f = parseOk src
+
+              let fns =
+                  f
+                  |> List.choose (function
+                      | Fn d -> Some d
+                      | _ -> None)
+
+              Expect.equal fns.Length 2 "two fn declarations"
+              Expect.equal fns[0].Name "sq" "fn 0 name"
+              Expect.equal fns[0].Pos { Line = 2; Column = 1 } "fn 0 pos"
+              Expect.equal fns[0].NamePos { Line = 2; Column = 4 } "fn 0 namePos"
+              Expect.equal (fns[0].Params |> List.map fst) [ "x" ] "fn 0 params"
+              Expect.equal (showExpr fns[0].Body) "(x*x)" "fn 0 body"
+              Expect.equal fns[1].Name "blend" "fn 1 name"
+              Expect.equal (fns[1].Params |> List.map fst) [ "u"; "v"; "t" ] "fn 1 params"
+          }
+
+          test "fn is a fully reserved declaration keyword" {
+              expectParseError Codes.ReservedName (1, 1) "fn -> F;"
+              expectParseError Codes.ReservedName (1, 1) "fn(x) -> F;"
+              expectParseError Codes.ReservedName (1, 5) "let fn = 1;"
+              expectParseError Codes.ReservedName (1, 4) "fn fn(x) = x;"
+              expectParseError Codes.ReservedName (1, 6) "fn h(fn) = 1;"
+              expectParseError Codes.ReservedName (1, 3) "A(fn) -> F;"
+              expectParseError Codes.ReservedName (1, 5) "A < fn -> B;"
+              expectParseError Codes.MisplacedKeyword (1, 8) "axiom: fn;"
+          }
+
+          test "enforces >= 1 parameter and well-formed parameter list (RP0026 / RP0013)" {
+              expectParseError Codes.InvalidFn (1, 6) "fn k() = 1;"
+              expectParseError Codes.InvalidFn (1, 6) "fn k = 1;"
+              expectParseError Codes.InvalidFn (1, 6) "fn k x) = x;"
+              expectParseError Codes.InvalidFn (1, 8) "fn k(x = x;"
+              expectParseError Codes.InvalidFn (1, 8) "fn k(x y) = x;"
+              expectParseError Codes.InvalidFn (1, 9) "fn k(x, ) = x;"
+              expectParseError Codes.InvalidFn (1, 6) "fn k(1) = 1;"
+              expectParseError Codes.InvalidFn (1, 6) "fn k(-1) = 1;"
+              expectParseError Codes.ReservedName (1, 6) "fn k(_) = 1;"
+              expectParseError Codes.ReservedName (1, 6) "fn k(let) = 1;"
+              expectParseError Codes.ReservedName (1, 6) "fn k(angle) = 1;"
+              expectParseError Codes.WrongSeparator (1, 9) "fn k(x) : x;"
+          }
+
+          test "missing ; recovery before and after fn (RP0002) and misplaced fn (RP0018)" {
+              expectParseError Codes.MissingSemicolon (2, 1) "let a = 1\nfn h(x) = x;\naxiom: F;"
+              expectParseError Codes.MissingSemicolon (2, 1) "fn h(x) = x\nfn g(x) = x;\naxiom: F;"
+              expectParseError Codes.MissingSemicolon (2, 1) "fn h(x) = x\naxiom: F;"
+              expectParseError Codes.MissingSemicolon (2, 1) "axiom: F\nfn h(x) = x;"
+              expectParseError Codes.MissingSemicolon (2, 1) "A -> B\nfn h(x) = x;"
+              expectParseError Codes.MisplacedKeyword (1, 10) "axiom: F fn G;"
+              expectParseError Codes.MisplacedKeyword (1, 11) "let a = 1 fn;"
+          } ]
+
 [<Tests>]
 let tests =
-    testList "Parser" [ specExampleTests; tokenization; expressions; structure; prelude; lexical; errors; v02; v03 ]
+    testList "Parser" [ specExampleTests; tokenization; expressions; structure; prelude; lexical; errors; v02; v03; bp35 ]

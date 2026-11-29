@@ -109,7 +109,8 @@ let private collectModules (file: File) : Dictionary<string, Pos option> =
             for m in actualModules r.Successor do
                 add m.Name m.Pos
         | Settings _
-        | Let _ -> ()
+        | Let _
+        | Fn _ -> ()
 
     modules
 
@@ -122,6 +123,8 @@ type private Context =
     { Modules: Dictionary<string, Pos option>
       /// All `let`s in the file, with their position (for "used before definition").
       AllDefines: Dictionary<string, Pos>
+      /// All `fn`s in the file, with their name position (for forward/bare-value checks).
+      AllFns: Dictionary<string, Pos>
       Diags: ResizeArray<Diagnostic> }
 
     member c.Error code pos msg =
@@ -130,10 +133,18 @@ type private Context =
     member c.Warn code pos msg =
         c.Diags.Add(Diagnostic.warning code (Some pos) msg)
 
-/// Resolves an expression. `defines` holds the `let`s seen so far (source
-/// order); `paramSlots` maps formal parameter names to slots.
-let rec private resolve (ctx: Context) (defines: Map<string, float>) (paramSlots: Map<string, int>) (e: Expr) : CExpr =
-    let recur = resolve ctx defines paramSlots
+/// Resolves an expression. `defines` and `fnEnv` hold the `let`s and `fn`s
+/// seen so far (source order); `currentFn` is the `fn` currently being compiled
+/// (if any); `paramSlots` maps formal parameter names to slots.
+let rec private resolve
+    (ctx: Context)
+    (defines: Map<string, float>)
+    (fnEnv: Map<string, int * int>)
+    (currentFn: string option)
+    (paramSlots: Map<string, int>)
+    (e: Expr)
+    : CExpr =
+    let recur = resolve ctx defines fnEnv currentFn paramSlots
 
     match e with
     | Num v -> CNum v
@@ -150,6 +161,8 @@ let rec private resolve (ctx: Context) (defines: Map<string, float>) (paramSlots
                     Codes.LetUsedBeforeDefinition
                     pos
                     $"`%s{name}` is used before its definition (line %s{string (ctx.AllDefines[name].Line)})"
+            elif ctx.AllFns.ContainsKey name then
+                ctx.Error Codes.NotAValue pos $"`%s{name}` is a function; call it with arguments, e.g. `%s{name}(...)`"
             elif ctx.Modules.ContainsKey name then
                 ctx.Error Codes.NotAValue pos $"`%s{name}` is a module, not a value"
             elif Builtins.isBuiltin name then
@@ -177,26 +190,57 @@ let rec private resolve (ctx: Context) (defines: Map<string, float>) (paramSlots
             else
                 CCall(f, cargs)
         | None ->
-            if paramSlots.ContainsKey name || defines.ContainsKey name || ctx.Modules.ContainsKey name then
-                ctx.Error Codes.UnknownFunction pos $"`%s{name}` is not a function"
-            else
-                ctx.Error Codes.UnknownFunction pos $"unknown function `%s{name}`"
+            match fnEnv.TryFind name with
+            | Some(fnIdx, arity) ->
+                if arity <> cargs.Length then
+                    let plural = if arity = 1 then "" else "s"
 
-            CNum 0.0
+                    ctx.Error
+                        Codes.WrongArity
+                        pos
+                        $"`%s{name}` takes %s{string arity} argument%s{plural}, got %s{string cargs.Length}"
+
+                    CNum 0.0
+                else
+                    CUserCall(fnIdx, cargs)
+            | None ->
+                match currentFn with
+                | Some cur when cur = name ->
+                    ctx.Error Codes.FnUsedBeforeDefinition pos $"`%s{name}` cannot call itself recursively"
+                | _ ->
+                    match ctx.AllFns.TryGetValue name with
+                    | true, defPos ->
+                        ctx.Error
+                            Codes.FnUsedBeforeDefinition
+                            pos
+                            $"`%s{name}` is used before its definition (line %s{string defPos.Line})"
+                    | false, _ ->
+                        if
+                            paramSlots.ContainsKey name
+                            || defines.ContainsKey name
+                            || ctx.AllDefines.ContainsKey name
+                            || ctx.Modules.ContainsKey name
+                        then
+                            ctx.Error Codes.UnknownFunction pos $"`%s{name}` is not a function"
+                        else
+                            ctx.Error Codes.UnknownFunction pos $"unknown function `%s{name}`"
+
+                CNum 0.0
 
 /// Evaluates a constant expression (prelude values).
-let private evalConst (ctx: Context) (pos: Pos) (what: string) (e: CExpr) : float option =
+let private evalConst (ctx: Context) (fns: CFn[]) (pos: Pos) (what: string) (e: CExpr) : float option =
     try
-        Some(Eval.eval [||] e)
+        Some(Eval.eval fns [||] e)
     with Eval.EvalError(code, msg) ->
         ctx.Error code pos $"in %s{what}: %s{msg}"
         None
 
-let rec private compileActual (ctx: Context) defines paramSlots (s: ActualString) : CSym list =
+let rec private compileActual (ctx: Context) defines fnEnv paramSlots (s: ActualString) : CSym list =
     s
     |> List.collect (function
-        | Module m -> [ TMod(m.Name, m.Args |> List.map (resolve ctx defines paramSlots) |> Array.ofList) ]
-        | Branch b -> TPush :: compileActual ctx defines paramSlots b @ [ TPop ]
+        | Module m ->
+            [ TMod(m.Name, m.Args |> List.map (resolve ctx defines fnEnv None paramSlots) |> Array.ofList) ]
+        | Branch b -> TPush :: compileActual ctx defines fnEnv paramSlots b @ [ TPop ]
         | ActualElem.Cut -> [ TCut ])
 
 /// Compiles a rule head, assigning parameter slots left to right.
@@ -223,6 +267,11 @@ let private compileHead (ctx: Context) (h: Head) =
                             Codes.NamespaceClash
                             pos
                             $"`%s{name}` is used as a `let` (line %s{string (ctx.AllDefines[name].Line)}) and as a parameter (line %s{string pos.Line})"
+                    elif ctx.AllFns.ContainsKey name then
+                        ctx.Error
+                            Codes.NamespaceClash
+                            pos
+                            $"`%s{name}` is used as a `fn` (line %s{string (ctx.AllFns[name].Line)}) and as a parameter (line %s{string pos.Line})"
                     elif Builtins.isBuiltin name then
                         ctx.Error
                             Codes.NamespaceClash
@@ -262,10 +311,10 @@ let private compileHead (ctx: Context) (h: Head) =
     let paramSlots = slots |> Seq.map (fun kv -> kv.Key, kv.Value) |> Map.ofSeq
     left, pred, right, paramSlots
 
-let private compileRule (ctx: Context) (defines: Map<string, float>) (rule: Rule) : CRule =
+let private compileRule (ctx: Context) (defines: Map<string, float>) (fnEnv: Map<string, int * int>) (rule: Rule) : CRule =
     let left, pred, right, paramSlots = compileHead ctx (Rule.head rule)
-    let expr = resolve ctx defines paramSlots
-    let succ s = compileActual ctx defines paramSlots s |> Array.ofList
+    let expr = resolve ctx defines fnEnv None paramSlots
+    let succ s = compileActual ctx defines fnEnv paramSlots s |> Array.ofList
 
     let guarded (bs: GuardBranch list) e =
         Guarded(bs |> List.map (fun b -> expr b.Guard, succ b.Successor), Option.map succ e)
@@ -416,11 +465,13 @@ let private checkSettings
 let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
     let modules = collectModules file
     let allDefines = Dictionary<string, Pos>()
+    let allFns = Dictionary<string, Pos>()
     let diags = ResizeArray<Diagnostic>()
 
     let ctx =
         { Modules = modules
           AllDefines = allDefines
+          AllFns = allFns
           Diags = diags }
 
     // `let`s: unique, and not clashing with modules or built-ins.
@@ -443,6 +494,38 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                     ctx.Error Codes.NamespaceClash pos $"`%s{name}` is a built-in function and can't be a `let`"
         | _ -> ()
 
+    // `fn`s: unique, and not clashing with modules, `let`s (checked one-way here), or built-ins.
+    for item in file do
+        match item with
+        | Fn decl ->
+            match allFns.TryGetValue decl.Name with
+            | true, first ->
+                ctx.Error
+                    Codes.DuplicateFn
+                    decl.NamePos
+                    $"function `%s{decl.Name}` is already defined (line %s{string first.Line})"
+            | _ ->
+                allFns[decl.Name] <- decl.NamePos
+
+                match modules.TryGetValue decl.Name with
+                | true, mp ->
+                    ctx.Error
+                        Codes.NamespaceClash
+                        decl.NamePos
+                        $"`%s{decl.Name}` is used as a module (%s{lineOf mp}) and as a `fn` (line %s{string decl.NamePos.Line})"
+                | _ ->
+                    if allDefines.ContainsKey decl.Name then
+                        ctx.Error
+                            Codes.NamespaceClash
+                            decl.NamePos
+                            $"`%s{decl.Name}` is used as a `let` (line %s{string (allDefines[decl.Name].Line)}) and as a `fn` (line %s{string decl.NamePos.Line})"
+                    elif Builtins.isBuiltin decl.Name then
+                        ctx.Error
+                            Codes.NamespaceClash
+                            decl.NamePos
+                            $"`%s{decl.Name}` is a built-in function and can't be a `fn`"
+        | _ -> ()
+
     // Modules named like built-in functions.
     for kv in modules do
         match kv.Value with
@@ -450,8 +533,22 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
             ctx.Error Codes.NamespaceClash pos $"`%s{kv.Key}` is a built-in function and can't be used as a module"
         | _ -> ()
 
-    // Everything else, in source order: `let`s are only visible after their definition.
+    // Everything else, in source order: `let`s and `fn`s are only visible after their definition.
     let mutable defines = Map.empty<string, float>
+    let mutable fnEnv = Map.empty<string, int * int>
+    let mutable fnBuf: CFn[] = [||]
+    let mutable fnCount = 0
+
+    let appendFn (compiled: CFn) =
+        if fnCount = fnBuf.Length then
+            let newCap = if fnBuf.Length = 0 then 4 else fnBuf.Length * 2
+            let next = Array.zeroCreate<CFn> newCap
+            System.Array.Copy(fnBuf, next, fnCount)
+            fnBuf <- next
+
+        fnBuf[fnCount] <- compiled
+        fnCount <- fnCount + 1
+
     let mutable settingsSeen = Map.empty<SettingKey, Pos>
     let mutable scalars = Map.empty<ScalarKey, float * Pos>
     let mutable vectors = Map.empty<VectorKey, Vec3 * Pos>
@@ -489,7 +586,7 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                 | Module m ->
                     let vals =
                         m.Args
-                        |> List.map (fun e -> resolve ctx defines Map.empty e |> evalConst ctx m.Pos what)
+                        |> List.map (fun e -> resolve ctx defines fnEnv None Map.empty e |> evalConst ctx fnBuf m.Pos what)
 
                     checkedMods.Add(m, vals)
                     [ Mod(m.Name, vals |> List.map (Option.defaultValue 0.0) |> Array.ofList) ]
@@ -503,11 +600,18 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
 
     for item in file do
         match firstRule, item with
-        | Some r, (Settings(_, p) | Let(_, _, p) | Include(_, _, _, p) | Ignore(_, p) | Consider(_, p) | Axiom(_, p)) ->
+        | Some r,
+          (Settings(_, p)
+          | Let(_, _, p)
+          | Fn { Pos = p }
+          | Include(_, _, _, p)
+          | Ignore(_, p)
+          | Consider(_, p)
+          | Axiom(_, p)) ->
             ctx.Error
                 Codes.DeclarationAfterRules
                 p
-                $"declaration after rules: `settings`, `let`, `include`, `ignore:`, `consider:` and `axiom:` must come before the first rule (line %s{string r.Line})"
+                $"declaration after rules: `settings`, `let`, `fn`, `include`, `ignore:`, `consider:` and `axiom:` must come before the first rule (line %s{string r.Line})"
         | _ -> ()
 
         match item with
@@ -521,7 +625,7 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                     let key = SettingEntry.key entry
                     let pos = SettingEntry.pos entry
                     let what = $"`%s{SettingKey.name key}`"
-                    let value e = resolve ctx defines Map.empty e |> evalConst ctx pos what
+                    let value e = resolve ctx defines fnEnv None Map.empty e |> evalConst ctx fnBuf pos what
 
                     match key with
                     | ScalarKey Derivations -> recordDiscrete pos
@@ -552,11 +656,61 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
         | Let(name, e, pos) ->
             if not (defines.ContainsKey name) then
                 let v =
-                    resolve ctx defines Map.empty e
-                    |> evalConst ctx pos $"`let %s{name}`"
+                    resolve ctx defines fnEnv None Map.empty e
+                    |> evalConst ctx fnBuf pos $"`let %s{name}`"
 
                 // On error, still define the name so it doesn't cascade into "unknown name" errors.
                 defines <- defines.Add(name, defaultArg v 0.0)
+        | Fn decl ->
+            if not (fnEnv.ContainsKey decl.Name) then
+                let paramSlots = Dictionary<string, int>()
+                let mutable slotIdx = 0
+
+                for pName, pPos in decl.Params do
+                    if paramSlots.ContainsKey pName then
+                        ctx.Error
+                            Codes.DuplicateParameter
+                            pPos
+                            $"parameter `%s{pName}` appears more than once in `fn %s{decl.Name}`"
+                    else
+                        match ctx.Modules.TryGetValue pName with
+                        | true, mp ->
+                            ctx.Error
+                                Codes.NamespaceClash
+                                pPos
+                                $"`%s{pName}` is used as a module (%s{lineOf mp}) and as a parameter (line %s{string pPos.Line})"
+                        | _ ->
+                            if ctx.AllDefines.ContainsKey pName then
+                                ctx.Error
+                                    Codes.NamespaceClash
+                                    pPos
+                                    $"`%s{pName}` is used as a `let` (line %s{string (ctx.AllDefines[pName].Line)}) and as a parameter (line %s{string pPos.Line})"
+                            elif ctx.AllFns.ContainsKey pName then
+                                ctx.Error
+                                    Codes.NamespaceClash
+                                    pPos
+                                    $"`%s{pName}` is used as a `fn` (line %s{string (ctx.AllFns[pName].Line)}) and as a parameter (line %s{string pPos.Line})"
+                            elif Builtins.isBuiltin pName then
+                                ctx.Error
+                                    Codes.NamespaceClash
+                                    pPos
+                                    $"`%s{pName}` is a built-in function and can't be a parameter"
+
+                        paramSlots[pName] <- slotIdx
+
+                    slotIdx <- slotIdx + 1
+
+                let slotMap = paramSlots |> Seq.map (fun kv -> kv.Key, kv.Value) |> Map.ofSeq
+                let body = resolve ctx defines fnEnv (Some decl.Name) slotMap decl.Body
+                let idx = fnCount
+
+                appendFn
+                    { Name = decl.Name
+                      Arity = decl.Params.Length
+                      Body = body
+                      Pos = decl.Pos }
+
+                fnEnv <- fnEnv.Add(decl.Name, (idx, decl.Params.Length))
         | Ignore(names, pos) ->
             match ignoreList, considerList with
             | Some first, _ ->
@@ -596,7 +750,7 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
             if firstRule.IsNone then
                 firstRule <- Some(Rule.pos r)
 
-            let compiled = compileRule ctx defines r
+            let compiled = compileRule ctx defines fnEnv r
 
             match r with
             | Production _ ->
@@ -632,8 +786,8 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                     $"turtle symbol `%s{r.Name}` cannot be the predecessor of an `at` production"
 
             let betaOpt =
-                resolve ctx defines Map.empty r.TerminalAge
-                |> evalConst ctx r.Pos $"`%s{r.Name} at ...`"
+                resolve ctx defines fnEnv None Map.empty r.TerminalAge
+                |> evalConst ctx fnBuf r.Pos $"`%s{r.Name} at ...`"
 
             let beta =
                 match betaOpt with
@@ -759,8 +913,14 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
     if all |> List.exists Diagnostic.isError then
         Error all
     else
+        let compiledFunctions =
+            if fnCount = 0 then [||]
+            elif fnCount = fnBuf.Length then fnBuf
+            else Array.sub fnBuf 0 fnCount
+
         Ok(
             { Settings = checkedSettings
+              Functions = compiledFunctions
               Includes = List.ofSeq includes
               Surfaces = Map.empty
               Context = context

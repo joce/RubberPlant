@@ -329,6 +329,25 @@ let budgetsAndSafety =
               let sTol, traceTol = Expect.wantOk (TimedDerivation.deriveWithTrace Limits.defaults mTol) "Double.MaxValue A2 clamp"
               Expect.equal traceTol.TotalRuleFirings 0 "within tolerance does not divide"
               Expect.equal (LString.format sTol) "a(1.7976931348623157E+308)" "age clamps cleanly to Double.MaxValue"
+          }
+
+          test "timed models evaluate fn helpers in at rules and as growth curves" {
+              let src =
+                  """
+fn half_step(x) = clamp(x * 0.5, 0.25, 2.0);
+fn growth(tau) = lerp(1.0, 5.0, smoothstep(0.0, 2.0, tau));
+settings { time = 1.5; }
+axiom: a(0);
+a at half_step(2.0) -> a(0) b(half_step(0.5));
+a(tau) as F(growth(tau));
+b(tau) as F(growth(tau));
+"""
+
+              // a divides at beta = 1.0 -> at t = 1.5: a(0.5) b(0.75)
+              Expect.equal (deriveAt 1.5 src) "a(0.5)b(0.75)" "timed derivation with fn"
+              // growth(0.5) = lerp(1, 5, smoothstep(0, 2, 0.5)) = lerp(1, 5, 0.15625) = 1.625
+              // growth(0.75) = lerp(1, 5, smoothstep(0, 2, 0.75)) = 1 + 4 * (0.375^2 * (3 - 0.75)) = 2.265625
+              Expect.equal (drawAt 1.5 src) "F(1.625)F(2.265625)" "timed interpretation with fn"
           } ]
 
 [<Tests>]

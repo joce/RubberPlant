@@ -187,7 +187,7 @@ let tests =
           }
 
           test "Eval.eval special-cases x ^ 0.5 to IEEE-754 exact sqrt for x >= 0" {
-              let evalPow x y = Eval.eval [||] (CBin(Pow, CNum x, CNum y))
+              let evalPow x y = Eval.eval [||] [||] (CBin(Pow, CNum x, CNum y))
 
               for x in [ 0.0; 0.21; 0.5; 1.0; 2.0; 3.0; 42.0; 137.5; 1e200; 1e-200; Double.PositiveInfinity ] do
                   Expect.equal (toBits (evalPow x 0.5)) (toBits (sqrt x)) $"%g{x}^0.5 == sqrt(%g{x})"
