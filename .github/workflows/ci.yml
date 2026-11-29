@@ -93,3 +93,48 @@ jobs:
             echo "$changes"
             exit 1
           fi
+
+  python:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: "ml/uv.lock"
+
+      - name: Install headless OpenGL dependencies (Linux)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libgl1 libglx-mesa0 libgl1-mesa-dri libx11-6 libxcursor1 libxinerama1 libxrandr2 libxi6
+
+      - name: Build CLI and Viewer (Release)
+        run: |
+          dotnet build src/RubberPlant.Cli -c Release --nologo
+          dotnet build src/RubberPlant.Viewer -c Release --nologo
+
+      - name: Sync Python environment
+        run: uv sync --frozen --project ml
+
+      - name: Ruff lint
+        run: uv run --project ml ruff check ml
+
+      - name: Python unit and live batch --json tests
+        run: xvfb-run -a -s "-screen 0 1280x1024x24" env LIBGL_ALWAYS_SOFTWARE=1 uv run --project ml pytest ml/tests
+
+      - name: Bridge smoke check
+        run: xvfb-run -a -s "-screen 0 1280x1024x24" env LIBGL_ALWAYS_SOFTWARE=1 uv run --project ml rp-ai bridge-check
+
+      - name: Corpus gate (when present)
+        run: |
+          if [ -f corpus/manifest.json ]; then
+            uv run --project ml rp-ai corpus-validate
+          fi

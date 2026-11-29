@@ -13,3 +13,11 @@ docs/handoff.md
 
 # Node packages for scripts/validate-gltf (installed with npm ci)
 node_modules/
+
+# Python ML harness (BP.4+)
+ml/.venv/
+ml/runs/
+benchmarks/v1/runs/
+.pytest_cache/
+__pycache__/
+*.pyc
