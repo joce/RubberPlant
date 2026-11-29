@@ -1,6 +1,6 @@
 # RubberPlant L-system language
 
-Status: **v0.2, implemented**. v0.1 covers ABOP Chapter 1 (§1.1–§1.10) and is implemented. The v0.2 additions for Chapters 2–3 are marked **(v0.2)**; they are implemented. Geometry and output backends are specified in [`backends.md`](backends.md).
+Status: **v0.3, implemented** (with **BP.3.5** additions specified in [`bp3.5-language-polish.md`](bp3.5-language-polish.md) and marked **(BP.3.5)** below). v0.1 covers ABOP Chapter 1 (§1.1–§1.10), v0.2 adds Chapters 2–3, and v0.3 adds Chapters 4–6 & Ch 8 L-systems ([`v0.3-organs-animation.md`](v0.3-organs-animation.md)). Geometry and output backends are specified in [`backends.md`](backends.md).
 
 Source of truth for semantics: *The Algorithmic Beauty of Plants* (Prusinkiewicz & Lindenmayer, 1990), "ABOP" below. Section refs like §1.8 point there.
 
@@ -13,6 +13,8 @@ A RubberPlant file (`.rp`) describes one L-system:
 - a **prelude** of declarations, in any order:
   - `settings { … }`: derivation count, angle, step, … (optional, at most one)
   - `let name = expr;`: named numeric constants (any number)
+  - `fn name(p1, …) = expr;` **(BP.3.5)**: pure, non-recursive expression helpers (any number, $\ge 1$ parameter)
+  - `include Name = "path.s";` **(v0.3)**: predefined bicubic Bézier surface assets (any number)
   - `ignore: …;`: modules skipped during context matching (optional, at most one)
   - `consider: …;` **(v0.2)**: the only modules seen during context matching (optional, at most one; not with `ignore:`)
   - `axiom: …;`: the starting string (exactly one)
@@ -73,14 +75,16 @@ A file is a **prelude** (declarations) followed by **rules**. Both are terminate
 |---|---|---|
 | settings | `settings { key = expr; … }` | at most one (optional) |
 | constant | `let name = expr;` | any number |
+| helper function **(BP.3.5)** | `fn name(p1, …) = expr;` | any number ($\ge 1$ parameter) |
+| surface include **(v0.3)** | `include Name = "path.s";` | any number |
 | ignore list | `ignore: modules;` | at most one (optional), non-empty |
 | consider list **(v0.2)** | `consider: modules;` | at most one (optional), non-empty; not together with `ignore:` |
 | axiom | `axiom: modules;` | exactly one |
 
-- `=` introduces an **expression**, `:` introduces a **module string**.
-- `let`, `ignore:`, `consider:` and `axiom:` end with `;`. The `settings` block ends with its `}`, and each entry inside it ends with `;`.
+- `=` introduces an **expression** (or quoted path in `include`), `:` introduces a **module string**.
+- `let`, `fn`, `include`, `ignore:`, `consider:` and `axiom:` end with `;`. The `settings` block ends with its `}`, and each entry inside it ends with `;`.
 - Grouping is a style choice, not a rule. By convention `axiom:` is the last item of the prelude, just before the rules.
-- A `let` can only use earlier `let`s (§4.2).
+- A `let` or `fn` can only use earlier `let`s and earlier `fn`s (§4.2).
 - **The prelude must come before every rule.** A prelude statement after the first rule is an error ("declaration after rules").
 
 **Rules** (productions and interpretation rules):
@@ -96,10 +100,10 @@ Tokenization depends on position, so the lexer has two modes.
 | Mode | Where | Unit |
 |---|---|---|
 | **module mode** | after `axiom:` / `ignore:` / `consider:`, successor, context, predecessor | names and symbols |
-| **expression mode** | inside a module's `( … )`, guards, weights, `let` values, setting values | numbers, identifiers, operators |
+| **expression mode** | inside a module's `( … )`, guards, weights, `let` / `fn` bodies, setting values | numbers, identifiers, operators |
 
 Mode switches:
-- module mode → expression mode: `(` after a module name (trivia may come between: `F (1)` is `F(1)`), `when`, `weight`, the `=` of a `let` or of a settings entry
+- module mode → expression mode: `(` after a module name (trivia may come between: `F (1)` is `F(1)`), `when`, `weight`, the `=` of a `let`, `fn`, or settings entry
 - expression mode → module mode: the matching `)` of a module's parameter list, or the `->` / `as` / `weight` that ends a guard or weight
 - `axiom`, `ignore` and `consider` switch to module mode at their `:`. The `;` ends the string, and the lexer is back in prelude mode.
 - Inside a `settings { … }` block every value is in expression mode. `{` and `}` are structural there and are not turtle symbols. **(v0.2)** A vector setting's value is written `( Expr , Expr , Expr )`; its parentheses and commas are punctuation (§3.2).
@@ -109,13 +113,15 @@ The same characters mean different things per mode. `+ - & ^ / | < > !` are turt
 ### 2.4 Module mode tokens
 
 ```
-ModuleToken = Name | Symbol
+ModuleToken = Name | Symbol | QueryModule
 Name        = (Letter | "_") (Letter | Digit | "_")*
-Symbol      = any single non-whitespace character that is not a Letter, Digit, "_", a bracket, or reserved
+QueryModule = "?P" | "?H"          (* BP.3.5: not followed by a name char *)
+Symbol      = any single non-whitespace character that is not a Letter, Digit, "_", a bracket, "%", "?", or reserved
 ```
 
 - **Names** are maximal runs: a letter or `_`, then letters, digits or `_`. Letters include Unicode letters. `F`, `FF`, `Fl`, `seg`, `_tmp` and `apex2` are each **one** name.
-- **Symbols** are always **one character** and are self-delimiting: `+ - & ^ \ / | { } ! ' ~ $ . @ ?`, and so on.
+- **Query modules** **(BP.3.5)**: `?` is reserved as the query-module prefix in module mode. `?P` (position) and `?H` (heading), when not immediately followed by a name character, lex as 2-character module names (`"?P"`, `"?H"`). Bare `?` or any other `?X` (such as `?L`, `?U`, `?Pos`) is a syntax error (`RP0025`).
+- **Symbols** are always **one character** and are self-delimiting: `+ - & ^ \ / | { } ! ' ~ $ . @`, and so on.
 - **Brackets** `[` and `]` are one-character tokens too, but structural: they delimit branches and are never module names (§3.3).
 - **Cut** `%` **(v0.2)** is a one-character structural token as well, like the brackets: it can only appear in an axiom or a production successor, never in an `as` successor, a head, a context or an `ignore:` / `consider:` list, and it takes no parameters (§3.3, §4.4). (In expression mode `%` is still the remainder operator.)
 - **(v0.2)** The keyword `empty` is the empty string (ABOP's `ε`): `S -> empty;` erases `S`. It is the only way to write an empty axiom or successor, and it must be the whole string: `S -> ;` is a syntax error that suggests `empty`, and `S -> A empty B;` is a syntax error. An empty branch `[ ]` is still allowed. `derive` prints an empty string as `empty`, so its output can be read back as an axiom.
@@ -126,7 +132,8 @@ Symbol      = any single non-whitespace character that is not a Letter, Digit, "
 1. Skip whitespace.
 2. If the input starts with `->`, emit an arrow.
 3. If it starts with a letter or `_`, consume the longest name.
-4. Otherwise emit a bracket, the cut `%` (v0.2), or one symbol character, or report a reserved character.
+4. If it starts with `?`, consume `?P` or `?H` (not followed by a name character), or report an invalid query (`RP0025`).
+5. Otherwise emit a bracket, the cut `%` (v0.2), or one symbol character, or report a reserved character.
 
 Tokenization never depends on declarations or other context. Whitespace is only needed **between two names**.
 
@@ -141,6 +148,7 @@ Tokenization never depends on declarations or other context. Whitespace is only 
 | `seg F seg` | `seg` `F` `seg` |
 | `- -> +` | `-` `->` `+` |
 | `~H(1)` | `~` `H(1)` |
+| `F?P(0,0,0)A` | `F` `?P(0,0,0)` `A` |
 
 Transcribing book text: put spaces between adjacent letters that are separate modules. `FF` → `F F`, `FlFl` → `Fl Fl`, and `ABC` → `A B C`.
 
@@ -163,13 +171,13 @@ Punct      = "(" | ")" | ","
 
 ### 2.6 Keywords
 
-All keywords are **fully reserved**: none can be used as a module name, a `let` name or a parameter name.
+All keywords are **fully reserved**: none can be used as a module name, a `let` name, a `fn` name or a parameter name.
 
 **Declaration keywords:**
 
 ```
-settings  let  ignore  consider  axiom  include  (* consider: v0.2; include: v0.3 *)
-module                                           (* reserved, not yet used *)
+settings  let  fn  ignore  consider  axiom  include  (* consider: v0.2; include: v0.3; fn: BP.3.5 *)
+module                                               (* reserved, not yet used *)
 ```
 
 `module` is reserved for future module declarations; `include` loads predefined `.s` surfaces (Ch 5, v0.3).
@@ -224,7 +232,7 @@ EBNF. Quoted strings are literal tokens. This section explains the grammar piece
 
 ```ebnf
 File        = { Prelude } { Rule ";" } ;
-Prelude     = Settings | Let | Include | Ignore | Consider | Axiom ;
+Prelude     = Settings | Let | Fn | Include | Ignore | Consider | Axiom ;
 Rule        = Production | TimedProduction | Interpretation ;
 ```
 
@@ -244,6 +252,8 @@ Vector      = "(" Expr "," Expr "," Expr ")" ;
 
 Let         = "let" Ident "=" Expr ";" ;
 
+Fn          = "fn" Ident "(" Ident { "," Ident } ")" "=" Expr ";" ;  (* BP.3.5 *)
+
 Include     = "include" ModuleName "=" StringLit ";" ;   (* v0.3 *)
 
 Ignore      = "ignore" ":" ModuleName { ModuleName } ";" ;
@@ -252,7 +262,7 @@ Consider    = "consider" ":" ModuleName { ModuleName } ";" ;   (* v0.2 *)
 Axiom       = "axiom" ":" ActualString ";" ;
 ```
 
-`let` defines a **numeric constant** whose value is an expression, evaluated once (§4.2). It isn't a macro: no text substitution happens. `ignore:` and `consider:` can't be empty, so omit them when there's nothing to list.
+`let` defines a **numeric constant** whose value is an expression, evaluated once (§4.2). **(BP.3.5)** `fn` defines a pure, non-recursive helper function of one or more parameters (§4.2; zero-argument constants use `let`). Neither `let` nor `fn` is a macro: no text substitution happens. `ignore:` and `consider:` can't be empty, so omit them when there's nothing to list.
 
 **(v0.2)** The grammar decides the shape of a setting's value from its key: `tropism` takes a vector, every other key a single expression. `tropism = 1;` and `angle = (1, 2, 3);` are syntax errors. Vectors exist only as setting values: they aren't expressions, and `let` can't name one.
 
@@ -269,7 +279,7 @@ RightContext  = RightElem { RightElem } ;
 RightElem     = FormalModule | "*" | "[" RightContext "]" ;
 FormalModule  = ModuleName [ "(" Pattern { "," Pattern } ")" ] ;   (* see 3.4.1 *)
 
-ModuleName    = Name | Symbol ;                   (* see 2.4; never "[" or "]" *)
+ModuleName    = Name | Symbol | QueryModule ;     (* see 2.4; never "[" or "]" *)
 ```
 
 `[` and `]` are structural, not module names: the grammar itself guarantees that axioms, successors and right contexts have **balanced brackets**, and that left contexts have none. `ignore:` and `consider:` lists can't contain brackets either.
@@ -385,7 +395,7 @@ Unary    = "-" Unary | Pow ;
 Pow      = Atom  [ "^" Unary ] ;                   (* right-assoc; -2^2 = -4 *)
 Atom     = Number
          | Ident
-         | Ident "(" [ Expr { "," Expr } ] ")"     (* built-in function *)
+         | Ident "(" [ Expr { "," Expr } ] ")"     (* built-in or user `fn` call *)
          | "(" Expr ")" ;
 ```
 
@@ -404,29 +414,31 @@ Atom     = Number
 - Division by zero, or a NaN result, is a runtime error that reports the production and module involved.
 - Infinite results are allowed in expressions (`log(0)` is −∞). They're rejected where a finite value is required: weights (§4.4), widths and other turtle parameters (§5.2).
 
-**Built-in functions (v0.1):** `sin cos tan asin acos atan atan2 sqrt exp log abs floor ceil round min max`. Trigonometry is in **degrees**, to match the turtle. `atan2(y, x)`, `min(a, b)` and `max(a, b)` take two arguments; the others take one. `round` rounds halves away from zero: `round(2.5)` is 3, `round(-2.5)` is −3.
+**Built-in functions:** `sin cos tan asin acos atan atan2 sqrt exp log abs floor ceil round min max` (v0.1), plus **(BP.3.5)** `clamp lerp smoothstep`. Trigonometry is in **degrees**, to match the turtle. `atan2(y, x)`, `min(a, b)` and `max(a, b)` take two arguments; `clamp(x, lo, hi)`, `lerp(a, b, t)` and `smoothstep(edge0, edge1, x)` take three; the others take one. `round` rounds halves away from zero: `round(2.5)` is 3, `round(-2.5)` is −3. `clamp` requires `lo <= hi`, and `smoothstep` requires finite edges with `edge0 < edge1`; violations are runtime domain errors (`RP0209`). See [`bp3.5-language-polish.md` §4.1](bp3.5-language-polish.md#41-deterministic-built-ins-builtinsfs--evalfs) for exact IEEE-754 edge cases.
 
-**Same results on every platform (v0.2 / v0.3).** IEEE 754 defines `+ − × ÷` and `sqrt` exactly, but not the transcendental functions: system math libraries (glibc, Microsoft's C runtime, …) differ in the last bit. So RubberPlant computes `sin`, `cos`, `tan`, and **(v0.3)** `exp` and `log` (plus `^ 0.5` via `sqrt` and all turtle rotations) itself, from exactly defined operations only: they give the same bits everywhere, within one ulp of the exact value. `sin`/`cos`/`tan` are exact at multiples of 90° (`sin(180) = 0`, `cos(90) = 0`, `tan(180) = 0`, `tan(90) = +∞`, `tan(-90) = -∞`), and `exp(0) = 1`, `log(1) = 0`, `log(0) = -∞`. The remaining transcendental functions (`asin`, `acos`, `atan`, `atan2`, and non-`0.5` exponents of `^`) still use the system's math library, so their results may differ in the last bit between platforms. `sqrt`, `abs`, `floor`, `ceil`, `round`, `min` and `max` are exact everywhere.
+**Same results on every platform (v0.2 / v0.3 / BP.3.5).** IEEE 754 defines `+ − × ÷` and `sqrt` exactly, but not the transcendental functions: system math libraries (glibc, Microsoft's C runtime, …) differ in the last bit. So RubberPlant computes `sin`, `cos`, `tan`, and **(v0.3)** `exp` and `log` (plus `^ 0.5` via `sqrt` and all turtle rotations) itself, from exactly defined operations only: they give the same bits everywhere, within one ulp of the exact value. `sin`/`cos`/`tan` are exact at multiples of 90° (`sin(180) = 0`, `cos(90) = 0`, `tan(180) = 0`, `tan(90) = +∞`, `tan(-90) = -∞`), and `exp(0) = 1`, `log(1) = 0`, `log(0) = -∞`. **(BP.3.5)** `clamp`, `lerp`, and `smoothstep` use only IEEE-754 `+ − × ÷` and comparisons and are bit-identical everywhere. The remaining transcendental functions (`asin`, `acos`, `atan`, `atan2`, and non-`0.5` exponents of `^`) still use the system's math library, so their results may differ in the last bit between platforms. `sqrt`, `abs`, `floor`, `ceil`, `round`, `min` and `max` are exact everywhere.
 
 ### 4.2 Names and scope
 
-- `let` constants are global numeric constants (not macros). They are evaluated in **source order**, and may reference only **earlier** `let`s. A forward reference is an error ("`b` used before its definition"). Settings aren't values and can't be referenced.
-- Settings values, `let` values and the axiom's parameters are constant expressions: they may use numbers, operators, built-in functions and earlier `let`s.
-- **Source order everywhere in the prelude.** Every prelude statement sees only the `let`s defined **before** it, the axiom included: `axiom: F(k); let k = 2;` is an error, while `let k = 2; axiom: F(k);` is fine. Rules come after the whole prelude, so they see every `let`. (This matches F#, where a `let` is only visible below its definition.)
-- Formal parameters are bound by the head (left context, strict predecessor, right context). They are visible in guards, weights and successors.
-- Formal parameter names in one head must be distinct (`_` excepted).
+- `let` constants are global numeric constants (not macros). They are evaluated in **source order**, and may reference only **earlier** `let`s and **(BP.3.5)** earlier `fn`s. A forward reference is an error ("`b` used before its definition"). Settings aren't values and can't be referenced.
+- **(BP.3.5)** `fn name(p1, …) = expr;` defines a pure, non-recursive expression helper of one or more parameters. Its body sees only its own formal parameters, earlier `let`s, and strictly earlier `fn`s (never itself and never later declarations), so the call graph is statically acyclic. Calls evaluate arguments eagerly (call-by-value) and are bounded deterministically (max call depth `64`, max `10_000` user `fn` calls per top-level expression evaluation, `RP0210`). See [`bp3.5-language-polish.md` §4.2](bp3.5-language-polish.md#42-pure-non-recursive-fn-helpers).
+- Settings values, `let` values and the axiom's parameters are constant expressions: they may use numbers, operators, built-in functions, earlier `let`s and earlier `fn`s.
+- **Source order everywhere in the prelude.** Every prelude statement sees only the `let`s and `fn`s defined **before** it, the axiom included: `axiom: F(k); let k = 2;` is an error, while `let k = 2; axiom: F(k);` is fine. Rules come after the whole prelude, so they see every `let` and every `fn`. (This matches F#, where a `let` is only visible below its definition.)
+- Formal parameters are bound by a rule head (left context, strict predecessor, right context) or a `fn` parameter list. Rule parameters are visible in guards, weights and successors; `fn` parameters are visible in that `fn`'s body.
+- Formal parameter names in one rule head or one `fn` must be distinct (`_` excepted in rule heads; `_` isn't allowed as a `fn` parameter).
 - **One namespace, no shadowing.** A name has exactly one role in the file. These roles are mutually exclusive:
-  - a module name (used anywhere in the file, or predefined by the turtle: `F`, `f`, …)
+  - a module name (used anywhere in the file, or predefined by the turtle: `F`, `f`, …, or declared via `include`)
   - a `let` constant
-  - a formal parameter
-  - a built-in function (`sin`, `max`, …)
+  - a `fn` helper **(BP.3.5)**
+  - a formal parameter (of a rule head or `fn`)
+  - a built-in function (`sin`, `max`, `clamp`, …)
   - a setting name (`derivations`, `angle`, `step`, `width`, `taper`, `tropism`, `elasticity`, `time`, `width_scale`)
   - a keyword (§2.6)
 
   Any clash is a compile-time error, e.g. "`L` is used as a module (line 12) and as a `let` (line 3)". Modules aren't declared, so the module checks run after the whole file is parsed.
 - Names are case-sensitive: `h` (parameter) and `H` (module) are different names. The book's convention of uppercase or word modules and lowercase parameters avoids clashes naturally.
-- Formal parameters are local to their rule, so the same `x` can appear in many rules. That isn't shadowing, because each rule is its own scope.
-- A `let` name is defined once. Redefining it is an error.
+- Formal parameters are local to their rule or `fn`, so the same `x` or `t` can appear in many rules and `fn`s. That isn't shadowing, because each rule and `fn` is its own scope.
+- Each `let` or `fn` name is defined once. Redefining it is an error.
 - No namespaces.
 
 ### 4.3 Modules
@@ -481,6 +493,15 @@ Consequences:
 - A `%` in the axiom takes effect in the first step; with `derivations = 0` nothing is cut.
 - During context matching, a `%` in the string is a module that no formal module can name (the grammar keeps `%` out of heads and contexts), so only `*` matches it. It can't be listed in `ignore:` or `consider:`.
 - `%` has no effect on drawing, so the grammar keeps it out of `as` successors (§3.3). cpfg ignores it there too.
+
+#### Environmentally-sensitive turtle queries (`?P` / `?H`) (BP.3.5)
+
+Models using `?P(x, y, z)` (current 3D position) or `?H(hx, hy, hz)` (current 3D heading) run a lightweight kinematic turtle pass between derivation steps (Prusinkiewicz, James & Měch 1994). Models without query modules take the standard zero-overhead path.
+
+- **Strict arity 3:** `?P` and `?H` always take 3 parameters in `axiom:`, production heads/contexts/successors, and `as` left contexts (`RP0125` otherwise). In `axiom:` and production successors, argument expressions (commonly `0, 0, 0`) are evaluated and then overwritten by the query pass.
+- **Stage `0 .. n` invariant:** The query pass runs on the axiom before step 1 when the axiom contains query modules (stage 0) and after each derivation step `1 .. n` (skipped when a step left the string unchanged or emitted no query modules), honoring `as` rules on the fly when present and counting the post-`as` virtual string length against `MaxModules` (`RP0206`).
+- **Disallowed positions:** `?P` and `?H` cannot be the strict predecessor of an `as` rule, appear in an `as` right context, or appear in an `as` successor (`RP0126`), cannot be an `include` surface name (`RP0119`), and cannot appear anywhere in timed `at` models (`RP0123`). They may appear in `ignore:` / `consider:` lists and `as` left contexts.
+- During final turtle drawing (§5), `?P` and `?H` are ignored and emit no geometry. See [`bp3.5-language-polish.md` §5](bp3.5-language-polish.md#5-minimal-environmentally-sensitive-turtle-queries-p--h) for complete kinematics, `%` cut, and fixed-point semantics.
 
 ### 4.5 Context matching
 
@@ -557,7 +578,7 @@ Interpretation rules:
    B as F;
    ```
    An `A` draws as `B` (invisible to the turtle), **not** as `F`. Modules without a matching `as` rule pass through unchanged. (lpfg allows deeper translation via `maximum depth:`; we may add that later.)
-3. **Never feed back** into derivation. Step *n*+1 is derived from the derived string, never from the drawing string. When animating, interpretation runs separately on each displayed step.
+3. **Never feed back** into the derived string. Step *n*+1 is derived from the derived string, never from the drawing string. **(BP.3.5)** When a model uses `?P` / `?H` queries, the intermediate kinematic query pass honors matching `as` rules on the fly solely to advance turtle position/heading without mutating the derived string. When animating, final interpretation runs separately on each displayed step.
 
 ### 4.7 Settings
 
@@ -924,13 +945,14 @@ Arrow         = "->" ;
 Reserved names (never a module name, `let` name, parameter or function name):
 
 ```ebnf
-DeclKeyword   = "settings" | "let" | "ignore" | "consider" | "axiom" | "include" | "module" ;
+DeclKeyword   = "settings" | "let" | "fn" | "ignore" | "consider" | "axiom" | "include" | "module" ;
 RuleKeyword   = "as" | "when" | "else" | "weight" | "at" ;
 StringKeyword = "empty" ;
 SettingName   = "derivations" | "angle" | "step" | "width" | "taper"
               | "tropism" | "elasticity" | "time" | "width_scale" ;
 BuiltinName   = "sin" | "cos" | "tan" | "asin" | "acos" | "atan" | "atan2" | "sqrt"
-              | "exp" | "log" | "abs" | "floor" | "ceil" | "round" | "min" | "max" ;
+              | "exp" | "log" | "abs" | "floor" | "ceil" | "round" | "min" | "max"
+              | "clamp" | "lerp" | "smoothstep" ;
 Reserved      = DeclKeyword | RuleKeyword | StringKeyword | SettingName ;   (* BuiltinName only as a call *)
 Wildcard      = "_" ;                (* a lone "_"; only valid as a Pattern *)
 StringLit     = '"' ? non-empty single-line, NUL-free path ? '"' ;         (* only after `include Name =` *)
@@ -939,8 +961,9 @@ StringLit     = '"' ? non-empty single-line, NUL-free path ? '"' ;         (* on
 Module mode (after `axiom:` / `ignore:` / `consider:`, successors, contexts, predecessors):
 
 ```ebnf
+QueryModule   = "?P" | "?H" ;        (* BP.3.5: not immediately followed by a name char; other `?` forms are errors *)
 Symbol        = ? any single character that is not whitespace, Letter, Digit, "_",
-                  a Bracket, the Cut, or a ModReserved character ? ;
+                  a Bracket, the Cut, "?", or a ModReserved character ? ;
 Bracket       = "[" | "]" ;
 Cut           = "%" ;                (* structural, like brackets *)
 ModReserved   = "(" | ")" | "," | "#" | ":" | "<" | ">" | "*" | "=" | ";" | "`" ;
@@ -948,7 +971,7 @@ ModReserved   = "(" | ")" | "," | "#" | ":" | "<" | ">" | "*" | "=" | ";" | "`" 
                    "#" "=" "`" have no meaning and are errors *)
 ```
 
-Expression mode (module parameters, guards, weights, `let` and settings values, vector components):
+Expression mode (module parameters, guards, weights, `let` values, `fn` bodies, settings values, vector components):
 
 ```ebnf
 Number        = ( Digits [ "." Digits ] | "." Digits ) [ Exponent ] ;
@@ -975,7 +998,7 @@ File structure:
 
 ```ebnf
 File            = { Prelude } { Rule ";" } EndOfFile ;
-Prelude         = Settings | Let | Include | Ignore | Consider | Axiom ;
+Prelude         = Settings | Let | Fn | Include | Ignore | Consider | Axiom ;
 Rule            = Production | TimedProduction | Interpretation ;
 ```
 
@@ -989,6 +1012,7 @@ ScalarKey       = "derivations" | "angle" | "step" | "width" | "taper"
 VectorKey       = "tropism" ;
 Vector          = "(" Expr "," Expr "," Expr ")" ;
 Let             = "let" Ident "=" Expr ";" ;
+Fn              = "fn" Ident "(" Ident { "," Ident } ")" "=" Expr ";" ;  (* BP.3.5 *)
 Include         = "include" ModuleName "=" StringLit ";" ;
 Ignore          = "ignore" ":" ModuleName { ModuleName } ";" ;
 Consider        = "consider" ":" ModuleName { ModuleName } ";" ;
@@ -999,7 +1023,7 @@ Axiom           = "axiom" ":" ActualString ";" ;
 Module strings:
 
 ```ebnf
-ModuleName      = Name | Symbol ;              (* Name: not Reserved, not a BuiltinName, not a lone "_" *)
+ModuleName      = Name | Symbol | QueryModule ;  (* Name: not Reserved, not a BuiltinName, not a lone "_" *)
 
 ActualString    = "empty" | ActualElem { ActualElem } ;      (* axioms, production successors *)
 ActualElem      = ActualModule | "[" { ActualElem } "]" | "%" ;
@@ -1052,7 +1076,7 @@ Mul             = Unary { ( "*" | "/" | "%" ) Unary } ;
 Unary           = "-" Unary | Pow ;
 Pow             = Atom [ "^" Unary ] ;                    (* right-assoc; -2^2 = -4 *)
 Atom            = Number
-                | Ident [ "(" [ Expr { "," Expr } ] ")" ]   (* constant, parameter, or built-in call *)
+                | Ident [ "(" [ Expr { "," Expr } ] ")" ]   (* constant, parameter, or built-in / `fn` call *)
                 | "(" Expr ")" ;
 ```
 
@@ -1064,23 +1088,24 @@ These can't be expressed in a context-free grammar. They're checked after parsin
 - **Prelude counts:** exactly one `axiom:` (its string may be `empty`); at most one `settings` block; at most one `ignore:` or `consider:`, and never both.
 - **Prelude before rules:** a prelude statement after the first rule ("declaration after rules").
 - **Settings keys:** each key at most once. (Unknown keys are already excluded by the grammar.)
-- **Reserved words** (`Reserved`, built-in function names) are never a module name, `let` name or parameter name.
-- **One namespace, no shadowing.** A name has exactly one role: module (or turtle-predefined), `let` constant, formal parameter, built-in function, setting name or keyword (§4.2).
-- Formal parameter names in one head are distinct (`_` excepted).
-- `let` names are unique. A `let` value, a settings value and the axiom's parameters only use `let`s defined **earlier** in the source (§4.2).
-- **(v0.3) `include`:** surface names are unique and valid module names (never a keyword, builtin, setting, or turtle module).
-- **(v0.3) Timed DOL-systems:** `at` rules and `settings { time = …; }` are mutually exclusive with discrete `->` rules and `settings { derivations = …; }`; at most one `at` rule per module name (`β > 0`); non-turtle modules in timed `axiom:` / `at` successors have arity 1 with constant `0 <= τ <= β` in `axiom:` and `0 <= α < β` in successors; turtle modules and `%` cannot be timed.
-- A function call names a built-in function with the right number of arguments.
+- **Reserved words** (`Reserved`, built-in function names) are never a module name, `let` name, `fn` name or parameter name.
+- **One namespace, no shadowing.** A name has exactly one role: module (or turtle-predefined / `include`), `let` constant, `fn` helper, formal parameter, built-in function, setting name or keyword (§4.2).
+- Formal parameter names in one rule head (`_` excepted) or one `fn` parameter list are distinct.
+- `let` and `fn` names are unique. A `let` value, `fn` body, settings value and the axiom's parameters only use `let`s and `fn`s defined **earlier** in the source (a `fn` can never call itself or a later `fn`, §4.2).
+- **(v0.3) `include`:** surface names are unique and valid module names (never a keyword, builtin, setting, turtle module, or query module `?P`/`?H`).
+- **(v0.3) Timed DOL-systems:** `at` rules and `settings { time = …; }` are mutually exclusive with discrete `->` rules and `settings { derivations = …; }`; at most one `at` rule per module name (`β > 0`); non-turtle modules in timed `axiom:` / `at` successors have arity 1 with constant `0 <= τ <= β` in `axiom:` and `0 <= α < β` in successors; turtle modules, `%`, and query modules `?P`/`?H` cannot be timed.
+- **(BP.3.5) Query modules (`?P`, `?H`):** always have arity 3 in `axiom:`, production heads/contexts/successors, and `as` left contexts; cannot be the strict predecessor of an `as` rule, appear in an `as` right context, or appear in an `as` successor; cannot appear anywhere in timed models.
+- A function call names a built-in function or an in-scope `fn` helper with the right number of arguments.
 
 **At evaluation time (runtime errors):**
 - Weights are finite and non-negative, and at least one eligible weight is positive.
-- Turtle parameters are finite, `!(w)` has *w* ≥ 0, `ScaleContour(sL, sU)` has `sL, sU >= 0`, `ContourSides(n)` truncates to `>= 3`, and the turtle's position stays finite.
-- No division by zero and no NaN results.
+- Turtle parameters are finite, `!(w)` has *w* ≥ 0, `ScaleContour(sL, sU)` has `sL, sU >= 0`, `ContourSides(n)` truncates to `>= 3`, and the turtle's position stays finite (including during `?P`/`?H` query passes).
+- No division by zero, no NaN results, no built-in domain errors (`clamp` `lo > hi`; `smoothstep` `edge0 >= edge1` or non-finite edges), and user `fn` calls stay within deterministic depth (`64`) and per-expression call (`10_000`) bounds.
 - `taper` is in [0, 100]; `derivations` is a non-negative integer; `width` is finite and non-negative; `time` **(v0.3)** is finite and non-negative; `width_scale` **(v0.3)** is finite and positive; `elasticity` and the components of `tropism` are finite, and `tropism` isn't the zero vector; the host-supplied seed is an integer with |seed| ≤ 2<sup>53</sup> − 1.
 
 ### A.4 Parsing notes
 
-- **Lexer modes.** Module mode and expression mode tokenize differently (§2.3). The parser drives the switch: expression mode is entered for a module's `( … )`, after `when` / `weight`, after the `=` of a `let` or settings entry; module mode after the `:` of `axiom` / `ignore` / `consider`.
+- **Lexer modes.** Module mode and expression mode tokenize differently (§2.3). The parser drives the switch: expression mode is entered for a module's `( … )`, after `when` / `weight`, after the `=` of a `let`, `fn`, or settings entry; module mode after the `:` of `axiom` / `ignore` / `consider`.
 - **Lookahead.** `GuardBranch` and `GWeightBranch` share the prefix `"when" Expr`. The parser decides after the guard, on `->` (guard) or `weight` (weighted). Everything else is LL(1). A prelude statement is recognized by its leading keyword. Since keywords are fully reserved, no rule can start with one.
 - **No line sensitivity.** Newlines are trivia everywhere.
 - **`(*`** always opens a comment, in every mode. It can't start anything valid in the grammar.

@@ -14,7 +14,7 @@ builder, the OBJ and glTF backends, the CLI changes, and how all of it is tested
 
 | In 0.2 | Not in 0.2 |
 |---|---|
-| Segments rendered as cylinders in 3D | Generalized cylinders (Ch 5, **v0.3**: [`v0.3-organs-animation.md`](v0.3-organs-animation.md)) |
+| Segments rendered as cylinders in 3D | Generalized cylinders (Ch 5, **v0.3**: [`v0.3-organs-animation.md`](v0.3-organs-animation.md); pinched-end closed-pole welding in **BP.3.5**: [`bp3.5-language-polish.md`](bp3.5-language-polish.md#3-pinched-end-closed-generalized-cylinders-sweptmeshfs)) |
 | Flat, two-sided polygons, concave allowed | Predefined surfaces `~` (Ch 5, **v0.3**: [`v0.3-organs-animation.md`](v0.3-organs-animation.md)) |
 | OBJ (+ MTL), glTF (`.gltf` and `.glb`) | Textures, animation (Ch 6 **v0.3**), cameras, lights |
 | SVG keeps its front view of 3D models | Other SVG views, depth sorting |
