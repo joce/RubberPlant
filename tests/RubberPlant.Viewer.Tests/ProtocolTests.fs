@@ -688,7 +688,9 @@ let tests =
                     """{"cmd":"stats","args":[1]}"""
                     """{"cmd":"stats","args":["a\u0000b"]}"""
                     """{"cmd":"batch"}"""
-                    """{"cmd":"view","args":["a.rp"]}""" ] do
+                    """{"cmd":"view","args":["a.rp"]}"""
+                    """{"cmd":"load","source":"\uD800"}"""
+                    """{"\uD800":1}""" ] do
                   Expect.isError (parseBatchJsonLine bad) $"rejected: %s{bad}"
 
               let pngSample = [| 0x89uy; 0x50uy; 0x4Euy; 0x47uy |]

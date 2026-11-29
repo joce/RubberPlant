@@ -1275,8 +1275,10 @@ let parseBatchJsonLine (line: string) : Result<BatchCommand, string> =
                                     ("load" :: argTokens)
                         else
                             parseBatchCommandCore None (defaultArg inlinePngOpt false) (cmd :: argTokens)
-        with :? JsonException as ex ->
-            Error $"invalid JSON: %s{ex.Message}"
+        with
+        | :? JsonException as ex -> Error $"invalid JSON: %s{ex.Message}"
+        | :? InvalidOperationException as ex -> Error $"invalid JSON: %s{ex.Message}"
+        | :? DecoderFallbackException as ex -> Error $"invalid JSON: %s{ex.Message}"
 
 let maxSequenceFrames = 1_000_000
 

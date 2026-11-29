@@ -766,8 +766,10 @@ let internal parseJsonRequest (line: string) : Result<JsonBatchRequest, string> 
                         | None, Some s ->
                             Ok(JsonCommand(cmd, InlineInput("<inline>", s, baseDirOpt), defaultArg argsOpt []))
                     | Some other -> Error $"unknown command '%s{other}'"
-        with :? JsonException as ex ->
-            Error $"invalid JSON: %s{ex.Message}"
+        with
+        | :? JsonException as ex -> Error $"invalid JSON: %s{ex.Message}"
+        | :? InvalidOperationException as ex -> Error $"invalid JSON: %s{ex.Message}"
+        | :? Text.DecoderFallbackException as ex -> Error $"invalid JSON: %s{ex.Message}"
 
 let private makeCapturedWriter () =
     let sw = new StringWriter(CultureInfo.InvariantCulture)

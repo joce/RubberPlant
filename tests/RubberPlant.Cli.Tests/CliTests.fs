@@ -971,6 +971,8 @@ let batchJsonTests =
                         "{\"cmd\":\"check\",\"file\":123}"
                         "{\"cmd\":\"check\",\"source\":123}"
                         "{\"cmd\":\"check\",\"source\":\"axiom: F;\",\"base_dir\":123}"
+                        "{\"cmd\":\"check\",\"source\":\"\\uD800\"}"
+                        "{\"\\uD800\":1}"
                         // null optional fields are accepted; session must still be healthy after all errors
                         "{\"cmd\":\"stats\",\"source\":\"axiom: F;\",\"file\":null,\"base_dir\":null,\"args\":null}"
                         // recovery with file render
@@ -997,12 +999,12 @@ let batchJsonTests =
                   Expect.equal (exitOf 2) 1 "exploding grammar -> exit 1"
                   Expect.stringContains (errOf 2) "RP0206" "exploding -> RP0206"
 
-                  for i in 3 .. 30 do
+                  for i in 3 .. 32 do
                       Expect.equal (exitOf i) 2 $"adversarial request %d{i} -> exit 2"
 
-                  Expect.equal (exitOf 31) 0 "null optionals accepted"
-                  Expect.equal (exitOf 32) 0 "subsequent file render succeeds"
-                  Expect.equal (exitOf 33) 0 "final quit succeeds")
+                  Expect.equal (exitOf 33) 0 "null optionals accepted"
+                  Expect.equal (exitOf 34) 0 "subsequent file render succeeds"
+                  Expect.equal (exitOf 35) 0 "final quit succeeds")
           } ]
 
 // Native AOT: F# printf-style formatting of a value type (`%d`, `%g`, `%c`, `%x`, …) builds its

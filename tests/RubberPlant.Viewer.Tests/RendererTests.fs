@@ -1204,6 +1204,8 @@ let gpuTests =
                   let code, outStr, errStr =
                       runBatchJson
                           [ JsonSerializer.Serialize({| cmd = "load"; source = "" |})
+                            "{\"cmd\":\"load\",\"source\":\"\\uD800\"}"
+                            "{\"\\uD800\":1}"
                             JsonSerializer.Serialize({| cmd = "load"; file = rpPath; base_dir = examplesDir |})
                             JsonSerializer.Serialize({| cmd = "reload" |})
                             JsonSerializer.Serialize({| cmd = "stats" |})
@@ -1211,22 +1213,28 @@ let gpuTests =
 
                   Expect.equal code 0 $"file+base_dir reload batch exit 0 (stderr: %s{errStr})"
                   let lines = outStr.TrimEnd('\n').Split('\n')
-                  Expect.equal lines.Length 5 "5 responses"
+                  Expect.equal lines.Length 7 "7 responses"
 
                   use d0 = JsonDocument.Parse(lines[0])
                   Expect.equal (d0.RootElement.GetProperty("exit").GetInt32()) 1 "empty inline source -> exit 1"
                   Expect.stringContains (d0.RootElement.GetProperty("stderr").GetString()) "RP0110" "empty inline -> RP0110"
 
                   use d1 = JsonDocument.Parse(lines[1])
-                  Expect.equal (d1.RootElement.GetProperty("exit").GetInt32()) 0 "file + base_dir load ok"
+                  Expect.equal (d1.RootElement.GetProperty("exit").GetInt32()) 2 "unpaired surrogate value -> exit 2"
 
                   use d2 = JsonDocument.Parse(lines[2])
-                  Expect.equal (d2.RootElement.GetProperty("exit").GetInt32()) 0 "reload preserves base_dir"
+                  Expect.equal (d2.RootElement.GetProperty("exit").GetInt32()) 2 "unpaired surrogate key -> exit 2"
 
                   use d3 = JsonDocument.Parse(lines[3])
-                  use s3 = JsonDocument.Parse(d3.RootElement.GetProperty("stdout").GetString())
-                  Expect.equal (s3.RootElement.GetProperty("geometry").GetProperty("surface_count").GetInt32()) 1 "surface_count=1 after reload"
+                  Expect.equal (d3.RootElement.GetProperty("exit").GetInt32()) 0 "file + base_dir load ok"
 
                   use d4 = JsonDocument.Parse(lines[4])
-                  Expect.equal (d4.RootElement.GetProperty("exit").GetInt32()) 0 "quit ok")
+                  Expect.equal (d4.RootElement.GetProperty("exit").GetInt32()) 0 "reload preserves base_dir"
+
+                  use d5 = JsonDocument.Parse(lines[5])
+                  use s5 = JsonDocument.Parse(d5.RootElement.GetProperty("stdout").GetString())
+                  Expect.equal (s5.RootElement.GetProperty("geometry").GetProperty("surface_count").GetInt32()) 1 "surface_count=1 after reload"
+
+                  use d6 = JsonDocument.Parse(lines[6])
+                  Expect.equal (d6.RootElement.GetProperty("exit").GetInt32()) 0 "quit ok")
           } ]
