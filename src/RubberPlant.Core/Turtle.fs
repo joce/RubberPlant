@@ -6,6 +6,25 @@ open RubberPlant.LString
 open RubberPlant.Geometry
 open RubberPlant.Builtins
 
+/// Lightweight kinematic turtle state (position and H/L/U frame) shared by
+/// full turtle interpretation and `?P`/`?H` query passes (BP.3.5).
+[<Struct>]
+type KinematicState =
+    { P: Vec3
+      /// Heading.
+      H: Vec3
+      /// Left.
+      L: Vec3
+      /// Up. Always H × L.
+      U: Vec3 }
+
+/// Facing +Y; looking down −U onto the XY plane, `+` turns counter-clockwise (§5.1).
+let initialKinematicState: KinematicState =
+    { P = Vec3.zero
+      H = Vec3.create 0.0 1.0 0.0
+      L = Vec3.create -1.0 0.0 0.0
+      U = Vec3.create 0.0 0.0 1.0 }
+
 type State =
     { P: Vec3
       /// Heading.
@@ -23,10 +42,10 @@ type State =
 
 /// Facing +Y; looking down −U onto the XY plane, `+` turns counter-clockwise (§5.1).
 let initialState (settings: Settings) =
-    { P = Vec3.zero
-      H = Vec3.create 0.0 1.0 0.0
-      L = Vec3.create -1.0 0.0 0.0
-      U = Vec3.create 0.0 0.0 1.0
+    { P = initialKinematicState.P
+      H = initialKinematicState.H
+      L = initialKinematicState.L
+      U = initialKinematicState.U
       Width = settings.Width
       Color = 0
       ScaleL = 1.0
@@ -39,30 +58,29 @@ let initialState (settings: Settings) =
 // (down). R_H follows cpfg, the software that made ABOP's figures, rather than the
 // printed matrix: R_H(a) (roll left) turns L toward +U (language.md §5.1).
 
-/// R_U(a): turn left by a degrees.
-let turn (a: float) (t: State) =
+/// R_U(a): turn left by a degrees on `KinematicState`.
+let turnKinematic (a: float) (k: KinematicState) : KinematicState =
     let struct (s, c) = sinCosDeg a
 
-    { t with
-        H = c * t.H + s * t.L
-        L = c * t.L - s * t.H }
+    { k with
+        H = c * k.H + s * k.L
+        L = c * k.L - s * k.H }
 
-/// R_L(a): pitch down by a degrees.
-let pitch (a: float) (t: State) =
+/// R_L(a): pitch down by a degrees on `KinematicState`.
+let pitchKinematic (a: float) (k: KinematicState) : KinematicState =
     let struct (s, c) = sinCosDeg a
 
-    { t with
-        H = c * t.H - s * t.U
-        U = c * t.U + s * t.H }
+    { k with
+        H = c * k.H - s * k.U
+        U = c * k.U + s * k.H }
 
-/// R_H(a): roll left by a degrees. Not ABOP's printed matrix: the roll turns
-/// the way cpfg's does, so L goes toward +U (language.md 5.1, "Roll direction").
-let roll (a: float) (t: State) =
+/// R_H(a): roll left by a degrees on `KinematicState` (cpfg convention: L toward +U).
+let rollKinematic (a: float) (k: KinematicState) : KinematicState =
     let struct (s, c) = sinCosDeg a
 
-    { t with
-        L = c * t.L + s * t.U
-        U = c * t.U - s * t.L }
+    { k with
+        L = c * k.L + s * k.U
+        U = c * k.U - s * k.L }
 
 /// The direction opposite to gravity, used by `$` (§5.1).
 let private vertical = Vec3.create 0.0 1.0 0.0
@@ -72,37 +90,67 @@ let private parallelEpsilon = 1e-9
 
 /// `$` (v0.2): roll around H so that L is horizontal and U points up
 /// (ABOP p. 57). Does nothing when H is vertical, like cpfg (§5.2).
-let rollToHorizontal (t: State) =
-    let c = Vec3.cross vertical t.H
+let rollToHorizontalKinematic (k: KinematicState) : KinematicState =
+    let c = Vec3.cross vertical k.H
     let len = Vec3.length c
 
     if len < parallelEpsilon then
-        t
+        k
     else
         let l = (1.0 / len) * c
-        { t with L = l; U = Vec3.cross t.H l }
+        { k with L = l; U = Vec3.cross k.H l }
+
+/// Tropism (v0.2, §5.5), computed as cpfg's `bend` does: turn H toward U by
+/// e · (T · U), then toward L by e · (T · L), each a rotation in the plane of two
+/// frame vectors, with the sine clamped to [-1, 1]. `tHat` is T normalized.
+let bendKinematic (tHat: Vec3) (e: float) (k: KinematicState) : KinematicState =
+    if e = 0.0 then
+        k
+    else
+        let clamp x = max -1.0 (min 1.0 x)
+        // Toward U by T's component along U (L unchanged).
+        let s1 = clamp (e * Vec3.dot tHat k.U)
+        let c1 = sqrt (1.0 - s1 * s1)
+        let h1 = c1 * k.H + s1 * k.U
+        let u1 = c1 * k.U - s1 * k.H
+        // Then toward L by T's component along L (U unchanged).
+        let s2 = clamp (e * Vec3.dot tHat k.L)
+        let c2 = sqrt (1.0 - s2 * s2)
+
+        { k with
+            H = c2 * h1 + s2 * k.L
+            L = c2 * k.L - s2 * h1
+            U = u1 }
+
+let inline private kinematicOf (t: State) : KinematicState =
+    { P = t.P; H = t.H; L = t.L; U = t.U }
+
+let inline private withKinematic (k: KinematicState) (t: State) : State =
+    { t with P = k.P; H = k.H; L = k.L; U = k.U }
+
+/// R_U(a): turn left by a degrees.
+let turn (a: float) (t: State) =
+    withKinematic (turnKinematic a (kinematicOf t)) t
+
+/// R_L(a): pitch down by a degrees.
+let pitch (a: float) (t: State) =
+    withKinematic (pitchKinematic a (kinematicOf t)) t
+
+/// R_H(a): roll left by a degrees. Not ABOP's printed matrix: the roll turns
+/// the way cpfg's does, so L goes toward +U (language.md 5.1, "Roll direction").
+let roll (a: float) (t: State) =
+    withKinematic (rollKinematic a (kinematicOf t)) t
+
+/// `$` (v0.2): roll around H so that L is horizontal and U points up
+/// (ABOP p. 57). Does nothing when H is vertical, like cpfg (§5.2).
+let rollToHorizontal (t: State) =
+    withKinematic (rollToHorizontalKinematic (kinematicOf t)) t
 
 /// Tropism (v0.2, §5.5), computed as cpfg's `bend` does: turn H toward U by
 /// e · (T · U), then toward L by e · (T · L), each a rotation in the plane of two
 /// frame vectors, with the sine clamped to [-1, 1]. `tHat` is T normalized.
 let bend (tHat: Vec3) (e: float) (t: State) =
-    if e = 0.0 then
-        t
-    else
-        let clamp x = max -1.0 (min 1.0 x)
-        // Toward U by T's component along U (L unchanged).
-        let s1 = clamp (e * Vec3.dot tHat t.U)
-        let c1 = sqrt (1.0 - s1 * s1)
-        let h1 = c1 * t.H + s1 * t.U
-        let u1 = c1 * t.U - s1 * t.H
-        // Then toward L by T's component along L (U unchanged).
-        let s2 = clamp (e * Vec3.dot tHat t.L)
-        let c2 = sqrt (1.0 - s2 * s2)
-
-        { t with
-            H = c2 * h1 + s2 * t.L
-            L = c2 * t.L - s2 * h1
-            U = u1 }
+    withKinematic (bendKinematic tHat e (kinematicOf t)) t
 
 /// Symbols the turtle understands, and how many parameters each one uses.
 let private turtleArity =
@@ -173,7 +221,7 @@ let private isFinite = Vec3.isFinite
 /// tiny (subnormal) components overflow: divide, don't multiply by 1/m,
 /// which is infinite for a subnormal m. Zero for the zero vector (rejected
 /// before use).
-let private normalizeTropism (v: Vec3) =
+let normalizeTropism (v: Vec3) =
     let m = max (abs v.X) (max (abs v.Y) (abs v.Z))
 
     if m = 0.0 then
@@ -181,6 +229,144 @@ let private normalizeTropism (v: Vec3) =
     else
         let w = Vec3.create (v.X / m) (v.Y / m) (v.Z / m)
         (1.0 / Vec3.length w) * w
+
+/// Validated kinematic settings for a `?P`/`?H` query pass (BP.3.5).
+type KinematicContext =
+    { Settings: Settings
+      THat: Vec3 }
+
+/// Validates `settings.Tropism` and `settings.Elasticity` up front (`RP0205`),
+/// matching `interpretWithSurfacesTrace`.
+let initKinematics (settings: Settings) : Result<KinematicContext, Diagnostic> =
+    let tHat = normalizeTropism settings.Tropism
+
+    if not (isFinite settings.Tropism) || tHat = Vec3.zero then
+        Error(
+            Diagnostic.error
+                Codes.InvalidGeometry
+                None
+                "the tropism vector must have finite components and not be the zero vector"
+        )
+    elif not (System.Double.IsFinite settings.Elasticity) then
+        Error(
+            Diagnostic.error
+                Codes.InvalidGeometry
+                None
+                $"the elasticity must be finite, got %s{formatNumber settings.Elasticity}"
+        )
+    else
+        Ok { Settings = settings; THat = tHat }
+
+/// Normalizes IEEE `-0.0` to `+0.0` when writing coordinates into `?P` / `?H`.
+let inline normalizeZero (x: float) = if x = 0.0 then 0.0 else x
+
+let private readKinematicArg (sym: Sym) (name: string) (args: float[]) (settingName: string) (dflt: float) =
+    let v = if args.Length > 0 then args[0] else dflt
+
+    if System.Double.IsFinite v then
+        struct (true, v, "")
+    elif args.Length > 0 then
+        struct (false, 0.0, $"`%s{format [| sym |]}`: turtle parameters must be finite")
+    else
+        struct (false, 0.0, $"`%s{name}` uses `#%s{settingName}`, which is not finite (%s{formatNumber v})")
+
+/// Advances `k` (and `stack`) in place by one `Sym` for `?P`/`?H` query passes.
+/// Non-kinematic symbols (including `?P`, `?H`, `!`, `'`, `{`, `}`, `.`, `%`,
+/// `StartGC`/`EndGC`, `Contour*`, `ScaleContour`, `ContourSides`, `~`, user modules)
+/// are no-ops. Returns `ValueSome diag` (`RP0205`) on non-finite parameters or
+/// position overflow.
+let stepKinematic
+    (ctx: KinematicContext)
+    (stack: System.Collections.Generic.Stack<KinematicState>)
+    (k: byref<KinematicState>)
+    (sym: Sym)
+    : Diagnostic voption =
+    let settings = ctx.Settings
+
+    match sym with
+    | Push ->
+        stack.Push k
+        ValueNone
+    | Pop ->
+        if stack.Count > 0 then
+            k <- stack.Pop()
+
+        ValueNone
+    | Cut -> ValueNone
+    | Mod(name, args) ->
+        match name with
+        | "F"
+        | "f"
+        | "G" ->
+            let struct (ok, d, errMsg) = readKinematicArg sym name args "step" settings.Step
+
+            if not ok then
+                ValueSome(Diagnostic.error Codes.InvalidGeometry None errMsg)
+            else
+                let p1 = k.P + d * k.H
+
+                if not (isFinite p1) then
+                    ValueSome(
+                        Diagnostic.error Codes.InvalidGeometry None "the turtle's position is no longer finite (overflow)"
+                    )
+                else
+                    k <- bendKinematic ctx.THat settings.Elasticity { k with P = p1 }
+                    ValueNone
+        | "+" ->
+            let struct (ok, a, errMsg) = readKinematicArg sym name args "angle" settings.Angle
+
+            if not ok then
+                ValueSome(Diagnostic.error Codes.InvalidGeometry None errMsg)
+            else
+                k <- turnKinematic a k
+                ValueNone
+        | "-" ->
+            let struct (ok, a, errMsg) = readKinematicArg sym name args "angle" settings.Angle
+
+            if not ok then
+                ValueSome(Diagnostic.error Codes.InvalidGeometry None errMsg)
+            else
+                k <- turnKinematic -a k
+                ValueNone
+        | "&" ->
+            let struct (ok, a, errMsg) = readKinematicArg sym name args "angle" settings.Angle
+
+            if not ok then
+                ValueSome(Diagnostic.error Codes.InvalidGeometry None errMsg)
+            else
+                k <- pitchKinematic a k
+                ValueNone
+        | "^" ->
+            let struct (ok, a, errMsg) = readKinematicArg sym name args "angle" settings.Angle
+
+            if not ok then
+                ValueSome(Diagnostic.error Codes.InvalidGeometry None errMsg)
+            else
+                k <- pitchKinematic -a k
+                ValueNone
+        | "\\" ->
+            let struct (ok, a, errMsg) = readKinematicArg sym name args "angle" settings.Angle
+
+            if not ok then
+                ValueSome(Diagnostic.error Codes.InvalidGeometry None errMsg)
+            else
+                k <- rollKinematic a k
+                ValueNone
+        | "/" ->
+            let struct (ok, a, errMsg) = readKinematicArg sym name args "angle" settings.Angle
+
+            if not ok then
+                ValueSome(Diagnostic.error Codes.InvalidGeometry None errMsg)
+            else
+                k <- rollKinematic -a k
+                ValueNone
+        | "|" ->
+            k <- turnKinematic 180.0 k
+            ValueNone
+        | "$" ->
+            k <- rollToHorizontalKinematic k
+            ValueNone
+        | _ -> ValueNone
 
 type TurtleTrace =
     { /// Bracket stack depth (`stack.Count`) for each emitted primitive,

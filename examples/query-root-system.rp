@@ -1,0 +1,72 @@
+(* Environmentally-sensitive L-system (BP.3.5): subterranean taproot and lateral
+   root system below y = 0.
+   Demonstrates `?P` and `?H` turtle queries with `fn` + `clamp`/`lerp`/`smoothstep`:
+   soil depth modulates lateral branching angle, length, and taper, while `?P` + `?H`
+   keep shallow topsoil laterals strictly below y = 0 and halt growth at hardpan
+   depth. *)
+settings {
+  derivations = 13;
+  tropism = (0, -1, 0);
+  elasticity = 0.08;
+}
+
+let max_depth = 5.6;
+let surface_margin = -0.18;
+let div_angle = 137.5;
+
+fn soil_depth(y) = clamp(-y / max_depth, 0, 1);
+fn lat_angle(d) = lerp(78, 34, smoothstep(0.04, 0.85, d));
+fn lat_len(d) = lerp(0.95, 0.34, smoothstep(0.06, 0.90, d));
+fn taper_step(d) = lerp(0.87, 0.76, smoothstep(0.15, 0.90, d));
+
+axiom:
+  '(2) |
+  !(16) F(0.28)
+  [ /(15) &(82) ?P(0, 0, 0) ?H(0, 0, 0) Lat(0.88, 7.2, 1) ]
+  [ /(105) &(80) ?P(0, 0, 0) ?H(0, 0, 0) Lat(0.84, 6.8, 1) ]
+  [ /(195) &(83) ?P(0, 0, 0) ?H(0, 0, 0) Lat(0.86, 7.0, 1) ]
+  [ /(285) &(81) ?P(0, 0, 0) ?H(0, 0, 0) Lat(0.82, 6.6, 1) ]
+  ?P(0, 0, 0) ?H(0, 0, 0)
+  Tap(0.68, 13.0, 0);
+
+?P(_, y, _) ?H(_, _, _) < Tap(l, w, k) :
+  when y <= -max_depth || w < 0.7 ->
+    !(w * 0.5) F(l * 0.5)
+  else ->
+    &(3)
+    !(w) F(l)
+    [ /(div_angle * k) &(lat_angle(soil_depth(y)))
+      ?P(0, 0, 0) ?H(0, 0, 0)
+      Lat(l * lat_len(soil_depth(y)), w * 0.52, 1) ]
+    [ /(div_angle * k + 180) &(lat_angle(soil_depth(y)) * 0.92)
+      ?P(0, 0, 0) ?H(0, 0, 0)
+      Lat(l * lat_len(soil_depth(y)) * 0.82, w * 0.44, 2) ]
+    /(div_angle)
+    ?P(0, 0, 0) ?H(0, 0, 0)
+    Tap(l * 0.92, w * taper_step(soil_depth(y)), k + 1);
+
+?P(_, y, _) ?H(_, hy, _) < Lat(l, w, order) :
+  when y >= surface_margin && hy > -0.10 ->
+    empty
+  when y <= -max_depth || w < 0.65 ->
+    !(w * 0.5) F(l * 0.45)
+  when order <= 2 ->
+    !(w) F(l)
+    [ +(lerp(40, 24, smoothstep(0.08, 0.85, soil_depth(y))))
+      ?P(0, 0, 0) ?H(0, 0, 0)
+      Lat(l * 0.66, w * 0.60, order + 1) ]
+    [ -(lerp(36, 22, smoothstep(0.08, 0.85, soil_depth(y))))
+      /(68)
+      ?P(0, 0, 0) ?H(0, 0, 0)
+      Lat(l * 0.60, w * 0.56, order + 1) ]
+    /(52) &(lerp(6, 12, smoothstep(0.0, 0.8, soil_depth(y))))
+    ?P(0, 0, 0) ?H(0, 0, 0)
+    Lat(l * 0.78, w * 0.74, order)
+  else ->
+    !(w) F(l)
+    /(45) &(8)
+    ?P(0, 0, 0) ?H(0, 0, 0)
+    Lat(l * 0.72, w * 0.70, order);
+
+?P(_, _, _) -> empty;
+?H(_, _, _) -> empty;

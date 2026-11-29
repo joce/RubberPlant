@@ -634,4 +634,150 @@ b(tau) as F(grow(tau * 0.5));
                     Expect.isTrue (Model.isTimed m) "timed model"
                     Expect.equal m.Settings.Time (Some 1.5) "settings time used fn"
                     Expect.equal m.TimedProductions[0].TerminalAge 1.0 "at terminal age used fn"
+                } ]
+
+          testList
+              "BP.3.5 queries (?P / ?H)"
+              [ test "Model.queryModuleNames is distinct from turtleModuleNames and HasQueries tracks axiom and -> successors" {
+                    Expect.equal Model.queryModuleNames (set [ "?P"; "?H" ]) "queryModuleNames"
+                    Expect.isEmpty (Set.intersect Model.queryModuleNames Model.turtleModuleNames) "disjoint from turtleModuleNames"
+
+                    let mNone, _ = compileOk "axiom: F;\nF -> F F;"
+                    Expect.isFalse mNone.HasQueries "no queries"
+
+                    // Query only in ignore / consider / -> head / as left context -> HasQueries = false
+                    let mHeadOnly, _ =
+                        compileOk
+                            "ignore: ?P ?H;\naxiom: F A;\n?P(x, y, z) < A > ?H(hx, hy, hz) -> F(x + hx);\n?P(_, y, _) < A as F(y);"
+
+                    Expect.isFalse mHeadOnly.HasQueries "head/ignore/as-left only does not set HasQueries"
+
+                    // Query in axiom (including nested branch) -> HasQueries = true
+                    let mAxiomP, _ = compileOk "axiom: [ ?P(0, 0, 0) ];"
+                    Expect.isTrue mAxiomP.HasQueries "axiom ?P"
+
+                    let mAxiomH, _ = compileOk "axiom: F ?H(0, 0, 0);"
+                    Expect.isTrue mAxiomH.HasQueries "axiom ?H"
+
+                    // Query in -> successor (simple, guarded, guarded else, weighted, weighted else) -> HasQueries = true
+                    for src in
+                        [ "axiom: A;\nA -> [ ?P(0, 0, 0) F ];"
+                          "axiom: A;\nA : when 1 -> ?H(0, 0, 0) else -> F;"
+                          "axiom: A;\nA : when 0 -> F else -> ?P(0, 0, 0);"
+                          "axiom: A;\nA : weight 1 -> ?H(0, 0, 0);"
+                          "axiom: A;\nA : when 0 weight 1 -> F else -> ?P(0, 0, 0);" ] do
+                        let m, _ = compileOk src
+                        Expect.isTrue m.HasQueries $"HasQueries true for: %s{src}"
+                }
+
+                test "enforces strict arity 3 (RP0125) in axiom, -> heads/contexts/successors, and as left contexts" {
+                    // axiom: arity 0, 1, 2, 4 (top-level and branched)
+                    expectError Codes.InvalidQueryArity 1 "axiom: ?P;"
+                    expectError Codes.InvalidQueryArity 1 "axiom: ?H(1);"
+                    expectError Codes.InvalidQueryArity 1 "axiom: [ ?P(1, 2) ];"
+                    expectError Codes.InvalidQueryArity 1 "axiom: ?H(1, 2, 3, 4);"
+
+                    // -> production heads & contexts
+                    expectError Codes.InvalidQueryArity 2 "axiom: F;\n?P(x, y) -> empty;"
+                    expectError Codes.InvalidQueryArity 2 "axiom: F;\n?H(x, y) < A -> B;"
+                    expectError Codes.InvalidQueryArity 2 "axiom: F;\nA > ?P(x) -> B;"
+                    expectError Codes.InvalidQueryArity 2 "axiom: F;\nA > [ ?H ] -> B;"
+
+                    // -> production successors (simple, guarded, weighted, else)
+                    expectError Codes.InvalidQueryArity 2 "axiom: A;\nA -> ?P(0, 0);"
+                    expectError Codes.InvalidQueryArity 2 "axiom: A;\nA : when 1 -> ?H(0) else -> F;"
+                    expectError Codes.InvalidQueryArity 2 "axiom: A;\nA : when 1 -> F else -> [ ?P ];"
+                    expectError Codes.InvalidQueryArity 2 "axiom: A;\nA : weight 1 -> ?H(0, 0, 0, 0);"
+
+                    // as interpretation left context (arity != 3 -> RP0125; arity 3 -> allowed)
+                    expectError Codes.InvalidQueryArity 2 "axiom: A;\n?P(x, y) < A as F;"
+                    expectError Codes.InvalidQueryArity 2 "axiom: A;\n?H < A as F;"
+                    let _, ws = compileOk "axiom: ?P(0, 0, 0) ?H(0, 0, 0) A;\n?P(_, y, _) ?H(_, hy, _) < A as F(y + hy);"
+                    Expect.isEmpty ws "arity 3 in as left context is valid"
+                }
+
+                test "rejects ?P/?H as as strict predecessor, as right context, and as successor with RP0126" {
+                    // strict predecessor (arity 3 and wrong arity both emit RP0126, not RP0125)
+                    expectCodes [ Codes.QueryNotAllowed ] "axiom: F;\n?P(x, y, z) as F;"
+                    expectCodes [ Codes.QueryNotAllowed ] "axiom: F;\n?H(x) as F;"
+
+                    // as right context (top-level, branched, and wrong arity)
+                    expectCodes [ Codes.QueryNotAllowed ] "axiom: A;\nA > ?P(x, y, z) as F;"
+                    expectCodes [ Codes.QueryNotAllowed ] "axiom: A;\nA > [ ?H(x, y, z) ] as F;"
+                    expectCodes [ Codes.QueryNotAllowed ] "axiom: A;\nA > ?P(x) as F;"
+
+                    // as successor (simple, guarded, else, branched, wrong arity)
+                    expectCodes [ Codes.QueryNotAllowed ] "axiom: A;\nA as ?P(0, 0, 0) F;"
+                    expectCodes [ Codes.QueryNotAllowed ] "axiom: A;\nA as [ ?H(0, 0, 0) ];"
+                    expectCodes [ Codes.QueryNotAllowed ] "axiom: A;\nA : when 1 as F else as ?P(0);"
+                }
+
+                test "rejects include ?P / include ?H with RP0119 and allows ?P/?H in ignore:/consider:" {
+                    expectCodes [ Codes.InvalidIncludeName ] "include ?P = \"leaf.s\";\naxiom: F;"
+                    expectCodes [ Codes.InvalidIncludeName ] "include ?H = \"leaf.s\";\naxiom: F;"
+
+                    let mIgn, ws1 = compileOk "ignore: ?P ?H;\naxiom: F ?P(0, 0, 0) A;\nF < A -> B;"
+                    Expect.isEmpty ws1 "ignore ?P ?H valid"
+                    Expect.equal mIgn.Context (IgnoreList(set [ "?P"; "?H" ])) "ignore set"
+
+                    let mCons, ws2 = compileOk "consider: ?P A;\naxiom: F ?P(0, 0, 0) A;\n?P(_, y, _) < A -> F(y);"
+                    Expect.isEmpty ws2 "consider ?P valid"
+                    Expect.equal mCons.Context (ConsiderList(set [ "?P"; "A" ])) "consider set"
+                }
+
+                test "rejects ?P/?H anywhere in timed models with RP0123 and short-circuits arity-1 check" {
+                    // axiom (arity 3 and arity 1): single RP0123, never timed arity-1 or RP0125
+                    for src in
+                        [ "settings { time = 1; }\naxiom: ?P(0, 0, 0) a(0);\na at 1 -> a(0) a(0);"
+                          "settings { time = 1; }\naxiom: ?H(0) a(0);\na at 1 -> a(0) a(0);"
+                          "settings { time = 1; }\naxiom: ?P(0, 0, 0) a(0);" ] do
+                        let ds = compileErrors src
+                        Expect.equal (ds |> List.map _.Code) [ Codes.InvalidTimedModule ] $"single RP0123: %s{src}"
+                        Expect.stringContains ds[0].Message "query module" "mentions query module (short-circuited arity-1)"
+
+                    // at predecessor
+                    for src in
+                        [ "axiom: a(0);\n?P at 1 -> a(0);"
+                          "axiom: a(0);\n?H at 1 -> a(0);" ] do
+                        let ds = compileErrors src
+                        Expect.equal (ds |> List.map _.Code) [ Codes.InvalidTimedModule ] $"at pred RP0123: %s{src}"
+
+                    // at successor (arity 3 and arity 1)
+                    for src in
+                        [ "axiom: a(0);\na at 1 -> ?P(0, 0, 0) a(0);"
+                          "axiom: a(0);\na at 1 -> ?H(0) a(0);" ] do
+                        let ds = compileErrors src
+                        Expect.equal (ds |> List.map _.Code) [ Codes.InvalidTimedModule ] $"at succ RP0123: %s{src}"
+                        Expect.stringContains ds[0].Message "query module" "short-circuited arity-1"
+
+                    // as rules (left context, strict pred, right context, successor)
+                    for src in
+                        [ "axiom: a(0);\na at 1 -> a(0);\n?P(x, y, z) < a(t) as F(t);"
+                          "axiom: a(0);\na at 1 -> a(0);\n?H(x, y, z) as F;"
+                          "axiom: a(0);\na at 1 -> a(0);\na(t) > ?P(x, y, z) as F(t);"
+                          "axiom: a(0);\na at 1 -> a(0);\na(t) as ?H(0, 0, 0) F(t);" ] do
+                        let ds = compileErrors src
+                        Expect.equal (ds |> List.map _.Code) [ Codes.InvalidTimedModule ] $"timed as RP0123: %s{src}"
+
+                    // ignore: and consider:
+                    expectCodes [ Codes.InvalidTimedModule ] "settings { time = 1; }\nignore: ?P;\naxiom: a(0);"
+                    expectCodes [ Codes.InvalidTimedModule ] "settings { time = 1; }\nconsider: a ?H;\naxiom: a(0);"
+                }
+
+                test "dummy arguments of ?P/?H in axiom are still checked and evaluated" {
+                    expectCodes [ Codes.DivisionByZero ] "axiom: ?P(1 / 0, 0, 0);"
+                    expectCodes [ Codes.UnknownName ] "axiom: ?H(nope, 0, 0);"
+                }
+
+                test "mixed timed+discrete models with queries and include ?P in timed model" {
+                    // include ?P in timed model emits RP0119 cleanly without spurious RP0123
+                    expectCodes [ Codes.InvalidIncludeName ] "settings { time = 1; }\ninclude ?P = \"leaf.s\";\naxiom: a(0);"
+
+                    // Mixed model with `?P at 1` reports both RP0123 (at pred) and RP0120 (mixed)
+                    let dsMixedAt = compileErrors "settings { derivations = 1; }\naxiom: a(0);\n?P at 1 -> a(0);"
+                    Expect.contains (dsMixedAt |> List.map _.Code) Codes.InvalidTimedModule "RP0123 on ?P at"
+                    Expect.contains (dsMixedAt |> List.map _.Code) Codes.MixedTimedAndDiscrete "RP0120 mixed"
+
+                    // Mixed model with valid arity-3 ?P in axiom reports RP0120 (no spurious RP0125)
+                    expectCodes [ Codes.MixedTimedAndDiscrete ] "settings { time = 1; }\naxiom: ?P(0, 0, 0) a(0);\na(x) -> a(x);"
                 } ] ]

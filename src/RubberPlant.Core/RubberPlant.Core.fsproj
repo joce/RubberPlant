@@ -20,9 +20,9 @@
     <Compile Include="Eval.fs" />
     <Compile Include="Checker.fs" />
     <Compile Include="Rng.fs" />
+    <Compile Include="Turtle.fs" />
     <Compile Include="Derivation.fs" />
     <Compile Include="TimedDerivation.fs" />
-    <Compile Include="Turtle.fs" />
     <Compile Include="Stats.fs" />
     <Compile Include="Pipeline.fs" />
   </ItemGroup>

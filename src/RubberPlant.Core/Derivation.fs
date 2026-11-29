@@ -28,19 +28,27 @@ type private IndexedRule = { Index: int; Rule: CRule }
 /// Rules by strict predecessor (name, parameter count), in the order they're
 /// tried: rules with context first, then rules without; source order within
 /// each group (§4.4).
-type RuleIndex = private { Rules: Dictionary<struct (string * int), IndexedRule[]> }
+type RuleIndex =
+    private
+        { Rules: Dictionary<struct (string * int), IndexedRule[]>
+          HasContext: bool }
 
 let buildIndex (rules: CRule list) : RuleIndex =
     let d = Dictionary<struct (string * int), IndexedRule[]>()
+    let mutable hasContext = false
 
     rules
-    |> List.mapi (fun i r -> { Index = i; Rule = r })
+    |> List.mapi (fun i r ->
+        if r.HasContext then
+            hasContext <- true
+
+        { Index = i; Rule = r })
     |> List.groupBy (fun ir -> struct (ir.Rule.Pred.Name, ir.Rule.Pred.Params.Length))
     |> List.iter (fun (key, rs) ->
         let withContext, without = rs |> List.partition (fun ir -> ir.Rule.HasContext)
         d[key] <- Array.ofList (withContext @ without))
 
-    { Rules = d }
+    { Rules = d; HasContext = hasContext }
 
 /// The string being rewritten, with its bracket partners precomputed.
 type private Subject =
@@ -267,16 +275,212 @@ let private lstringEqual (a: LString) (b: LString) =
 
         eq
 
+let private isQueryName (name: string) = name = "?P" || name = "?H"
+
+let private hasQuery (str: LString) =
+    let mutable found = false
+    let mutable i = 0
+
+    while not found && i < str.Length do
+        match str[i] with
+        | Mod(name, _) when isQueryName name -> found <- true
+        | _ -> ()
+
+        i <- i + 1
+
+    found
+
+/// Populates every `?P` and `?H` query module in `str` using shared `Turtle` kinematics.
+/// When `interpIndex` is `Some`, honors `as` interpretation rules on the fly without mutating
+/// the derived string and counts the post-`as` virtual string length against `maxModules`.
+let private populateQueries
+    (kctx: Turtle.KinematicContext)
+    (fns: CFn[])
+    (interpIndex: RuleIndex option)
+    (context: ContextFilter)
+    (maxModules: int option)
+    (stage: string)
+    (str: LString)
+    : LString =
+    let out = Array.copy str
+    let stack = Stack<Turtle.KinematicState>()
+    let mutable k = Turtle.initialKinematicState
+
+    let inline stepSym (sym: Sym) =
+        match Turtle.stepKinematic kctx stack &k sym with
+        | ValueNone -> ()
+        | ValueSome diag -> raise (RewriteError diag)
+
+    match interpIndex with
+    | None ->
+        checkLimit maxModules str.Length stage
+
+        for i in 0 .. str.Length - 1 do
+            match str[i] with
+            | Mod("?P", _) ->
+                out[i] <-
+                    Mod(
+                        "?P",
+                        [| Turtle.normalizeZero k.P.X
+                           Turtle.normalizeZero k.P.Y
+                           Turtle.normalizeZero k.P.Z |]
+                    )
+            | Mod("?H", _) ->
+                out[i] <-
+                    Mod(
+                        "?H",
+                        [| Turtle.normalizeZero k.H.X
+                           Turtle.normalizeZero k.H.Y
+                           Turtle.normalizeZero k.H.Z |]
+                    )
+            | sym -> stepSym sym
+    | Some index ->
+        checkLimit maxModules 0 stage
+        let mutable virtualCount = 0
+
+        let ensureVirtualRoom () =
+            match maxModules with
+            | Some limit ->
+                if virtualCount >= limit then
+                    raise (
+                        RewriteError(
+                            Diagnostic.error
+                                Codes.ModuleLimitExceeded
+                                None
+                                $"module limit of %s{string limit} exceeded during %s{stage}"
+                        )
+                    )
+
+                virtualCount <- virtualCount + 1
+            | None -> ()
+
+        // `subject` wraps `out` so populated `?P`/`?H` values are immediately visible
+        // to subsequent `as` left contexts; right contexts cannot reference `?P`/`?H` (RP0126).
+        // Brackets never move, so `Partner` stays valid throughout the pass. Skip `matchBrackets`
+        // entirely when no `as` rule uses left/right context.
+        let subject =
+            { Str = out
+              Partner = if index.HasContext then matchBrackets out else [||]
+              Context = context }
+
+        let dummyRng = Rng.create 0L
+
+        for i in 0 .. str.Length - 1 do
+            match str[i] with
+            | Mod("?P", _) ->
+                ensureVirtualRoom ()
+
+                out[i] <-
+                    Mod(
+                        "?P",
+                        [| Turtle.normalizeZero k.P.X
+                           Turtle.normalizeZero k.P.Y
+                           Turtle.normalizeZero k.P.Z |]
+                    )
+            | Mod("?H", _) ->
+                ensureVirtualRoom ()
+
+                out[i] <-
+                    Mod(
+                        "?H",
+                        [| Turtle.normalizeZero k.H.X
+                           Turtle.normalizeZero k.H.Y
+                           Turtle.normalizeZero k.H.Z |]
+                    )
+            | Mod(name, args) as m ->
+                let mutable fired = false
+
+                match index.Rules.TryGetValue(struct (name, args.Length)) with
+                | false, _ -> ()
+                | true, rules ->
+                    let mutable r = 0
+
+                    while not fired && r < rules.Length do
+                        let rule = rules[r].Rule
+                        let binds = Array.zeroCreate rule.Slots
+
+                        let succOpt =
+                            try
+                                if
+                                    matchFormal rule.Pred name args binds
+                                    && matchLeft subject rule.Left i binds
+                                    && matchRight subject rule.Right i binds
+                                then
+                                    let struct (sOpt, _) = choose fns rule.Body binds dummyRng
+                                    sOpt
+                                else
+                                    None
+                            with Eval.EvalError(code, msg) ->
+                                let modText = format [| m |]
+
+                                raise (
+                                    RewriteError(
+                                        Diagnostic.error
+                                            code
+                                            (Some rule.Pos)
+                                            $"%s{msg} in the rule at line %s{string rule.Pos.Line}, interpreting (%s{stage}) `%s{modText}`"
+                                    )
+                                )
+
+                        match succOpt with
+                        | Some succ ->
+                            fired <- true
+
+                            for t in succ do
+                                ensureVirtualRoom ()
+
+                                let sym =
+                                    match t with
+                                    | TPush -> Push
+                                    | TPop -> Pop
+                                    | TCut -> Cut
+                                    | TMod(tName, tArgs) ->
+                                        let evalArgs =
+                                            if tArgs.Length = 0 then
+                                                [||]
+                                            else
+                                                try
+                                                    tArgs |> Array.map (Eval.eval fns binds)
+                                                with Eval.EvalError(code, msg) ->
+                                                    let modText = format [| m |]
+
+                                                    raise (
+                                                        RewriteError(
+                                                            Diagnostic.error
+                                                                code
+                                                                (Some rule.Pos)
+                                                                $"%s{msg} in the rule at line %s{string rule.Pos.Line}, interpreting (%s{stage}) `%s{modText}`"
+                                                        )
+                                                    )
+
+                                        Mod(tName, evalArgs)
+
+                                stepSym sym
+                        | None -> ()
+
+                        r <- r + 1
+
+                if not fired then
+                    ensureVirtualRoom ()
+                    stepSym m
+            | sym ->
+                ensureVirtualRoom ()
+                stepSym sym
+
+    out
+
 /// One parallel rewriting pass over `str` (§4.4).
 /// With `cut`, a `%` drops itself and the rest of its branch, unrewritten
 /// (derivation, "Cutting branches"); otherwise it is copied (interpretation).
-/// Returns the rewritten string, updated RNG, and whether any rule fired or
-/// any `%` cut occurred on this pass.
+/// Returns the rewritten string, updated RNG, whether any rule fired or any
+/// `%` cut occurred on this pass, and (when `trackQueries`) whether the output
+/// contains any `?P`/`?H` query module.
 let private rewrite
     (fns: CFn[])
     (index: RuleIndex)
     (context: ContextFilter)
     (cut: bool)
+    (trackQueries: bool)
     (counts: int[] voption)
     (maxModules: int option)
     (stage: string)
@@ -317,9 +521,19 @@ let private rewrite
             )
         | _ -> ()
 
+    let mutable hasQueryOut = false
+
+    let emitSym sym =
+        if trackQueries then
+            match sym with
+            | Mod(name, _) when isQueryName name -> hasQueryOut <- true
+            | _ -> ()
+
+        out.Add sym
+
     let addSym sym =
         ensureRoom ()
-        out.Add sym
+        emitSym sym
 
     let mutable rng = rng
     let mutable next = 0
@@ -370,7 +584,7 @@ let private rewrite
 
                             match succ with
                             | Some succ ->
-                                emit fns out.Add ensureRoom succ binds
+                                emit fns emitSym ensureRoom succ binds
                                 fired <- true
                                 anyChanged <- true
 
@@ -395,41 +609,107 @@ let private rewrite
                 if not fired then
                     addSym m
 
-    struct (out.ToArray(), rng, anyChanged)
+    struct (out.ToArray(), rng, anyChanged, hasQueryOut)
 
-/// All derivation steps under `limits`: the axiom, then each derived string (n + 1 strings).
-let deriveStepsWith (limits: Limits) (model: Model) : Result<LString list, Diagnostic list> =
+/// Shared derivation loop driving both `deriveStepsWith` and `deriveWithTrace`.
+let private deriveCore
+    (limits: Limits)
+    (model: Model)
+    (counts: int[] voption)
+    (onStep: (LString -> unit) voption)
+    : Result<LString * bool, Diagnostic list> =
     let index = buildIndex model.Productions
+
+    let interpIndex =
+        if model.HasQueries && not model.Interpretations.IsEmpty then
+            Some(buildIndex model.Interpretations)
+        else
+            None
+
+    let mutable kctxOpt: Turtle.KinematicContext voption = ValueNone
+
+    let getKctx () =
+        match kctxOpt with
+        | ValueSome c -> c
+        | ValueNone ->
+            match Turtle.initKinematics model.Settings with
+            | Ok c ->
+                kctxOpt <- ValueSome c
+                c
+            | Error d -> raise (RewriteError d)
+
     let mutable rng = Rng.create model.Settings.Seed
     let mutable current = model.Axiom
+    let mutable fixedPointReached = false
 
     try
         checkLimit limits.MaxModules current.Length "the axiom"
-        let steps = ResizeArray [ current ]
+
+        if model.HasQueries && hasQuery current then
+            current <-
+                populateQueries
+                    (getKctx ())
+                    model.Functions
+                    interpIndex
+                    model.Context
+                    limits.MaxModules
+                    "query pass (the axiom)"
+                    current
+
+        match onStep with
+        | ValueSome record -> record current
+        | ValueNone -> ()
 
         for step in 1 .. model.Settings.Derivations do
             let stage = $"derivation step %s{string step}"
 
-            let struct (next, rng', _) =
+            let struct (rewritten, rng', anyChanged, hasQueryOut) =
                 rewrite
                     model.Functions
                     index
                     model.Context
                     true
-                    ValueNone
+                    model.HasQueries
+                    counts
                     limits.MaxModules
                     stage
                     $"rewriting (%s{stage})"
                     rng
                     current
 
+            let next =
+                if model.HasQueries && anyChanged && hasQueryOut then
+                    populateQueries
+                        (getKctx ())
+                        model.Functions
+                        interpIndex
+                        model.Context
+                        limits.MaxModules
+                        $"query pass (%s{stage})"
+                        rewritten
+                else
+                    rewritten
+
+            if step = model.Settings.Derivations && counts.IsSome then
+                fixedPointReached <- not anyChanged || lstringEqual current next
+
             rng <- rng'
             current <- next
-            steps.Add current
 
-        Ok(List.ofSeq steps)
+            match onStep with
+            | ValueSome record -> record current
+            | ValueNone -> ()
+
+        Ok(current, fixedPointReached)
     with RewriteError d ->
         Error [ d ]
+
+/// All derivation steps under `limits`: the axiom, then each derived string (n + 1 strings).
+let deriveStepsWith (limits: Limits) (model: Model) : Result<LString list, Diagnostic list> =
+    let steps = ResizeArray<LString>()
+
+    deriveCore limits model ValueNone (ValueSome steps.Add)
+    |> Result.map (fun _ -> List.ofSeq steps)
 
 /// All derivation steps: the axiom, then each derived string (n + 1 strings).
 let deriveSteps (model: Model) : Result<LString list, Diagnostic list> = deriveStepsWith Limits.defaults model
@@ -437,37 +717,10 @@ let deriveSteps (model: Model) : Result<LString list, Diagnostic list> = deriveS
 /// The derived string and telemetry trace after `derivations` steps under `limits`,
 /// without retaining intermediate strings.
 let deriveWithTrace (limits: Limits) (model: Model) : Result<LString * DerivationTrace, Diagnostic list> =
-    let index = buildIndex model.Productions
-    let mutable rng = Rng.create model.Settings.Seed
-    let mutable current = model.Axiom
     let counts = Array.zeroCreate<int> model.Productions.Length
-    let mutable fixedPointReached = false
 
-    try
-        checkLimit limits.MaxModules current.Length "the axiom"
-
-        for step in 1 .. model.Settings.Derivations do
-            let stage = $"derivation step %s{string step}"
-
-            let struct (next, rng', anyChanged) =
-                rewrite
-                    model.Functions
-                    index
-                    model.Context
-                    true
-                    (ValueSome counts)
-                    limits.MaxModules
-                    stage
-                    $"rewriting (%s{stage})"
-                    rng
-                    current
-
-            if step = model.Settings.Derivations then
-                fixedPointReached <- not anyChanged || lstringEqual current next
-
-            rng <- rng'
-            current <- next
-
+    deriveCore limits model (ValueSome counts) ValueNone
+    |> Result.map (fun (current, fixedPointReached) ->
         let ruleFirings =
             model.Productions
             |> List.mapi (fun i r ->
@@ -483,9 +736,7 @@ let deriveWithTrace (limits: Limits) (model: Model) : Result<LString * Derivatio
               TotalRuleFirings = Array.sum counts
               RuleFirings = ruleFirings }
 
-        Ok(current, trace)
-    with RewriteError d ->
-        Error [ d ]
+        current, trace)
 
 /// The derived string after `derivations` steps under `limits`, without retaining intermediate strings.
 let deriveWith (limits: Limits) (model: Model) : Result<LString, Diagnostic list> =
@@ -504,11 +755,12 @@ let interpretWith (limits: Limits) (model: Model) (derived: LString) : Result<LS
         else
             let index = buildIndex model.Interpretations
             // Interpretation rules have no weights, so the generator is never used.
-            let struct (drawing, _, _) =
+            let struct (drawing, _, _, _) =
                 rewrite
                     model.Functions
                     index
                     model.Context
+                    false
                     false
                     ValueNone
                     limits.MaxModules

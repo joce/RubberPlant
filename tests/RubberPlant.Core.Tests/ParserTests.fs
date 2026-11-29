@@ -237,7 +237,7 @@ let tokenization =
           test "tilde then name" { Expect.equal (axiomText "~H(1)") "~ H(1)" "" }
           test "underscore names" { Expect.equal (axiomText "_tmp apex2") "_tmp apex2" "" }
           test "unicode letters" { Expect.equal (axiomText "été F") "été F" "" }
-          test "symbols" { Expect.equal (axiomText "+-&^\\/|{}!'~$%.@?") "+ - & ^ \\ / | { } ! ' ~ $ % . @ ?" "" }
+          test "symbols" { Expect.equal (axiomText "+-&^\\/|{}!'~$%.@") "+ - & ^ \\ / | { } ! ' ~ $ % . @" "" }
           test "symbol with parameter" { Expect.equal (axiomText "+(30)!(2)") "+(30) !(2)" "" }
           test "empty axiom (v0.2)" { Expect.equal (axiomText "empty") "" "" }
           test "supplementary-plane letters are one name" { Expect.equal (axiomText "𝐀𝐁 F") "𝐀𝐁 F" "" }
@@ -928,6 +928,113 @@ let bp35 =
               expectParseError Codes.MissingSemicolon (2, 1) "A -> B\nfn h(x) = x;"
               expectParseError Codes.MisplacedKeyword (1, 10) "axiom: F fn G;"
               expectParseError Codes.MisplacedKeyword (1, 11) "let a = 1 fn;"
+          }
+
+          test "lexes ?P and ?H query modules in module mode" {
+              Expect.equal (axiomText "F?P(0,0,0)A") "F ?P(0,0,0) A" "adjacent F?P(...)A"
+              Expect.equal (axiomText "?P(1,2,3)?H(0,1,0)") "?P(1,2,3) ?H(0,1,0)" "adjacent ?P and ?H"
+              Expect.equal (axiomText "?P (0, 0, 0) ?H (* c *) (1, 0, 0)") "?P(0,0,0) ?H(1,0,0)" "trivia before ("
+              Expect.equal (axiomText "?P ?H") "?P ?H" "bare ?P ?H lexes (arity checked in Checker)"
+
+              match parseOk "ignore: ?P ?H;\nconsider: ?P A;\n?P(x, y, z) < A > ?H(hx, hy, hz) -> ?P(0,0,0) ?H(0,0,0);\n?P(_, y, _) < A as F(y);" with
+              | [ Ignore(ign, _); Consider(cons, _); RuleItem(Production(h, _, _)); RuleItem(Interpretation(ih, _, _)) ] ->
+                  Expect.equal (ign |> List.map fst) [ "?P"; "?H" ] "ignore list"
+                  Expect.equal (cons |> List.map fst) [ "?P"; "A" ] "consider list"
+                  Expect.equal h.Left [ LModule { Name = "?P"; Params = [ PVar("x", { Line = 3; Column = 4 }); PVar("y", { Line = 3; Column = 7 }); PVar("z", { Line = 3; Column = 10 }) ]; Pos = { Line = 3; Column = 1 } } ] "prod left"
+                  Expect.equal ih.Left [ LModule { Name = "?P"; Params = [ PWild; PVar("y", { Line = 4; Column = 7 }); PWild ]; Pos = { Line = 4; Column = 1 } } ] "as left"
+              | r -> failtestf "unexpected %A" r
+          }
+
+          test "rejects bare ? and unknown ?X query modules with RP0025" {
+              expectParseError Codes.InvalidQuery (1, 8) "axiom: ?;"
+              expectParseError Codes.InvalidQuery (1, 8) "axiom: ?(0, 0, 0);"
+              expectParseError Codes.InvalidQuery (1, 8) "axiom: ? + F;"
+              expectParseError Codes.InvalidQuery (1, 8) "axiom: ?L(0, 0, 0);"
+              expectParseError Codes.InvalidQuery (1, 8) "axiom: ?U(0, 0, 0);"
+              expectParseError Codes.InvalidQuery (1, 8) "axiom: ?p(0, 0, 0);"
+              expectParseError Codes.InvalidQuery (1, 8) "axiom: ?h(0, 0, 0);"
+              expectParseError Codes.InvalidQuery (1, 8) "axiom: ?Pos(0, 0, 0);"
+              expectParseError Codes.InvalidQuery (1, 8) "axiom: ?P1(0, 0, 0);"
+              expectParseError Codes.InvalidQuery (1, 8) "axiom: ?P_(0, 0, 0);"
+              expectParseError Codes.InvalidQuery (1, 8) "axiom: ?H2(0, 0, 0);"
+              expectParseError Codes.InvalidQuery (1, 8) "axiom: ?PA;"
+              expectParseError Codes.InvalidQuery (1, 8) "axiom: ?P𝐀;"
+              expectParseError Codes.InvalidQuery (1, 8) "axiom: ??;"
+              expectParseError Codes.InvalidQuery (1, 1) "?L(x, y, z) -> empty;"
+              expectParseError Codes.InvalidQuery (1, 1) "?L(x, y, z) < A -> B;"
+              expectParseError Codes.InvalidQuery (1, 5) "A > ?U(x, y, z) -> B;"
+              expectParseError Codes.InvalidQuery (1, 6) "A -> ?L(0, 0, 0);"
+              expectParseError Codes.InvalidQuery (1, 9) "ignore: ?L;"
+              expectParseError Codes.InvalidQuery (1, 11) "consider: ?U;"
+              expectParseError Codes.InvalidQuery (1, 9) "include ?L = \"a.s\";"
+
+              let d = parseErr "axiom: ?Pos(0, 0, 0);"
+              Expect.stringContains d.Message "?Pos" "names invalid token"
+              Expect.stringContains d.Message "?P" "mentions ?P"
+              Expect.stringContains d.Message "?H" "mentions ?H"
+          }
+
+          test "error token descriptions and missing semicolon/brace recovery for ?P/?H" {
+              expectParseError Codes.MissingSemicolon (2, 1) "let a = 1\n?P(0, 0, 0) -> empty;"
+              expectParseError Codes.MissingBrace (2, 1) "settings { angle = 30;\n?P(0, 0, 0) -> empty;"
+              expectParseError Codes.MissingSemicolon (2, 1) "axiom: F\ninclude ?P = \"a.s\";"
+
+              let d1 = parseErr "let a = 1\n?P(0, 0, 0) -> empty;"
+              Expect.stringContains d1.Message "`?P`" "describeHere reports ?P"
+
+              let d2 = parseErr "A : ?H(0, 0, 0);"
+              Expect.equal d2.Code Codes.Syntax "syntax error after :"
+              Expect.stringContains d2.Message "`?H`" "describeAt reports ?H"
+
+              // EOF boundary, expression mode, and empty interactions
+              expectParseError Codes.InvalidQuery (1, 8) "axiom: ?"
+              expectParseError Codes.MissingSemicolon (1, 10) "axiom: ?P"
+              expectParseError Codes.Syntax (1, 9) "let a = ?;"
+              expectParseError Codes.Syntax (1, 9) "let a = ?P;"
+              let dExpr = parseErr "let a = ?P;"
+              Expect.stringContains dExpr.Message "`?P`" "describeAt in expression mode reports ?P"
+              expectParseError Codes.EmptyString (1, 14) "axiom: empty ?P(0, 0, 0);"
+              expectParseError Codes.EmptyString (1, 20) "axiom: ?P(0, 0, 0) empty;"
+              expectParseError Codes.InvalidQuery (1, 14) "axiom: empty ?;"
+          }
+
+          test "LString.format lossless round-tripping for ?P and ?H" {
+              let roundTrip (s: LString.LString) (expected: string) =
+                  let text = LString.format s
+                  Expect.equal text expected "formatted text"
+
+                  let parsed = parseOk $"axiom: %s{text};" |> axiomOf
+                  let expectedText = showActual parsed
+                  let actualFromOriginal =
+                      s
+                      |> Array.map (function
+                          | LString.Push -> "["
+                          | LString.Pop -> "]"
+                          | LString.Cut -> "%"
+                          | LString.Mod(n, args) ->
+                              if args.Length = 0 then n
+                              else
+                                  let a = args |> Array.map LString.formatNumber |> String.concat ","
+                                  $"%s{n}(%s{a})")
+                      |> String.concat " "
+
+                  Expect.equal (expectedText.Replace("[ ", "[").Replace(" ]", "]")) (actualFromOriginal.Replace("[ ", "[").Replace(" ]", "]")) "round-trip tokens"
+
+              roundTrip
+                  [| LString.Mod("F", [||])
+                     LString.Mod("?P", [| 1.0; 2.0; 3.0 |])
+                     LString.Mod("A", [||]) |]
+                  "F?P(1,2,3)A"
+
+              roundTrip
+                  [| LString.Mod("F", [| 2.0 |])
+                     LString.Mod("?P", [| 0.0; 2.0; 0.0 |])
+                     LString.Mod("?H", [| 0.0; 1.0; 0.0 |])
+                     LString.Mod("B", [||]) |]
+                  "F(2)?P(0,2,0)?H(0,1,0)B"
+
+              // Even a 0-arg synthetic ?P before a name inserts a separating space so it never fuses into ?PA.
+              roundTrip [| LString.Mod("?P", [||]); LString.Mod("A", [||]) |] "?P A"
           } ]
 
 [<Tests>]

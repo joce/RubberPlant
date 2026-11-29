@@ -92,7 +92,9 @@ module Codes =
     [<Literal>]
     let InvalidTimedRule = "RP0024"
 
-    // RP0025 reserved for `?P`/`?H` query syntax (BP.3.5 PR 3).
+    /// Bare `?` or unknown `?X` query module in module mode (BP.3.5).
+    [<Literal>]
+    let InvalidQuery = "RP0025"
 
     /// Malformed `fn` declaration (BP.3.5).
     [<Literal>]
@@ -171,7 +173,11 @@ module Codes =
     [<Literal>]
     let DuplicateFn = "RP0124"
 
-    // RP0125-RP0126 reserved for `?P`/`?H` query checks (BP.3.5 PR 3).
+    [<Literal>]
+    let InvalidQueryArity = "RP0125"
+
+    [<Literal>]
+    let QueryNotAllowed = "RP0126"
 
     [<Literal>]
     let FnUsedBeforeDefinition = "RP0127"

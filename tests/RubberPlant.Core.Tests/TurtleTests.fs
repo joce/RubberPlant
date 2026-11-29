@@ -854,6 +854,37 @@ let tests =
               Expect.equal (List.length g) 1 ""
           }
 
+          test "query modules ?P and ?H are silently ignored by Turtle.interpret with zero warnings and bit-identical kinematics" {
+              let g, ws = draw "axiom: F(1) ?P(0, 1, 0) ?H(0, 1, 0) +(90) F(2) ?P(-2, 1, 0);"
+              Expect.isEmpty ws "no warnings from ?P/?H"
+              Expect.equal (segments g |> List.length) 2 "only the two F segments"
+
+              let s0 = Turtle.initialState defaultSettings
+              let k0 = Turtle.initialKinematicState
+              let tHat = Turtle.normalizeTropism (Vec3.create 0.3 -1.0 0.2)
+
+              let s1 =
+                  s0
+                  |> Turtle.turn 37.5
+                  |> Turtle.pitch 22.0
+                  |> Turtle.roll -48.5
+                  |> Turtle.rollToHorizontal
+                  |> Turtle.bend tHat 0.25
+
+              let k1 =
+                  k0
+                  |> Turtle.turnKinematic 37.5
+                  |> Turtle.pitchKinematic 22.0
+                  |> Turtle.rollKinematic -48.5
+                  |> Turtle.rollToHorizontalKinematic
+                  |> Turtle.bendKinematic tHat 0.25
+
+              Expect.equal k1.P s1.P "P bit-identical"
+              Expect.equal k1.H s1.H "H bit-identical"
+              Expect.equal k1.L s1.L "L bit-identical"
+              Expect.equal k1.U s1.U "U bit-identical"
+          }
+
           test "! tapers width; !(w) sets it" {
               let g, _ = draw "settings { width = 10; }\naxiom: F ! F ! ! F !(3) F;"
 

@@ -143,6 +143,9 @@ let private isArrowAt (s: CharStream<unit>) =
     let c = s.Peek()
     c = '→' || ((c = '-' || c = '−') && s.Peek 1 = '>')
 
+let private isQueryAt (s: CharStream<unit>) =
+    s.Peek() = '?' && (s.Peek 1 = 'P' || s.Peek 1 = 'H') && nameCharAt s 2 = 0
+
 /// Describes the token at the current position, for error messages.
 let private describeHere (s: CharStream<unit>) =
     if s.IsEndOfStream then
@@ -151,6 +154,7 @@ let private describeHere (s: CharStream<unit>) =
         match s.Peek() with
         | _ when nameLength s > 0 -> $"`%s{peekName s}`"
         | _ when isArrowAt s -> "`->`"
+        | _ when isQueryAt s -> $"`%s{s.PeekString 2}`"
         | c -> $"`%s{string c}`"
 
 // Trivia ----------------------------------------------------------------------
@@ -264,6 +268,10 @@ let private statementAhead (s: CharStream<unit>) =
 
                     if len > 0 then
                         nameThenSeparator s
+                    elif isQueryAt s then
+                        s.Skip 2
+                        let r = skipTrivia s
+                        r.Status = Ok && (s.Peek() = '=' || s.Peek() = ':')
                     else
                         // Single-character symbol surface name, e.g. `include @ = "leaf.s";`.
                         let struct (scalarLen, _) = Unicode.scalarAt (s.Peek()) (s.Peek 1)
@@ -490,8 +498,8 @@ exprRef.Value <- orExpr .>> noReservedOperator
 
 // Module strings ----------------------------------------------------------------
 
-/// A module name: a name (not a keyword or `_`) or a one-character symbol.
-/// Fails without consuming input at anything else.
+/// A module name: a name (not a keyword or `_`), a query module (`?P` / `?H`),
+/// or a one-character symbol. Fails without consuming input at anything else.
 let private moduleName: P<string * Pos> =
     fun s ->
         let p = toPos s.Position
@@ -510,6 +518,25 @@ let private moduleName: P<string * Pos> =
             else
                 s.Skip len
                 Reply((n, p))
+        elif c = '?' then
+            if isQueryAt s then
+                let q = if s.Peek 1 = 'P' then "?P" else "?H"
+                s.Skip 2
+                Reply((q, p))
+            else
+                let mutable i = 1
+                let mutable nlen = nameCharAt s i
+
+                while nlen > 0 do
+                    i <- i + nlen
+                    nlen <- nameCharAt s i
+
+                let bad = s.PeekString i
+
+                fatalAt
+                    p
+                    Codes.InvalidQuery
+                    $"unknown query module `%s{bad}`; supported queries are `?P` (position) and `?H` (heading)"
         elif
             s.IsEndOfStream
             || isArrowAt s
@@ -991,7 +1018,7 @@ let private exprSemicolon: P<unit> =
             ws s
         elif keywords.Contains name && not (statementAhead s) then
             fatal Codes.MisplacedKeyword (misplacedKeyword name "an expression") s
-        elif s.IsEndOfStream || s.Peek() = '}' || isArrowAt s || nameLength s > 0 then
+        elif s.IsEndOfStream || s.Peek() = '}' || isArrowAt s || nameLength s > 0 || isQueryAt s then
             fatal Codes.MissingSemicolon $"missing `;`? unexpected %s{describeHere s}" s
         else
             fatal Codes.Syntax $"unexpected %s{describeHere s}; expected `;`" s
@@ -1163,7 +1190,7 @@ let private closeBrace (blockPos: Pos) : P<unit> =
             fatalAt p Codes.UnknownSetting $"unknown setting `%s{name}`; the settings are %s{known}"
         elif s.Peek() = '#' then
             fatalAt p Codes.ReservedChar "`#` has no meaning; it's reserved"
-        elif s.IsEndOfStream || name <> "" || isArrowAt s then
+        elif s.IsEndOfStream || name <> "" || isArrowAt s || isQueryAt s then
             fatalAt
                 p
                 Codes.MissingBrace
@@ -1232,7 +1259,7 @@ let private includeName: P<string * Pos> =
             fatalAt p Codes.CutNotAllowed "the cut `%` can't be an `include` surface name"
         else
             let r = moduleNameTok s
-            if r.Status <> Ok then moduleExpected "a surface name after `include`" s else r
+            if r.Status = Error then moduleExpected "a surface name after `include`" s else r
 
 let private stringLit: P<string> =
     fun s ->
@@ -1331,6 +1358,13 @@ let private describeAt (source: string) (index: int) =
                 j <- j + Unicode.nameCharLength source j
 
             $"`%s{source.Substring(index, j - index)}`"
+        elif
+            c = '?'
+            && index + 1 < source.Length
+            && (source[index + 1] = 'P' || source[index + 1] = 'H')
+            && Unicode.nameCharLength source (index + 2) = 0
+        then
+            $"`%s{source.Substring(index, 2)}`"
         else
             $"`%s{string c}`"
 
