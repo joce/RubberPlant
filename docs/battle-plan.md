@@ -96,12 +96,13 @@ flowchart LR
 
 ## Phase 4 (`BP.4`): Zero-Training Agent Loop, Seed Corpus & Hybrid Image Search
 
+**Spec:** [`bp4-zero-training-ai.md`](bp4-zero-training-ai.md) (`draft`).
 **Goal:** Discover how far pretrained models + RubberPlant’s verifier/viewer go *with zero training*, build a rigorous evaluation benchmark, and solve the grammar-diversity bottleneck.
 
 ### 4A. Agentic L-System Editor & Generator (Python Harness)
 - Thin Python orchestrator talking to `rubberplant batch` + `RubberPlant.Viewer` (headless).
 - **Iterative loop (2–3 turns max):**
-  1. Prompt a strong pretrained coding/VLM model with a compact [`language.md`](language.md) reference + 10–15 exemplar `.rp` files + user request (edit or create).
+  1. Prompt a strong pretrained coding/VLM model with a compact [`language.md`](language.md) reference + 8 exemplar `.rp` files + user request (edit or create).
   2. Run `check` + budgeted `stats`; feed any compiler/budget errors straight back to the model.
   3. Render a 2×2 contact sheet PNG + `stats` JSON; let the VLM critique against the request and refine once.
 - **Benchmark suite (save this for Phase 5!):** ~30–50 graded tasks split across:
@@ -110,8 +111,8 @@ flowchart LR
   - *From-scratch text generation* ("tall narrow spruce", "weeping willow", "fruiting shrub", "taproot system")
   - Track compile rate, budget pass rate, measured `stats` compliance, and human/VLM visual rating.
 
-### 4B. Seed Library Expansion (~12 → ~40–60 Distinct Plant Families)
-- Use the editor loop + manual curation to build a clean corpus of **40–60 genuinely distinct plant archetypes** (conifers, broadleaf deciduous, weeping trees, shrubs/bushes, palms, ferns, grasses, flowering & fruiting herbaceous plants, root systems, bonsai/gnarled forms), each written idiomatically with descriptive `let` constants, pure `fn` profiles, and swept/`.s` organs.
+### 4B. Seed Library Expansion (~12 → 66 Distinct Plant Families)
+- Use the editor loop + manual curation to build a clean corpus of **66 genuinely distinct plant archetypes** (conifers, broadleaf deciduous, weeping trees, shrubs/bushes, palms, ferns, grasses, flowering plants, fruiting herbaceous plants, root systems, bonsai/gnarled forms), each written idiomatically with descriptive `let` constants, pure `fn` profiles, and swept/`.s` organs.
 
 ### 4C. Hybrid Image → L-System (VLM Proposal + CMA-ES)
 - Given a target image (start with held-out synthetic renders for ground-truth testing, then move to real tree silhouettes/photos):
@@ -120,7 +121,7 @@ flowchart LR
 
 ### Exit Criteria
 - Documented zero-training baseline scores across your benchmark suite (showing exactly where unfine-tuned models struggle).
-- 40–60 clean, diverse `.rp` grammar families checked into a dataset/archetypes directory.
+- 66 clean, diverse `.rp` grammar families checked into a dataset/archetypes directory.
 - Working CMA-ES parameter fitter matching held-out synthetic tree silhouettes.
 
 ---
@@ -138,7 +139,7 @@ flowchart LR
 
 ### 5B. Geometry-Grounded Training Datasets (Generated Locally on RTX 4070)
 1. **Edit dataset (start here):** Mutate a seed `.rp` → run both before & after through `stats` + `RubberPlant.Viewer` → discard broken/trivial/exploded pairs → generate natural-language edit instructions grounded in the *actual measured geometric delta* (optionally enriched by a VLM viewing before/after contact sheets).
-2. **Generation dataset:** 5,000–20,000 diverse, plausibility-filtered plants across all 40–60+ families → 2×2 contact sheets + single-view shaded renders + `stats`-grounded captions.
+2. **Generation dataset:** 5,000–20,000 diverse, plausibility-filtered plants across all 66+ families → 2×2 contact sheets + single-view shaded renders + `stats`-grounded captions.
 
 ### 5C. Training Pipeline (Smoke-Test Local → Train in Colab / Cloud)
 1. **Local sanity check (RTX 4070, 8 GB):** Verify tokenization, formatting, loss decrease, and checkpointing on a tiny model/subset so zero compute units are wasted debugging.
@@ -176,5 +177,5 @@ flowchart LR
 | **BP.3** | ✅ Done | `v0.3` (ABOP Ch 4–6) | ABOP v0.3 + 3D | Generalized cylinders (closed + open), `.s` compat, Ch 4–6, timed DOL | Yes | Yes | `/boost` → `/teamwork` / `/goal` |
 | **Ch 8** | ✅ Done | `v0.3` (ABOP closeout) | Finish ABOP | `fig8-5a`/`fig8-5b` examples + Eq (8.1)↔(8.2) & Eq (8.4) tests *(Ch 7 `Mapl` & Ch 8 `Ifsg` out of scope)* | No | No | Direct 1-PR closeout |
 | **BP.3.5** | ✅ Done | Pre-ML polish | Post-ABOP gains | `clamp`/`lerp`/`smoothstep`, pure `fn` helpers, pinched `!(0)` pole welding, `?P`/`?H` queries | **Yes** *(interleaved `?P`/`?H` semantics & `fn` scoping)* | No *(tight core PRs)* | `/grill-me` or `/boost` (spec) → `/plan` |
-| **BP.4** | Next | AI/ML track | Zero-training AI | Python agent editor, 40–60 seed families, CMA-ES image fitter, benchmark | **Yes** (CMA-ES loss & eval design) | **Yes — killer fit** (40–60 plant families + harness + CMA-ES in parallel) | `/teamwork` + `/boost` |
+| **BP.4** | Next | AI/ML track | Zero-training AI | Python agent editor, 66 seed families, CMA-ES image fitter, benchmark | **Yes** (CMA-ES loss & eval design) | **Yes — killer fit** (66 plant families + harness + CMA-ES in parallel) | `/teamwork` + `/boost` |
 | **BP.5** | Upcoming | AI/ML track | Model v1 training | F# AST mutator, RTX 4070 synthetic data, Colab LoRA (+ Native AOT GRPO) | **Yes** (family splits, leakage prevention, GRPO rewards) | **Yes** (mutator, dataset builder, eval harness) | `/boost` (design) → `/teamwork` (pipeline) |
