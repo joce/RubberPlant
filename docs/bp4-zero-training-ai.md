@@ -8,7 +8,7 @@ This document specifies **BP.4**:
 3. **Provider-agnostic LLM / VLM client** (`gemini`, `openai_compat`, optional `anthropic`, `MockModelClient`), supporting frontier Gemini 4 baselines and future local 4B–8B models,
 4. **Agentic Editor & Generator loop (`4A`)** with a compact prompt pack, fenced `.rp` output extraction, and bounded 3-call visual/diagnostic feedback,
 5. **Frozen 45-task evaluation benchmark (`4A`, reused in `BP.5`)** with deterministic automated checks, a 3-axis visual rubric, and a 9-task `smoke` subset,
-6. **60-family botanical seed corpus (`4B`)** with a locked stratified `40 train / 10 val / 10 test` split (`corpus/manifest.json`) for `BP.5`,
+6. **66-family botanical seed corpus (`4B`)** with a locked stratified `44 train / 11 val / 11 test` split (`corpus/manifest.json`) for `BP.5`,
 7. **Hybrid Image → L-System fitter (`4C`)** combining VLM family proposal with parallel `pycma` CMA-ES optimization over `rubberplant-viewer` silhouettes.
 
 ---
@@ -24,7 +24,7 @@ This document specifies **BP.4**:
 | Provider-agnostic `httpx` REST client (`gemini`, `openai_compat`, optional `anthropic`, `MockModelClient`) | Running local 4B–8B quantized baselines & SFT/GRPO LoRA training |
 | 3-call agentic `.rp` editor & generator (`4A`) + JSONL trajectory logs | Multi-turn RL rollouts (GRPO / RLVR) over Native AOT `linux-x64` |
 | Frozen 45-task benchmark (`benchmarks/v1/`) + baseline runs (`gemini-4-neon`, `gemini-4-hydrogen` / `gemini-3.5-flash-lite`) | Evaluating Model v1 checkpoints on `benchmarks/v1/` & held-out `test` split |
-| 60 distinct plant archetypes (`corpus/archetypes/*.rp`) + locked `40/10/10` split (`corpus/manifest.json`) | Expanding `train` families further if Model v1 shows template memorization |
+| 66 distinct plant archetypes (`corpus/archetypes/*.rp`) + locked `44/11/11` split (`corpus/manifest.json`) | Expanding `train` families further if Model v1 shows template memorization |
 | Hybrid VLM + parallel `pycma` CMA-ES silhouette fitter (`4C`) on `test` synthetic renders & real silhouettes | Imperative scripting (`Head : { ... }`) and full open L-systems / space colonization |
 
 ### 1.2 Directory Layout
@@ -37,9 +37,9 @@ RubberPlant/
 ├── examples/                             # ABOP reference figures + byte-exact regression goldens
 │   └── surfaces/                         # Predefined .s bicubic Bézier surface assets
 ├── corpus/                               # BP.4B / BP.5 language-neutral botanical seed library
-│   ├── manifest.json                     # Authoritative catalog, locked 40/10/10 split, let bounds
+│   ├── manifest.json                     # Authoritative catalog, locked 44/11/11 split, let bounds
 │   └── archetypes/
-│       └── <family_id>.rp                # 60 flat, pure, idiomatic .rp grammar families
+│       └── <family_id>.rp                # 66 flat, pure, idiomatic .rp grammar families
 ├── benchmarks/
 │   └── v1/                               # Frozen evaluation suite shared across BP.4 and BP.5
 │       ├── tasks.json                    # 45 graded tasks (15 param edit, 15 struct edit, 15 gen)
@@ -77,7 +77,7 @@ flowchart LR
     Fitter --> Pool
     Pool --> RP["Native AOT rubberplant batch --json"]
     Pool --> RPV["Native AOT rubberplant-viewer batch --json"]
-    Corpus["corpus/ (60 families + manifest.json)"] --> Fitter
+    Corpus["corpus/ (66 families + manifest.json)"] --> Fitter
     Corpus --> Bench["benchmarks/v1/ (45 frozen tasks)"]
     Bench --> Agent
 ```
@@ -271,9 +271,9 @@ Supported deterministic assertion primitives:
 
 ## 6. Seed Corpus & Locked Family-Split Schema (`4B`, `corpus/`)
 
-### 6.1 60 Plant Families Across 10 Categories (`40 train / 10 val / 10 test`)
+### 6.1 66 Plant Families Across 11 Categories (`44 train / 11 val / 11 test`)
 
-Every category contains **6 genuinely distinct `.rp` grammars** locked into a stratified **`4 train / 1 val / 1 test`** split (`split_version: 1`), giving exact 10% per-category representation in both `val` and `test`:
+Every category contains **6 genuinely distinct `.rp` grammars** locked into a stratified **`4 train / 1 val / 1 test`** split (`split_version: 1`), giving equal per-category representation (1 of 11 families per category) in both `val` and `test`:
 
 | # | Slug (`category`) | Display Name | Total | `train` | `val` | `test` | Representative Architectural Diversity |
 |---|---|---|---:|---:|---:|---:|---|
@@ -284,10 +284,11 @@ Every category contains **6 genuinely distinct `.rp` grammars** locked into a st
 | 5 | `palms` | Palms, cycads & rosettes | 6 | 4 | 1 | 1 | Curved pinnate palm, `ContourV` fan palm, cycad crown, phyllotactic agave, dichotomous dragon tree, banana/strelitzia |
 | 6 | `ferns` | Ferns & fronds | 6 | 4 | 1 | 1 | Arching sword fern, bipinnate bracken, coiled fiddlehead, tree fern, maidenhair fern, hart's-tongue rosette |
 | 7 | `grasses` | Grasses, sedges & reeds | 6 | 4 | 1 | 1 | Ornamental grass tuft, whorled bamboo culm, pinched-GC cattail reed, drooping wheat ear, tussock sedge, papyrus umbel |
-| 8 | `flowering_herbs` | Flowering & fruiting herbs | 6 | 4 | 1 | 1 | `.s` raceme, pinched-GC berry bush, phyllotactic capitulum, `ContourCup` tulip, pinched pod vine, umbel/spike inflorescence |
-| 9 | `roots` | Root systems | 6 | 4 | 1 | 1 | `?P` deep taproot, shallow fibrous root mat, buttress surface roots, branching rhizome, tuberous rootstock, aerial prop roots |
-| 10 | `bonsai_desert` | Bonsai, gnarled & desert | 6 | 4 | 1 | 1 | Windswept bonsai, cascade bonsai (`y < 0`), `StartGC` saguaro cactus, opuntia pads, `fn`-tapered baobab, gnarled coastal olive |
-| **Total** | | | **60** | **40** | **10** | **10** | |
+| 8 | `flowers` | Flowering plants | 6 | 4 | 1 | 1 | `.s` raceme, phyllotactic sunflower/daisy capitulum, `ContourCup` tulip/lily, branching orchid/iris stem, lupine/lavender flower spike, compound umbel wildflower |
+| 9 | `fruiting_herbs` | Fruiting herbaceous plants | 6 | 4 | 1 | 1 | Pinched-GC berry bush, pinched legume/pea pod vine, fruiting tomato/pepper shoot, strawberry runner with berries, clustered currant/nightshade herb, trailing gourd/squash vine |
+| 10 | `roots` | Root systems | 6 | 4 | 1 | 1 | `?P` deep taproot, shallow fibrous root mat, buttress surface roots, branching rhizome, tuberous rootstock, aerial prop roots |
+| 11 | `bonsai_desert` | Bonsai, gnarled & desert | 6 | 4 | 1 | 1 | Windswept bonsai, cascade bonsai (`y < 0`), `StartGC` saguaro cactus, opuntia pads, `fn`-tapered baobab, gnarled coastal olive |
+| **Total** | | | **66** | **44** | **11** | **11** | |
 
 - **Split immutability rule (`BP.4` → `BP.5`):** `val` and `test` family IDs never move to `train`. `val` is used for CMA-ES loss calibration (`BP.4C`) and checkpoint/hyperparameter selection (`BP.5`); `test` is strictly held out for final reporting. Any future `BP.5` expansion only appends new `train` families.
 
@@ -323,12 +324,12 @@ Every category contains **6 genuinely distinct `.rp` grammars** locked into a st
 
 ### 6.3 Automated CI Corpus Gate (~1 s)
 
-`uv run rp-ai corpus-validate` checks all 60 families through `CliWorkerPool` (`batch --json`):
-1. Exact 1:1 correspondence between `corpus/manifest.json` entries and `corpus/archetypes/*.rp`, plus exact `40 train / 10 val / 10 test` stratified counts (`4/1/1` per category).
+`uv run rp-ai corpus-validate` checks all 66 families through `CliWorkerPool` (`batch --json`):
+1. Exact 1:1 correspondence between `corpus/manifest.json` entries and `corpus/archetypes/*.rp`, plus exact `44 train / 11 val / 11 test` stratified counts (`4/1/1` per category).
 2. Every `tunable_params` key matches an actual top-level numeric literal `let` in the `.rp` file, `min < max`, `min <= default <= max`, and `min > 0` whenever `scale == "log"`.
 3. At defaults (`default_seed`): `check` passes with `0` errors and `0` warnings; `stats` passes within `200k` modules / `100k` primitives with `0` dead rules (`count > 0` for every production), primitive count in `[50, 80_000]`, and finite `height` / `crown_width`.
 4. **Box-bound survival:** Replacing `let` values at deterministic boundary/midpoint probes across `[min, max]` (all-`min`, all-`max`, midpoint, and deterministic Latin-style samples) still compiles cleanly and stays within budgets with non-empty geometry—preventing `BP.4` CMA-ES and `BP.5` parameter sampling from hitting domain errors (`RP0209`, division by zero) inside valid boxes.
-5. Before merging PR 4, render all 60 `2×2` contact sheets locally for visual sign-off.
+5. Before merging PR 4, render all 66 `2×2` contact sheets locally for visual sign-off.
 
 ---
 
@@ -337,7 +338,7 @@ Every category contains **6 genuinely distinct `.rp` grammars** locked into a st
 ### 7.1 Stage 1 — VLM Family Proposal
 
 Given a target silhouette (or shaded/RGB plant image):
-1. **Primary Mode (Catalog Selection):** VLM receives the target image plus a compact catalog sheet of all 60 families (`family_id`, `category`, one-line description, typical `aspect_ratio`, optional thumbnail contact sheet) and outputs structured selection JSON: top-`K` candidate `family_id`s (`K = 1` or `K = 3`), optional camera `(az, el)` hint (`el = 0` default for standard upright silhouettes), and optional warm-start `let` guess clamped into `[min, max]`.
+1. **Primary Mode (Catalog Selection):** VLM receives the target image plus a compact catalog sheet of all 66 families (`family_id`, `category`, one-line description, typical `aspect_ratio`, optional thumbnail contact sheet) and outputs structured selection JSON: top-`K` candidate `family_id`s (`K = 1` or `K = 3`), optional camera `(az, el)` hint (`el = 0` default for standard upright silhouettes), and optional warm-start `let` guess clamped into `[min, max]`.
 2. **Secondary Mode (Adapt/Synthesize):** For out-of-catalog target shapes (primarily real photos), the VLM adapts the closest archetype via the `4A` agent loop, exposing 5–10 bounded continuous `let`s before handing off to CMA-ES.
 
 ### 7.2 Stage 2 — Parameterization, Canonical Framing & Objective Function
@@ -377,7 +378,7 @@ All candidate evaluations run 100% in-memory through `ViewerWorkerPool` (`load` 
 
 ### 7.3 Two-Stage Evaluation Ladder
 
-1. **Held-out synthetic `test` split (10 families, 10–20 randomized ground-truth targets outside default parameters):**
+1. **Held-out synthetic `test` split (11 families, 11–22 randomized ground-truth targets outside default parameters):**
    - **Regime A (Oracle family, known `(0°, 0°)` front view):** Isolates pure CMA-ES convergence (target: high canonical IoU + low normalized Chamfer DT + parameter error metrics).
    - **Regime B (Oracle family, unknown azimuth):** Tests joint parameter + `camera_az` optimization.
    - **Regime C (End-to-end VLM top-1 / top-3 + CMA-ES):** Tests `gemini-4-neon` family selection accuracy + CMA-ES recovery (selecting lowest-loss fit across top-`K` candidates).
@@ -399,7 +400,7 @@ All candidate evaluations run 100% in-memory through `ViewerWorkerPool` (`load` 
   - `corpus/manifest.json` schema validation, split immutability, and CMA-ES loss/normalization invariants (exact match `loss == 0.0`, symmetry, death-penalty finiteness, linear/log parameter mapping).
 - **Live engine integration tests (local RTX 4070 + CI Mesa/Xvfb):**
   - Real `CliWorker` / `ViewerWorker` / `ViewerWorkerPool` end-to-end round-trips against `rubberplant batch --json` and `rubberplant-viewer batch --json` (inline `"source"`, `"base_dir"`, `"inline_png": true`, `RP0206` budget recovery).
-  - Full 60-family `corpus-validate` gate in CI (~1 s).
+  - Full 66-family `corpus-validate` gate in CI (~1 s).
 - **Live AI/CMA-ES runs (local, tracked in reports/baselines):**
   - PR 5: Full 45-task `benchmarks/v1/` run on **`gemini-4-neon`** (`thinking_level="medium"`) and **`gemini-4-hydrogen`** (and/or **`gemini-3.5-flash-lite`**), plus human 1–5 visual grading via HTML gallery.
   - PR 6: `val`-split loss-weight check, held-out `test`-split Regimes A/B/C tables, and 5–10 real plant silhouette fits.
@@ -411,6 +412,6 @@ All candidate evaluations run 100% in-memory through `ViewerWorkerPool` (`load` 
 | **PR 1** | `joce/bp4-spec` | Author `docs/bp4-zero-training-ai.md`, link from [`docs/README.md`](README.md) and [`docs/battle-plan.md`](battle-plan.md). | — |
 | **PR 2** | `joce/bp4-bridge-client` | `ml/` `uv` scaffold (`pyproject.toml`, `uv.lock`), `batch --json` worker bridge & pool (`bridge/`), provider-agnostic `ModelClient` (`gemini`, `openai_compat`, optional `anthropic`, `Mock`), CI `python` job, offline + Mesa/batch integration tests. | PR 1 |
 | **PR 3** | `joce/bp4-agent-loop` | Compact `.rp` prompt pack (digest + 8 `examples/` exemplars), fenced `.rp` extractor, 3-call agentic editor/generator (`agent/`), JSONL trajectory logger, CLI entrypoint, offline + live smoke tests. | PR 2 |
-| **PR 4** | `joce/bp4-seed-corpus` | 60 distinct plant archetypes in `corpus/archetypes/*.rp` + locked `40/10/10` `corpus/manifest.json`, CI `corpus-validate` & parameter-box tests, 60-family 2×2 contact-sheet visual review. *(Can run in parallel with PR 3 via `/teamwork`.)* | PR 2 |
+| **PR 4** | `joce/bp4-seed-corpus` | 66 distinct plant archetypes in `corpus/archetypes/*.rp` + locked `44/11/11` `corpus/manifest.json`, CI `corpus-validate` & parameter-box tests, 66-family 2×2 contact-sheet visual review. *(Can run in parallel with PR 3 via `/teamwork`.)* | PR 2 |
 | **PR 5** | `joce/bp4-benchmark` | Frozen 45-task `benchmarks/v1/` (+ 9-task `smoke` subset, zero `train`-split leakage), deterministic evaluator, `rubric.md` + HTML visual grader, documented zero-training baselines (`gemini-4-neon`, `gemini-4-hydrogen` / `gemini-3.5-flash-lite`). | PR 3, PR 4 |
 | **PR 6** | `joce/bp4-cmaes-fitter` | Hybrid VLM + parallel `pycma` CMA-ES silhouette fitter (`cmaes/`), `val`-split weight calibration, held-out `test` synthetic (Regimes A–C) + real-silhouette evaluation & visual report. | PR 3, PR 4 |
