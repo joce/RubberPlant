@@ -96,12 +96,13 @@ flowchart LR
 
 ## Phase 4 (`BP.4`): Zero-Training Agent Loop, Seed Corpus & Hybrid Image Search
 
+**Spec:** [`bp4-zero-training-ai.md`](bp4-zero-training-ai.md) (`draft`).
 **Goal:** Discover how far pretrained models + RubberPlant’s verifier/viewer go *with zero training*, build a rigorous evaluation benchmark, and solve the grammar-diversity bottleneck.
 
 ### 4A. Agentic L-System Editor & Generator (Python Harness)
 - Thin Python orchestrator talking to `rubberplant batch` + `RubberPlant.Viewer` (headless).
 - **Iterative loop (2–3 turns max):**
-  1. Prompt a strong pretrained coding/VLM model with a compact [`language.md`](language.md) reference + 10–15 exemplar `.rp` files + user request (edit or create).
+  1. Prompt a strong pretrained coding/VLM model with a compact [`language.md`](language.md) reference + 8 exemplar `.rp` files + user request (edit or create).
   2. Run `check` + budgeted `stats`; feed any compiler/budget errors straight back to the model.
   3. Render a 2×2 contact sheet PNG + `stats` JSON; let the VLM critique against the request and refine once.
 - **Benchmark suite (save this for Phase 5!):** ~30–50 graded tasks split across:
