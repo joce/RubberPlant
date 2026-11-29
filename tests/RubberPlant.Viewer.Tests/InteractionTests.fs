@@ -20,7 +20,7 @@ let private makeLoadedSessionWithStage (halfExtents: Vec3) (stage: Protocol.Stag
     let bounds = Camera.boundsOfHalfExtents halfExtents
 
     let loaded: Protocol.LoadedModel<string> =
-        { Input = "dir/sub/my-tree.rp"
+        { Source = Protocol.FileInput("dir/sub/my-tree.rp", None)
           Load = Protocol.emptyLoadOptions
           Stage = stage
           Bounds = bounds

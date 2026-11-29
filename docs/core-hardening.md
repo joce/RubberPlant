@@ -232,6 +232,7 @@ Geometry points are all `p0` and `p1` of `Segment` primitives and all vertices o
 
 ```
 rubberplant stats <file.rp> [--pretty] [options]
+rubberplant batch [--json]
 ```
 
 - Prints **compact single-line JSON** to `stdout` by default (followed by a single `\n`), so every `stats` call in `rubberplant batch` produces exactly one line of output before `exit 0`.
@@ -241,6 +242,21 @@ rubberplant stats <file.rp> [--pretty] [options]
 - Works identically inside `rubberplant batch`:
   - `stats examples/fig2-8b.rp` prints one JSON line, then `exit 0`.
   - `stats exploding.rp --max-modules 1000` prints the `RP0206` diagnostic on `stderr` and `exit 1` on `stdout`, leaving `batch` ready for the next line.
+
+### 4.1 Machine NDJSON mode (`rubberplant batch --json`)
+
+For programmatic hosts (automation harnesses, parallel worker pools, RL reward evaluators), `rubberplant batch --json` reads one UTF-8 JSON object per line on `stdin` and writes one compact UTF-8 JSON object per line (LF `\n`, `UnsafeRelaxedJsonEscaping`, reflection-free `System.Text.Json`) on `stdout` until EOF or `{"cmd":"quit"}`:
+
+- **Request object:**
+  - `"cmd"` (required string): `"check" | "derive" | "stats" | "render" | "quit"`. (`"batch"` is rejected with `exit: 2`.)
+  - `"file"` (optional string or `null`): `.rp` path on disk (non-empty, NUL-free). Mutually exclusive with `"source"`; forbidden on `"quit"`.
+  - `"source"` (optional string or `null`): inline `.rp` UTF-8 text (empty string `""` is allowed and flows to `Pipeline.compile` → `exit: 1` `RP0110`; diagnostics label inline input `"<inline>"`). Mutually exclusive with `"file"`; forbidden on `"quit"`.
+  - `"base_dir"` (optional string or `null`): directory used to resolve relative `include Name = "path.s";` paths (non-empty, NUL-free; overrides `Path.GetDirectoryName(file)`, or resolves relative to CWD when omitted with `"source"`). Forbidden on `"quit"`.
+  - `"args"` (optional string array or `null`, default `[]`): option flags for the command (every element NUL-free; positional input filenames are rejected since `"file"`/`"source"` supplies the input; must be empty/omitted on `"quit"`).
+  - For `"check" | "derive" | "stats" | "render"`, exactly one of `"file"` or `"source"` is required (`exit: 2` otherwise).
+  - For `"render"` with `"source"`, `-o` / `--output` is required in `"args"` (`exit: 2` otherwise).
+- **Strict validation:** Blank/malformed JSON lines, non-object JSON, nesting depth > 16, unknown or duplicate keys, wrong field types, and NUL bytes in paths/args all return `exit: 2` with the error in `"stderr"` and leave the batch session healthy.
+- **Response object:** `{"exit":<code>,"stdout":"...","stderr":"..."}` with in-process captured `stdout` and `stderr` normalized to LF (`\n`), avoiding OS pipe deadlocks and `stdout`/`stderr` ordering races. `{"cmd":"quit"}` emits `{"exit":0,"stdout":"","stderr":""}\n`, flushes `stdout`, and exits `0`.
 
 ---
 

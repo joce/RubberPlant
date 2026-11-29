@@ -500,10 +500,14 @@ let batchTests =
               Expect.stringContains err[0] "can't run inside a batch" ""
           }
 
-          test "batch takes no arguments" {
+          test "batch accepts only optional --json" {
               let code, _, err = captured (fun () -> Program.main [| "batch"; "x" |])
               Expect.equal code 2 "usage error"
-              Expect.stringContains err[0] "batch takes no arguments" ""
+              Expect.stringContains err[0] "batch accepts only optional --json" ""
+
+              let code2, _, err2 = captured (fun () -> Program.main [| "batch"; "--json"; "x" |])
+              Expect.equal code2 2 "extra arg after --json is usage error"
+              Expect.stringContains err2[0] "batch accepts only optional --json" ""
           }
 
           test "batch stays healthy after module and primitive budget failures" {
@@ -781,6 +785,224 @@ axiom: StartGC + F ?P(0, 0, 0) ?H(0, 0, 0) A EndGC;
                   Expect.equal bout[3] "A?P(0,4,0)" "cmd 3 succeeds at exact limit 5"
                   Expect.equal bout[4] "exit 0" "cmd 3 ok"
                   Expect.stringContains berr[0] "RP0206" "batch reports RP0206 in query pass")
+          } ]
+
+[<Tests>]
+let batchJsonTests =
+    let runBatchJson (lines: string list) =
+        let inputText = if List.isEmpty lines then "" else String.concat "\n" lines + "\n"
+        use stdin = new StringReader(inputText)
+        use stdout = new StringWriter(System.Globalization.CultureInfo.InvariantCulture)
+        stdout.NewLine <- "\n"
+        let code = Program.batchJsonWith stdin stdout
+        let raw = stdout.ToString()
+        code, raw
+
+    let parseLines (raw: string) =
+        Expect.isFalse (raw.Contains "\r") "NDJSON output uses LF only, never CRLF"
+
+        if raw = "" then
+            [||]
+        else
+            Expect.isTrue (raw.EndsWith "\n") "NDJSON output ends with LF"
+            raw.TrimEnd('\n').Split('\n')
+
+    testList
+        "CLI batch --json"
+        [ test "inline source check, derive, stats, render, and quit return captured LF NDJSON" {
+              withTempDir (fun dir ->
+                  let kochSrc = "settings { derivations = 1; }\naxiom: F-F-F-F;\nF -> F-F+F+F F-F-F+F;\n"
+                  let outSvg = Path.Combine(dir, "inline.svg")
+                  let outObj = Path.Combine(dir, "inline.obj")
+                  let outGltf = Path.Combine(dir, "inline.gltf")
+
+                  let reqs =
+                      [ JsonSerializer.Serialize({| cmd = "check"; source = kochSrc |})
+                        JsonSerializer.Serialize({| cmd = "derive"; source = kochSrc; args = [| "-n"; "0" |] |})
+                        JsonSerializer.Serialize({| cmd = "derive"; source = "axiom: A;\nA as F;\n"; args = [| "--drawing" |] |})
+                        JsonSerializer.Serialize({| cmd = "stats"; source = kochSrc |})
+                        JsonSerializer.Serialize({| cmd = "render"; source = kochSrc; args = [| "-o"; outSvg |] |})
+                        JsonSerializer.Serialize({| cmd = "render"; source = kochSrc; args = [| "-o"; outObj |] |})
+                        JsonSerializer.Serialize({| cmd = "render"; source = kochSrc; args = [| "-o"; outGltf |] |})
+                        JsonSerializer.Serialize({| cmd = "quit" |})
+                        JsonSerializer.Serialize({| cmd = "check"; source = "should not run" |}) ]
+
+                  let batchCode, raw = runBatchJson reqs
+                  Expect.equal batchCode 0 "batch --json exits 0"
+                  let lines = parseLines raw
+                  Expect.equal lines.Length 8 "quit stops before trailing line"
+
+                  let parseResp (s: string) =
+                      let doc = JsonDocument.Parse s
+                      let r = doc.RootElement
+                      r.GetProperty("exit").GetInt32(), r.GetProperty("stdout").GetString(), r.GetProperty("stderr").GetString()
+
+                  Expect.equal (parseResp lines[0]) (0, "", "") "check ok"
+                  Expect.equal (parseResp lines[1]) (0, "F-F-F-F\n", "") "derive -n 0"
+                  Expect.equal (parseResp lines[2]) (0, "F\n", "") "derive --drawing"
+
+                  let exit3, out3, err3 = parseResp lines[3]
+                  Expect.equal (exit3, err3) (0, "") "stats ok"
+                  Expect.isFalse ((out3.TrimEnd '\n').Contains "\n") "compact stats JSON"
+                  use statsDoc = JsonDocument.Parse out3
+                  Expect.equal (statsDoc.RootElement.GetProperty("geometry").GetProperty("segment_count").GetInt32()) 32 "32 segments"
+
+                  let exit4, out4, _ = parseResp lines[4]
+                  Expect.equal exit4 0 "render svg ok"
+                  Expect.equal out4 $"wrote %s{outSvg}\n" "render svg stdout"
+                  Expect.stringContains (File.ReadAllText outSvg) "<svg" "svg written"
+
+                  let exit5, out5, _ = parseResp lines[5]
+                  Expect.equal exit5 0 "render obj ok"
+                  Expect.stringContains out5 $"wrote %s{outObj}" "render obj stdout"
+                  Expect.isTrue (File.Exists(Path.ChangeExtension(outObj, ".mtl"))) "mtl written"
+
+                  let exit6, _, _ = parseResp lines[6]
+                  Expect.equal exit6 0 "render gltf ok"
+                  Expect.stringContains (File.ReadAllText outGltf) "\"asset\"" "gltf written"
+
+                  Expect.equal (parseResp lines[7]) (0, "", "") "quit response")
+          }
+
+          test "base_dir resolves relative include .s surfaces for inline source and file inputs" {
+              withTempDir (fun dir ->
+                  let surfDir = Directory.CreateDirectory(Path.Combine(dir, "assets", "surfaces")).FullName
+
+                  let pts =
+                      [ for i in 0..3 do
+                            for j in 0..3 -> $"%g{float j / 3.0} %g{float i / 3.0} 0" ]
+                      |> String.concat "\n"
+
+                  File.WriteAllText(
+                      Path.Combine(surfDir, "leaf.s"),
+                      $"0 1 0 1 0 0\nCONTACT POINT: 0 0 0\nEND POINT: 0 1 0\nHEADING: 0 1 0\nUP: 0 0 1\nSIZE: 1\np0\n%s{pts}\n"
+                  )
+
+                  let inlineSrc = "include L = \"surfaces/leaf.s\";\naxiom: ~L;\n"
+                  let baseDir = Path.Combine(dir, "assets")
+                  let fileDir = Directory.CreateDirectory(Path.Combine(dir, "other")).FullName
+                  let fileRp = Path.Combine(fileDir, "plant.rp")
+                  File.WriteAllText(fileRp, inlineSrc)
+
+                  let reqs =
+                      [ JsonSerializer.Serialize({| cmd = "stats"; source = inlineSrc; base_dir = baseDir |})
+                        JsonSerializer.Serialize({| cmd = "stats"; file = fileRp; base_dir = baseDir |})
+                        JsonSerializer.Serialize({| cmd = "check"; source = "include L = \"surfaces/missing.s\";\naxiom: ~L;\n"; base_dir = baseDir |})
+                        JsonSerializer.Serialize({| cmd = "quit" |}) ]
+
+                  let code, raw = runBatchJson reqs
+                  Expect.equal code 0 "batch exits 0"
+                  let lines = parseLines raw
+                  Expect.equal lines.Length 4 "4 responses"
+
+                  for i in 0..1 do
+                      use doc = JsonDocument.Parse lines[i]
+                      Expect.equal (doc.RootElement.GetProperty("exit").GetInt32()) 0 $"idx %d{i} ok"
+                      use sdoc = JsonDocument.Parse(doc.RootElement.GetProperty("stdout").GetString())
+                      Expect.equal (sdoc.RootElement.GetProperty("geometry").GetProperty("surface_count").GetInt32()) 1 "surface_count=1"
+
+                  use badDoc = JsonDocument.Parse lines[2]
+                  Expect.equal (badDoc.RootElement.GetProperty("exit").GetInt32()) 1 "missing .s -> exit 1"
+                  let badErr = badDoc.RootElement.GetProperty("stderr").GetString()
+                  Expect.stringContains badErr "<inline>" "inline diagnostic label"
+                  Expect.stringContains badErr "RP0208" "RP0208 missing surface")
+          }
+
+          test "captures large multi-KB warnings cleanly in stderr while keeping stats JSON intact" {
+              let manyWarnings =
+                  [ for i in 1..150 -> $"A%d{i} -> F; A%d{i} -> G;" ]
+                  |> String.concat "\n"
+                  |> fun rules -> $"axiom: F;\n%s{rules}\n"
+
+              let reqs =
+                  [ JsonSerializer.Serialize({| cmd = "stats"; source = manyWarnings |})
+                    JsonSerializer.Serialize({| cmd = "quit" |}) ]
+
+              let code, raw = runBatchJson reqs
+              Expect.equal code 0 "batch exits 0"
+              let lines = parseLines raw
+              use doc = JsonDocument.Parse lines[0]
+              let root = doc.RootElement
+              Expect.equal (root.GetProperty("exit").GetInt32()) 0 "exit 0 with warnings"
+              let stderrText = root.GetProperty("stderr").GetString()
+              Expect.isGreaterThan stderrText.Length 8192 "captured >8KB of warnings without deadlock"
+              Expect.stringContains stderrText "RP0301" "contains RP0301"
+              use statsDoc = JsonDocument.Parse(root.GetProperty("stdout").GetString())
+              Expect.equal (statsDoc.RootElement.GetProperty("geometry").GetProperty("segment_count").GetInt32()) 1 "stdout remains pure JSON"
+          }
+
+          test "budget recovery, empty inline source, and strict JSON validation errors keep session healthy" {
+              withTempDir (fun dir ->
+                  let deepJson = String.replicate 20 "[" + "1" + String.replicate 20 "]"
+
+                  let reqs =
+                      [ // empty inline source -> RP0110 (exit 1, not exit 2)
+                        JsonSerializer.Serialize({| cmd = "check"; source = "" |})
+                        // render with inline source without -o -> exit 2
+                        JsonSerializer.Serialize({| cmd = "render"; source = "axiom: F;" |})
+                        // exploding grammar -> RP0206 (exit 1)
+                        JsonSerializer.Serialize({| cmd = "stats"; source = "settings { derivations = 40; }\naxiom: F;\nF -> F F;\n" |})
+                        // adversarial JSON & validation errors -> exit 2
+                        ""
+                        "   "
+                        "{not json"
+                        "[1,2,3]"
+                        deepJson
+                        "{\"cmd\":\"check\",\"source\":\"axiom: F;\",\"extra\":1}"
+                        "{\"cmd\":\"check\",\"source\":\"axiom: F;\",\"source\":\"axiom: G;\"}"
+                        "{\"source\":\"axiom: F;\"}"
+                        "{\"cmd\":\"check\",\"file\":\"a.rp\",\"source\":\"axiom: F;\"}"
+                        "{\"cmd\":\"check\"}"
+                        "{\"cmd\":\"check\",\"file\":\"\"}"
+                        "{\"cmd\":\"check\",\"source\":\"axiom: F;\",\"base_dir\":\"\"}"
+                        "{\"cmd\":\"check\",\"file\":\"a\\u0000b.rp\"}"
+                        "{\"cmd\":\"check\",\"source\":\"axiom: F;\",\"base_dir\":\"dir\\u0000x\"}"
+                        "{\"cmd\":\"check\",\"source\":\"axiom: F;\",\"args\":\"--angle\"}"
+                        "{\"cmd\":\"check\",\"source\":\"axiom: F;\",\"args\":[123]}"
+                        "{\"cmd\":\"check\",\"source\":\"axiom: F;\",\"args\":[\"a\\u0000b\"]}"
+                        "{\"cmd\":\"check\",\"source\":\"axiom: F;\",\"args\":[\"extra.rp\"]}"
+                        "{\"cmd\":\"batch\",\"source\":\"axiom: F;\"}"
+                        "{\"cmd\":\"quit\",\"args\":[\"--bogus\"]}"
+                        "{\"cmd\":\"quit\",\"file\":\"a.rp\"}"
+                        "{\"cmd\":\"quit\",\"source\":\"axiom: F;\"}"
+                        "{\"cmd\":\"quit\",\"base_dir\":\"dir\"}"
+                        "{\"cmd\":123,\"source\":\"axiom: F;\"}"
+                        "{\"cmd\":\"bogus\",\"source\":\"axiom: F;\"}"
+                        "{\"cmd\":\"check\",\"file\":123}"
+                        "{\"cmd\":\"check\",\"source\":123}"
+                        "{\"cmd\":\"check\",\"source\":\"axiom: F;\",\"base_dir\":123}"
+                        // null optional fields are accepted; session must still be healthy after all errors
+                        "{\"cmd\":\"stats\",\"source\":\"axiom: F;\",\"file\":null,\"base_dir\":null,\"args\":null}"
+                        // recovery with file render
+                        JsonSerializer.Serialize({| cmd = "render"; file = Path.Combine(dir, "koch.rp"); args = [| "-o"; Path.Combine(dir, "ok.svg") |] |})
+                        "{\"cmd\":\"quit\"}" ]
+
+                  File.WriteAllText(Path.Combine(dir, "koch.rp"), "axiom: F;\n")
+                  let code, raw = runBatchJson reqs
+                  Expect.equal code 0 "batch exits 0"
+                  let lines = parseLines raw
+                  Expect.equal lines.Length reqs.Length "all requests answered cleanly"
+
+                  let exitOf i =
+                      use d = JsonDocument.Parse lines[i]
+                      d.RootElement.GetProperty("exit").GetInt32()
+
+                  let errOf i =
+                      use d = JsonDocument.Parse lines[i]
+                      d.RootElement.GetProperty("stderr").GetString()
+
+                  Expect.equal (exitOf 0) 1 "empty inline source fails compile with exit 1"
+                  Expect.stringContains (errOf 0) "RP0110" "empty inline source -> RP0110"
+                  Expect.equal (exitOf 1) 2 "inline render without -o -> exit 2"
+                  Expect.equal (exitOf 2) 1 "exploding grammar -> exit 1"
+                  Expect.stringContains (errOf 2) "RP0206" "exploding -> RP0206"
+
+                  for i in 3 .. 30 do
+                      Expect.equal (exitOf i) 2 $"adversarial request %d{i} -> exit 2"
+
+                  Expect.equal (exitOf 31) 0 "null optionals accepted"
+                  Expect.equal (exitOf 32) 0 "subsequent file render succeeds"
+                  Expect.equal (exitOf 33) 0 "final quit succeeds")
           } ]
 
 // Native AOT: F# printf-style formatting of a value type (`%d`, `%g`, `%c`, `%x`, …) builds its

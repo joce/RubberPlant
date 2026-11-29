@@ -2,8 +2,11 @@
 module RubberPlant.Cli.Program
 
 open System
+open System.Collections.Generic
 open System.Globalization
 open System.IO
+open System.Text.Encodings.Web
+open System.Text.Json
 open RubberPlant
 open RubberPlant.Model
 open RubberPlant.Backends
@@ -14,7 +17,7 @@ let usage =
   rubberplant derive <file.rp> [--drawing] [options]
   rubberplant stats  <file.rp> [--pretty] [options]
   rubberplant check  <file.rp> [options]
-  rubberplant batch
+  rubberplant batch [--json]
 
 Commands:
   render   Derive, interpret and draw the L-system, as SVG or as a 3D mesh
@@ -30,7 +33,9 @@ Commands:
            keep spaces in an argument; backslashes are plain characters. Each
            command prints what it would on its own, then `exit <code>` on stdout:
            match that whole line (a derived string can start with `exit `).
-           Input and output are UTF-8. See the README for details.
+           With --json, reads one JSON request per line and writes one JSON
+           response per line with captured stdout/stderr and optional inline
+           `source` and `base_dir`. Input and output are UTF-8. See the README for details.
 
 Options (override the file's settings):
   -n, --derivations <n>   number of derivation steps
@@ -94,9 +99,25 @@ let private formatOfName (name: string) =
     | "glb" -> Some GlbFormat
     | _ -> None
 
+type InputSource =
+    | FileInput of path: string * baseDir: string option
+    | InlineInput of label: string * source: string * baseDir: string option
+
+let private inputDisplayName =
+    function
+    | FileInput(path, _) -> path
+    | InlineInput(label, _, _) -> label
+
+let private inputBaseDir =
+    function
+    | FileInput(_, Some bd) -> bd
+    | FileInput(path, None) -> Path.GetDirectoryName path
+    | InlineInput(_, _, Some bd) -> bd
+    | InlineInput(_, _, None) -> ""
+
 type Args =
     { Command: Command
-      Input: string
+      Input: InputSource
       Output: string option
       Format: Format option
       Size: float option
@@ -135,20 +156,20 @@ let private parseLimit (opt: string) (v: string) =
         | true, n when n >= 1 -> Some n
         | _ -> raise (UsageError $"%s{opt} expects a positive integer or 'unlimited', got '%s{v}'")
 
-let private parseArgs (argv: string list) : Args =
+let private parseArgsCore (inputSupplied: InputSource option) (argv: string list) : Args =
     let command, rest =
         match argv with
         | "render" :: rest -> Render, rest
         | "derive" :: rest -> Derive, rest
         | "stats" :: rest -> Stats, rest
         | "check" :: rest -> Check, rest
-        | "batch" :: _ -> raise (UsageError "batch takes no arguments and can't run inside a batch")
+        | "batch" :: _ -> raise (UsageError "batch accepts only optional --json and can't run inside a batch")
         | c :: _ -> raise (UsageError $"unknown command '%s{c}'")
         | [] -> raise (UsageError "missing command")
 
     let empty =
         { Command = command
-          Input = ""
+          Input = defaultArg inputSupplied (FileInput("", None))
           Output = None
           Format = None
           Size = None
@@ -256,15 +277,27 @@ let private parseArgs (argv: string list) : Args =
         | opt :: [] when opt.StartsWith "-" -> raise (UsageError $"%s{opt} expects a value")
         | opt :: _ when opt.StartsWith "-" -> raise (UsageError $"unknown option '%s{opt}'")
         | input :: rest ->
-            if acc.Input <> "" then
-                raise (UsageError $"unexpected argument '%s{input}'")
+            match inputSupplied with
+            | Some _ ->
+                raise (UsageError $"unexpected argument '%s{input}'; use 'file' or 'source'")
+            | None ->
+                match acc.Input with
+                | FileInput("", None) -> ()
+                | _ -> raise (UsageError $"unexpected argument '%s{input}'")
 
-            go rest { acc with Input = input }
+                go rest { acc with Input = FileInput(input, None) }
 
     let args = go rest empty
 
-    if args.Input = "" then
-        raise (UsageError "missing input file")
+    match inputSupplied with
+    | None ->
+        match args.Input with
+        | FileInput("", None) -> raise (UsageError "missing input file")
+        | _ -> ()
+    | Some(InlineInput _) ->
+        if args.Command = Render && args.Output.IsNone then
+            raise (UsageError "render with inline source requires -o / --output")
+    | Some(FileInput _) -> ()
 
     // Options that don't apply to the command are errors, not silently ignored (§8).
     let given =
@@ -342,56 +375,61 @@ let private applyOverrides (args: Args) (s: Settings) : Settings =
         Elasticity = defaultArg args.Elasticity s.Elasticity
         Seed = defaultArg args.Seed s.Seed }
 
-let private report (file: string) (diags: Diagnostic list) =
+let private report (file: string) (diags: Diagnostic list) (stderr: TextWriter) =
     for d in diags do
-        eprintfn "%s" (Diagnostic.format file d)
+        stderr.WriteLine(Diagnostic.format file d)
 
 /// Writes all the files or none (§8), and prints `wrote <path>` for each.
-let private writeAll (files: (string * byte[]) list) =
+let private writeAll (files: (string * byte[]) list) (stdout: TextWriter) (stderr: TextWriter) =
     match Output.writeAll Output.realFileSystem files with
     | Ok paths ->
         for path in paths do
-            printfn "wrote %s" path
+            stdout.WriteLine($"wrote %s{path}")
 
         true
     | Error messages ->
         for m in messages do
-            eprintfn "error: can't write the output: %s" m
+            stderr.WriteLine($"error: can't write the output: %s{m}")
 
         false
 
 /// UTF-8 without a byte order mark, as File.WriteAllText writes.
 let private utf8 (text: string) = Text.UTF8Encoding(false).GetBytes text
 
-let private run (args: Args) : int =
+let private run (args: Args) (stdout: TextWriter) (stderr: TextWriter) : int =
+    let displayName = inputDisplayName args.Input
+
     let source =
-        try
-            Ok(File.ReadAllText args.Input)
-        with e ->
-            Error e.Message
+        match args.Input with
+        | InlineInput(_, src, _) -> Ok src
+        | FileInput(path, _) ->
+            try
+                Ok(File.ReadAllText path)
+            with e ->
+                Error e.Message
 
     match source with
     | Error msg ->
-        eprintfn "%s: error: %s" args.Input msg
+        stderr.WriteLine($"%s{displayName}: error: %s{msg}")
         1
     | Ok source ->
         match Pipeline.compile source with
         | Error diags ->
-            report args.Input diags
+            report displayName diags stderr
             1
         | Ok(model, warnings) ->
             let timed = Model.isTimed model
 
             if args.Time.IsSome && not timed then
-                eprintfn "%s: error: --time cannot be used with a discrete model" args.Input
+                stderr.WriteLine($"%s{displayName}: error: --time cannot be used with a discrete model")
                 1
             elif args.Derivations.IsSome && timed then
-                eprintfn "%s: error: --derivations (-n) cannot be used with a timed model" args.Input
+                stderr.WriteLine($"%s{displayName}: error: --derivations (-n) cannot be used with a timed model")
                 1
             else
-                report args.Input warnings
+                report displayName warnings stderr
 
-                let baseDir = Path.GetDirectoryName args.Input
+                let baseDir = inputBaseDir args.Input
 
                 let readSurfaceFile (relPath: string) =
                     let normalized =
@@ -410,10 +448,10 @@ let private run (args: Args) : int =
 
                 match Pipeline.loadSurfaces readSurfaceFile model with
                 | Error diags ->
-                    report args.Input diags
+                    report displayName diags stderr
                     1
                 | Ok(model, surfaceWarnings) ->
-                    report args.Input surfaceWarnings
+                    report displayName surfaceWarnings stderr
 
                     let model =
                         { model with
@@ -442,18 +480,18 @@ let private run (args: Args) : int =
 
                         match result with
                         | Error diags ->
-                            report args.Input diags
+                            report displayName diags stderr
                             1
                         | Ok s ->
-                            printfn "%s" (LString.format s)
+                            stdout.WriteLine(LString.format s)
                             0
                     | Stats ->
                         match Pipeline.runWith limits model with
                         | Error diags ->
-                            report args.Input diags
+                            report displayName diags stderr
                             1
                         | Ok output ->
-                            report args.Input output.Warnings
+                            report displayName output.Warnings stderr
 
                             match
                                 Stats.analyze
@@ -464,23 +502,25 @@ let private run (args: Args) : int =
                                     output.TurtleTrace
                             with
                             | Error diags ->
-                                report args.Input diags
+                                report displayName diags stderr
                                 1
                             | Ok stats ->
-                                Console.Out.Write(Stats.toJson args.Pretty stats)
+                                stdout.Write(Stats.toJson args.Pretty stats)
                                 0
                     | Render ->
                         match Pipeline.runWith limits model with
                         | Error diags ->
-                            report args.Input diags
+                            report displayName diags stderr
                             1
                         | Ok output ->
-                            report args.Input output.Warnings
+                            report displayName output.Warnings stderr
 
                             let format = outputFormat args
 
                             let outPath =
-                                defaultArg args.Output (Path.ChangeExtension(args.Input, "." + formatName format))
+                                match args.Output with
+                                | Some p -> p
+                                | None -> Path.ChangeExtension(displayName, "." + formatName format)
 
                             let meshOptions =
                                 { Mesh.defaultMeshOptions with
@@ -510,26 +550,32 @@ let private run (args: Args) : int =
 
                             match files with
                             | Error msg ->
-                                eprintfn "%s: error: %s" args.Input msg
+                                stderr.WriteLine($"%s{displayName}: error: %s{msg}")
                                 1
-                            | Ok files -> if writeAll files then 0 else 1
+                            | Ok files -> if writeAll files stdout stderr then 0 else 1
 
 /// Runs one command and returns its exit code. A usage error prints the message, and the
 /// usage text too when `withUsage`.
-let private runCommand (withUsage: bool) (argv: string list) : int =
+let private runCommandWith
+    (withUsage: bool)
+    (inputSupplied: InputSource option)
+    (argv: string list)
+    (stdout: TextWriter)
+    (stderr: TextWriter)
+    : int =
     try
-        let args = parseArgs argv
+        let args = parseArgsCore inputSupplied argv
 
         // Format errors are usage errors: report them before doing any work.
         if args.Command = Render then
             outputFormat args |> ignore
 
-        run args
+        run args stdout stderr
     with UsageError msg ->
-        eprintfn "rubberplant: %s" msg
+        stderr.WriteLine($"rubberplant: %s{msg}")
 
         if withUsage then
-            eprintf "\n%s" usage
+            stderr.Write($"\n%s{usage}")
 
         2
 
@@ -571,21 +617,189 @@ let splitLine (line: string) : Result<string list, string> =
 
 /// `rubberplant batch`: one command per input line (see `splitLine`). After each command, flushes
 /// stderr and prints `exit <code>` on stdout. Returns 0 at the end of the input.
-let batch (input: TextReader) : int =
+let internal batchWith (input: TextReader) (stdout: TextWriter) (stderr: TextWriter) : int =
     let mutable line = input.ReadLine()
 
     while not (isNull line) do
         let code =
             match splitLine line with
-            | Ok args -> runCommand false args
+            | Ok args -> runCommandWith false None args stdout stderr
             | Error msg ->
-                eprintfn "rubberplant: %s" msg
+                stderr.WriteLine($"rubberplant: %s{msg}")
                 2
 
         stderr.Flush()
-        printfn "exit %s" (string code)
+        stdout.WriteLine($"exit %s{string code}")
         stdout.Flush()
         line <- input.ReadLine()
+
+    0
+
+let batch (input: TextReader) : int = batchWith input Console.Out Console.Error
+
+type internal JsonBatchRequest =
+    | JsonQuit
+    | JsonCommand of cmd: string * input: InputSource * argTokens: string list
+
+let private compactJsonOptions =
+    JsonWriterOptions(Indented = false, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping)
+
+let internal formatJsonResponse (exitCode: int) (stdoutText: string) (stderrText: string) : string =
+    use stream = new MemoryStream()
+
+    (use w = new Utf8JsonWriter(stream, compactJsonOptions)
+     w.WriteStartObject()
+     w.WriteNumber("exit", exitCode)
+     w.WriteString("stdout", stdoutText)
+     w.WriteString("stderr", stderrText)
+     w.WriteEndObject())
+
+    stream.WriteByte(byte '\n')
+    Text.Encoding.UTF8.GetString(stream.ToArray())
+
+let internal parseJsonRequest (line: string) : Result<JsonBatchRequest, string> =
+    if String.IsNullOrWhiteSpace line then
+        Error "missing JSON request"
+    else
+        try
+            use doc = JsonDocument.Parse(line, JsonDocumentOptions(MaxDepth = 16))
+            let root = doc.RootElement
+
+            if root.ValueKind <> JsonValueKind.Object then
+                Error "JSON request must be an object"
+            else
+                let seen = HashSet<string>(StringComparer.Ordinal)
+                let mutable cmdOpt: string option = None
+                let mutable fileOpt: string option = None
+                let mutable sourceOpt: string option = None
+                let mutable baseDirOpt: string option = None
+                let mutable argsOpt: string list option = None
+                let mutable parseErr: string option = None
+
+                let setErr msg =
+                    if parseErr.IsNone then
+                        parseErr <- Some msg
+
+                for prop in root.EnumerateObject() do
+                    if not (seen.Add prop.Name) then
+                        setErr $"duplicate JSON property '%s{prop.Name}'"
+                    elif parseErr.IsNone then
+                        match prop.Name with
+                        | "cmd" ->
+                            if prop.Value.ValueKind = JsonValueKind.String then
+                                cmdOpt <- Some(prop.Value.GetString())
+                            else
+                                setErr "'cmd' must be a string"
+                        | "file" ->
+                            match prop.Value.ValueKind with
+                            | JsonValueKind.Null -> ()
+                            | JsonValueKind.String ->
+                                let v = prop.Value.GetString()
+
+                                if String.IsNullOrEmpty v then
+                                    setErr "'file' must be a non-empty string"
+                                elif v.Contains '\000' then
+                                    setErr "'file' can't contain a NUL character"
+                                else
+                                    fileOpt <- Some v
+                            | _ -> setErr "'file' must be a string or null"
+                        | "source" ->
+                            match prop.Value.ValueKind with
+                            | JsonValueKind.Null -> ()
+                            | JsonValueKind.String -> sourceOpt <- Some(prop.Value.GetString())
+                            | _ -> setErr "'source' must be a string or null"
+                        | "base_dir" ->
+                            match prop.Value.ValueKind with
+                            | JsonValueKind.Null -> ()
+                            | JsonValueKind.String ->
+                                let v = prop.Value.GetString()
+
+                                if String.IsNullOrEmpty v then
+                                    setErr "'base_dir' must be a non-empty string"
+                                elif v.Contains '\000' then
+                                    setErr "'base_dir' can't contain a NUL character"
+                                else
+                                    baseDirOpt <- Some v
+                            | _ -> setErr "'base_dir' must be a string or null"
+                        | "args" ->
+                            match prop.Value.ValueKind with
+                            | JsonValueKind.Null -> ()
+                            | JsonValueKind.Array ->
+                                let items = ResizeArray<string>()
+
+                                for elem in prop.Value.EnumerateArray() do
+                                    if parseErr.IsNone then
+                                        if elem.ValueKind <> JsonValueKind.String then
+                                            setErr "'args' must be an array of strings"
+                                        else
+                                            let s = elem.GetString()
+
+                                            if s.Contains '\000' then
+                                                setErr "'args' elements can't contain a NUL character"
+                                            else
+                                                items.Add s
+
+                                if parseErr.IsNone then
+                                    argsOpt <- Some(List.ofSeq items)
+                            | _ -> setErr "'args' must be an array of strings or null"
+                        | other -> setErr $"unknown JSON property '%s{other}'"
+
+                match parseErr with
+                | Some err -> Error err
+                | None ->
+                    match cmdOpt with
+                    | None -> Error "missing required property 'cmd'"
+                    | Some "quit" ->
+                        if fileOpt.IsSome || sourceOpt.IsSome || baseDirOpt.IsSome then
+                            Error "quit does not accept 'file', 'source', or 'base_dir'"
+                        elif (defaultArg argsOpt []).IsEmpty |> not then
+                            Error "quit does not accept 'args'"
+                        else
+                            Ok JsonQuit
+                    | Some "batch" -> Error "batch can't run inside a batch"
+                    | Some(("check" | "derive" | "stats" | "render") as cmd) ->
+                        match fileOpt, sourceOpt with
+                        | Some _, Some _ -> Error "'file' and 'source' cannot be used together"
+                        | None, None -> Error "missing 'file' or 'source'"
+                        | Some f, None ->
+                            Ok(JsonCommand(cmd, FileInput(f, baseDirOpt), defaultArg argsOpt []))
+                        | None, Some s ->
+                            Ok(JsonCommand(cmd, InlineInput("<inline>", s, baseDirOpt), defaultArg argsOpt []))
+                    | Some other -> Error $"unknown command '%s{other}'"
+        with :? JsonException as ex ->
+            Error $"invalid JSON: %s{ex.Message}"
+
+let private makeCapturedWriter () =
+    let sw = new StringWriter(CultureInfo.InvariantCulture)
+    sw.NewLine <- "\n"
+    sw
+
+/// `rubberplant batch --json`: NDJSON request/response loop with captured stdout/stderr.
+let internal batchJsonWith (input: TextReader) (stdout: TextWriter) : int =
+    let mutable keepRunning = true
+
+    while keepRunning do
+        let line = input.ReadLine()
+
+        if isNull line then
+            keepRunning <- false
+        else
+            match parseJsonRequest line with
+            | Error msg ->
+                let resp = formatJsonResponse 2 "" $"rubberplant: %s{msg}\n"
+                stdout.Write(resp)
+                stdout.Flush()
+            | Ok JsonQuit ->
+                stdout.Write(formatJsonResponse 0 "" "")
+                stdout.Flush()
+                keepRunning <- false
+            | Ok(JsonCommand(cmd, src, argTokens)) ->
+                use capOut = makeCapturedWriter ()
+                use capErr = makeCapturedWriter ()
+                let code = runCommandWith false (Some src) (cmd :: argTokens) capOut capErr
+                let resp = formatJsonResponse code (capOut.ToString()) (capErr.ToString())
+                stdout.Write(resp)
+                stdout.Flush()
 
     0
 
@@ -598,9 +812,16 @@ let main argv =
         // UTF-8 both ways, whatever the console's code page, so paths aren't mangled.
         Console.OutputEncoding <- Text.UTF8Encoding(false)
         batch (new StreamReader(Console.OpenStandardInput(), Text.UTF8Encoding(false)))
+    elif argv = [| "batch"; "--json" |] then
+        Console.OutputEncoding <- Text.UTF8Encoding(false)
+        batchJsonWith (new StreamReader(Console.OpenStandardInput(), Text.UTF8Encoding(false))) Console.Out
+    elif argv.Length > 0 && argv[0] = "batch" then
+        Console.Error.WriteLine("rubberplant: batch accepts only optional --json")
+        Console.Error.Write($"\n%s{usage}")
+        2
     else
         // UTF-8 on stdout, whatever the console's code page, so Unicode module names aren't mangled.
         if Console.OutputEncoding.CodePage <> Text.Encoding.UTF8.CodePage || Console.OutputEncoding.GetPreamble().Length <> 0 then
             Console.OutputEncoding <- Text.UTF8Encoding(false)
 
-        runCommand true (List.ofArray argv)
+        runCommandWith true None (List.ofArray argv) Console.Out Console.Error

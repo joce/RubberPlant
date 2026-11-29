@@ -39,6 +39,16 @@ let private runBatch (lines: string list) =
     let code = Program.executeBatch stdin stdout stderr
     code, stdout.ToString(), stderr.ToString()
 
+let private runBatchJson (lines: string list) =
+    let input = if List.isEmpty lines then "" else String.concat "\n" lines + "\n"
+    use stdin = new StringReader(input)
+    use stdout = new StringWriter(System.Globalization.CultureInfo.InvariantCulture)
+    stdout.NewLine <- "\n"
+    use stderr = new StringWriter(System.Globalization.CultureInfo.InvariantCulture)
+    stderr.NewLine <- "\n"
+    let code = Program.executeBatchJson stdin stdout stderr
+    code, stdout.ToString(), stderr.ToString()
+
 type private AsyncQueueTextReader(lines: BlockingCollection<string>) =
     inherit TextReader()
 
@@ -1067,4 +1077,156 @@ let gpuTests =
                   Expect.isTrue (File.Exists outPng) "snapshot PNG written"
                   use doc = JsonDocument.Parse(outStr)
                   Expect.floatClose Accuracy.high (doc.RootElement.GetProperty("geometry").GetProperty("total_segment_length").GetDouble()) 4.0 "viewer honors tropism/elasticity in query pass")
+          }
+
+          test "batch --json supports inline source, base_dir .s includes, inline_png, step, and transactional recovery" {
+              withTempDir (fun dir ->
+                  let treeSrc =
+                      "settings { derivations = 2; angle = 25; }\naxiom: F A;\nA -> F [ + F A ] [ - F A ];\n"
+
+                  let surfaceSrc =
+                      "include L = \"surfaces/leaf.s\";\naxiom: '(1) ~L;\n"
+
+                  let examplesDir = Path.Combine(repoRoot, "examples")
+                  let statsOut = Path.Combine(dir, "inline-stats.json")
+                  let badStatsOut = Path.Combine(dir, "missing-dir", "stats.json")
+
+                  let reqs =
+                      [ JsonSerializer.Serialize({| cmd = "load"; source = treeSrc |})
+                        JsonSerializer.Serialize({| cmd = "silhouette"; inline_png = true; args = [| "--camera"; "0,0,fit"; "--size"; "128"; "--stats" |] |})
+                        JsonSerializer.Serialize({| cmd = "contact-sheet"; inline_png = true; args = [| "--size"; "128" |] |})
+                        JsonSerializer.Serialize({| cmd = "snapshot"; inline_png = true; args = [| "--size"; "128"; "--stats-out"; statsOut |] |})
+                        JsonSerializer.Serialize({| cmd = "snapshot"; inline_png = true; args = [| "--size"; "128"; "--stats-out"; badStatsOut |] |})
+                        JsonSerializer.Serialize({| cmd = "step"; args = [| "1" |] |})
+                        JsonSerializer.Serialize({| cmd = "stats" |})
+                        JsonSerializer.Serialize({| cmd = "reload" |})
+                        JsonSerializer.Serialize({| cmd = "load"; source = "settings { derivations = 40; }\naxiom: F;\nF -> F F;\n" |})
+                        JsonSerializer.Serialize({| cmd = "stats" |})
+                        "{bad json"
+                        JsonSerializer.Serialize({| cmd = "load"; source = surfaceSrc; base_dir = examplesDir |})
+                        JsonSerializer.Serialize({| cmd = "grid"; args = [| "off" |] |})
+                        JsonSerializer.Serialize({| cmd = "snapshot"; inline_png = true; args = [| "--size"; "128" |] |})
+                        JsonSerializer.Serialize({| cmd = "quit" |})
+                        JsonSerializer.Serialize({| cmd = "stats" |}) ]
+
+                  let code, outStr, errStr = runBatchJson reqs
+                  Expect.equal code 0 $"batch --json exit 0 (stderr: %s{errStr})"
+                  Expect.equal errStr "" "batch --json outer stderr empty"
+                  Expect.isFalse (outStr.Contains "\r") "NDJSON uses LF only"
+                  let lines = outStr.TrimEnd('\n').Split('\n')
+                  Expect.equal lines.Length 15 "quit stops before trailing line"
+
+                  let parse i = JsonDocument.Parse(lines[i])
+
+                  // 0: load inline tree
+                  use d0 = parse 0
+                  Expect.equal (d0.RootElement.GetProperty("exit").GetInt32()) 0 "load inline ok"
+
+                  // 1: inline_png silhouette + --stats
+                  use d1 = parse 1
+                  let r1 = d1.RootElement
+                  Expect.equal (r1.GetProperty("exit").GetInt32()) 0 "inline silhouette ok"
+                  let silPng = PngTests.decodePng (r1.GetProperty("png_base64").GetBytesFromBase64())
+                  Expect.equal (silPng.Width, silPng.Height, silPng.ColorType) (128, 128, 0uy) "128x128 Gray8"
+                  Expect.isTrue (silPng.TopDownPixels |> Array.forall (fun p -> p = 0uy || p = 255uy)) "strictly binary"
+                  Expect.isTrue (silPng.TopDownPixels |> Array.exists ((=) 255uy)) "silhouette has foreground"
+                  use s1 = JsonDocument.Parse(r1.GetProperty("stdout").GetString())
+                  Expect.equal (s1.RootElement.GetProperty("derivation").GetProperty("steps").GetInt32()) 2 "steps=2"
+
+                  // 2: inline_png contact-sheet (no --stats/--stats-out => stdout empty)
+                  use d2 = parse 2
+                  Expect.equal (d2.RootElement.GetProperty("exit").GetInt32()) 0 "inline contact-sheet ok"
+                  Expect.equal (d2.RootElement.GetProperty("stdout").GetString()) "" "stdout empty without --stats/--stats-out"
+                  let sheetPng = PngTests.decodePng (d2.RootElement.GetProperty("png_base64").GetBytesFromBase64())
+                  Expect.equal (sheetPng.Width, sheetPng.Height, sheetPng.ColorType) (128, 128, 2uy) "128x128 RGB24"
+
+                  // 3: inline_png snapshot + --stats-out
+                  use d3 = parse 3
+                  let r3 = d3.RootElement
+                  Expect.equal (r3.GetProperty("exit").GetInt32()) 0 "inline snapshot + --stats-out ok"
+                  Expect.isTrue (File.Exists statsOut) "stats-out written"
+                  Expect.stringContains (r3.GetProperty("stdout").GetString()) $"wrote %s{statsOut}" "stdout reports stats-out"
+                  let snapPng = PngTests.decodePng (r3.GetProperty("png_base64").GetBytesFromBase64())
+                  Expect.isGreaterThan (countNonBackgroundRgb snapPng) 50 "snapshot has foreground"
+
+                  // 4: unwritable --stats-out fails exit 1 and omits png_base64
+                  use d4 = parse 4
+                  let r4 = d4.RootElement
+                  Expect.equal (r4.GetProperty("exit").GetInt32()) 1 "bad stats-out -> exit 1"
+                  let mutable dummy = Unchecked.defaultof<JsonElement>
+                  Expect.isFalse (r4.TryGetProperty("png_base64", &dummy)) "no png_base64 on failed write"
+
+                  // 5-6: step 1 + stats works on inline model
+                  use d5 = parse 5
+                  Expect.equal (d5.RootElement.GetProperty("exit").GetInt32()) 0 "step 1 ok"
+                  use d6 = parse 6
+                  Expect.equal (d6.RootElement.GetProperty("exit").GetInt32()) 0 "stats after step ok"
+                  use s6 = JsonDocument.Parse(d6.RootElement.GetProperty("stdout").GetString())
+                  Expect.equal (s6.RootElement.GetProperty("derivation").GetProperty("steps").GetInt32()) 1 "steps=1"
+
+                  // 7: reload on inline model fails cleanly
+                  use d7 = parse 7
+                  Expect.equal (d7.RootElement.GetProperty("exit").GetInt32()) 1 "reload on inline fails"
+                  Expect.stringContains (d7.RootElement.GetProperty("stderr").GetString()) "cannot reload an inline source model" "reload message"
+
+                  // 8-9: failed exploding load preserves previous step-1 scene & stats
+                  use d8 = parse 8
+                  Expect.equal (d8.RootElement.GetProperty("exit").GetInt32()) 1 "exploding load fails"
+                  Expect.stringContains (d8.RootElement.GetProperty("stderr").GetString()) "RP0206" "RP0206 reported"
+                  use d9 = parse 9
+                  Expect.equal (d9.RootElement.GetProperty("exit").GetInt32()) 0 "stats preserved after failed load"
+                  use s9 = JsonDocument.Parse(d9.RootElement.GetProperty("stdout").GetString())
+                  Expect.equal (s9.RootElement.GetProperty("derivation").GetProperty("steps").GetInt32()) 1 "still at step 1"
+
+                  // 10: malformed JSON returns exit 2
+                  use d10 = parse 10
+                  Expect.equal (d10.RootElement.GetProperty("exit").GetInt32()) 2 "malformed JSON -> exit 2"
+
+                  // 11-13: inline source with base_dir .s surface + grid off renders foreground pixels
+                  use d11 = parse 11
+                  Expect.equal (d11.RootElement.GetProperty("exit").GetInt32()) 0 "load inline .s surface ok"
+                  use d12 = parse 12
+                  Expect.equal (d12.RootElement.GetProperty("exit").GetInt32()) 0 "grid off ok"
+                  use d13 = parse 13
+                  Expect.equal (d13.RootElement.GetProperty("exit").GetInt32()) 0 "snapshot inline .s ok"
+                  let surfPng = PngTests.decodePng (d13.RootElement.GetProperty("png_base64").GetBytesFromBase64())
+                  Expect.isGreaterThan (countNonBackgroundRgb surfPng) 50 "surface rendered"
+
+                  // 14: quit
+                  use d14 = parse 14
+                  Expect.equal (d14.RootElement.GetProperty("exit").GetInt32()) 0 "quit ok")
+
+              withTempDir (fun dir ->
+                  let rpPath = Path.Combine(dir, "surf.rp")
+                  File.WriteAllText(rpPath, "include L = \"surfaces/leaf.s\";\naxiom: '(1) ~L;\n")
+                  let examplesDir = Path.Combine(repoRoot, "examples")
+
+                  let code, outStr, errStr =
+                      runBatchJson
+                          [ JsonSerializer.Serialize({| cmd = "load"; source = "" |})
+                            JsonSerializer.Serialize({| cmd = "load"; file = rpPath; base_dir = examplesDir |})
+                            JsonSerializer.Serialize({| cmd = "reload" |})
+                            JsonSerializer.Serialize({| cmd = "stats" |})
+                            JsonSerializer.Serialize({| cmd = "quit" |}) ]
+
+                  Expect.equal code 0 $"file+base_dir reload batch exit 0 (stderr: %s{errStr})"
+                  let lines = outStr.TrimEnd('\n').Split('\n')
+                  Expect.equal lines.Length 5 "5 responses"
+
+                  use d0 = JsonDocument.Parse(lines[0])
+                  Expect.equal (d0.RootElement.GetProperty("exit").GetInt32()) 1 "empty inline source -> exit 1"
+                  Expect.stringContains (d0.RootElement.GetProperty("stderr").GetString()) "RP0110" "empty inline -> RP0110"
+
+                  use d1 = JsonDocument.Parse(lines[1])
+                  Expect.equal (d1.RootElement.GetProperty("exit").GetInt32()) 0 "file + base_dir load ok"
+
+                  use d2 = JsonDocument.Parse(lines[2])
+                  Expect.equal (d2.RootElement.GetProperty("exit").GetInt32()) 0 "reload preserves base_dir"
+
+                  use d3 = JsonDocument.Parse(lines[3])
+                  use s3 = JsonDocument.Parse(d3.RootElement.GetProperty("stdout").GetString())
+                  Expect.equal (s3.RootElement.GetProperty("geometry").GetProperty("surface_count").GetInt32()) 1 "surface_count=1 after reload"
+
+                  use d4 = JsonDocument.Parse(lines[4])
+                  Expect.equal (d4.RootElement.GetProperty("exit").GetInt32()) 0 "quit ok")
           } ]
