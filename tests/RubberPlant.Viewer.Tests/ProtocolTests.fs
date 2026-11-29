@@ -16,7 +16,7 @@ let private sampleStats (source: string) =
         "stats"
 
 let private makeLoaded (name: string) (opts: LoadOptions) (half: Vec3) (stats: Stats.Stats) : LoadedModel<string> =
-    { Input = name
+    { Source = FileInput(name, None)
       Load = opts
       Stage = DiscreteStage(0, 0)
       Bounds = Camera.boundsOfHalfExtents half
@@ -50,8 +50,10 @@ let tests =
               Expect.equal (parseCli []) (Ok(Help 2)) "empty argv -> Help 2"
               Expect.equal (parseCli [ "-h" ]) (Ok(Help 0)) "-h -> Help 0"
               Expect.equal (parseCli [ "--help" ]) (Ok(Help 0)) "--help -> Help 0"
-              Expect.equal (parseCli [ "batch" ]) (Ok Batch) "batch ok"
-              Expect.isError (parseCli [ "batch"; "extra" ]) "batch rejects arguments"
+              Expect.equal (parseCli [ "batch" ]) (Ok(Batch false)) "batch ok"
+              Expect.equal (parseCli [ "batch"; "--json" ]) (Ok(Batch true)) "batch --json ok"
+              Expect.isError (parseCli [ "batch"; "extra" ]) "batch rejects extra arguments"
+              Expect.isError (parseCli [ "batch"; "--json"; "extra" ]) "batch --json rejects extra arguments"
               Expect.isError (parseCli [ "snaphsot"; "a.rp" ]) "unknown command rejected"
 
               // Shorthand .rp (case-insensitive) dispatches to view
@@ -245,8 +247,8 @@ let tests =
               Expect.equal (parseBatchLine "quit") (Ok Quit) "quit"
 
               match Expect.wantOk (parseBatchLine "load \"my tree.rp\" -n 3 --seed 7 --keep-camera") "batch load" with
-              | Load(path, opts, keepCam) ->
-                  Expect.equal path "my tree.rp" "quoted load path"
+              | Load(source, opts, keepCam) ->
+                  Expect.equal source (FileInput("my tree.rp", None)) "quoted load path"
                   Expect.equal opts.Derivations (Some 3) "load -n"
                   Expect.equal opts.Seed (Some 7L) "load --seed"
                   Expect.isTrue keepCam "load --keep-camera"
@@ -264,7 +266,7 @@ let tests =
 
               match Expect.wantOk (parseBatchLine "snapshot out.png --camera 35,25,fit --size 301x200 --stats --stats-out s.json --pretty") "batch snapshot" with
               | BatchSnapshot s ->
-                  Expect.equal s.Output "out.png" "snapshot out"
+                  Expect.equal s.Output (Some "out.png") "snapshot out"
                   Expect.equal s.Size (Some(301, 200)) "snapshot size"
                   Expect.equal s.Camera (Some { AzimuthDeg = 35.0; ElevationDeg = 25.0; Distance = AutoFit }) "snapshot camera"
                   Expect.equal s.Stats { PrintStdout = true; OutPath = Some "s.json"; Pretty = true } "snapshot stats"
@@ -272,14 +274,14 @@ let tests =
 
               match Expect.wantOk (parseBatchLine "contact-sheet sheet.png --size 512 --stats") "batch contact-sheet" with
               | BatchContactSheet c ->
-                  Expect.equal c.Output "sheet.png" "sheet out"
+                  Expect.equal c.Output (Some "sheet.png") "sheet out"
                   Expect.equal c.Size (Some 512) "sheet size"
                   Expect.isTrue c.Stats.PrintStdout "sheet stats"
               | other -> failwith $"expected BatchContactSheet, got %A{other}"
 
               match Expect.wantOk (parseBatchLine "silhouette mask.png --camera 90,0 --size 256") "batch silhouette" with
               | BatchSilhouette m ->
-                  Expect.equal m.Output "mask.png" "mask out"
+                  Expect.equal m.Output (Some "mask.png") "mask out"
                   Expect.equal m.Size (Some(256, 256)) "mask size"
                   Expect.equal m.Camera (Some { AzimuthDeg = 90.0; ElevationDeg = 0.0; Distance = KeepOrAutoFit }) "mask camera"
               | other -> failwith $"expected BatchSilhouette, got %A{other}"
@@ -401,7 +403,7 @@ let tests =
               // Second load WITH --keep-camera preserves (az, el, dist, target).
               let s4 = applyLoad 2.0 true modelB s3
               Expect.equal s4.Camera (Some cam3) "--keep-camera preserves full camera state"
-              Expect.equal (s4.Loaded |> Option.map _.Input) (Some "b.rp") "model updated"
+              Expect.equal (s4.Loaded |> Option.map _.Source) (Some(FileInput("b.rp", None))) "model updated"
 
               // Load WITHOUT --keep-camera resets to 3/4 ISO auto-fitted (PendingCamera was consumed on first load).
               let s5 = applyLoad 2.0 false modelB s4
@@ -422,15 +424,20 @@ let tests =
               let goodSource = "settings { derivations = 1; }\naxiom: F;\nF -> F[+F]F;\n"
               let explodeSource = "settings { derivations = 30; }\naxiom: F;\nF -> F F;\n"
 
-              let realLoader (src: string) (opts: LoadOptions) : Result<LoadedModel<string>, string> =
+              let realLoader (source: ModelInput) (opts: LoadOptions) : Result<LoadedModel<string>, string> =
+                  let src =
+                      match source with
+                      | InlineInput(_, s, _) -> s
+                      | FileInput(p, _) -> p
+
                   match Pipeline.compile src with
-                  | Error diags -> Error(Diagnostic.format "mem.rp" diags.Head)
+                  | Error diags -> Error(Diagnostic.format (ModelInput.displayName source) diags.Head)
                   | Ok(model, _) ->
                       let model = { model with Settings = applySettingsOverrides opts model.Settings }
                       let limits = toLimits opts
 
                       match Pipeline.runWith limits model with
-                      | Error diags -> Error(Diagnostic.format "mem.rp" diags.Head)
+                      | Error diags -> Error(Diagnostic.format (ModelInput.displayName source) diags.Head)
                       | Ok output ->
                           match
                               Stats.analyze
@@ -440,13 +447,13 @@ let tests =
                                   output.Geometry
                                   output.TurtleTrace
                           with
-                          | Error diags -> Error(Diagnostic.format "mem.rp" diags.Head)
+                          | Error diags -> Error(Diagnostic.format (ModelInput.displayName source) diags.Head)
                           | Ok stats ->
                               match Mesh.build (toMeshOptions opts) output.Geometry |> Result.bind Scene.fromMesh with
                               | Error msg -> Error msg
                               | Ok sc ->
                                   Ok
-                                      { Input = src
+                                      { Source = source
                                         Load = opts
                                         Stage = DiscreteStage(0, 0)
                                         Bounds = sc.Bounds
@@ -455,11 +462,11 @@ let tests =
 
               let s0 = initialSession<string>
               let optsGood = { emptyLoadOptions with Derivations = Some 2 }
-              let s1 = Expect.wantOk (tryLoad realLoader 1.0 goodSource optsGood false s0) "initial load succeeds"
+              let s1 = Expect.wantOk (tryLoad realLoader 1.0 (FileInput(goodSource, Some "assets")) optsGood false s0) "initial load succeeds"
 
               // Exploding load hits RP0206 budget failure: Error returned, previous s1 untouched.
               let optsTight = { emptyLoadOptions with MaxModules = Some(Some 100) }
-              let err = Expect.wantError (tryLoad realLoader 1.0 explodeSource optsTight false s1) "exploding load fails"
+              let err = Expect.wantError (tryLoad realLoader 1.0 (InlineInput("<inline>", explodeSource, None)) optsTight false s1) "exploding load fails"
               Expect.stringContains err "RP0206" "module budget diagnostic"
 
               // Reload with a failing loader also leaves s1 completely intact.
@@ -467,11 +474,25 @@ let tests =
               | Error(Choice2Of2 msg) -> Expect.equal msg "disk disappeared" "reload error propagated"
               | other -> failwith $"expected reload error, got %A{other}"
 
-              // Original state s1 still has cached load spec, stats, and camera intact for subsequent reload.
-              let reloaded = Expect.wantOk (tryReload realLoader 1.0 true s1) "subsequent reload recovers"
+              // Original state s1 still has cached load spec, base_dir, stats, and camera intact for subsequent reload.
+              let mutable reloadedSource: ModelInput option = None
+
+              let capturingLoader source opts =
+                  reloadedSource <- Some source
+                  realLoader source opts
+
+              let reloaded = Expect.wantOk (tryReload capturingLoader 1.0 true s1) "subsequent reload recovers"
+              Expect.equal reloadedSource (Some(FileInput(goodSource, Some "assets"))) "reload preserves base_dir"
               Expect.equal reloaded.Loaded.Value.Load optsGood "cached load options preserved"
               Expect.equal reloaded.Loaded.Value.Stats s1.Loaded.Value.Stats "cached stats identical"
               Expect.equal reloaded.Camera s1.Camera "camera preserved"
+
+              // Reload on inline-loaded model fails cleanly with Choice1Of2 without calling loader.
+              let inlineState = Expect.wantOk (tryLoad realLoader 1.0 (InlineInput("<inline>", goodSource, None)) optsGood false s0) "inline load"
+
+              match tryReload (fun _ _ -> failwith "should not be called") 1.0 true inlineState with
+              | Error(Choice1Of2 msg) -> Expect.stringContains msg "cannot reload an inline source model" "inline reload rejected"
+              | other -> failwith $"expected Choice1Of2, got %A{other}"
 
               // Reload WITHOUT --keep-camera resets a customized camera to 3/4 ISO auto-fit.
               let customCamState =
@@ -601,4 +622,86 @@ let tests =
 
               Expect.isError (resolveSequenceSchedule true 0.0 1.0 None (Some(maxSequenceFrames + 1))) "timed rejects --frames > maxSequenceFrames"
               Expect.isError (resolveSequenceSchedule true 0.0 1e6 (Some 0.5) None) "timed rejects --step exceeding maxSequenceFrames"
+          }
+
+          test "parseBatchJsonLine and formatBatchJsonResponse enforce NDJSON schema, scoping, and base64" {
+              match Expect.wantOk (parseBatchJsonLine """{"cmd":"load","source":"axiom: F;","base_dir":"assets","args":["-n","2","--keep-camera"]}""") "inline load" with
+              | Load(src, opts, keepCam) ->
+                  Expect.equal src (InlineInput("<inline>", "axiom: F;", Some "assets")) "inline source + base_dir"
+                  Expect.equal opts.Derivations (Some 2) "load -n"
+                  Expect.isTrue keepCam "keep-camera"
+              | other -> failwith $"expected Load, got %A{other}"
+
+              match Expect.wantOk (parseBatchJsonLine """{"cmd":"load","file":"a.rp","base_dir":null,"args":null}""") "file load with nulls" with
+              | Load(src, _, keepCam) ->
+                  Expect.equal src (FileInput("a.rp", None)) "file source"
+                  Expect.isFalse keepCam "default keepCam"
+              | other -> failwith $"expected Load, got %A{other}"
+
+              match Expect.wantOk (parseBatchJsonLine """{"cmd":"silhouette","inline_png":true,"args":["--camera","0,0,fit","--size","128","--stats"]}""") "inline silhouette" with
+              | BatchSilhouette m ->
+                  Expect.equal m.Output None "no output path"
+                  Expect.equal m.Size (Some(128, 128)) "size"
+                  Expect.isTrue m.Stats.PrintStdout "--stats"
+              | other -> failwith $"expected BatchSilhouette, got %A{other}"
+
+              match Expect.wantOk (parseBatchJsonLine """{"cmd":"contact-sheet","inline_png":true,"args":["--size","256"]}""") "inline contact-sheet" with
+              | BatchContactSheet c ->
+                  Expect.equal c.Output None "no output path"
+                  Expect.equal c.Size (Some 256) "size"
+              | other -> failwith $"expected BatchContactSheet, got %A{other}"
+
+              match Expect.wantOk (parseBatchJsonLine """{"cmd":"snapshot","inline_png":false,"args":["out.png"]}""") "disk snapshot" with
+              | BatchSnapshot s -> Expect.equal s.Output (Some "out.png") "disk path"
+              | other -> failwith $"expected BatchSnapshot, got %A{other}"
+
+              Expect.equal (parseBatchJsonLine """{"cmd":"fit"}""") (Ok Fit) "fit"
+              Expect.equal (parseBatchJsonLine """{"cmd":"quit","inline_png":null}""") (Ok Quit) "quit with null inline_png"
+
+              let deepJson = String.replicate 20 "[" + "1" + String.replicate 20 "]"
+
+              for bad in
+                  [ ""
+                    "   "
+                    "{bad"
+                    "[]"
+                    deepJson
+                    """{"source":"axiom: F;"}"""
+                    """{"cmd":"load","file":"a.rp","source":"axiom: F;"}"""
+                    """{"cmd":"load"}"""
+                    """{"cmd":"load","file":""}"""
+                    """{"cmd":"load","source":"axiom: F;","base_dir":""}"""
+                    """{"cmd":"load","file":"a\u0000b.rp"}"""
+                    """{"cmd":"load","source":"axiom: F;","base_dir":"d\u0000x"}"""
+                    """{"cmd":"load","source":"axiom: F;","args":["extra.rp"]}"""
+                    """{"cmd":"load","source":"axiom: F;","extra":1}"""
+                    """{"cmd":"load","source":"axiom: F;","source":"axiom: G;"}"""
+                    """{"cmd":"stats","file":"a.rp"}"""
+                    """{"cmd":"stats","source":"axiom: F;"}"""
+                    """{"cmd":"stats","base_dir":"dir"}"""
+                    """{"cmd":"stats","inline_png":false}"""
+                    """{"cmd":"quit","inline_png":true}"""
+                    """{"cmd":"silhouette","inline_png":true,"args":["out.png"]}"""
+                    """{"cmd":"silhouette","inline_png":false}"""
+                    """{"cmd":"silhouette","inline_png":"yes","args":["out.png"]}"""
+                    """{"cmd":"stats","args":"--pretty"}"""
+                    """{"cmd":"stats","args":[1]}"""
+                    """{"cmd":"stats","args":["a\u0000b"]}"""
+                    """{"cmd":"batch"}"""
+                    """{"cmd":"view","args":["a.rp"]}"""
+                    """{"cmd":"load","source":"\uD800"}"""
+                    """{"\uD800":1}""" ] do
+                  Expect.isError (parseBatchJsonLine bad) $"rejected: %s{bad}"
+
+              let pngSample = [| 0x89uy; 0x50uy; 0x4Euy; 0x47uy |]
+              let resp = formatBatchJsonResponse 0 "{\"ok\":1}\n" "warn\n" (Some pngSample)
+              Expect.isTrue (resp.EndsWith "\n") "ends with LF"
+              Expect.isFalse (resp.Contains "\r") "no CR"
+              Expect.isFalse ((resp.TrimEnd '\n').Contains "\n") "single NDJSON line"
+              use doc = System.Text.Json.JsonDocument.Parse resp
+              let r = doc.RootElement
+              Expect.equal (r.GetProperty("exit").GetInt32()) 0 "exit"
+              Expect.equal (r.GetProperty("stdout").GetString()) "{\"ok\":1}\n" "stdout"
+              Expect.equal (r.GetProperty("stderr").GetString()) "warn\n" "stderr"
+              Expect.equal (r.GetProperty("png_base64").GetBytesFromBase64()) pngSample "base64 round-trip"
           } ]

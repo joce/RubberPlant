@@ -17,6 +17,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="RubberPlant.Cli.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Include="Output.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>

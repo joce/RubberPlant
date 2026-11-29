@@ -274,7 +274,7 @@ Usage:
   rubberplant-viewer contact-sheet <file.rp> -o <out.png> [options]
   rubberplant-viewer snapshot      <file.rp> -o <out.png> [options]
   rubberplant-viewer silhouette    <file.rp> -o <out.png> [options]
-  rubberplant-viewer batch
+  rubberplant-viewer batch [--json]
 ```
 
 - **Dispatch rule:**
@@ -282,7 +282,7 @@ Usage:
   - `-h` / `--help`: print usage to `stdout` and exit **`0`**.
   - Explicit subcommands: `view`, `contact-sheet`, `snapshot`, `silhouette`, `batch`.
   - Convenience shorthand: if `argv[0]` ends with `.rp` (case-insensitive), treat it as `view <argv...>`. Unknown tokens like `snaphsot` fail cleanly with `unknown command` and exit **`2`**.
-  - Strict subcommand rules (exit **`2`**): passing any arguments to `batch`, passing load options to `view` without a `[file.rp]`, or invoking `batch`/`view` inside `batch`/interactive stdin.
+  - Strict subcommand rules (exit **`2`**): passing arguments other than optional `--json` to `batch`, passing load options to `view` without a `[file.rp]`, or invoking `batch`/`view` inside `batch`/interactive stdin.
 - **UTF-8 everywhere:** force UTF-8 without BOM on `stdin`/`stdout` (matching [`Program.fs`](../src/RubberPlant.Cli/Program.fs#L530-L538)).
 - **Exit codes:** `0` success, `1` runtime/compile/budget/mesh/IO/GL error, `2` CLI/command usage error.
 
@@ -348,6 +348,20 @@ Uses the exact same line splitter (`splitLine`: whitespace-separated, `"..."` qu
 
 - **Output framing:** after every command, flush `stderr`, print `exit <code>` on `stdout`, and flush `stdout`. EOF on `stdin` exits `0` in `batch` mode (and simply stops listening for stdin commands in interactive `view` mode without closing the window).
 - **Blank lines:** matching `rubberplant batch`, an empty line parses to `[]` and returns `missing command` (`exit 2`), keeping one shared framing rule across both tools.
+
+#### Machine NDJSON mode (`rubberplant-viewer batch --json`)
+
+`rubberplant-viewer batch --json` reads one UTF-8 JSON object per line on `stdin` and writes one compact UTF-8 JSON object per line (LF `\n`, `UnsafeRelaxedJsonEscaping`, reflection-free `System.Text.Json`) on `stdout` until EOF or `{"cmd":"quit"}`:
+
+- **Request object:**
+  - `"cmd"` (required string): `"load" | "reload" | "step" | "time" | "camera" | "fit" | "size" | "wireframe" | "grid" | "snapshot" | "contact-sheet" | "silhouette" | "sequence" | "stats" | "quit"`. (`"batch"` and `"view"` are rejected with `exit: 2`.)
+  - `"file"` (optional string or `null`, valid only on `"load"`): `.rp` path on disk (non-empty, NUL-free; mutually exclusive with `"source"`).
+  - `"source"` (optional string or `null`, valid only on `"load"`): inline `.rp` UTF-8 text (empty string `""` allowed; diagnostics label inline input `"<inline>"`; mutually exclusive with `"file"`).
+  - `"base_dir"` (optional string or `null`, valid only on `"load"`): directory for relative `include` `.s` resolution (non-empty, NUL-free; overrides `Path.GetDirectoryName(file)`, or resolves relative to CWD when omitted with `"source"`). Preserved across `reload` on file-loaded models.
+  - `"inline_png"` (optional bool or `null`, default `false`, valid only on `"snapshot"`, `"contact-sheet"`, `"silhouette"`): when `true`, no positional output PNG path may appear in `"args"`, PNG bytes are not written to disk, and on `exit: 0` the response includes `"png_base64"` (still honoring `--stats`, `--stats-out`, and `--pretty`; if `--stats-out` write fails, returns `exit: 1` and omits `"png_base64"`).
+  - `"args"` (optional string array or `null`, default `[]`): option/argument tokens for that command (every element NUL-free; for `"load"`, positional input files are rejected since `"file"`/`"source"` supplies the input; must be empty/omitted on `"quit"`).
+- **Inline model semantics:** `step`, `time`, `sequence`, `stats`, `snapshot`, `contact-sheet`, `silhouette`, `camera`, and `fit` work identically on inline-loaded models. `reload` on an inline-loaded model fails with `exit: 1` (`"rubberplant-viewer: cannot reload an inline source model\n"`) and preserves the loaded scene. Any failed `load` preserves the previous scene, camera, and cached `Stats`.
+- **Strict validation & response envelope:** Unknown/duplicate keys, nesting depth > 16, wrong types, NUL bytes, non-object JSON, and blank/malformed lines return `exit: 2` (`{"exit":2,"stdout":"","stderr":"..."}`) without disturbing session state. Captured `"stdout"` and `"stderr"` use LF (`\n`). Successful `inline_png: true` renders emit `{"exit":0,"stdout":"...","stderr":"...","png_base64":"..."}`. `{"cmd":"quit"}` emits `{"exit":0,"stdout":"","stderr":""}\n`, flushes `stdout`, and exits `0`.
 
 ### 6.4 Interactive window mode (`view`)
 

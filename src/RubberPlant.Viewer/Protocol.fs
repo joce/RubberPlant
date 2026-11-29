@@ -3,7 +3,12 @@
 module RubberPlant.Viewer.Protocol
 
 open System
+open System.Collections.Generic
 open System.Globalization
+open System.IO
+open System.Text
+open System.Text.Encodings.Web
+open System.Text.Json
 open RubberPlant
 open RubberPlant.Model
 open RubberPlant.Backends
@@ -22,7 +27,7 @@ let usage =
   rubberplant-viewer snapshot      <file.rp> -o <out.png> [options]
   rubberplant-viewer silhouette    <file.rp> -o <out.png> [options]
   rubberplant-viewer sequence      <file.rp> -o <prefix> --from <a0> --to <a1> [options]
-  rubberplant-viewer batch
+  rubberplant-viewer batch [--json]
 
 Commands:
   view           Open an interactive 3D inspection window (with live stdin commands).
@@ -30,7 +35,7 @@ Commands:
   snapshot       Render a single shaded PNG.
   silhouette     Render a 1x non-MSAA binary 8-bit grayscale mask PNG.
   sequence       Render a developmental frame sequence (<prefix>0000.png, ...) with a fixed frame.
-  batch          Stateful headless protocol over stdin/stdout (`exit <code>` framing).
+  batch          Stateful headless protocol over stdin/stdout (`exit <code>` framing, or `--json` NDJSON).
 
 Load options (override the file's settings; parity with `rubberplant`):
   -n, --derivations <n>           number of derivation steps
@@ -222,21 +227,43 @@ type CliCommand =
     | Snapshot of SnapshotArgs
     | Silhouette of SilhouetteArgs
     | Sequence of SequenceArgs
-    | Batch
+    | Batch of json: bool
+
+type ModelInput =
+    | FileInput of path: string * baseDir: string option
+    | InlineInput of label: string * source: string * baseDir: string option
+
+module ModelInput =
+    let displayName =
+        function
+        | FileInput(path, _) -> path
+        | InlineInput(label, _, _) -> label
+
+    let filePath =
+        function
+        | FileInput(path, _) -> Some path
+        | InlineInput _ -> None
+
+    let baseDir =
+        function
+        | FileInput(_, Some bd) -> bd
+        | FileInput(path, None) -> Path.GetDirectoryName path
+        | InlineInput(_, _, Some bd) -> bd
+        | InlineInput(_, _, None) -> ""
 
 type BatchSnapshotArgs =
-    { Output: string
+    { Output: string option
       Camera: CameraSpec option
       Size: (int * int) option
       Stats: StatsOutput }
 
 type BatchContactSheetArgs =
-    { Output: string
+    { Output: string option
       Size: int option
       Stats: StatsOutput }
 
 type BatchSilhouetteArgs =
-    { Output: string
+    { Output: string option
       Camera: CameraSpec option
       Size: (int * int) option
       Stats: StatsOutput }
@@ -253,7 +280,7 @@ type BatchSequenceArgs =
       Camera: CameraSpec option }
 
 type BatchCommand =
-    | Load of input: string * load: LoadOptions * keepCamera: bool
+    | Load of source: ModelInput * load: LoadOptions * keepCamera: bool
     | Reload of keepCamera: bool
     | Step of steps: int
     | Time of time: float
@@ -793,8 +820,9 @@ let parseCli (argv: string list) : Result<CliCommand, string> =
         | [] -> Ok(Help 2)
         | "-h" :: _
         | "--help" :: _ -> Ok(Help 0)
-        | "batch" :: [] -> Ok Batch
-        | "batch" :: _ -> fail "batch takes no arguments"
+        | "batch" :: [] -> Ok(Batch false)
+        | "batch" :: [ "--json" ] -> Ok(Batch true)
+        | "batch" :: _ -> fail "batch accepts only optional --json"
         | "view" :: rest -> Ok(View(parseViewArgs rest))
         | "contact-sheet" :: rest -> Ok(parseHeadlessCli KindContactSheet rest)
         | "snapshot" :: rest -> Ok(parseHeadlessCli KindSnapshot rest)
@@ -807,15 +835,21 @@ let parseCli (argv: string list) : Result<CliCommand, string> =
 
 // --------------------------------------------------------------- batch parser
 
-let private parseBatchLoad (rest: string list) : BatchCommand =
+let private parseBatchLoad (suppliedSource: ModelInput option) (rest: string list) : BatchCommand =
     let rec go args input load keepCam =
         match args with
         | [] ->
             validateLoadOptions load
 
-            match input with
-            | Some file -> Load(file, load, keepCam)
-            | None -> fail "missing input file"
+            let source =
+                match suppliedSource with
+                | Some s -> s
+                | None ->
+                    match input with
+                    | Some file -> FileInput(file, None)
+                    | None -> fail "missing input file"
+
+            Load(source, load, keepCam)
         | "--keep-camera" :: tail -> go tail input load true
         | "--watch" :: _ -> fail "--watch only applies to view"
         | _ ->
@@ -825,6 +859,9 @@ let private parseBatchLoad (rest: string list) : BatchCommand =
                 match args with
                 | opt :: _ when opt.StartsWith "-" -> fail $"unknown option '%s{opt}'"
                 | file :: tail ->
+                    if suppliedSource.IsSome then
+                        fail $"unexpected argument '%s{file}'; input comes from 'file' or 'source'"
+
                     validateNonEmptyPath "input file" file
 
                     if input.IsSome then
@@ -867,14 +904,17 @@ let private parseToggle (cmd: string) (rest: string list) : bool =
     | [ "off" ] -> false
     | _ -> fail $"%s{cmd} expects 'on' or 'off'"
 
-let private parseBatchRender (kind: HeadlessKind) (rest: string list) : BatchCommand =
+let private parseBatchRender (inlinePng: bool) (kind: HeadlessKind) (rest: string list) : BatchCommand =
     let rec go args output cam sheetSize snapSize statsStdout statsOut pretty =
         match args with
         | [] ->
             let outPath =
-                match output with
-                | Some p -> p
-                | None -> fail "missing output file"
+                if inlinePng then
+                    None
+                else
+                    match output with
+                    | Some p -> Some p
+                    | None -> fail "missing output file"
 
             let stats =
                 { PrintStdout = statsStdout
@@ -925,6 +965,9 @@ let private parseBatchRender (kind: HeadlessKind) (rest: string list) : BatchCom
         | ("--camera" | "--size" | "--stats-out") as opt :: [] -> fail $"%s{opt} expects a value"
         | opt :: _ when opt.StartsWith "-" -> fail $"unknown option '%s{opt}'"
         | file :: tail ->
+            if inlinePng then
+                fail $"unexpected output path '%s{file}' when 'inline_png' is true"
+
             validateNonEmptyPath "output file" file
 
             if output.IsSome then
@@ -1042,13 +1085,17 @@ let private parseBatchStats (rest: string list) : BatchCommand =
     | arg :: _ -> fail $"unexpected argument '%s{arg}'"
 
 /// Parses a single split command from `batch` or interactive `stdin` (§6.3).
-let parseBatchCommand (args: string list) : Result<BatchCommand, string> =
+let private parseBatchCommandCore
+    (suppliedLoad: ModelInput option)
+    (inlinePng: bool)
+    (args: string list)
+    : Result<BatchCommand, string> =
     try
         match args with
         | [] -> fail "missing command"
         | "batch" :: _ -> fail "batch can't run inside batch or interactive stdin"
         | "view" :: _ -> fail "view can't run inside batch or interactive stdin"
-        | "load" :: rest -> Ok(parseBatchLoad rest)
+        | "load" :: rest -> Ok(parseBatchLoad suppliedLoad rest)
         | "reload" :: rest -> Ok(parseBatchReload rest)
         | "step" :: rest -> Ok(parseBatchStep rest)
         | "time" :: rest -> Ok(parseBatchTime rest)
@@ -1058,9 +1105,9 @@ let parseBatchCommand (args: string list) : Result<BatchCommand, string> =
         | "size" :: rest -> Ok(parseBatchSize rest)
         | "wireframe" :: rest -> Ok(SetWireframe(parseToggle "wireframe" rest))
         | "grid" :: rest -> Ok(SetGrid(parseToggle "grid" rest))
-        | "snapshot" :: rest -> Ok(parseBatchRender KindSnapshot rest)
-        | "contact-sheet" :: rest -> Ok(parseBatchRender KindContactSheet rest)
-        | "silhouette" :: rest -> Ok(parseBatchRender KindSilhouette rest)
+        | "snapshot" :: rest -> Ok(parseBatchRender inlinePng KindSnapshot rest)
+        | "contact-sheet" :: rest -> Ok(parseBatchRender inlinePng KindContactSheet rest)
+        | "silhouette" :: rest -> Ok(parseBatchRender inlinePng KindSilhouette rest)
         | "sequence" :: rest -> Ok(parseBatchSequence rest)
         | "stats" :: rest -> Ok(parseBatchStats rest)
         | "quit" :: [] -> Ok Quit
@@ -1069,9 +1116,169 @@ let parseBatchCommand (args: string list) : Result<BatchCommand, string> =
     with ParseError msg ->
         Error msg
 
+let parseBatchCommand (args: string list) : Result<BatchCommand, string> =
+    parseBatchCommandCore None false args
+
 /// Splits and parses a raw `batch` / interactive `stdin` line (§6.3).
 let parseBatchLine (line: string) : Result<BatchCommand, string> =
     splitLine line |> Result.bind parseBatchCommand
+
+let private compactJsonOptions =
+    JsonWriterOptions(Indented = false, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping)
+
+/// Serializes a `batch --json` response object as a single LF-terminated JSON line (§6.3).
+let formatBatchJsonResponse
+    (exitCode: int)
+    (stdoutText: string)
+    (stderrText: string)
+    (pngBytes: byte[] option)
+    : string =
+    use stream = new MemoryStream()
+
+    (use w = new Utf8JsonWriter(stream, compactJsonOptions)
+     w.WriteStartObject()
+     w.WriteNumber("exit", exitCode)
+     w.WriteString("stdout", stdoutText)
+     w.WriteString("stderr", stderrText)
+
+     match pngBytes with
+     | Some bytes -> w.WriteBase64String("png_base64"B, bytes.AsSpan())
+     | None -> ()
+
+     w.WriteEndObject())
+
+    stream.WriteByte(byte '\n')
+    Encoding.UTF8.GetString(stream.ToArray())
+
+/// Parses and validates a single NDJSON line for `rubberplant-viewer batch --json` (§6.3).
+let parseBatchJsonLine (line: string) : Result<BatchCommand, string> =
+    if String.IsNullOrWhiteSpace line then
+        Error "missing JSON request"
+    else
+        try
+            use doc = JsonDocument.Parse(line, JsonDocumentOptions(MaxDepth = 16))
+            let root = doc.RootElement
+
+            if root.ValueKind <> JsonValueKind.Object then
+                Error "JSON request must be an object"
+            else
+                let seen = HashSet<string>(StringComparer.Ordinal)
+                let mutable cmdOpt: string option = None
+                let mutable fileOpt: string option = None
+                let mutable sourceOpt: string option = None
+                let mutable baseDirOpt: string option = None
+                let mutable inlinePngOpt: bool option = None
+                let mutable argsOpt: string list option = None
+                let mutable parseErr: string option = None
+
+                let setErr msg =
+                    if parseErr.IsNone then
+                        parseErr <- Some msg
+
+                for prop in root.EnumerateObject() do
+                    if not (seen.Add prop.Name) then
+                        setErr $"duplicate JSON property '%s{prop.Name}'"
+                    elif parseErr.IsNone then
+                        match prop.Name with
+                        | "cmd" ->
+                            if prop.Value.ValueKind = JsonValueKind.String then
+                                cmdOpt <- Some(prop.Value.GetString())
+                            else
+                                setErr "'cmd' must be a string"
+                        | "file" ->
+                            match prop.Value.ValueKind with
+                            | JsonValueKind.Null -> ()
+                            | JsonValueKind.String ->
+                                let v = prop.Value.GetString()
+
+                                if String.IsNullOrEmpty v then
+                                    setErr "'file' must be a non-empty string"
+                                elif v.Contains '\000' then
+                                    setErr "'file' can't contain a NUL character"
+                                else
+                                    fileOpt <- Some v
+                            | _ -> setErr "'file' must be a string or null"
+                        | "source" ->
+                            match prop.Value.ValueKind with
+                            | JsonValueKind.Null -> ()
+                            | JsonValueKind.String -> sourceOpt <- Some(prop.Value.GetString())
+                            | _ -> setErr "'source' must be a string or null"
+                        | "base_dir" ->
+                            match prop.Value.ValueKind with
+                            | JsonValueKind.Null -> ()
+                            | JsonValueKind.String ->
+                                let v = prop.Value.GetString()
+
+                                if String.IsNullOrEmpty v then
+                                    setErr "'base_dir' must be a non-empty string"
+                                elif v.Contains '\000' then
+                                    setErr "'base_dir' can't contain a NUL character"
+                                else
+                                    baseDirOpt <- Some v
+                            | _ -> setErr "'base_dir' must be a string or null"
+                        | "inline_png" ->
+                            match prop.Value.ValueKind with
+                            | JsonValueKind.Null -> ()
+                            | JsonValueKind.True -> inlinePngOpt <- Some true
+                            | JsonValueKind.False -> inlinePngOpt <- Some false
+                            | _ -> setErr "'inline_png' must be a boolean or null"
+                        | "args" ->
+                            match prop.Value.ValueKind with
+                            | JsonValueKind.Null -> ()
+                            | JsonValueKind.Array ->
+                                let items = ResizeArray<string>()
+
+                                for elem in prop.Value.EnumerateArray() do
+                                    if parseErr.IsNone then
+                                        if elem.ValueKind <> JsonValueKind.String then
+                                            setErr "'args' must be an array of strings"
+                                        else
+                                            let s = elem.GetString()
+
+                                            if s.Contains '\000' then
+                                                setErr "'args' elements can't contain a NUL character"
+                                            else
+                                                items.Add s
+
+                                if parseErr.IsNone then
+                                    argsOpt <- Some(List.ofSeq items)
+                            | _ -> setErr "'args' must be an array of strings or null"
+                        | other -> setErr $"unknown JSON property '%s{other}'"
+
+                match parseErr with
+                | Some err -> Error err
+                | None ->
+                    match cmdOpt with
+                    | None -> Error "missing required property 'cmd'"
+                    | Some cmd ->
+                        let argTokens = defaultArg argsOpt []
+
+                        if cmd <> "load" && (fileOpt.IsSome || sourceOpt.IsSome || baseDirOpt.IsSome) then
+                            Error $"'%s{cmd}' does not accept 'file', 'source', or 'base_dir'"
+                        elif
+                            cmd <> "snapshot"
+                            && cmd <> "contact-sheet"
+                            && cmd <> "silhouette"
+                            && inlinePngOpt.IsSome
+                        then
+                            Error $"'%s{cmd}' does not accept 'inline_png'"
+                        elif cmd = "load" then
+                            match fileOpt, sourceOpt with
+                            | Some _, Some _ -> Error "'file' and 'source' cannot be used together"
+                            | None, None -> Error "missing 'file' or 'source'"
+                            | Some f, None ->
+                                parseBatchCommandCore (Some(FileInput(f, baseDirOpt))) false ("load" :: argTokens)
+                            | None, Some s ->
+                                parseBatchCommandCore
+                                    (Some(InlineInput("<inline>", s, baseDirOpt)))
+                                    false
+                                    ("load" :: argTokens)
+                        else
+                            parseBatchCommandCore None (defaultArg inlinePngOpt false) (cmd :: argTokens)
+        with
+        | :? JsonException as ex -> Error $"invalid JSON: %s{ex.Message}"
+        | :? InvalidOperationException as ex -> Error $"invalid JSON: %s{ex.Message}"
+        | :? DecoderFallbackException as ex -> Error $"invalid JSON: %s{ex.Message}"
 
 let maxSequenceFrames = 1_000_000
 
@@ -1185,7 +1392,7 @@ type StageInfo =
 
 /// Cached loaded model metadata and scene payload for a viewer session (§6.3).
 type LoadedModel<'scene> =
-    { Input: string
+    { Source: ModelInput
       Load: LoadOptions
       Stage: StageInfo
       Bounds: Camera.Bounds
@@ -1289,20 +1496,20 @@ let applyLoad
 
 /// Transactionally executes `load`: on failure, returns `Error` and leaves `state` untouched (§6.3).
 let tryLoad
-    (loader: string -> LoadOptions -> Result<LoadedModel<'scene>, 'err>)
+    (loader: ModelInput -> LoadOptions -> Result<LoadedModel<'scene>, 'err>)
     (aspect: float)
-    (input: string)
+    (source: ModelInput)
     (opts: LoadOptions)
     (keepCamera: bool)
     (state: SessionState<'scene>)
     : Result<SessionState<'scene>, 'err> =
-    match loader input opts with
+    match loader source opts with
     | Error e -> Error e
     | Ok loaded -> Ok(applyLoad aspect keepCamera loaded state)
 
-/// Transactionally executes `reload`: fails if no model is loaded, or preserves `state` on error (§6.3).
+/// Transactionally executes `reload`: fails if no model is loaded or inline-loaded, or preserves `state` on error (§6.3).
 let tryReload
-    (loader: string -> LoadOptions -> Result<LoadedModel<'scene>, 'err>)
+    (loader: ModelInput -> LoadOptions -> Result<LoadedModel<'scene>, 'err>)
     (aspect: float)
     (keepCamera: bool)
     (state: SessionState<'scene>)
@@ -1310,9 +1517,12 @@ let tryReload
     match state.Loaded with
     | None -> Error(Choice1Of2 "no model loaded")
     | Some prev ->
-        match loader prev.Input prev.Load with
-        | Error e -> Error(Choice2Of2 e)
-        | Ok loaded -> Ok(applyLoad aspect keepCamera loaded state)
+        match prev.Source with
+        | InlineInput _ -> Error(Choice1Of2 "cannot reload an inline source model")
+        | FileInput _ ->
+            match loader prev.Source prev.Load with
+            | Error e -> Error(Choice2Of2 e)
+            | Ok loaded -> Ok(applyLoad aspect keepCamera loaded state)
 
 /// Applies `camera <az> <el> [dist|fit]`, allowed both before and after `load` (§6.3).
 let applySetCamera (aspect: float) (spec: CameraSpec) (state: SessionState<'scene>) : SessionState<'scene> =

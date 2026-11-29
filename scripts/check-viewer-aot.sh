@@ -136,3 +136,41 @@ check_png "$out/cap-0000.png" "sequence frame 0000"
 check_png "$out/cap-0001.png" "sequence frame 0001"
 check_png "$out/cap-0002.png" "sequence frame 0002"
 echo "ok       headless sequence PNG export"
+
+# 5. NDJSON batch --json mode (inline source + base_dir + inline_png silhouette + stats + budget recovery)
+viewer batch --json > "$out/json.out" 2> "$out/json.err" <<'EOF'
+{"cmd":"load","source":"include L = \"surfaces/leaf.s\";\naxiom: '(1) ~L;\n","base_dir":"examples"}
+{"cmd":"silhouette","inline_png":true,"args":["--size","128","--camera","0,0,fit","--stats"]}
+{"cmd":"load","source":"settings { derivations = 40; }\naxiom: F;\nF -> F F;\n"}
+{"cmd":"stats"}
+{"cmd":"quit"}
+EOF
+
+if [ -s "$out/json.err" ]; then
+  echo "FAIL: batch --json wrote unexpected stderr" >&2
+  cat "$out/json.err" >&2
+  exit 1
+fi
+
+node -e '
+const fs = require("fs");
+const raw = fs.readFileSync(process.argv[1], "utf8");
+if (raw.includes("\r")) throw new Error("unexpected CR in NDJSON output");
+const lines = raw.split("\n").filter(Boolean);
+if (lines.length !== 5) throw new Error("expected 5 lines, got " + lines.length);
+const [r0, r1, r2, r3, r4] = lines.map(l => JSON.parse(l));
+if (r0.exit !== 0 || r1.exit !== 0 || r2.exit !== 1 || r3.exit !== 0 || r4.exit !== 0) {
+  throw new Error("unexpected exit codes: " + JSON.stringify([r0.exit, r1.exit, r2.exit, r3.exit, r4.exit]));
+}
+if (!r2.stderr.includes("RP0206")) throw new Error("expected RP0206 in r2.stderr");
+const stats1 = JSON.parse(r1.stdout);
+const stats3 = JSON.parse(r3.stdout);
+if (stats1.geometry.surface_count !== 1 || stats3.geometry.surface_count !== 1) {
+  throw new Error("surface_count mismatch");
+}
+if (!r1.png_base64) throw new Error("missing png_base64");
+fs.writeFileSync(process.argv[2], Buffer.from(r1.png_base64, "base64"));
+' "$out/json.out" "$out/inline-sil.png"
+
+check_png "$out/inline-sil.png" "batch --json inline_png silhouette"
+echo "ok       batch --json inline source, base_dir, inline_png, and budget recovery"

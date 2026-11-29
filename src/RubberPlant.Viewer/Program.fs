@@ -54,32 +54,39 @@ let private readSourceWithRetry (retries: int) (delayMs: int) (path: string) : R
 let private compileAndLoadModelWithRetries
     (retries: int)
     (delayMs: int)
-    (input: string)
+    (source: Protocol.ModelInput)
     (opts: Protocol.LoadOptions)
     (stderr: TextWriter)
     : Result<Model.Model, unit> =
-    match readSourceWithRetry retries delayMs input with
+    let displayName = Protocol.ModelInput.displayName source
+
+    let sourceRes =
+        match source with
+        | Protocol.InlineInput(_, srcText, _) -> Ok srcText
+        | Protocol.FileInput(input, _) -> readSourceWithRetry retries delayMs input
+
+    match sourceRes with
     | Error msg ->
-        stderr.WriteLine($"%s{input}: error: %s{msg}")
+        stderr.WriteLine($"%s{displayName}: error: %s{msg}")
         Error()
     | Ok src ->
         match Pipeline.compile src with
         | Error diags ->
-            report input diags stderr
+            report displayName diags stderr
             Error()
         | Ok(model, warnings) ->
             let timed = Model.Model.isTimed model
 
             if opts.Time.IsSome && not timed then
-                stderr.WriteLine($"%s{input}: error: --time cannot be used with a discrete model")
+                stderr.WriteLine($"%s{displayName}: error: --time cannot be used with a discrete model")
                 Error()
             elif opts.Derivations.IsSome && timed then
-                stderr.WriteLine($"%s{input}: error: --derivations (-n) cannot be used with a timed model")
+                stderr.WriteLine($"%s{displayName}: error: --derivations (-n) cannot be used with a timed model")
                 Error()
             else
-                report input warnings stderr
+                report displayName warnings stderr
 
-                let baseDir = Path.GetDirectoryName input
+                let baseDir = Protocol.ModelInput.baseDir source
 
                 let readSurfaceFile (relPath: string) =
                     let normalized =
@@ -95,23 +102,25 @@ let private compileAndLoadModelWithRetries
 
                 match Pipeline.loadSurfaces readSurfaceFile model with
                 | Error diags ->
-                    report input diags stderr
+                    report displayName diags stderr
                     Error()
                 | Ok(model, surfaceWarnings) ->
-                    report input surfaceWarnings stderr
+                    report displayName surfaceWarnings stderr
 
                     Ok
                         { model with
                             Settings = Protocol.applySettingsOverrides opts model.Settings }
 
 let private buildModelAtStage
-    (input: string)
+    (source: Protocol.ModelInput)
     (opts: Protocol.LoadOptions)
     (compiledModel: Model.Model)
     (stage: Protocol.StageInfo)
     (frameOpt: Scene.ReferenceFrame option)
     (stderr: TextWriter)
     : Result<LoadedViewerModel, unit> =
+    let displayName = Protocol.ModelInput.displayName source
+
     let modelAtStage =
         match stage with
         | Protocol.DiscreteStage(n, _) ->
@@ -125,10 +134,10 @@ let private buildModelAtStage
 
     match Pipeline.runWith limits modelAtStage with
     | Error diags ->
-        report input diags stderr
+        report displayName diags stderr
         Error()
     | Ok output ->
-        report input output.Warnings stderr
+        report displayName output.Warnings stderr
 
         match
             Stats.analyze
@@ -139,7 +148,7 @@ let private buildModelAtStage
                 output.TurtleTrace
         with
         | Error diags ->
-            report input diags stderr
+            report displayName diags stderr
             Error()
         | Ok stats ->
             let baseMeshOpts = Protocol.toMeshOptionsWithSettings modelAtStage.Settings opts
@@ -150,18 +159,18 @@ let private buildModelAtStage
 
                 match Mesh.build meshOpts output.Geometry with
                 | Error msg ->
-                    stderr.WriteLine($"%s{input}: error: %s{msg}")
+                    stderr.WriteLine($"%s{displayName}: error: %s{msg}")
                     Error()
                 | Ok mesh ->
                     match Scene.fromMeshWithFrame frame mesh with
                     | Error msg ->
-                        stderr.WriteLine($"%s{input}: error: %s{msg}")
+                        stderr.WriteLine($"%s{displayName}: error: %s{msg}")
                         Error()
                     | Ok scene ->
                         let grid = Scene.buildGrid scene
 
                         Ok
-                            { Input = input
+                            { Source = source
                               Load = opts
                               Stage = stage
                               Bounds = scene.Bounds
@@ -174,19 +183,19 @@ let private buildModelAtStage
             | _ ->
                 match Mesh.resolveWidthScale baseMeshOpts output.Geometry with
                 | Error msg ->
-                    stderr.WriteLine($"%s{input}: error: %s{msg}")
+                    stderr.WriteLine($"%s{displayName}: error: %s{msg}")
                     Error()
                 | Ok widthScale ->
                     let meshOpts = { baseMeshOpts with WidthScale = Some widthScale }
 
                     match Mesh.build meshOpts output.Geometry with
                     | Error msg ->
-                        stderr.WriteLine($"%s{input}: error: %s{msg}")
+                        stderr.WriteLine($"%s{displayName}: error: %s{msg}")
                         Error()
                     | Ok mesh ->
                         match Scene.fromMesh mesh with
                         | Error msg ->
-                            stderr.WriteLine($"%s{input}: error: %s{msg}")
+                            stderr.WriteLine($"%s{displayName}: error: %s{msg}")
                             Error()
                         | Ok scene ->
                             let grid = Scene.buildGrid scene
@@ -204,7 +213,7 @@ let private buildModelAtStage
                                 | None -> targetFrame
 
                             Ok
-                                { Input = input
+                                { Source = source
                                   Load = opts
                                   Stage = stage
                                   Bounds = scene.Bounds
@@ -218,11 +227,11 @@ let private buildModelAtStage
 let private loadModelWithRetries
     (retries: int)
     (delayMs: int)
-    (input: string)
+    (source: Protocol.ModelInput)
     (opts: Protocol.LoadOptions)
     (stderr: TextWriter)
     : Result<LoadedViewerModel, unit> =
-    compileAndLoadModelWithRetries retries delayMs input opts stderr
+    compileAndLoadModelWithRetries retries delayMs source opts stderr
     |> Result.bind (fun model ->
         let stage =
             if Model.Model.isTimed model then
@@ -231,7 +240,7 @@ let private loadModelWithRetries
             else
                 Protocol.DiscreteStage(model.Settings.Derivations, model.Settings.Derivations)
 
-        buildModelAtStage input opts model stage None stderr)
+        buildModelAtStage source opts model stage None stderr)
 
 let private evaluateStage
     (loaded: LoadedViewerModel)
@@ -239,7 +248,7 @@ let private evaluateStage
     (stderr: TextWriter)
     : Result<LoadedViewerModel, unit> =
     buildModelAtStage
-        loaded.Input
+        loaded.Source
         loaded.Load
         loaded.Scene.CompiledModel
         nextStage
@@ -247,11 +256,11 @@ let private evaluateStage
         stderr
 
 let private loadModel
-    (input: string)
+    (source: Protocol.ModelInput)
     (opts: Protocol.LoadOptions)
     (stderr: TextWriter)
     : Result<LoadedViewerModel, unit> =
-    loadModelWithRetries 0 0 input opts stderr
+    loadModelWithRetries 0 0 source opts stderr
 
 let private checkWritable (path: string) =
     using (new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.None)) ignore
@@ -372,32 +381,56 @@ let private renderContactSheet
     | None -> Ok(Png.encodeContactSheet tileSize tiles[0] tiles[1] tiles[2] tiles[3])
 
 let private writeRenderOutputs
-    (pngPath: string)
+    (pngPath: string option)
     (pngBytes: byte[])
     (stats: Stats.Stats)
     (statsOut: Protocol.StatsOutput)
     (stdout: TextWriter)
     (stderr: TextWriter)
-    : int =
-    let files =
+    : struct (int * byte[] option) =
+    match pngPath with
+    | Some path ->
+        let files =
+            match statsOut.OutPath with
+            | None -> [ path, pngBytes ]
+            | Some sp ->
+                let jsonBytes = utf8NoBom.GetBytes(Stats.toJson statsOut.Pretty stats)
+                [ path, pngBytes; sp, jsonBytes ]
+
+        match writeAtomic files with
+        | Error msg ->
+            stderr.WriteLine($"error: can't write the output: %s{msg}")
+            struct (1, None)
+        | Ok paths ->
+            if statsOut.PrintStdout then
+                stdout.Write(Stats.toJson statsOut.Pretty stats)
+            else
+                for p in paths do
+                    stdout.WriteLine($"wrote %s{p}")
+
+            struct (0, None)
+    | None ->
         match statsOut.OutPath with
-        | None -> [ pngPath, pngBytes ]
-        | Some path ->
+        | Some sp ->
             let jsonBytes = utf8NoBom.GetBytes(Stats.toJson statsOut.Pretty stats)
-            [ pngPath, pngBytes; path, jsonBytes ]
 
-    match writeAtomic files with
-    | Error msg ->
-        stderr.WriteLine($"error: can't write the output: %s{msg}")
-        1
-    | Ok paths ->
-        if statsOut.PrintStdout then
-            stdout.Write(Stats.toJson statsOut.Pretty stats)
-        else
-            for p in paths do
-                stdout.WriteLine($"wrote %s{p}")
+            match writeAtomic [ sp, jsonBytes ] with
+            | Error msg ->
+                stderr.WriteLine($"error: can't write the output: %s{msg}")
+                struct (1, None)
+            | Ok paths ->
+                if statsOut.PrintStdout then
+                    stdout.Write(Stats.toJson statsOut.Pretty stats)
+                else
+                    for p in paths do
+                        stdout.WriteLine($"wrote %s{p}")
 
-        0
+                struct (0, Some pngBytes)
+        | None ->
+            if statsOut.PrintStdout then
+                stdout.Write(Stats.toJson statsOut.Pretty stats)
+
+            struct (0, Some pngBytes)
 
 let private runHeadlessOneShot
     (baseSpec: Protocol.HeadlessRenderSpec)
@@ -405,7 +438,7 @@ let private runHeadlessOneShot
     (stdout: TextWriter)
     (stderr: TextWriter)
     : int =
-    match loadModel baseSpec.Input baseSpec.Load stderr with
+    match loadModel (Protocol.FileInput(baseSpec.Input, None)) baseSpec.Load stderr with
     | Error() -> 1
     | Ok loaded ->
         match Renderer.createHeadless () with
@@ -421,7 +454,11 @@ let private runHeadlessOneShot
             | Error msg ->
                 stderr.WriteLine($"rubberplant-viewer: %s{msg}")
                 1
-            | Ok pngBytes -> writeRenderOutputs baseSpec.Output pngBytes loaded.Stats baseSpec.Stats stdout stderr
+            | Ok pngBytes ->
+                let struct (code, _) =
+                    writeRenderOutputs (Some baseSpec.Output) pngBytes loaded.Stats baseSpec.Stats stdout stderr
+
+                code
 
 let private frameModelAt (model: Model.Model) (schedule: Protocol.SequenceSchedule) (index: int) : Model.Model =
     match Protocol.sequenceFrameStage schedule index with
@@ -638,38 +675,39 @@ let private runBatchCmd
     (cmd: Protocol.BatchCommand)
     (stdout: TextWriter)
     (stderr: TextWriter)
-    : int =
-    let loader path opts = loadModel path opts stderr
+    : struct (int * byte[] option) =
+    let loader source opts = loadModel source opts stderr
 
     match cmd with
-    | Protocol.Load(input, opts, keepCamera) ->
-        match Protocol.tryLoad loader fitAspect input opts keepCamera state with
-        | Error() -> 1
+    | Protocol.Load(source, opts, keepCamera) ->
+        match Protocol.tryLoad loader fitAspect source opts keepCamera state with
+        | Error() -> struct (1, None)
         | Ok nextState ->
             let p = nextState.Loaded.Value.Scene
             renderer.UploadScene p.Scene p.Grid
             state <- nextState
-            0
+            struct (0, None)
     | Protocol.Reload keepCamera ->
         match Protocol.tryReload loader fitAspect keepCamera state with
         | Error(Choice1Of2 msg) ->
             stderr.WriteLine($"rubberplant-viewer: %s{msg}")
-            1
-        | Error(Choice2Of2()) -> 1
+            struct (1, None)
+        | Error(Choice2Of2()) -> struct (1, None)
         | Ok nextState ->
             let p = nextState.Loaded.Value.Scene
             renderer.UploadScene p.Scene p.Grid
             state <- nextState
-            0
+            struct (0, None)
     | Protocol.Step n ->
         match Protocol.requireLoaded state with
         | Error msg ->
             stderr.WriteLine($"rubberplant-viewer: %s{msg}")
-            1
+            struct (1, None)
         | Ok loaded ->
             if Model.Model.isTimed loaded.Scene.CompiledModel then
-                stderr.WriteLine($"%s{loaded.Input}: error: step cannot be used with a timed model")
-                1
+                let displayName = Protocol.ModelInput.displayName loaded.Source
+                stderr.WriteLine($"%s{displayName}: error: step cannot be used with a timed model")
+                struct (1, None)
             else
                 let target =
                     match loaded.Stage with
@@ -677,21 +715,22 @@ let private runBatchCmd
                     | Protocol.TimedStage _ -> loaded.Scene.CompiledModel.Settings.Derivations
 
                 match evaluateStage loaded (Protocol.DiscreteStage(n, target)) stderr with
-                | Error() -> 1
+                | Error() -> struct (1, None)
                 | Ok nextLoaded ->
                     let p = nextLoaded.Scene
                     renderer.UploadScene p.Scene p.Grid
                     state <- { state with Loaded = Some nextLoaded }
-                    0
+                    struct (0, None)
     | Protocol.Time t ->
         match Protocol.requireLoaded state with
         | Error msg ->
             stderr.WriteLine($"rubberplant-viewer: %s{msg}")
-            1
+            struct (1, None)
         | Ok loaded ->
             if not (Model.Model.isTimed loaded.Scene.CompiledModel) then
-                stderr.WriteLine($"%s{loaded.Input}: error: time cannot be used with a discrete model")
-                1
+                let displayName = Protocol.ModelInput.displayName loaded.Source
+                stderr.WriteLine($"%s{displayName}: error: time cannot be used with a discrete model")
+                struct (1, None)
             else
                 let target =
                     match loaded.Stage with
@@ -699,37 +738,37 @@ let private runBatchCmd
                     | Protocol.DiscreteStage _ -> t
 
                 match evaluateStage loaded (Protocol.TimedStage(t, target)) stderr with
-                | Error() -> 1
+                | Error() -> struct (1, None)
                 | Ok nextLoaded ->
                     let p = nextLoaded.Scene
                     renderer.UploadScene p.Scene p.Grid
                     state <- { state with Loaded = Some nextLoaded }
-                    0
+                    struct (0, None)
     | Protocol.SetCamera spec ->
         state <- Protocol.applySetCamera fitAspect spec state
-        0
+        struct (0, None)
     | Protocol.Fit ->
         match Protocol.applyFit fitAspect state with
         | Error msg ->
             stderr.WriteLine($"rubberplant-viewer: %s{msg}")
-            1
+            struct (1, None)
         | Ok nextState ->
             state <- nextState
-            0
+            struct (0, None)
     | Protocol.SetSize(w, h) ->
         state <- Protocol.applySetSize w h state
-        0
+        struct (0, None)
     | Protocol.SetWireframe enabled ->
         state <- Protocol.applySetWireframe enabled state
-        0
+        struct (0, None)
     | Protocol.SetGrid enabled ->
         state <- Protocol.applySetGrid enabled state
-        0
+        struct (0, None)
     | Protocol.BatchSnapshot s ->
         match Protocol.requireLoaded state with
         | Error msg ->
             stderr.WriteLine($"rubberplant-viewer: %s{msg}")
-            1
+            struct (1, None)
         | Ok loaded ->
             let scene = loaded.Scene.Scene
             let w, h = defaultArg s.Size state.DefaultSize
@@ -738,13 +777,13 @@ let private runBatchCmd
             match renderer.RenderShaded w h cam state.Grid state.Wireframe with
             | Error msg ->
                 stderr.WriteLine($"rubberplant-viewer: %s{msg}")
-                1
+                struct (1, None)
             | Ok rgb -> writeRenderOutputs s.Output (Png.encodeRgb24 w h rgb) loaded.Stats s.Stats stdout stderr
     | Protocol.BatchContactSheet c ->
         match Protocol.requireLoaded state with
         | Error msg ->
             stderr.WriteLine($"rubberplant-viewer: %s{msg}")
-            1
+            struct (1, None)
         | Ok loaded ->
             let scene = loaded.Scene.Scene
             let sheetSize = defaultArg c.Size Protocol.defaultContactSheetSize
@@ -752,13 +791,13 @@ let private runBatchCmd
             match renderContactSheet renderer scene.Bounds sheetSize state.Grid state.Wireframe with
             | Error msg ->
                 stderr.WriteLine($"rubberplant-viewer: %s{msg}")
-                1
+                struct (1, None)
             | Ok png -> writeRenderOutputs c.Output png loaded.Stats c.Stats stdout stderr
     | Protocol.BatchSilhouette m ->
         match Protocol.requireLoaded state with
         | Error msg ->
             stderr.WriteLine($"rubberplant-viewer: %s{msg}")
-            1
+            struct (1, None)
         | Ok loaded ->
             let scene = loaded.Scene.Scene
             let w, h = defaultArg m.Size state.DefaultSize
@@ -767,13 +806,13 @@ let private runBatchCmd
             match renderer.RenderSilhouette w h cam with
             | Error msg ->
                 stderr.WriteLine($"rubberplant-viewer: %s{msg}")
-                1
+                struct (1, None)
             | Ok gray -> writeRenderOutputs m.Output (Png.encodeGray8 w h gray) loaded.Stats m.Stats stdout stderr
     | Protocol.BatchSequence seq ->
         match Protocol.requireLoaded state with
         | Error msg ->
             stderr.WriteLine($"rubberplant-viewer: %s{msg}")
-            1
+            struct (1, None)
         | Ok loaded ->
             let curState = state
             let prevPayload = loaded.Scene
@@ -782,39 +821,42 @@ let private runBatchCmd
             match Protocol.resolveSequenceSchedule isTimed seq.From seq.To seq.Step seq.Frames with
             | Error msg ->
                 stderr.WriteLine($"rubberplant-viewer: %s{msg}")
-                2
+                struct (2, None)
             | Ok schedule ->
                 let snapSize = defaultArg seq.SnapshotSize curState.DefaultSize
                 let sheetSize = defaultArg seq.ContactSheetSize Protocol.defaultContactSheetSize
                 let resolveCam bounds aspect = Protocol.resolveRenderCamera curState bounds seq.Camera aspect
 
-                try
-                    executeSequence
-                        renderer
-                        loaded.Input
-                        prevPayload.CompiledModel
-                        loaded.Load
-                        seq.OutputPrefix
-                        schedule
-                        seq.Mode
-                        snapSize
-                        sheetSize
-                        curState.Grid
-                        curState.Wireframe
-                        resolveCam
-                        stdout
-                        stderr
-                finally
-                    renderer.UploadScene prevPayload.Scene prevPayload.Grid
+                let code =
+                    try
+                        executeSequence
+                            renderer
+                            (Protocol.ModelInput.displayName loaded.Source)
+                            prevPayload.CompiledModel
+                            loaded.Load
+                            seq.OutputPrefix
+                            schedule
+                            seq.Mode
+                            snapSize
+                            sheetSize
+                            curState.Grid
+                            curState.Wireframe
+                            resolveCam
+                            stdout
+                            stderr
+                    finally
+                        renderer.UploadScene prevPayload.Scene prevPayload.Grid
+
+                struct (code, None)
     | Protocol.BatchStats pretty ->
         match Protocol.requireLoaded state with
         | Error msg ->
             stderr.WriteLine($"rubberplant-viewer: %s{msg}")
-            1
+            struct (1, None)
         | Ok loaded ->
             stdout.Write(Stats.toJson pretty loaded.Stats)
-            0
-    | Protocol.Quit -> 0
+            struct (0, None)
+    | Protocol.Quit -> struct (0, None)
 
 /// Runs `rubberplant-viewer batch` against arbitrary readers/writers (testable without
 /// mutating global `Console` streams).
@@ -847,8 +889,55 @@ let internal executeBatch (stdin: TextReader) (stdout: TextWriter) (stderr: Text
                     writeExit 0
                     keepRunning <- false
                 | Ok cmd ->
-                    let code = runBatchCmd r (Protocol.sessionAspect state) &state cmd stdout stderr
+                    let struct (code, _) = runBatchCmd r (Protocol.sessionAspect state) &state cmd stdout stderr
                     writeExit code
+
+        0
+
+let private makeCapturedWriter () =
+    let sw = new StringWriter(CultureInfo.InvariantCulture)
+    sw.NewLine <- "\n"
+    sw
+
+/// Runs `rubberplant-viewer batch --json` (NDJSON with captured stdout/stderr, inline source/base_dir,
+/// and optional `png_base64`) against arbitrary readers/writers.
+let internal executeBatchJson (stdin: TextReader) (stdout: TextWriter) (stderr: TextWriter) : int =
+    match Renderer.createHeadless () with
+    | Error msg ->
+        stderr.WriteLine($"rubberplant-viewer: %s{msg}")
+        1
+    | Ok renderer ->
+        use r = renderer
+        let mutable state = Protocol.initialSession<ViewerScenePayload>
+        let mutable keepRunning = true
+
+        while keepRunning do
+            let line = stdin.ReadLine()
+
+            if isNull line then
+                keepRunning <- false
+            else
+                match Protocol.parseBatchJsonLine line with
+                | Error msg ->
+                    let resp = Protocol.formatBatchJsonResponse 2 "" $"rubberplant-viewer: %s{msg}\n" None
+                    stdout.Write(resp)
+                    stdout.Flush()
+                | Ok Protocol.Quit ->
+                    stdout.Write(Protocol.formatBatchJsonResponse 0 "" "" None)
+                    stdout.Flush()
+                    keepRunning <- false
+                | Ok cmd ->
+                    use capOut = makeCapturedWriter ()
+                    use capErr = makeCapturedWriter ()
+
+                    let struct (code, inlinePng) =
+                        runBatchCmd r (Protocol.sessionAspect state) &state cmd capOut capErr
+
+                    let resp =
+                        Protocol.formatBatchJsonResponse code (capOut.ToString()) (capErr.ToString()) inlinePng
+
+                    stdout.Write(resp)
+                    stdout.Flush()
 
         0
 
@@ -990,7 +1079,7 @@ let internal executeViewWithVisibility
     let initialLoadedRes =
         match args.Input with
         | None -> Ok None
-        | Some path -> loadModel path args.Load stderr |> Result.map Some
+        | Some path -> loadModel (Protocol.FileInput(path, None)) args.Load stderr |> Result.map Some
 
     match initialLoadedRes with
     | Error() ->
@@ -1050,7 +1139,10 @@ let internal executeViewWithVisibility
                             stderr
                         )
 
-                    initialLoaded |> Option.iter (fun loaded -> w.SetTarget(Some loaded.Input))
+                    initialLoaded
+                    |> Option.bind (fun loaded -> Protocol.ModelInput.filePath loaded.Source)
+                    |> Option.iter (fun p -> w.SetTarget(Some p))
+
                     Some w
                 else
                     None
@@ -1188,14 +1280,21 @@ let internal executeViewWithVisibility
                             keepRunning <- false
                             r.RequestClose()
                         | Ok cmd ->
-                            let code = runBatchCmd r interactive.LastValidAspect &state cmd stdout stderr
+                            let struct (code, _) = runBatchCmd r interactive.LastValidAspect &state cmd stdout stderr
 
                             if code = 0 then
                                 match cmd with
                                 | Protocol.Load _ ->
                                     interactive <- { interactive with Playing = false }
                                     r.SetTitle(Interaction.windowTitle state.Loaded)
-                                    watcher |> Option.iter (fun w -> w.SetTarget(state.Loaded |> Option.map _.Input))
+
+                                    watcher
+                                    |> Option.iter (fun w ->
+                                        w.SetTarget(
+                                            state.Loaded
+                                            |> Option.bind (fun l -> Protocol.ModelInput.filePath l.Source)
+                                        ))
+
                                     dirty <- true
                                 | Protocol.Reload _
                                 | Protocol.Step _
@@ -1272,7 +1371,8 @@ let internal executeCli (argv: string list) (stdin: TextReader) (stdout: TextWri
         stderr.Write(Protocol.usage)
         stderr.Flush()
         2
-    | Ok Protocol.Batch -> executeBatch stdin stdout stderr
+    | Ok(Protocol.Batch false) -> executeBatch stdin stdout stderr
+    | Ok(Protocol.Batch true) -> executeBatchJson stdin stdout stderr
     | Ok(Protocol.ContactSheet cs) ->
         runHeadlessOneShot
             cs.Base
@@ -1300,7 +1400,7 @@ let internal executeCli (argv: string list) (stdin: TextReader) (stdout: TextWri
             stdout
             stderr
     | Ok(Protocol.Sequence seq) ->
-        match compileAndLoadModelWithRetries 0 0 seq.Input seq.Load stderr with
+        match compileAndLoadModelWithRetries 0 0 (Protocol.FileInput(seq.Input, None)) seq.Load stderr with
         | Error() -> 1
         | Ok model ->
             match Protocol.resolveSequenceSchedule (Model.Model.isTimed model) seq.From seq.To seq.Step seq.Frames with
@@ -1336,7 +1436,7 @@ let internal executeCli (argv: string list) (stdin: TextReader) (stdout: TextWri
 let main argv =
     ensureUtf8Stdout ()
 
-    let isBatch = argv = [| "batch" |]
+    let isBatch = argv = [| "batch" |] || argv = [| "batch"; "--json" |]
 
     let isView =
         argv.Length > 0

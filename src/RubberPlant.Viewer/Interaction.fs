@@ -83,8 +83,9 @@ let windowTitle (loaded: Protocol.LoadedModel<'scene> option) : string =
     match loaded with
     | None -> "RubberPlant — (no model)"
     | Some m ->
-        let name = Path.GetFileName m.Input
-        let display = if String.IsNullOrEmpty name then m.Input else name
+        let rawName = Protocol.ModelInput.displayName m.Source
+        let name = Path.GetFileName rawName
+        let display = if String.IsNullOrEmpty name then rawName else name
 
         match m.Stage with
         | Protocol.DiscreteStage(current, target) ->
