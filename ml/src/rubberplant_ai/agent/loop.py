@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -98,9 +99,11 @@ class AgentRunner:
     ) -> AgentResult:
         """Generate a new `.rp` L-system from scratch in at most 3 LLM calls."""
         eff_base_dir = (self._repo_root / "examples") if base_dir is None else base_dir
+        run_id = uuid.uuid4().hex[:12]
         turn1_msg = Message.text("user", build_generate_user_prompt(instruction))
         return self._run_loop(
             task_id=task_id,
+            run_id=run_id,
             mode="generate",
             instruction=instruction,
             starter_source=None,
@@ -123,6 +126,7 @@ class AgentRunner:
         trace_jsonl: Path | None = None,
     ) -> AgentResult:
         """Edit an existing `.rp` L-system in at most 3 LLM calls."""
+        run_id = uuid.uuid4().hex[:12]
         starter_verif = self._verifier.verify(
             starter_source,
             base_dir=base_dir,
@@ -153,6 +157,7 @@ class AgentRunner:
                 task_id,
                 "starter.png",
                 starter_verif.contact_sheet_png,
+                run_id=run_id,
             )
             starter_png_path = str(saved)
 
@@ -171,6 +176,7 @@ class AgentRunner:
 
         return self._run_loop(
             task_id=task_id,
+            run_id=run_id,
             mode="edit",
             instruction=instruction,
             starter_source=starter_source,
@@ -193,6 +199,7 @@ class AgentRunner:
         all_image_paths: list[str | None],
         base_dir: Path | None,
         task_id: str,
+        run_id: str,
         artifacts_dir: Path | None,
     ) -> tuple[TurnRecord, ExtractionResult, VerificationResult | None]:
         history.append(user_msg)
@@ -226,6 +233,7 @@ class AgentRunner:
                     task_id,
                     f"turn{turn_num}.png",
                     verif.contact_sheet_png,
+                    run_id=run_id,
                 )
                 png_path = str(saved)
 
@@ -282,6 +290,7 @@ class AgentRunner:
         self,
         *,
         task_id: str,
+        run_id: str,
         mode: Literal["edit", "generate"],
         instruction: str,
         starter_source: str | None,
@@ -315,6 +324,7 @@ class AgentRunner:
             all_image_paths=all_image_paths,
             base_dir=base_dir,
             task_id=task_id,
+            run_id=run_id,
             artifacts_dir=artifacts_dir,
         )
         turns.append(rec1)
@@ -343,6 +353,7 @@ class AgentRunner:
                 all_image_paths=all_image_paths,
                 base_dir=base_dir,
                 task_id=task_id,
+                run_id=run_id,
                 artifacts_dir=artifacts_dir,
             )
             turns.append(rec2)
@@ -382,6 +393,7 @@ class AgentRunner:
                     all_image_paths=all_image_paths,
                     base_dir=base_dir,
                     task_id=task_id,
+                    run_id=run_id,
                     artifacts_dir=artifacts_dir,
                 )
                 turns.append(rec3)
@@ -420,6 +432,7 @@ class AgentRunner:
                 all_image_paths=all_image_paths,
                 base_dir=base_dir,
                 task_id=task_id,
+                run_id=run_id,
                 artifacts_dir=artifacts_dir,
             )
             turns.append(rec2)
@@ -448,6 +461,7 @@ class AgentRunner:
                     all_image_paths=all_image_paths,
                     base_dir=base_dir,
                     task_id=task_id,
+                    run_id=run_id,
                     artifacts_dir=artifacts_dir,
                 )
                 turns.append(rec3)
@@ -494,6 +508,7 @@ class AgentRunner:
                     all_image_paths=all_image_paths,
                     base_dir=base_dir,
                     task_id=task_id,
+                    run_id=run_id,
                     artifacts_dir=artifacts_dir,
                 )
                 turns.append(rec3)

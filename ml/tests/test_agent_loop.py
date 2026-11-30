@@ -539,3 +539,31 @@ def test_cli_offline_failure_does_not_clobber_output_and_strips_bom(
     out_json = json.loads(capsys.readouterr().out)
     assert out_json["final_status"] == "accepted"
     assert out_json["output_path"] == str(out_file)
+
+
+def test_artifact_paths_stay_distinct_across_repeated_runs(tmp_path: Path) -> None:
+    v1 = "axiom: F;"
+    verifier = _ScriptedVerifier({v1: _ok_verif()})
+    c1 = MockModelClient([f"```rp\n{v1}\n```", "<ACCEPT/>"])
+    c2 = MockModelClient([f"```rp\n{v1}\n```", "<ACCEPT/>"])
+    artifacts_dir = tmp_path / "artifacts"
+    trace_path = tmp_path / "traces.jsonl"
+
+    r1 = AgentRunner(c1, verifier).run_generate(
+        "Stem 1",
+        task_id="generate",
+        artifacts_dir=artifacts_dir,
+        trace_jsonl=trace_path,
+    )
+    r2 = AgentRunner(c2, verifier).run_generate(
+        "Stem 2",
+        task_id="generate",
+        artifacts_dir=artifacts_dir,
+        trace_jsonl=trace_path,
+    )
+
+    p1 = r1.turns[0].png_path
+    p2 = r2.turns[0].png_path
+    assert p1 is not None and p2 is not None
+    assert p1 != p2
+    assert Path(p1).is_file() and Path(p2).is_file()

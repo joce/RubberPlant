@@ -165,15 +165,35 @@ class AgentResult:
         }
 
 
-def save_png_artifact(artifacts_dir: Path, task_id: str, filename: str, png_bytes: bytes) -> Path:
-    """Persist a contact-sheet PNG artifact under `<artifacts_dir>/<safe_task_id>/<filename>`."""
+def save_png_artifact(
+    artifacts_dir: Path,
+    task_id: str,
+    filename: str,
+    png_bytes: bytes,
+    *,
+    run_id: str | None = None,
+) -> Path:
+    """Persist a contact-sheet PNG artifact under `<artifacts_dir>/<safe_task_id>/[<run_id>/]`."""
     safe_id = sanitize_task_id(task_id)
-    target_dir = (artifacts_dir / safe_id).resolve()
+    target_dir = artifacts_dir / safe_id
+    if run_id is not None:
+        target_dir = target_dir / sanitize_task_id(run_id)
+    target_dir = target_dir.resolve()
     root_resolved = artifacts_dir.resolve()
     if not target_dir.is_relative_to(root_resolved):
         raise ValueError(f"artifact path escaped artifacts_dir: {target_dir}")
     target_dir.mkdir(parents=True, exist_ok=True)
     out_path = target_dir / filename
+    if out_path.exists():
+        stem = out_path.stem
+        suffix = out_path.suffix
+        counter = 1
+        while True:
+            candidate = target_dir / f"{stem}_{counter}{suffix}"
+            if not candidate.exists():
+                out_path = candidate
+                break
+            counter += 1
     out_path.write_bytes(png_bytes)
     return out_path
 
