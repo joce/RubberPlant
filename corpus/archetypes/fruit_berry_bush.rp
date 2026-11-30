@@ -1,0 +1,94 @@
+(* Fruiting herb archetype: multi-cane woody blueberry shrub with stochastic forks,
+   ContourCup leaves, and hanging pinched oblate berries with calyces. *)
+let cane_len = 0.68;
+let cane_spread = 32;
+let branch_angle = 38;
+let leaf_size = 0.56;
+let berry_radius = 0.14;
+let berry_height = 0.21;
+let cluster_droop = 42;
+
+settings {
+  derivations = 16;
+  width_scale = 1;
+  tropism = (0, 0.12, 0);
+  elasticity = 0.05;
+}
+
+fn berry_prof(t) =
+  sqrt(clamp(1 - (2 * clamp(t, 0, 1) - 1)^2, 0, 1))
+  * lerp(1.06, 0.92, smoothstep(0.15, 0.85, clamp(t, 0, 1)));
+
+axiom:
+  '(2)
+  [ /(15) &(cane_spread * 0.85) Cane(0, cane_len, 0.085) ]
+  [ /(88) &(cane_spread * 1.05) Cane(0, cane_len * 0.96, 0.082) ]
+  [ /(162) &(cane_spread * 0.95) Cane(0, cane_len * 1.04, 0.086) ]
+  [ /(234) &(cane_spread * 1.10) Cane(0, cane_len * 0.92, 0.080) ]
+  [ /(306) &(cane_spread * 0.90) Cane(0, cane_len * 1.00, 0.084) ];
+
+Cane(k, l, w) :
+  when k < 2 ->
+    '(2) !(w) F(l)
+    [ /(137.5 * (k + 1)) +(branch_angle) &(10) Twig(0, l * 0.72, w * 0.64) ]
+    Fork(k + 1, l * 0.90, w * 0.78)
+  else ->
+    '(2) !(w) F(l * 0.85)
+    Twig(0, l * 0.74, w * 0.68);
+
+Fork(k, l, w) :
+  weight 0.55 ->
+    +(branch_angle * 0.38) /(112) Cane(k, l, w)
+  weight 0.45 ->
+    [ -(branch_angle * 0.65) /(48) Twig(0, l * 0.76, w * 0.66) ]
+    +(branch_angle * 0.28) /(155) Cane(k, l, w);
+
+Twig(k, l, w) :
+  when k < 3 ->
+    '(2) !(w) F(l * 0.62)
+    [ /(142 * k + 30) +(52) &(16) BerryLeaf(leaf_size * 1.05) ]
+    [ /(142 * k + 210) -(48) &(18) BerryLeaf(leaf_size * 0.95) ]
+    TwigFork(k + 1, l * 0.86, w * 0.78)
+  else ->
+    '(2) !(w * 0.8) F(l * 0.45)
+    [ /(40) +(45) BerryLeaf(leaf_size * 0.86) ]
+    [ /(220) -(45) BerryLeaf(leaf_size * 0.86) ]
+    BerryCluster(1.0);
+
+TwigFork(k, l, w) :
+  weight 0.68 ->
+    +(10) /(95) Twig(k, l, w)
+  weight 0.32 ->
+    [ +(branch_angle * 0.72) /(60) BerryCluster(0.84) ]
+    -(12) /(120) Twig(k, l, w);
+
+BerryLeaf(s) as
+  $ '(1) ContourSides(8) ContourCup(0.22)
+  !(0.015 * max(0.4, s)) StartGC
+  &(7) !(0.22 * s) F(0.22 * s)
+  &(8) !(0.46 * s) F(0.28 * s)
+  &(9) !(0.34 * s) F(0.26 * s)
+  &(10) !(0) F(0.20 * s)
+  EndGC;
+
+BerryCluster(s) ->
+  $ &(cluster_droop)
+  '(2) !(0.028) F(0.18 * s)
+  [ /(25) +(34) &(28) !(0.020) F(0.16 * s) Berry(0.95 * s) ]
+  [ /(145) +(38) &(32) !(0.020) F(0.18 * s) Berry(1.05 * s) ]
+  [ /(265) +(32) &(26) !(0.018) F(0.15 * s) Berry(0.88 * s) ]
+  &(24) !(0.020) F(0.17 * s) Berry(1.00 * s);
+
+Berry(s) ->
+  '(5) ContourSides(12) ContourCircle
+  !(0) StartGC
+  !(berry_radius * s * berry_prof(0.16)) F(berry_height * s * 0.16)
+  !(berry_radius * s * berry_prof(0.38)) F(berry_height * s * 0.22)
+  !(berry_radius * s * berry_prof(0.60)) F(berry_height * s * 0.24)
+  !(berry_radius * s * berry_prof(0.82)) F(berry_height * s * 0.22)
+  !(0) F(berry_height * s * 0.16)
+  EndGC
+  [ '(1) Calyx /(72) Calyx /(72) Calyx /(72) Calyx /(72) Calyx ];
+
+Calyx as
+  [ &(62) { . +(35) f(0.03 * berry_radius * 7) . -(70) f(0.05 * berry_radius * 7) . -(70) f(0.03 * berry_radius * 7) . } ];

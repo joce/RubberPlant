@@ -1,0 +1,74 @@
+(* Marsh clump of stiff cattail culms with pinched brown cylindrical spikes, apical tips, and arching ContourV blades. *)
+let culm_count = 6;
+let culm_height = 4.8;
+let spike_len = 0.82;
+let spike_radius = 0.095;
+let blade_count = 18;
+let blade_len = 3.4;
+let blade_arch = 4.2;
+
+fn spike_profile(t, r) =
+  r * clamp(smoothstep(0.0, 0.16, t), 0, 1) * clamp(1.0 - smoothstep(0.84, 1.0, t), 0, 1);
+
+settings {
+  derivations = 42;
+  width_scale = 1;
+}
+
+axiom: MarshClump;
+
+MarshClump -> CulmLoop(0) BladeLoop(0);
+
+CulmLoop(k) :
+  when k < culm_count ->
+    [ /(137.508 * k)
+      &(90) f(0.08 + 0.12 * (k / max(1, culm_count - 1))) ^(90)
+      &(1.5 + 3.0 * (k / max(1, culm_count - 1)))
+      Culm(0, culm_height * (0.86 + 0.18 * sin(180 * (k + 0.5) / max(1, culm_count)))) ]
+    CulmLoop(k + 1)
+  else -> empty;
+
+Culm(s, h) :
+  when s < 10 ->
+    '(1) !(max(0.012, spike_radius * 0.42 * (1 - 0.45 * s / 10)))
+    &(0.35) F(h / 10)
+    Culm(s + 1, h)
+  else ->
+    CattailSpike;
+
+CattailSpike ->
+  '(2) ContourSides(12) ContourCircle !(0) StartGC
+  SpikeSeg(0)
+  '(3) !(max(0.006, spike_radius * 0.14)) F(spike_len * 0.14)
+  !(max(0.004, spike_radius * 0.09)) F(spike_len * 0.14)
+  !(0.003) F(spike_len * 0.12);
+
+SpikeSeg(k) :
+  when k < 8 ->
+    !(spike_profile((k + 0.5) / 8, spike_radius))
+    F(spike_len / 8)
+    SpikeSeg(k + 1)
+  else ->
+    !(0) F(spike_len * 0.04) EndGC;
+
+BladeLoop(k) :
+  when k < blade_count ->
+    [ /(137.508 * k + 35)
+      &(90) f(0.06 + 0.16 * (k / max(1, blade_count - 1))) ^(90)
+      &(6 + 13 * (k / max(1, blade_count - 1)))
+      '(1) !(max(0.014, spike_radius * 0.44)) F(0.24)
+      !(max(0.012, spike_radius * 0.38)) F(0.26)
+      ContourV(0.62) !(max(0.025, spike_radius * 0.85)) StartGC
+      BladeSeg(0, blade_len * (0.76 + 0.28 * sin(180 * (k + 0.5) / max(1, blade_count)))) ]
+    BladeLoop(k + 1)
+  else -> empty;
+
+BladeSeg(s, len) :
+  when s < 10 ->
+    &(blade_arch)
+    ContourV(0.62 * (1 - 0.55 * s / 10))
+    !(max(0.005, spike_radius * 0.85 * (1 - (s + 0.85) / 10)))
+    F(len / 10)
+    BladeSeg(s + 1, len)
+  else ->
+    &(blade_arch) !(0) F(len * 0.08) EndGC;

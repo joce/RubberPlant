@@ -1,0 +1,67 @@
+(* Irregular ground-level multi-stem woody thicket with stochastic weight forks,
+   upward phototropism, and crisp green polygon leaf sprigs. *)
+let stem_len = 0.42;
+let stem_w = 0.085;
+let fork_angle = 32.0;
+let fork_weight = 1.2;
+let leaf_size = 0.26;
+let upward_bias = 0.12;
+let taper_ratio = 0.72;
+
+settings {
+  derivations = 12;
+  tropism = (0, 1, 0);
+  elasticity = upward_bias;
+  width_scale = 1;
+}
+
+axiom:
+  '(2) !(stem_w * 1.25) F(0.08)
+  [ /(0)   &(28) Stem(stem_len, stem_w, 5) ]
+  [ /(52)  &(36) Stem(stem_len * 0.94, stem_w * 0.92, 5) ]
+  [ /(108) &(24) Stem(stem_len * 1.04, stem_w, 5) ]
+  [ /(164) &(38) Stem(stem_len * 0.90, stem_w * 0.88, 5) ]
+  [ /(218) &(30) Stem(stem_len, stem_w * 0.95, 5) ]
+  [ /(276) &(34) Stem(stem_len * 0.96, stem_w * 0.92, 5) ]
+  [ /(324) &(20) Stem(stem_len * 1.06, stem_w, 5) ];
+
+Stem(l, w, k) :
+  when k <= 0 ->
+    LeafSprig(leaf_size)
+  else ->
+    ForkStep(l, w, k);
+
+ForkStep(l, w, k) :
+  weight fork_weight ->
+    '(2) !(w) F(l)
+    [ +(fork_angle) /(55) Stem(l * 0.82, max(0.012, w * taper_ratio), k - 1) ]
+    [ -(fork_angle * 0.8) /(195) Stem(l * 0.78, max(0.012, w * taper_ratio), k - 1) ]
+  weight 0.85 ->
+    '(2) !(w) +(fork_angle * 0.35) F(l * 0.95)
+    [ -(fork_angle * 1.1) /(110) Twig(l * 0.68, max(0.012, w * 0.65), k - 2) ]
+    [ +(fork_angle * 0.7) /(240) Stem(l * 0.84, max(0.012, w * taper_ratio), k - 1) ]
+    /(70) Stem(l * 0.86, max(0.012, w * taper_ratio), k - 1)
+  weight 0.55 ->
+    '(2) !(w) -(fork_angle * 0.3) F(l * 0.90)
+    [ /(40)  &(fork_angle * 0.85) Stem(l * 0.76, max(0.012, w * taper_ratio), k - 1) ]
+    [ /(165) &(fork_angle * 0.95) Twig(l * 0.65, max(0.012, w * 0.62), k - 2) ]
+    [ /(285) &(fork_angle * 0.80) Stem(l * 0.78, max(0.012, w * taper_ratio), k - 1) ];
+
+Twig(l, w, k) :
+  when k <= 0 ->
+    LeafSprig(leaf_size * 0.95)
+  else ->
+    '(2) !(w) F(l)
+    [ +(38) LeafSprig(leaf_size * 0.88) ]
+    [ -(38) LeafSprig(leaf_size * 0.88) ]
+    /(90) Twig(l * 0.85, max(0.010, w * 0.78), k - 1);
+
+LeafSprig(s) ->
+  '(1) !(0.012) F(s * 0.32)
+  [ +(36) PolyLeaf(s) ]
+  [ -(36) PolyLeaf(s) ]
+  [ /(90) &(24) PolyLeaf(s * 0.92) ]
+  F(s * 0.24) PolyLeaf(s * 1.05);
+
+PolyLeaf(s) as
+  '(1) { . +(24) f(s * 0.48) -(48) f(s * 0.52) -(132) f(s * 0.52) -(48) f(s * 0.48) };

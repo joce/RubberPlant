@@ -1,0 +1,83 @@
+(* Fruiting herb archetype: branching currant herb with 5-lobed palmate
+   ContourCup leaves and pendulous strigs carrying rows of graduated red berries. *)
+settings {
+  derivations = 14;
+  width_scale = 1;
+  tropism = (0, -0.16, 0);
+  elasticity = 0.04;
+}
+
+let stem_step = 0.60;
+let branch_angle = 38;
+let leaf_scale = 0.72;
+let strig_step = 0.16;
+let strig_droop = 112;
+let berry_radius = 0.105;
+let berry_taper = 0.46;
+
+fn berry_sph(t) =
+  sqrt(clamp(1 - (2 * clamp(t, 0, 1) - 1)^2, 0, 1));
+
+axiom:
+  '(2)
+  [ /(25)  &(24) Stem(0, 0.075) ]
+  [ /(145) &(28) Stem(0, 0.072) ]
+  [ /(265) &(26) Stem(0, 0.074) ];
+
+Stem(k, w) :
+  when k < 3 ->
+    '(2) !(w) F(stem_step)
+    [ $ /(137.5 * k) +(branch_angle) &(18) Shoot(0, stem_step * 0.78, w * 0.66) ]
+    /(135) &(8)
+    Stem(k + 1, w * 0.84)
+  else ->
+    '(1) !(w * 0.85) F(stem_step * 0.70)
+    Shoot(0, stem_step * 0.72, w * 0.68);
+
+Shoot(k, l, w) :
+  when k < 3 ->
+    '(1) !(w) F(l)
+    [ $ /(150 * k + 35) +(52) &(20) LobedLeaf(leaf_scale * lerp(1.08, 0.78, k / 3)) ]
+    [ $ /(150 * k + 185) +(44) &(strig_droop) Strig(0, 1.0 - 0.08 * k) ]
+    &(8) Shoot(k + 1, l * 0.86, w * 0.80)
+  else ->
+    '(1) !(w) F(l * 0.75)
+    LobedLeaf(leaf_scale * 0.72);
+
+Strig(j, s) :
+  when j < 6 ->
+    '(1) !(0.015) F(strig_step * s)
+    [ /(140 * j) +(54) &(16) !(0.010) F(0.08 * s) Berry(lerp(1.0, berry_taper, j / 5) * s) ]
+    &(7) Strig(j + 1, s)
+  else ->
+    !(0.010) F(strig_step * 0.7 * s) Berry(berry_taper * s);
+
+Berry(s) ->
+  '(4) ContourSides(10) ContourCircle
+  !(0) StartGC
+  !(berry_radius * s * berry_sph(0.20)) F(berry_radius * s * 0.36)
+  !(berry_radius * s * berry_sph(0.50)) F(berry_radius * s * 0.56)
+  !(berry_radius * s * berry_sph(0.80)) F(berry_radius * s * 0.56)
+  !(0) F(berry_radius * s * 0.36)
+  EndGC
+  [ '(1) Calyx /(90) Calyx /(90) Calyx /(90) Calyx ];
+
+LobedLeaf(s) ->
+  '(1) !(0.020) F(0.28 * s)
+  $ &(24)
+  [ Lobe(1.00 * s) ]
+  [ +(48) Lobe(0.86 * s) ]
+  [ -(48) Lobe(0.86 * s) ]
+  [ +(94) Lobe(0.58 * s) ]
+  [ -(94) Lobe(0.58 * s) ];
+
+Lobe(s) as
+  ContourSides(6) ContourCup(0.16)
+  !(0.02) StartGC
+  &(5) !(0.28 * s) F(0.20 * s)
+  &(6) !(0.38 * s) F(0.24 * s)
+  &(8) !(0) F(0.20 * s)
+  EndGC;
+
+Calyx as
+  [ &(55) { . +(25) f(0.02) . -(50) f(0.03) . -(50) f(0.02) . } ];

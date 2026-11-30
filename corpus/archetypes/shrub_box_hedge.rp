@@ -1,0 +1,61 @@
+(* Formal ?P rectangular clipped boxwood hedge grown from 3 aligned basal
+   stems along X, bounded by abs(x) <= half_x, abs(z) <= half_z, y <= top_y. *)
+let half_x = 1.35;
+let half_z = 0.58;
+let top_y = 1.20;
+let branch_step = 0.21;
+let branch_angle = 36.0;
+let leaf_size = 0.24;
+
+settings {
+  derivations = 10;
+  elasticity = 0;
+  width_scale = 1;
+}
+
+fn in_box(x, y, z) =
+  abs(x) <= half_x && abs(z) <= half_z && y <= top_y && y >= 0.14;
+
+axiom:
+  (* 3 aligned basal stems at x = -0.58*half_x, 0, +0.58*half_x *)
+  [ +(90) f(half_x * 0.58) -(90) StemBase(0) ]
+  [ StemBase(1) ]
+  [ -(90) f(half_x * 0.58) +(90) StemBase(2) ];
+
+StemBase(idx) ->
+  '(2) !(0.095) F(0.20)
+  [ /(0 + 15 * idx)   &(66) ?P(0, 0, 0) HedgeShoot(branch_step, 0.048, 8) ]
+  [ /(60 + 15 * idx)  &(66) ?P(0, 0, 0) HedgeShoot(branch_step, 0.048, 8) ]
+  [ /(120 + 15 * idx) &(66) ?P(0, 0, 0) HedgeShoot(branch_step, 0.048, 8) ]
+  [ /(180 + 15 * idx) &(66) ?P(0, 0, 0) HedgeShoot(branch_step, 0.048, 8) ]
+  [ /(240 + 15 * idx) &(66) ?P(0, 0, 0) HedgeShoot(branch_step, 0.048, 8) ]
+  [ /(300 + 15 * idx) &(66) ?P(0, 0, 0) HedgeShoot(branch_step, 0.048, 8) ]
+  [ /(30 + 15 * idx)  &(36) ?P(0, 0, 0) HedgeShoot(branch_step, 0.048, 8) ]
+  [ /(210 + 15 * idx) &(36) ?P(0, 0, 0) HedgeShoot(branch_step, 0.048, 8) ]
+  ?P(0, 0, 0) HedgeShoot(branch_step, 0.052, 8);
+
+?P(x, y, z) < HedgeShoot(l, w, k) :
+  when k <= 0 || !in_box(x, y, z) ->
+    HedgeCluster(leaf_size * 1.15)
+  when k == 7 || k == 5 || k == 3 ->
+    '(2) !(w) F(l)
+    [ /(137.5 * k) &(branch_angle) ?P(0, 0, 0) HedgeShoot(l * 0.96, max(0.013, w * 0.80), k - 1) ]
+    /(137.5 * k + 175) &(branch_angle * 0.50) ?P(0, 0, 0) HedgeShoot(l * 0.97, max(0.013, w * 0.82), k - 1)
+  when k <= 4 ->
+    '(2) !(w) F(l)
+    [ +(28) HedgeCluster(leaf_size) ]
+    [ -(28) HedgeCluster(leaf_size) ]
+    [ /(90) &(26) HedgeCluster(leaf_size) ]
+    /(72) ?P(0, 0, 0) HedgeShoot(l * 0.96, max(0.013, w * 0.85), k - 1)
+  else ->
+    '(2) !(w) F(l)
+    /(72) ?P(0, 0, 0) HedgeShoot(l * 0.96, max(0.013, w * 0.85), k - 1);
+
+?P(_, _, _) -> empty;
+
+HedgeCluster(s) as
+  '(1)
+  [ +(36) { . +(28) f(s * 0.50) -(56) f(s * 0.50) -(124) f(s * 0.50) -(56) f(s * 0.50) } ]
+  [ -(36) { . +(28) f(s * 0.50) -(56) f(s * 0.50) -(124) f(s * 0.50) -(56) f(s * 0.50) } ]
+  [ /(90)  &(32) { . +(28) f(s * 0.50) -(56) f(s * 0.50) -(124) f(s * 0.50) -(56) f(s * 0.50) } ]
+  [ /(270) &(32) { . +(28) f(s * 0.50) -(56) f(s * 0.50) -(124) f(s * 0.50) -(56) f(s * 0.50) } ];

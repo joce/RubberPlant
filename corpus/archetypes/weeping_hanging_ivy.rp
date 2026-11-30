@@ -1,0 +1,71 @@
+(* Elevated wooden trellis spilling stochastic trailing English ivy runners
+   with 5-lobed polygon ivy leaves, halted above ground via ?P. *)
+let ledge_h = 2.6;
+let span_w = 2.8;
+let runner_step = 0.24;
+let fork_w = 0.36;
+let meander_ang = 18.0;
+let leaf_size = 0.24;
+let ground_clear = 0.35;
+
+settings {
+  derivations = 19;
+  tropism = (0, -1, 0);
+  elasticity = 0.24;
+  width_scale = 1;
+}
+
+axiom:
+  (* Plumb wooden trellis posts and level horizontal top beam *)
+  [ +(90) f(span_w * 0.5) -(90 + asin(0.24)) '(2) !(0.11) F(ledge_h) -(90) !(0.10) F(span_w) ]
+  [ -(90) f(span_w * 0.5) +(90 + asin(0.24)) '(2) !(0.11) F(ledge_h) ]
+  (* Ivy crown bases distributed along the top horizontal beam *)
+  [ f(ledge_h) +(90) f(span_w * 0.40) -(90 + asin(0.24)) IvyCluster(0) ]
+  [ f(ledge_h) +(90) f(span_w * 0.20) -(90 + asin(0.24)) IvyCluster(1) ]
+  [ f(ledge_h) IvyCluster(2) ]
+  [ f(ledge_h) -(90) f(span_w * 0.20) +(90 + asin(0.24)) IvyCluster(3) ]
+  [ f(ledge_h) -(90) f(span_w * 0.40) +(90 + asin(0.24)) IvyCluster(4) ];
+
+IvyCluster(k) ->
+  '(2) !(0.036)
+  [ /(25 + 40 * k)  &(62) F(0.22) &(45) ?P(0, 0, 0) Runner(runner_step, 14) ]
+  [ /(155 + 40 * k) &(68) F(0.20) &(42) ?P(0, 0, 0) Runner(runner_step, 13) ]
+  [ /(205 + 40 * k) &(64) F(0.22) &(46) ?P(0, 0, 0) Runner(runner_step, 14) ]
+  [ /(335 + 40 * k) &(66) F(0.20) &(44) ?P(0, 0, 0) Runner(runner_step, 13) ];
+
+?P(_, y, _) < Runner(s, n) :
+  when n <= 0 || y <= ground_clear ->
+    IvyLeaf(leaf_size * 0.85)
+  else ->
+    Step(s, n);
+
+Step(s, n) :
+  weight 1.0 ->
+    '(1) !(0.022) F(s)
+    [ +(44) IvyLeaf(leaf_size) ]
+    /(115) ?P(0, 0, 0) Runner(s * 0.99, n - 1)
+  weight fork_w ->
+    '(1) !(0.022) F(s)
+    [ +(36) &(16) ?P(0, 0, 0) Runner(s * 0.92, n - 3) ]
+    [ -(42) IvyLeaf(leaf_size * 0.92) ]
+    /(95) ?P(0, 0, 0) Runner(s * 0.98, n - 1)
+  weight 0.65 ->
+    '(1) !(0.020) +(meander_ang) F(s * 0.94) -(meander_ang * 1.4)
+    [ -(46) IvyLeaf(leaf_size * 1.04) ]
+    [ +(46) IvyLeaf(leaf_size * 0.88) ]
+    /(135) ?P(0, 0, 0) Runner(s * 0.98, n - 1);
+
+?P(_, _, _) -> empty;
+
+IvyLeaf(s) as
+  '(1) !(0.015) F(s * 0.24)
+  { .
+    -(105) f(s * 0.24)
+    +(60)  f(s * 0.32)
+    +(80)  f(s * 0.20)
+    +(10)  f(s * 0.485)
+    +(90)  f(s * 0.485)
+    +(10)  f(s * 0.20)
+    +(80)  f(s * 0.32)
+    +(60)  f(s * 0.24)
+  };

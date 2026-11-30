@@ -133,8 +133,5 @@ jobs:
       - name: Bridge smoke check
         run: xvfb-run -a -s "-screen 0 1280x1024x24" env LIBGL_ALWAYS_SOFTWARE=1 uv run --project ml rp-ai bridge-check
 
-      - name: Corpus gate (when present)
-        run: |
-          if [ -f corpus/manifest.json ]; then
-            uv run --project ml rp-ai corpus-validate
-          fi
+      - name: Corpus validation gate
+        run: uv run --project ml rp-ai corpus-validate

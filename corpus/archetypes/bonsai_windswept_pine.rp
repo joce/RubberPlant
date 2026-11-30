@@ -1,0 +1,131 @@
+(* Fukinagashi windswept bonsai pine: sinuous leaning S-curve trunk, grounded nebari
+   root flare, strong horizontal wind tropism, and dense horizontal green cloud pads. *)
+
+let trunk_len = 0.88;
+let trunk_lean = 30.0;
+let wind_pull = 0.16;
+let trunk_width = 0.56;
+let branch_spread = 38.0;
+let pad_scale = 1.0;
+let taper_rate = 0.80;
+
+fn trunk_yaw(k) =
+  lerp(-trunk_lean * 0.72, 16.0, smoothstep(0.0, 2.5, k))
+  - 12.0 * smoothstep(2.5, 5.5, k);
+
+fn trunk_roll(k) =
+  10.0 * cos(k * 65.0);
+
+fn step_w(w, r) = max(0.03, w * r);
+
+fn pow_step(k) = lerp(1.0, 0.72, clamp(k / 5.0, 0.0, 1.0));
+
+settings {
+  derivations = 12;
+  angle = 25;
+  width_scale = 1;
+  tropism = (1, 0.06, 0);
+  elasticity = wind_pull;
+}
+
+axiom:
+  '(2)
+  RootFlare
+  [ ContourSides(14) ContourCircle !(trunk_width * 1.24) StartGC TrunkGC(0, trunk_width) ]
+  TrunkNodes(0, trunk_width);
+
+RootFlare ->
+  [ /(15) &(84) RootArm(trunk_width * 0.42, trunk_width * 1.10) ]
+  [ /(88) &(85) RootArm(trunk_width * 0.38, trunk_width * 0.98) ]
+  [ /(165) &(83) RootArm(trunk_width * 0.45, trunk_width * 1.18) ]
+  [ /(242) &(85) RootArm(trunk_width * 0.36, trunk_width * 0.92) ]
+  [ /(312) &(84) RootArm(trunk_width * 0.40, trunk_width * 1.04) ];
+
+RootArm(w, len) ->
+  '(2) ContourSides(10) ContourCircle
+  !(w) StartGC
+  &(3) !(w * 0.62) F(len * 0.42)
+  &(5) !(w * 0.32) F(len * 0.34)
+  &(4) !(0) F(len * 0.24)
+  EndGC;
+
+TrunkGC(k, w) :
+  when k < 5 ->
+    /(trunk_roll(k)) +(trunk_yaw(k))
+    !(w) F(trunk_len * pow_step(k))
+    TrunkGC(k + 1, step_w(w, taper_rate))
+  else ->
+    /(trunk_roll(k)) +(trunk_yaw(k))
+    !(step_w(w, 0.56)) F(trunk_len * 0.55)
+    !(0) F(trunk_len * 0.16)
+    EndGC;
+
+TrunkNodes(k, w) :
+  when k == 0 ->
+    /(trunk_roll(k)) +(trunk_yaw(k))
+    f(trunk_len * pow_step(k))
+    [ +(branch_spread * 0.92) /(28) Bough(1, step_w(w, 0.50), 0.92) ]
+    TrunkNodes(k + 1, step_w(w, taper_rate))
+  when k < 5 ->
+    /(trunk_roll(k)) +(trunk_yaw(k))
+    f(trunk_len * pow_step(k))
+    [ -(branch_spread * lerp(0.88, 0.52, k / 5.0)) /(16 * (k - 2)) Bough(1, step_w(w, 0.52), lerp(1.12, 0.84, k / 5.0)) ]
+    [ +(branch_spread * 0.52) /(-28 * k) Bough(2, step_w(w, 0.38), 0.82) ]
+    TrunkNodes(k + 1, step_w(w, taper_rate))
+  else ->
+    /(trunk_roll(k)) +(trunk_yaw(k))
+    f(trunk_len * 0.55)
+    [ -(20) Bough(2, step_w(w, 0.42), 0.96) ]
+    [ +(20) Bough(2, step_w(w, 0.34), 0.84) ]
+    PadCrown(pad_scale * 1.04);
+
+Bough(ord, w, sc) :
+  when ord == 1 ->
+    '(2) $ ^(2) !(w) F(trunk_len * 0.72 * sc)
+    [ -(branch_spread * 0.54) !(step_w(w, 0.66)) F(trunk_len * 0.46 * sc) Pad(pad_scale * sc * 1.02) ]
+    [ +(branch_spread * 0.44) !(step_w(w, 0.62)) F(trunk_len * 0.40 * sc) Pad(pad_scale * sc * 0.92) ]
+    -(10) !(step_w(w, 0.60)) F(trunk_len * 0.52 * sc)
+    Pad(pad_scale * sc * 1.10)
+  else ->
+    '(2) $ ^(4) !(w) F(trunk_len * 0.52 * sc)
+    [ -(branch_spread * 0.46) !(step_w(w, 0.64)) F(trunk_len * 0.34 * sc) Pad(pad_scale * sc * 0.92) ]
+    !(step_w(w, 0.56)) F(trunk_len * 0.36 * sc)
+    Pad(pad_scale * sc * 1.00);
+
+PadCrown(sc) ->
+  $ ^(6) '(2) !(0.09) F(0.18 * sc) Pad(sc * 1.06);
+
+Pad(sc) ->
+  $
+  [ -(58) &(2) Twig(sc * 0.78) ]
+  [ -(38) ^(3) Twig(sc * 0.92) ]
+  [ -(18) ^(5) Twig(sc * 1.02) ]
+  [ ^(6) Twig(sc * 1.06) ]
+  [ +(18) ^(5) Twig(sc * 1.00) ]
+  [ +(38) ^(3) Twig(sc * 0.90) ]
+  [ +(58) &(2) Twig(sc * 0.76) ];
+
+Twig(sc) ->
+  '(2) !(0.048) F(0.26 * sc)
+  NeedleFan(sc * 0.92)
+  ^(4) !(0.036) F(0.26 * sc)
+  NeedleFan(sc * 1.04)
+  NeedleFanTip(sc);
+
+NeedleFan(sc) ->
+  '(1) !(0.032)
+  [ -(48) ^(10) F(0.26 * sc) ]
+  [ -(24) ^(16) F(0.29 * sc) ]
+  [ ^(20) F(0.30 * sc) ]
+  [ +(24) ^(16) F(0.29 * sc) ]
+  [ +(48) ^(10) F(0.26 * sc) ]
+  [ /(90) ^(24) F(0.23 * sc) ]
+  [ /(-90) ^(24) F(0.23 * sc) ];
+
+NeedleFanTip(sc) ->
+  '(1) !(0.030)
+  [ -(36) ^(8) F(0.24 * sc) ]
+  [ -(14) ^(14) F(0.27 * sc) ]
+  [ ^(16) F(0.28 * sc) ]
+  [ +(14) ^(14) F(0.27 * sc) ]
+  [ +(36) ^(8) F(0.24 * sc) ];

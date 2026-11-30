@@ -1,0 +1,67 @@
+(* Segmented bamboo grove with swollen node rings, upper nodal branch whorls, and slender ContourV lance leaf fans. *)
+let culm_count = 4;
+let culm_nodes = 9;
+let internode_len = 0.62;
+let culm_radius = 0.068;
+let culm_lean = 1.8;
+let branch_angle = 38;
+let leaf_scale = 0.82;
+
+fn node_taper(k, total) = 1.0 - 0.52 * clamp(k / max(1, total), 0, 1);
+
+settings {
+  derivations = 28;
+  width_scale = 1;
+}
+
+axiom: Grove;
+
+Grove -> CulmRing(0);
+
+CulmRing(k) :
+  when k < culm_count ->
+    [ /(90 * k + 18)
+      &(90) f(0.16 + 0.10 * (k / max(1, culm_count - 1))) ^(90)
+      &(2.5 + 2.5 * (k / max(1, culm_count - 1)))
+      Culm(0, culm_nodes, internode_len * (0.86 + 0.16 * sin(180 * (k + 0.5) / max(1, culm_count))), culm_radius * (0.88 + 0.16 * (1 - k / max(1, culm_count)))) ]
+    CulmRing(k + 1)
+  else -> empty;
+
+Culm(n, total, seg_len, base_r) :
+  when n < floor(total * 0.42) ->
+    '(1) !(max(0.01, base_r * node_taper(n, total))) &(culm_lean) F(seg_len)
+    '(2) !(max(0.012, base_r * node_taper(n, total) * 1.24)) F(0.055)
+    Culm(n + 1, total, seg_len * 0.98, base_r)
+  when n < total ->
+    '(1) !(max(0.01, base_r * node_taper(n, total))) &(culm_lean) F(seg_len)
+    '(2) !(max(0.012, base_r * node_taper(n, total) * 1.22)) F(0.05)
+    /(90)
+    [ +(branch_angle) NodeBranch(base_r * node_taper(n, total) * 0.36, seg_len * 0.72) ]
+    [ +(branch_angle * 0.72) /(38) NodeBranch(base_r * node_taper(n, total) * 0.30, seg_len * 0.58) ]
+    [ -(branch_angle * 0.85) NodeBranch(base_r * node_taper(n, total) * 0.32, seg_len * 0.64) ]
+    Culm(n + 1, total, seg_len * 0.96, base_r)
+  else ->
+    '(1) !(max(0.008, base_r * 0.32)) F(seg_len * 0.65)
+    LeafFan(leaf_scale * 0.85);
+
+NodeBranch(r, blen) ->
+  '(1) !(max(0.005, r)) F(blen * 0.45)
+  [ +(22) &(10) !(max(0.004, r * 0.75)) F(blen * 0.42) LeafFan(leaf_scale * 0.90) ]
+  [ -(20) &(12) !(max(0.004, r * 0.75)) F(blen * 0.38) LeafFan(leaf_scale * 0.82) ]
+  &(8) !(max(0.004, r * 0.70)) F(blen * 0.52) LeafFan(leaf_scale);
+
+LeafFan(s) ->
+  '(1)
+  [ &(22) +(34) BambooLeaf(0.18 * s, 1.35 * s) ]
+  [ &(28) +(12) BambooLeaf(0.20 * s, 1.48 * s) ]
+  [ &(28) -(12) BambooLeaf(0.20 * s, 1.48 * s) ]
+  [ &(22) -(34) BambooLeaf(0.18 * s, 1.35 * s) ];
+
+BambooLeaf(w, l) as
+  $ '(1) ContourSides(4) ContourV(0.28)
+  !(0.012) StartGC
+  &(6) !(0.72 * w) F(0.22 * l)
+  &(8) !(1.00 * w) F(0.30 * l)
+  &(10) !(0.68 * w) F(0.28 * l)
+  &(12) !(0) F(0.20 * l)
+  EndGC;

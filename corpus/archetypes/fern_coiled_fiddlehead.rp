@@ -1,0 +1,123 @@
+(* RubberPlant corpus family: fern_coiled_fiddlehead
+   Spring fern clump combining tightly coiled golden-spiral fiddlehead crosiers
+   (fn progressive pitch) with half-unfurled fronds, emerging pinnae, and scales. *)
+
+let crosier_n = 5;
+let uncurl_n = 4;
+let stipe_h = 4.2;
+let coil_turns = 1.85;
+let stem_w = 0.22;
+let pinna_len = 0.62;
+let clump_splay = 24.0;
+
+settings {
+  derivations = 36;
+  width_scale = 1;
+}
+
+let coil_segs = 22;
+let tip_segs = 12;
+
+fn coil_step_len(t, base_step) =
+  base_step * (0.42 ^ clamp(t, 0, 1));
+
+fn coil_step_pitch(t) =
+  (360.0 * coil_turns / coil_segs) * lerp(0.75, 1.35, clamp(t, 0, 1));
+
+fn coil_width(t, w0) =
+  w0 * lerp(0.88, 0.12, clamp(t, 0, 1) ^ 0.85);
+
+axiom:
+  '(2) !(0.40) F(0.14)
+  BaseScales(0, 14)
+  CrosierRange(0, max(2, round(crosier_n)))
+  UncurlRange(0, max(2, round(uncurl_n)));
+
+BaseScales(a, b) :
+  when b - a > 1 ->
+    BaseScales(a, floor((a + b) / 2))
+    BaseScales(floor((a + b) / 2), b)
+  else ->
+    [ /(a * 137.508) &(42) '(2) { . [ +(16) f(0.32) ] [ f(0.45) ] [ -(16) f(0.32) ] } ];
+
+CrosierRange(a, b) :
+  when b - a > 1 ->
+    CrosierRange(a, floor((a + b) / 2))
+    CrosierRange(floor((a + b) / 2), b)
+  else ->
+    [ /(a * 137.508 + 18)
+      &(lerp(8.0, clump_splay * 0.72, a / max(1, round(crosier_n) - 1)))
+      $
+      CrosierStipe(0, stipe_h * lerp(1.05, 0.72, a / max(1, round(crosier_n) - 1)), stem_w) ];
+
+CrosierStipe(k, h, w) :
+  when k < 4 ->
+    &(2.0)
+    '(1) !(w * lerp(1.12, 0.85, k / 4))
+    F(h / 4)
+    [ +(65) '(2) !(0.028) F(0.18) ]
+    [ -(65) '(2) !(0.028) F(0.18) ]
+    CrosierStipe(k + 1, h, w)
+  else ->
+    '(1) ContourSides(10) ContourCircle !(w * 0.84) StartGC
+    CoilSpiral(0, w * 0.84, 0.34 * (h / 4.2));
+
+CoilSpiral(k, w0, step0) :
+  when k < coil_segs - 1 ->
+    &(coil_step_pitch(k / coil_segs))
+    !(coil_width((k + 1) / coil_segs, w0))
+    F(coil_step_len(k / coil_segs, step0))
+    CoilSpiral(k + 1, w0, step0)
+  else ->
+    &(coil_step_pitch(1.0))
+    !(0)
+    F(coil_step_len(1.0, step0))
+    EndGC;
+
+UncurlRange(a, b) :
+  when b - a > 1 ->
+    UncurlRange(a, floor((a + b) / 2))
+    UncurlRange(floor((a + b) / 2), b)
+  else ->
+    [ /(a * 137.508 + 75)
+      &(lerp(clump_splay * 0.65, clump_splay * 1.35, a / max(1, round(uncurl_n) - 1)))
+      $
+      UncurlStipe(0, stipe_h * 0.92 * lerp(1.05, 0.78, a / max(1, round(uncurl_n) - 1))) ];
+
+UncurlStipe(k, h) :
+  when k < 3 ->
+    &(3.5)
+    '(2) !(stem_w * 0.78 * (1 - 0.10 * k))
+    F(h * 0.38 / 3)
+    UncurlStipe(k + 1, h)
+  else ->
+    UncurlRachis(0, h * 0.75);
+
+UncurlRachis(k, rlen) :
+  when k < 6 ->
+    &(4.5)
+    '(1) !(stem_w * 0.55 * (1 - 0.45 * k / 6))
+    F(rlen / 6)
+    [ +(68) ^(10) UnfurlPinna(0, pinna_len * lerp(0.55, 1.0, sin(160 * (k + 0.5) / 6)), 0.14) ]
+    [ -(68) ^(10) UnfurlPinna(0, pinna_len * lerp(0.55, 1.0, sin(160 * (k + 0.5) / 6)), 0.14) ]
+    UncurlRachis(k + 1, rlen)
+  else ->
+    '(1) ContourSides(10) ContourCircle !(stem_w * 0.30) StartGC
+    TipSpiral(0, stem_w * 0.30, 0.22);
+
+TipSpiral(k, w0, step0) :
+  when k < tip_segs - 1 ->
+    &(360.0 * 1.15 / tip_segs * lerp(0.8, 1.3, k / tip_segs))
+    !(w0 * (1 - 0.85 * (k + 1) / tip_segs))
+    F(step0 * (0.50 ^ (k / tip_segs)))
+    TipSpiral(k + 1, w0, step0)
+  else ->
+    &(360.0 * 1.15 / tip_segs * 1.3) !(0) F(step0 * 0.45) EndGC;
+
+UnfurlPinna(k, len, w) :
+  when k == 0 ->
+    '(1) ContourV(0.45) !(0.03) StartGC
+    &(5) !(w) F(len * 0.45)
+    UnfurlPinna(1, len, w)
+  else ->
+    &(8) !(0) F(len * 0.55) EndGC;

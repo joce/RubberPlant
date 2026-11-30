@@ -1,0 +1,63 @@
+(* Arching green jasmine canes cascading radially with opposite leaves and
+   yellow 5-petal ContourCup star blossoms, ?P/?H ground-halted. *)
+let cane_step = 0.26;
+let cane_pitch = 36.0;
+let gravity_pull = 0.24;
+let petal_size = 0.18;
+let petal_tilt = 66.0;
+let leaf_len = 0.20;
+let ground_clear = 0.28;
+
+settings {
+  derivations = 16;
+  tropism = (0, -1, 0);
+  elasticity = gravity_pull;
+  width_scale = 1;
+}
+
+axiom:
+  '(2) !(0.12) F(0.22)
+  (* Outer radial jasmine canes *)
+  [ /(0)   &(cane_pitch + 10) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, 0.046, 13, 0) ]
+  [ /(45)  &(cane_pitch + 12) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, 0.046, 13, 1) ]
+  [ /(90)  &(cane_pitch + 10) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, 0.046, 13, 0) ]
+  [ /(135) &(cane_pitch + 12) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, 0.046, 13, 1) ]
+  [ /(180) &(cane_pitch + 10) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, 0.046, 13, 0) ]
+  [ /(225) &(cane_pitch + 12) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, 0.046, 13, 1) ]
+  [ /(270) &(cane_pitch + 10) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, 0.046, 13, 0) ]
+  [ /(315) &(cane_pitch + 12) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, 0.046, 13, 1) ]
+  (* Upper inner fountain canes *)
+  [ /(22)  &(cane_pitch - 6)  ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step * 0.94, 0.040, 11, 0) ]
+  [ /(112) &(cane_pitch - 6)  ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step * 0.94, 0.040, 11, 1) ]
+  [ /(202) &(cane_pitch - 6)  ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step * 0.94, 0.040, 11, 0) ]
+  [ /(292) &(cane_pitch - 6)  ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step * 0.94, 0.040, 11, 1) ];
+
+?P(_, y, _) ?H(_, hy, _) < Cane(l, w, n, p) :
+  when n <= 0 || (y <= ground_clear && hy < 0) ->
+    StarFlower(petal_size * 0.9)
+  when p == 0 ->
+    '(1) !(w) F(l)
+    [ +(48) JasLeaf(leaf_len) ]
+    [ -(48) JasLeaf(leaf_len) ]
+    [ /(90) &(45) StarFlower(petal_size) ]
+    /(85) ?P(0, 0, 0) ?H(0, 0, 0) Cane(l * 0.98, max(0.015, w * 0.93), n - 1, 1)
+  else ->
+    '(1) !(w) F(l)
+    [ +(48) JasLeaf(leaf_len) ]
+    [ -(48) JasLeaf(leaf_len) ]
+    /(85) ?P(0, 0, 0) ?H(0, 0, 0) Cane(l * 0.98, max(0.015, w * 0.93), n - 1, 0);
+
+?P(_, _, _) -> empty;
+?H(_, _, _) -> empty;
+
+JasLeaf(s) as
+  '(1) { . +(22) f(s * 0.45) -(44) f(s * 0.48) -(136) f(s * 0.48) -(44) f(s * 0.45) };
+
+StarFlower(s) as
+  '(1) !(0.012) F(s * 0.42)
+  [ '(7) !(s * 0.12) F(s * 0.12) ]
+  [ /(0)   &(petal_tilt) '(3) ContourSides(6) ContourCup(0.22) !(s * 0.14) StartGC ^(4) !(s * 0.48) F(s * 0.36) &(6) !(s * 0.48) F(s * 0.36) &(8) !(0) F(s * 0.28) EndGC ]
+  [ /(72)  &(petal_tilt) '(3) ContourSides(6) ContourCup(0.22) !(s * 0.14) StartGC ^(4) !(s * 0.48) F(s * 0.36) &(6) !(s * 0.48) F(s * 0.36) &(8) !(0) F(s * 0.28) EndGC ]
+  [ /(144) &(petal_tilt) '(3) ContourSides(6) ContourCup(0.22) !(s * 0.14) StartGC ^(4) !(s * 0.48) F(s * 0.36) &(6) !(s * 0.48) F(s * 0.36) &(8) !(0) F(s * 0.28) EndGC ]
+  [ /(216) &(petal_tilt) '(3) ContourSides(6) ContourCup(0.22) !(s * 0.14) StartGC ^(4) !(s * 0.48) F(s * 0.36) &(6) !(s * 0.48) F(s * 0.36) &(8) !(0) F(s * 0.28) EndGC ]
+  [ /(288) &(petal_tilt) '(3) ContourSides(6) ContourCup(0.22) !(s * 0.14) StartGC ^(4) !(s * 0.48) F(s * 0.36) &(6) !(s * 0.48) F(s * 0.36) &(8) !(0) F(s * 0.28) EndGC ];

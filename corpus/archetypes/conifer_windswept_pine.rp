@@ -1,0 +1,71 @@
+(* Leaning coastal pine with strong directional wind tropism, bare lower trunk,
+   stochastic asymmetric boughs, and tufted ContourV needle pads. *)
+let wind_x      = 0.95;
+let wind_z      = 0.22;
+let wind_bend   = 0.12;
+let trunk_step  = 0.72;
+let trunk_w     = 0.38;
+let bough_angle = 48;
+let pad_len     = 0.48;
+let pad_w       = 0.32;
+
+settings {
+  derivations = 13;
+  width_scale = 1;
+  tropism = (wind_x, 0.25, wind_z);
+  elasticity = wind_bend;
+}
+
+axiom:
+  '(2)
+  !(trunk_w) F(trunk_step * 1.25)
+  +(6) !(trunk_w * 0.92) F(trunk_step * 1.15)
+  -(4) !(trunk_w * 0.84) F(trunk_step * 1.10)
+  PineCrown(0, 6);
+
+PineCrown(k, n) :
+  when k < n weight 0.60 ->
+    '(2) !(trunk_w * lerp(0.76, 0.28, k / n)) F(trunk_step * lerp(0.95, 0.72, k / n))
+    [ /(68 * k + 15)  &(bough_angle)      $ PineBough(0.86 * lerp(1.0, 0.64, k / n), trunk_w * 0.42 * lerp(1.0, 0.5, k / n), 2) ]
+    [ /(68 * k + 145) &(bough_angle + 8)  $ PineBough(0.68 * lerp(1.0, 0.58, k / n), trunk_w * 0.36 * lerp(1.0, 0.5, k / n), 2) ]
+    [ /(68 * k + 250) &(bough_angle - 4)  $ PineBough(0.60 * lerp(1.0, 0.54, k / n), trunk_w * 0.32 * lerp(1.0, 0.5, k / n), 1) ]
+    PineCrown(k + 1, n)
+  when k < n weight 0.40 ->
+    '(2) !(trunk_w * lerp(0.76, 0.28, k / n)) F(trunk_step * lerp(0.95, 0.72, k / n))
+    [ /(68 * k + 40)  &(bough_angle - 6)  $ PineBough(0.92 * lerp(1.0, 0.66, k / n), trunk_w * 0.44 * lerp(1.0, 0.5, k / n), 2) ]
+    [ /(68 * k + 210) &(bough_angle + 12) $ PineBough(0.62 * lerp(1.0, 0.54, k / n), trunk_w * 0.32 * lerp(1.0, 0.5, k / n), 2) ]
+    PineCrown(k + 1, n)
+  else ->
+    '(2) !(trunk_w * 0.24) F(trunk_step * 0.65)
+    [ +(28) $ PineBough(0.58, trunk_w * 0.24, 1) ]
+    [ -(24) $ PineBough(0.54, trunk_w * 0.22, 1) ]
+    PineTuft(pad_len, pad_w);
+
+PineBough(l, w, d) :
+  when d > 0 weight 0.55 ->
+    '(2) !(w) F(l)
+    [ +(34) ^(10) PineBough(l * 0.74, w * 0.72, d - 1) ]
+    [ -(30) ^(12) PineTuft(pad_len * 0.92, pad_w * 0.92) ]
+    ^(6) PineBough(l * 0.78, w * 0.75, d - 1)
+  when d > 0 weight 0.45 ->
+    '(2) !(w) F(l * 0.94)
+    [ +(28) ^(8) PineTuft(pad_len * 0.95, pad_w * 0.95) ]
+    [ -(34) ^(8) PineBough(l * 0.76, w * 0.74, d - 1) ]
+    ^(10) PineTuft(pad_len, pad_w)
+  else ->
+    '(2) !(w) F(l * 0.65) ^(14) PineTuft(pad_len, pad_w);
+
+PineTuft(pl, pw) ->
+  '(1)
+  [ +(38) ^(16) NeedleFan(pl * 0.92, pw * 0.92) ]
+  [ -(38) ^(16) NeedleFan(pl * 0.92, pw * 0.92) ]
+  [ /(90) +(34) ^(18) NeedleFan(pl * 0.88, pw * 0.88) ]
+  [ /(90) -(34) ^(18) NeedleFan(pl * 0.88, pw * 0.88) ]
+  ^(22) NeedleFan(pl, pw);
+
+NeedleFan(pl, pw) as
+  '(1) ContourV(0.35) !(pw * 0.35) StartGC
+  !(pw) F(pl * 0.55)
+  !(pw * 0.72) F(pl * 0.35)
+  !(0) F(pl * 0.16)
+  EndGC;

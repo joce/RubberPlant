@@ -1,0 +1,116 @@
+(* African baobab (Adansonia digitata): massive smoothstep bottle trunk with basal
+   buttresses abruptly splitting into wide gnarled root-like crown boughs and palmate leaf tufts. *)
+
+let trunk_height = 6.2;
+let trunk_width = 2.35;
+let basal_flare = 1.38;
+let crown_spread = 60.0;
+let bough_len = 2.35;
+let branch_kink = 26.0;
+let leaf_scale = 0.56;
+
+fn baobab_w(t) =
+  trunk_width * max(0.35,
+    lerp(basal_flare, 0.88, smoothstep(0.0, 0.16, t))
+    + 0.20 * smoothstep(0.14, 0.45, t) * (1.0 - smoothstep(0.62, 0.96, t))
+    - 0.14 * smoothstep(0.74, 1.0, t));
+
+fn seg_h(n) = trunk_height / n;
+
+settings {
+  derivations = 12;
+  angle = 25;
+  width_scale = 1;
+}
+
+axiom:
+  '(2)
+  RootButtress
+  [ ContourSides(20) ContourCircle !(baobab_w(0.0)) StartGC TrunkGC(0) ]
+  f(trunk_height * 0.95)
+  CrownHub;
+
+RootButtress ->
+  [ /(18) &(88) RootLobe(trunk_width * 0.36, trunk_width * 0.92) ]
+  [ /(92) &(89) RootLobe(trunk_width * 0.34, trunk_width * 0.86) ]
+  [ /(164) &(87) RootLobe(trunk_width * 0.38, trunk_width * 0.96) ]
+  [ /(238) &(89) RootLobe(trunk_width * 0.32, trunk_width * 0.82) ]
+  [ /(306) &(88) RootLobe(trunk_width * 0.35, trunk_width * 0.88) ];
+
+RootLobe(w, len) ->
+  '(2) ContourSides(10) ContourCircle
+  !(w) StartGC
+  &(3) !(w * 0.58) F(len * 0.42)
+  &(4) !(w * 0.28) F(len * 0.34)
+  &(4) !(0) F(len * 0.24)
+  EndGC;
+
+TrunkGC(k) :
+  when k < 9 ->
+    +(1.2 * sin(k * 62.0)) &(0.8 * cos(k * 48.0))
+    !(baobab_w((k + 1) / 10.0))
+    F(seg_h(10.0))
+    TrunkGC(k + 1)
+  else ->
+    !(baobab_w(1.0))
+    F(seg_h(10.0))
+    !(baobab_w(1.0) * 0.55) F(0.18)
+    !(0) F(0.10)
+    EndGC;
+
+CrownHub ->
+  [ /(12) &(crown_spread * 1.06) Bough(1.06, 0.34) ]
+  [ /(74) &(crown_spread * 1.14) Bough(0.98, 0.32) ]
+  [ /(136) &(crown_spread * 0.98) Bough(0.92, 0.30) ]
+  [ /(196) &(crown_spread * 1.10) Bough(1.00, 0.33) ]
+  [ /(258) &(crown_spread * 1.02) Bough(0.94, 0.31) ]
+  [ /(318) &(crown_spread * 1.16) Bough(0.88, 0.29) ]
+  [ &(26) Bough(0.76, 0.26) ];
+
+Bough(lsc, wsc) ->
+  '(2)
+  [ ContourSides(12) ContourCircle
+    !(trunk_width * wsc) StartGC
+    ^(4) !(trunk_width * wsc * 0.66) F(bough_len * lsc * 0.44)
+    +(branch_kink * 0.72) ^(6) !(trunk_width * wsc * 0.40) F(bough_len * lsc * 0.36)
+    -(branch_kink * 0.55) ^(8) !(trunk_width * wsc * 0.20) F(bough_len * lsc * 0.26)
+    !(0) F(0.08)
+    EndGC ]
+  f(bough_len * lsc * 0.44)
+  ^(4)
+  [ +(branch_kink * 1.28) &(4) Twig(1, bough_len * lsc * 0.50, trunk_width * wsc * 0.24) ]
+  +(branch_kink * 0.72) ^(6) f(bough_len * lsc * 0.36)
+  [ -(branch_kink * 1.18) &(4) Twig(1, bough_len * lsc * 0.46, trunk_width * wsc * 0.20) ]
+  -(branch_kink * 0.55) ^(8) f(bough_len * lsc * 0.26)
+  Twig(1, bough_len * lsc * 0.44, trunk_width * wsc * 0.18);
+
+Twig(ord, len, w) :
+  when ord < 2 ->
+    '(2)
+    !(w) F(len * 0.56)
+    [ +(branch_kink * 1.25) /(42) ^(10) Twig(ord + 1, len * 0.68, max(0.04, w * 0.58)) ]
+    [ -(branch_kink * 1.15) /(-46) ^(8) Twig(ord + 1, len * 0.64, max(0.04, w * 0.55)) ]
+    &(2) !(max(0.04, w * 0.62)) F(len * 0.44)
+    LeafTuft
+  else ->
+    '(2)
+    !(w) F(len * 0.54)
+    +(branch_kink * 0.8) ^(12)
+    !(max(0.03, w * 0.54)) F(len * 0.44)
+    LeafTuft;
+
+LeafTuft ->
+  '(1) $
+  [ &(46) PalmateLeaf(leaf_scale) ]
+  [ /(90) &(52) PalmateLeaf(leaf_scale * 0.94) ]
+  [ /(180) &(48) PalmateLeaf(leaf_scale * 0.98) ]
+  [ /(270) &(52) PalmateLeaf(leaf_scale * 0.92) ]
+  [ &(18) PalmateLeaf(leaf_scale * 0.88) ];
+
+PalmateLeaf(s) as
+  '(1) !(0.018 * s) F(s * 0.22)
+  [ +(68) &(12) ContourSides(4) ContourV(0.28) !(0.02 * s) StartGC &(6) !(s * 0.18) F(s * 0.22) &(8) !(s * 0.25) F(s * 0.28) &(10) !(0) F(s * 0.22) EndGC ]
+  [ +(34) &(8)  ContourSides(4) ContourV(0.28) !(0.02 * s) StartGC &(6) !(s * 0.21) F(s * 0.25) &(8) !(s * 0.29) F(s * 0.32) &(10) !(0) F(s * 0.25) EndGC ]
+  [       &(6)  ContourSides(4) ContourV(0.28) !(0.02 * s) StartGC &(6) !(s * 0.22) F(s * 0.26) &(8) !(s * 0.31) F(s * 0.35) &(10) !(0) F(s * 0.27) EndGC ]
+  [ -(34) &(8)  ContourSides(4) ContourV(0.28) !(0.02 * s) StartGC &(6) !(s * 0.21) F(s * 0.25) &(8) !(s * 0.29) F(s * 0.32) &(10) !(0) F(s * 0.25) EndGC ]
+  [ -(68) &(12) ContourSides(4) ContourV(0.28) !(0.02 * s) StartGC &(6) !(s * 0.18) F(s * 0.22) &(8) !(s * 0.25) F(s * 0.28) &(10) !(0) F(s * 0.22) EndGC ];

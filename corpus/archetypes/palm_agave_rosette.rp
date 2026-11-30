@@ -1,0 +1,86 @@
+(* RubberPlant corpus family: palm_agave_rosette
+   Stemless phyllotactic (137.5 deg) spiral of fleshy ContourCup/ScaleContour
+   agave leaves with fn succulent profiles, marginal spine teeth, and terminal spines. *)
+
+let leaf_n = 40;
+let leaf_len = 3.8;
+let leaf_w = 0.78;
+let cup_depth = 0.48;
+let rosette_spread = 76.0;
+let recurve = 22.0;
+let spine_len = 0.18;
+
+settings {
+  derivations = 22;
+  width_scale = 1;
+}
+
+let leaf_segs = 10;
+
+fn agave_width(t) =
+  leaf_w
+  * lerp(0.62, 1.0, smoothstep(0.0, 0.42, clamp(t, 0, 1)))
+  * lerp(1.0, 0.0, smoothstep(0.40, 1.0, clamp(t, 0, 1)) ^ 1.35);
+
+fn agave_thick(t) =
+  lerp(0.85, 0.30, smoothstep(0.05, 0.85, clamp(t, 0, 1)));
+
+fn agave_cup(t) =
+  cup_depth * lerp(1.15, 0.35, smoothstep(0.10, 0.90, clamp(t, 0, 1)));
+
+axiom:
+  '(2) !(0.22) F(0.06)
+  LeafRange(0, max(4, round(leaf_n)));
+
+LeafRange(a, b) :
+  when b - a > 1 ->
+    LeafRange(a, floor((a + b) / 2))
+    LeafRange(floor((a + b) / 2), b)
+  else ->
+    MakeAgaveLeaf(a, max(4, round(leaf_n)));
+
+MakeAgaveLeaf(idx, total) ->
+  [ /(idx * 137.508)
+    &(lerp(rosette_spread, 8.0, (idx / max(1, total - 1)) ^ 1.15))
+    $
+    [ AgaveBlade(0, leaf_len * lerp(1.05, 0.58, idx / max(1, total - 1)), idx / max(1, total - 1)) ]
+    [ AgaveTeeth(0, leaf_len * lerp(1.05, 0.58, idx / max(1, total - 1)), idx / max(1, total - 1)) ] ];
+
+AgaveBlade(k, len, u) :
+  when k == 0 ->
+    '(1) ContourCup(agave_cup(0))
+    ScaleContour(1.0, agave_thick(0))
+    !(agave_width(0.02))
+    StartGC
+    &(recurve * (1 - 0.65 * u) / leaf_segs)
+    F(len / leaf_segs)
+    AgaveBlade(1, len, u)
+  when k < leaf_segs - 1 ->
+    &(recurve * (1 - 0.65 * u) / leaf_segs)
+    ContourCup(agave_cup(k / leaf_segs))
+    ScaleContour(1.0, agave_thick(k / leaf_segs))
+    !(agave_width((k + 0.5) / leaf_segs))
+    F(len / leaf_segs)
+    AgaveBlade(k + 1, len, u)
+  else ->
+    &(recurve * (1 - 0.65 * u) / leaf_segs)
+    ContourCup(agave_cup(0.95))
+    ScaleContour(1.0, 0.25)
+    !(0)
+    F(len / leaf_segs)
+    EndGC;
+
+AgaveTeeth(k, len, u) :
+  when k < leaf_segs ->
+    &(recurve * (1 - 0.65 * u) / leaf_segs)
+    f(len / leaf_segs)
+    EmitToothPair((k + 1) / leaf_segs, k, u)
+    AgaveTeeth(k + 1, len, u)
+  else ->
+    '(2) !(0.04) F(spine_len * lerp(0.95, 0.55, u)) !(0.008) F(spine_len * lerp(0.55, 0.30, u));
+
+EmitToothPair(t, k, u) :
+  when k == 2 || k == 4 || k == 6 || k == 8 ->
+    [ +(90) f(agave_width(t) * 0.42) ^(18) f(agave_cup(t) * 0.14) -(42) '(2) !(0.04) F(spine_len * 0.72 * lerp(1.0, 0.55, u)) ]
+    [ -(90) f(agave_width(t) * 0.42) ^(18) f(agave_cup(t) * 0.14) +(42) '(2) !(0.04) F(spine_len * 0.72 * lerp(1.0, 0.55, u)) ]
+  else -> empty;

@@ -1,0 +1,81 @@
+(* Horizontal overhead pergola arbor with climbing woody vines and long
+   tapered pendulous purple pinched-floret wisteria racemes (?P bounded). *)
+let arbor_h = 3.2;
+let arbor_len = 3.6;
+let arbor_w = 2.0;
+let raceme_step = 0.12;
+let floret_size = 0.14;
+let raceme_taper = 0.72;
+let ground_clear = 0.65;
+
+settings {
+  derivations = 16;
+  elasticity = 0;
+  width_scale = 1;
+}
+
+fn raceme_scale(t) =
+  lerp(1.05, 1.0 - raceme_taper, smoothstep(0.0, 1.0, clamp(t, 0.0, 1.0)));
+
+axiom:
+  (* Pergola 4 plumb corner posts + 2 level side beams *)
+  [ +(90) f(arbor_len * 0.5) -(90) &(90) f(arbor_w * 0.5) ^(90) '(2) !(0.14) F(arbor_h) -(90) !(0.12) F(arbor_len) ]
+  [ -(90) f(arbor_len * 0.5) +(90) &(90) f(arbor_w * 0.5) ^(90) '(2) !(0.14) F(arbor_h) ]
+  [ +(90) f(arbor_len * 0.5) -(90) ^(90) f(arbor_w * 0.5) &(90) '(2) !(0.14) F(arbor_h) -(90) !(0.12) F(arbor_len) ]
+  [ -(90) f(arbor_len * 0.5) +(90) ^(90) f(arbor_w * 0.5) &(90) '(2) !(0.14) F(arbor_h) ]
+  (* 5 level overhead cross-rafters spanning Z *)
+  [ f(arbor_h) +(90) f(arbor_len * 0.42) -(90) &(90) f(arbor_w * 0.58) ^(180) '(2) !(0.10) F(arbor_w * 1.16) ]
+  [ f(arbor_h) +(90) f(arbor_len * 0.21) -(90) &(90) f(arbor_w * 0.58) ^(180) '(2) !(0.10) F(arbor_w * 1.16) ]
+  [ f(arbor_h) &(90) f(arbor_w * 0.58) ^(180) '(2) !(0.10) F(arbor_w * 1.16) ]
+  [ f(arbor_h) -(90) f(arbor_len * 0.21) +(90) &(90) f(arbor_w * 0.58) ^(180) '(2) !(0.10) F(arbor_w * 1.16) ]
+  [ f(arbor_h) -(90) f(arbor_len * 0.42) +(90) &(90) f(arbor_w * 0.58) ^(180) '(2) !(0.10) F(arbor_w * 1.16) ]
+  (* Two woody wisteria vines climbing left posts and spanning the arbor roof *)
+  [ +(90) f(arbor_len * 0.46) -(90) &(90) f(arbor_w * 0.46) ^(90) VineClimb(arbor_h * 0.25, 0.085, 4) ]
+  [ +(90) f(arbor_len * 0.46) -(90) ^(90) f(arbor_w * 0.46) &(90) VineClimb(arbor_h * 0.25, 0.085, 4) ];
+
+VineClimb(l, w, k) :
+  when k <= 0 ->
+    -(90) $ VineSpan(arbor_len * 0.185, w * 0.85, 5)
+  else ->
+    '(2) !(w) /(20 * k) +(5) F(l) -(5) \(20 * k) VineClimb(l, max(0.03, w * 0.92), k - 1);
+
+VineSpan(l, w, k) :
+  when k <= 0 ->
+    [ +(25) WisteriaSpray ]
+  else ->
+    '(2) !(w) F(l)
+    [ +(30) WisteriaSpray ]
+    [ -(30) WisteriaSpray ]
+    [ $ &(90) ?P(0, 0, 0) Raceme(0, 11) ]
+    [ $ +(32) f(arbor_w * 0.36) $ &(90) ?P(0, 0, 0) Raceme(0, 12) ]
+    [ $ -(32) f(arbor_w * 0.36) $ &(90) ?P(0, 0, 0) Raceme(0, 12) ]
+    $ VineSpan(l * 0.98, max(0.024, w * 0.88), k - 1);
+
+?P(_, y, _) < Raceme(k, max_k) :
+  when k >= max_k || y <= ground_clear ->
+    Floret(floret_size * (1.0 - raceme_taper))
+  else ->
+    '(1) !(0.018) F(raceme_step)
+    [ /(40 * k)       Floret(floret_size * raceme_scale(k / max_k)) ]
+    [ /(40 * k + 120) Floret(floret_size * raceme_scale(k / max_k)) ]
+    [ /(40 * k + 240) Floret(floret_size * raceme_scale(k / max_k)) ]
+    ?P(0, 0, 0) Raceme(k + 1, max_k);
+
+?P(_, _, _) -> empty;
+
+Floret(s) as
+  '(6) ContourSides(8) ContourCircle !(0) StartGC
+  &(62) F(s * 0.14) !(s * 0.46) F(s * 0.24) !(s * 0.34) F(s * 0.22) !(0) F(s * 0.18)
+  EndGC;
+
+WisteriaSpray ->
+  '(1) !(0.016)
+  [ +(35) F(0.18) Leaflet(0.18) ]
+  [ -(35) F(0.18) Leaflet(0.18) ]
+  F(0.22)
+  [ +(30) Leaflet(0.16) ]
+  [ -(30) Leaflet(0.16) ]
+  F(0.18) Leaflet(0.15);
+
+Leaflet(s) as
+  '(1) { . +(18) f(s * 0.48) -(36) f(s * 0.48) -(144) f(s * 0.48) -(36) f(s * 0.48) };

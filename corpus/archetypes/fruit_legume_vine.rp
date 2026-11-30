@@ -1,0 +1,96 @@
+(* Fruiting herb archetype: helically climbing pea/bean vine with trifoliate
+   ContourCup leaves, coiled tendrils, and hanging pinched elliptical beaded seed pods. *)
+let vine_step = 0.46;
+let helix_yaw = 34;
+let leaf_scale = 0.56;
+let tendril_len = 0.13;
+let pod_len = 1.45;
+let pod_width = 0.25;
+let bump_amp = 0.24;
+
+settings {
+  derivations = 24;
+  width_scale = 1;
+  tropism = (0, -0.10, 0);
+  elasticity = 0.03;
+}
+
+fn pod_env(t) =
+  sin(180 * clamp(t, 0, 1)) * lerp(0.88, 1.08, smoothstep(0.12, 0.72, clamp(t, 0, 1)));
+
+fn seed_bump(t) =
+  smoothstep(0.10, 0.24, clamp(t, 0, 1))
+  * (1 - smoothstep(0.76, 0.90, clamp(t, 0, 1)))
+  * (0.5 + 0.5 * cos(360 * 4.0 * (clamp(t, 0, 1) - 0.18)));
+
+fn pod_w(t) = pod_width * pod_env(t) * (1.0 + bump_amp * seed_bump(t));
+
+fn pod_thick(t) = lerp(0.46, 0.84, clamp(0.30 * pod_env(t) + 0.70 * seed_bump(t), 0, 1));
+
+axiom:
+  '(1) &(20)
+  Vine(0, 0.072);
+
+Vine(k, w) :
+  when k < 10 ->
+    $ +(helix_yaw) ^(9)
+    !(w) F(vine_step)
+    [ $ /(137.5 * k) +(58) &(18) TriLeaf(leaf_scale * lerp(1.05, 0.78, k / 10)) ]
+    [ $ /(137.5 * k + 165) +(46) &(12) Tendril(0) ]
+    PodSpawn(k)
+    Vine(k + 1, w * 0.94)
+  else ->
+    $ +(helix_yaw) ^(12)
+    !(w) F(vine_step * 0.75)
+    [ +(25) TriLeaf(leaf_scale * 0.65) ]
+    Tendril(0);
+
+PodSpawn(k) :
+  when k == 4 || k == 6 || k == 8 || k == 9 ->
+    [ $ /(137.5 * k + 75) +(48) &(94) '(2) !(0.022) F(0.22) &(16) !(0.020) F(0.18)
+      '(1)
+      [ /(90) CalyxSep /(90) CalyxSep /(90) CalyxSep /(90) CalyxSep ]
+      ContourSides(12) ContourCircle
+      ScaleContour(1.0, 0.48)
+      !(0) StartGC
+      PodSeg(0, 1.0 - 0.03 * (k - 4)) ]
+  else ->
+    empty;
+
+PodSeg(j, s) :
+  when j < 11 ->
+    &(lerp(2.2, 7.5, smoothstep(0.25, 0.95, (j + 1) / 12)))
+    ScaleContour(1.0, pod_thick((j + 1) / 12))
+    !(pod_w((j + 1) / 12) * s)
+    F((pod_len * s) / 12)
+    PodSeg(j + 1, s)
+  else ->
+    &(12)
+    ScaleContour(1.0, 0.42)
+    !(0) F((pod_len * s) / 12)
+    EndGC;
+
+TriLeaf(s) ->
+  '(1) !(0.024) F(0.32 * s)
+  [ +(62) &(12) PeaLeaflet(0.58 * s, 0.86 * s) ]
+  [ -(62) &(12) PeaLeaflet(0.58 * s, 0.86 * s) ]
+  !(0.018) F(0.18 * s) &(10) PeaLeaflet(0.62 * s, 0.96 * s);
+
+PeaLeaflet(w, l) as
+  $ '(1) ContourSides(8) ContourCup(0.22)
+  ScaleContour(1, 1)
+  !(0.014) StartGC
+  &(6) !(0.56 * w) F(0.24 * l)
+  &(7) !(1.00 * w) F(0.30 * l)
+  &(8) !(0.76 * w) F(0.26 * l)
+  &(9) !(0) F(0.20 * l)
+  EndGC;
+
+Tendril(j) :
+  when j < 8 ->
+    '(1) !(0.014) +(36) &(14) F(tendril_len) Tendril(j + 1)
+  else ->
+    !(0.010) +(40) &(16) F(tendril_len * 0.8);
+
+CalyxSep as
+  [ &(52) { . +(25) f(0.04) . -(50) f(0.06) . -(50) f(0.04) . } ];

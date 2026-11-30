@@ -1,0 +1,79 @@
+(* Graceful dichotomous birch with slender curving trunk, drooping outer twigs,
+   and delicate deltoid-diamond polygon foliage. *)
+let trunk_step   = 0.80;
+let trunk_w      = 0.26;
+let trunk_sway   = 7;
+let fork_angle   = 32;
+let branch_decay = 0.82;
+let twig_droop   = 0.12;
+let leaf_scale   = 0.42;
+
+settings {
+  derivations = 13;
+  width_scale = 1;
+  tropism = (0, -0.90, 0);
+  elasticity = twig_droop;
+}
+
+axiom:
+  '(2)
+  !(trunk_w) F(trunk_step * 1.15)
+  +(trunk_sway * 0.5) !(trunk_w * 0.90) F(trunk_step)
+  BirchTrunk(0, 6);
+
+BirchTrunk(k, n) :
+  when k < n weight 0.60 ->
+    '(2) !(trunk_w * lerp(0.82, 0.18, k / n)) F(trunk_step * lerp(1.0, 0.70, k / n))
+    [ /(137.5 * k)       &(fork_angle + 10) BirchBough(trunk_step * 0.78 * lerp(1.0, 0.52, k / n), trunk_w * 0.42 * lerp(1.0, 0.45, k / n), 2) ]
+    [ /(137.5 * k + 125) &(fork_angle + 14) BirchBough(trunk_step * 0.72 * lerp(1.0, 0.48, k / n), trunk_w * 0.38 * lerp(1.0, 0.45, k / n), 2) ]
+    -(trunk_sway * 0.4) /(38)
+    BirchTrunk(k + 1, n)
+  when k < n weight 0.40 ->
+    '(2) !(trunk_w * lerp(0.82, 0.18, k / n)) F(trunk_step * lerp(1.0, 0.70, k / n))
+    [ /(137.5 * k + 50)  &(fork_angle + 8) BirchBough(trunk_step * 0.80 * lerp(1.0, 0.54, k / n), trunk_w * 0.42 * lerp(1.0, 0.45, k / n), 2) ]
+    [ /(137.5 * k + 230) &(fork_angle + 12) BirchBough(trunk_step * 0.68 * lerp(1.0, 0.46, k / n), trunk_w * 0.36 * lerp(1.0, 0.45, k / n), 2) ]
+    +(trunk_sway * 0.5) /(52)
+    BirchTrunk(k + 1, n)
+  else ->
+    '(2) !(trunk_w * 0.14) F(trunk_step * 0.60)
+    [ +(26) BirchTwig(0.30, 0.035, 4) ]
+    [ -(26) BirchTwig(0.30, 0.035, 4) ];
+
+BirchBough(l, w, d) :
+  when d > 0 weight 0.55 ->
+    '(2) !(w) ^(6) F(l)
+    [ +(fork_angle * 0.85) BirchBough(l * branch_decay, w * 0.72, d - 1) ]
+    [ -(fork_angle * 0.85) BirchTwig(0.28, w * 0.55, 4) ]
+    BirchBough(l * branch_decay, w * 0.74, d - 1)
+  when d > 0 weight 0.45 ->
+    '(2) !(w) ^(8) F(l * 0.94)
+    [ +(fork_angle * 0.75) BirchTwig(0.28, w * 0.55, 4) ]
+    [ -(fork_angle * 0.75) BirchBough(l * branch_decay, w * 0.72, d - 1) ]
+    BirchTwig(0.30, w * 0.58, 4)
+  else ->
+    '(2) !(w) F(l * 0.58)
+    [ +(30) BirchTwig(0.28, 0.035, 4) ]
+    [ -(30) BirchTwig(0.28, 0.035, 4) ];
+
+BirchTwig(l, w, m) :
+  when m > 0 ->
+    '(2) !(max(0.02, w)) F(l)
+    [ +(44) /(40) BirchLeaf(leaf_scale) ]
+    [ -(44) /(-40) BirchLeaf(leaf_scale) ]
+    /(85)
+    BirchTwig(l * 0.92, w * 0.82, m - 1)
+  else ->
+    '(2) !(0.02) F(l * 0.75)
+    [ +(25) BirchLeaf(leaf_scale) ]
+    [ -(25) BirchLeaf(leaf_scale) ]
+    BirchLeaf(leaf_scale * 1.05);
+
+BirchLeaf(ls) as
+  '(2) !(max(0.008, ls * 0.025)) F(ls * 0.14)
+  '(1) { .
+    [ -(38) &(8) f(ls * 0.36) ]
+    [ -(20) &(4) f(ls * 0.56) ]
+    [       ^(4) f(ls * 0.90) ]
+    [ +(20) &(4) f(ls * 0.56) ]
+    [ +(38) &(8) f(ls * 0.36) ]
+  };

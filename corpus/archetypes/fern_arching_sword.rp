@@ -1,0 +1,79 @@
+(* RubberPlant corpus family: fern_arching_sword
+   Full rosette of arching pinnate sword fronds with fn rachis/pinna taper
+   and ContourV pinnae arranged along gracefully curving rachises. *)
+
+let frond_n = 11;
+let frond_len = 6.5;
+let frond_arch = 66.0;
+let pinna_len = 0.95;
+let pinna_w = 0.24;
+let rosette_splay = 44.0;
+let fold_depth = 0.38;
+
+settings {
+  derivations = 30;
+  width_scale = 1;
+}
+
+let rachis_segs = 16;
+let pinna_segs = 4;
+
+fn rachis_w(t) =
+  0.095 * lerp(1.25, 0.22, smoothstep(0.0, 0.95, clamp(t, 0, 1)));
+
+fn pinna_env(t) =
+  lerp(0.38, 1.0, smoothstep(0.08, 0.34, clamp(t, 0, 1)))
+  * lerp(1.0, 0.0, smoothstep(0.36, 1.0, clamp(t, 0, 1)) ^ 1.15);
+
+fn frond_scale(u) =
+  lerp(1.04, 0.74, clamp(u, 0, 1));
+
+axiom:
+  '(2) !(0.24) F(0.10) !(0.18) F(0.08)
+  FrondRange(0, max(3, round(frond_n)));
+
+FrondRange(a, b) :
+  when b - a > 1 ->
+    FrondRange(a, floor((a + b) / 2))
+    FrondRange(floor((a + b) / 2), b)
+  else ->
+    MakeSwordFrond(a, max(3, round(frond_n)));
+
+MakeSwordFrond(idx, total) ->
+  [ /(idx * 137.508)
+    &(lerp(rosette_splay, 14.0, idx / max(1, total - 1)))
+    $
+    Rachis(0, frond_len * frond_scale(idx / max(1, total - 1)), idx / max(1, total - 1)) ];
+
+Rachis(k, len, u) :
+  when k < 2 ->
+    &(frond_arch * 0.45 / rachis_segs)
+    '(2) !(rachis_w(k / rachis_segs))
+    F(len / rachis_segs)
+    Rachis(k + 1, len, u)
+  when k < rachis_segs ->
+    &(frond_arch / rachis_segs * lerp(0.65, 1.40, k / rachis_segs))
+    '(1) !(rachis_w(k / rachis_segs))
+    F(len / rachis_segs)
+    PinnaPair((k + 0.5) / rachis_segs, u)
+    Rachis(k + 1, len, u)
+  else ->
+    '(1) !(0.02) F(len * 0.04)
+    Pinna(0, pinna_len * 0.28, pinna_w * 0.55);
+
+PinnaPair(t, u) :
+  when t > 0.12 && t < 0.96 ->
+    [ +(74) ^(10) /(14) Pinna(0, pinna_env(t) * pinna_len * frond_scale(u), pinna_w * (0.55 + 0.45 * pinna_env(t))) ]
+    [ -(74) ^(10) \(14) Pinna(0, pinna_env(t) * pinna_len * frond_scale(u), pinna_w * (0.55 + 0.45 * pinna_env(t))) ]
+  else -> empty;
+
+Pinna(k, len, max_w) :
+  when k == 0 ->
+    '(1) ContourV(fold_depth) !(0.04) StartGC
+    &(3) !(max_w) F(len / pinna_segs)
+    Pinna(1, len, max_w)
+  when k < pinna_segs - 1 ->
+    &(4.5) !(max_w * (1 - 0.38 * k / pinna_segs)) F(len / pinna_segs)
+    Pinna(k + 1, len, max_w)
+  else ->
+    &(6) !(0) F(len / pinna_segs) EndGC;

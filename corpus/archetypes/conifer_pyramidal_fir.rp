@@ -1,0 +1,87 @@
+(* Symmetrical pyramidal fir with fn profile, upturned outer tips,
+   and upright pinched !(0) cylindrical cones on upper whorls. *)
+settings {
+  derivations = 14;
+  width_scale = 1;
+}
+
+let tier_step    = 0.54;
+let trunk_w      = 0.34;
+let whorl_pitch  = 76;
+let upturn_angle = 14;
+let crown_width  = 1.05;
+let needle_w     = 0.22;
+let cone_height  = 0.34;
+let cone_rad     = 0.11;
+
+fn fir_reach(t) =
+  crown_width * lerp(1.0, 0.14, smoothstep(0.0, 1.0, clamp(t, 0, 1)));
+
+fn has_cone(k) =
+  clamp(k - 5, 0, 1);
+
+axiom:
+  '(2)
+  !(trunk_w) F(tier_step * 1.40)
+  !(trunk_w * 0.92) F(tier_step * 1.25)
+  FirTrunk(0, 10);
+
+FirTrunk(k, n) :
+  when k < n ->
+    '(2)
+    !(trunk_w * lerp(0.86, 0.16, k / n))
+    F(tier_step * lerp(1.0, 0.72, k / n))
+    [ /(36 * k)       &(whorl_pitch) $ FirBough(0.56 * fir_reach(k / n), trunk_w * 0.36 * lerp(1.0, 0.35, k / n), 3, has_cone(k)) ]
+    [ /(36 * k + 72)  &(whorl_pitch) $ FirBough(0.56 * fir_reach(k / n), trunk_w * 0.36 * lerp(1.0, 0.35, k / n), 3, 0) ]
+    [ /(36 * k + 144) &(whorl_pitch) $ FirBough(0.56 * fir_reach(k / n), trunk_w * 0.36 * lerp(1.0, 0.35, k / n), 3, has_cone(k)) ]
+    [ /(36 * k + 216) &(whorl_pitch) $ FirBough(0.56 * fir_reach(k / n), trunk_w * 0.36 * lerp(1.0, 0.35, k / n), 3, 0) ]
+    [ /(36 * k + 288) &(whorl_pitch) $ FirBough(0.56 * fir_reach(k / n), trunk_w * 0.36 * lerp(1.0, 0.35, k / n), 3, has_cone(k)) ]
+    FirTrunk(k + 1, n)
+  else ->
+    '(2) !(trunk_w * 0.12) F(tier_step * 0.70)
+    [ +(20) FirPad(0.24, needle_w) ]
+    [ -(20) FirPad(0.24, needle_w) ]
+    FirPad(0.26, needle_w);
+
+FirBough(l, w, d, cflag) :
+  when d > 0 ->
+    '(2) !(w) F(l)
+    [ +(36) $ FirSpray(l * 0.78, needle_w) ]
+    [ -(36) $ FirSpray(l * 0.78, needle_w) ]
+    [ +(0)  ConeSlot(d, cflag) ]
+    ^(upturn_angle * 0.45)
+    FirBough(l * 0.80, w * 0.75, d - 1, cflag)
+  else ->
+    '(2) !(w) F(l * 0.60)
+    ^(upturn_angle * 0.55)
+    [ +(28) FirPad(0.34, needle_w) ]
+    [ -(28) FirPad(0.34, needle_w) ]
+    FirPad(0.38, needle_w);
+
+ConeSlot(d, cflag) :
+  when cflag > 0.5 && d == 2 ->
+    $ ^(90) FirCone(cone_height, cone_rad)
+  else ->
+    empty;
+
+FirSpray(l, nw) ->
+  '(2) !(0.04) F(l * 0.45)
+  [ +(34) FirPad(l * 0.72, nw) ]
+  [ -(34) FirPad(l * 0.72, nw) ]
+  FirPad(l * 0.80, nw);
+
+FirPad(pl, nw) as
+  '(1) ContourFlat !(nw * 0.35) StartGC
+  !(nw) F(pl * 0.55)
+  !(nw * 0.72) F(pl * 0.35)
+  !(0) F(pl * 0.18)
+  EndGC;
+
+FirCone(ch, cr) as
+  '(6) ContourSides(10) ContourCircle !(0) StartGC
+  !(cr * 1.45) F(ch * 0.14)
+  !(cr * 2.00) F(ch * 0.24)
+  !(cr * 1.92) F(ch * 0.24)
+  !(cr * 1.50) F(ch * 0.22)
+  !(0)         F(ch * 0.16)
+  EndGC;

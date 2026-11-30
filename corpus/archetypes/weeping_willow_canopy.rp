@@ -1,0 +1,68 @@
+(* Ground-aware weeping willow canopy with bifurcating arched boughs and
+   pendulous ContourV ribbon-leaf curtains halted cleanly above y = 0. *)
+let trunk_h = 2.7;
+let bough_len = 0.85;
+let bough_pitch = 44.0;
+let curtain_step = 0.34;
+let gravity_pull = 0.28;
+let leaf_len = 0.42;
+let leaf_w = 0.09;
+let ground_clear = 0.78;
+
+settings {
+  derivations = 22;
+  tropism = (0, -1, 0);
+  elasticity = gravity_pull;
+  width_scale = 1;
+}
+
+fn clear_at(x, z) =
+  ground_clear + 0.22 * (1 - smoothstep(0.8, 3.8, sqrt(x * x + z * z)));
+
+fn leaf_scale(y) =
+  lerp(0.85, 1.15, smoothstep(0.4, 4.5, y));
+
+axiom:
+  '(2)
+  !(0.32) F(trunk_h * 0.28)
+  /(25) &(3) !(0.27) F(trunk_h * 0.26)
+  /(40) ^(4) !(0.23) F(trunk_h * 0.24)
+  /(35) !(0.19) F(trunk_h * 0.22)
+  [ /(0)   &(bough_pitch)       ?P(0, 0, 0) ?H(0, 0, 0) Bough(bough_len, 0.15, 4) ]
+  [ /(72)  &(bough_pitch + 4)   ?P(0, 0, 0) ?H(0, 0, 0) Bough(bough_len * 0.96, 0.14, 4) ]
+  [ /(144) &(bough_pitch - 2)   ?P(0, 0, 0) ?H(0, 0, 0) Bough(bough_len * 1.02, 0.15, 4) ]
+  [ /(216) &(bough_pitch + 3)   ?P(0, 0, 0) ?H(0, 0, 0) Bough(bough_len * 0.95, 0.14, 4) ]
+  [ /(288) &(bough_pitch - 1)   ?P(0, 0, 0) ?H(0, 0, 0) Bough(bough_len * 0.98, 0.15, 4) ]
+  !(0.15) F(trunk_h * 0.16)
+  /(36) &(22) ?P(0, 0, 0) ?H(0, 0, 0) Bough(bough_len * 0.92, 0.13, 4);
+
+?P(x, y, z) ?H(_, hy, _) < Bough(l, w, k) :
+  when k <= 0 || (y <= clear_at(x, z) + 0.6 && hy < 0) ->
+    $ &(52) ?P(0, 0, 0) ?H(0, 0, 0) Curtain(curtain_step, 0.025, 14)
+  else ->
+    '(2) !(w) F(l)
+    [ +(34) $ &(46) ?P(0, 0, 0) ?H(0, 0, 0) Curtain(curtain_step, 0.024, 14) ]
+    [ -(34) $ &(46) ?P(0, 0, 0) ?H(0, 0, 0) Curtain(curtain_step, 0.024, 14) ]
+    [ /(137.5 * k) &(34) ?P(0, 0, 0) ?H(0, 0, 0) Bough(l * 0.78, max(0.028, w * 0.68), k - 1) ]
+    /(137.5 * k + 175) &(26) ?P(0, 0, 0) ?H(0, 0, 0) Bough(l * 0.84, max(0.028, w * 0.72), k - 1);
+
+?P(x, y, z) ?H(_, hy, _) < Curtain(l, w, n) :
+  when n <= 0 || (y <= clear_at(x, z) && hy < 0) ->
+    WillowLeaf(leaf_len * leaf_scale(y))
+  else ->
+    '(1) !(w) F(l)
+    [ +(32) WillowLeaf(leaf_len * leaf_scale(y)) ]
+    [ -(32) WillowLeaf(leaf_len * leaf_scale(y)) ]
+    /(85)
+    ?P(0, 0, 0) ?H(0, 0, 0)
+    Curtain(l * 0.98, max(0.012, w * 0.94), n - 1);
+
+?P(_, _, _) -> empty;
+?H(_, _, _) -> empty;
+
+WillowLeaf(s) as
+  '(1) ContourSides(4) ContourV(0.28) !(0.015) StartGC
+  &(18) !(leaf_w) F(s * 0.42)
+  &(12) !(leaf_w * 0.72) F(s * 0.36)
+  &(10) !(0) F(s * 0.28)
+  EndGC;

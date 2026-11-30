@@ -1,0 +1,107 @@
+(* RubberPlant corpus family: palm_curved_coconut
+   Ringed fn-tapered curved coconut trunk with radial arching pinnate fronds
+   (ContourV leaflets) and a cluster of pinched !(0) coconuts at the crownshaft. *)
+
+let trunk_h = 14.0;
+let trunk_lean = 28.0;
+let trunk_w = 0.55;
+let frond_n = 12;
+let frond_len = 7.5;
+let frond_droop = 68.0;
+let leaflet_len = 1.35;
+let nut_scale = 1.0;
+
+settings {
+  derivations = 40;
+  width_scale = 1;
+}
+
+let trunk_rings = 14;
+let rachis_segs = 12;
+let leaflet_segs = 4;
+
+fn trunk_width(t) =
+  trunk_w * lerp(1.38, 0.52, smoothstep(0.0, 0.95, clamp(t, 0, 1)));
+
+fn trunk_curve(t) =
+  trunk_lean * (0.14 * cos(180 * clamp(t, 0, 1)) - 0.04);
+
+fn frond_pitch_base(u) = lerp(66.0, 18.0, clamp(u, 0, 1));
+
+fn leaflet_env(t) =
+  sin(180 * clamp(t, 0, 1)) ^ 0.65;
+
+fn nut_profile(t) =
+  0.34 * nut_scale * sin(180 * clamp(t, 0, 1)) * lerp(0.85, 1.15, clamp(t, 0, 1));
+
+axiom: '(2) Trunk(0);
+
+Trunk(k) :
+  when k < trunk_rings ->
+    &(trunk_curve(k / trunk_rings))
+    !(trunk_width(k / trunk_rings) * 0.96)
+    F((trunk_h / trunk_rings) * 0.80)
+    !(trunk_width(k / trunk_rings) * 1.14)
+    F((trunk_h / trunk_rings) * 0.20)
+    Trunk(k + 1)
+  else ->
+    $
+    '(1) !(trunk_w * 0.50) F(0.55)
+    !(trunk_w * 0.46) F(0.50)
+    NutCluster(0, 6)
+    FrondRange(0, max(2, round(frond_n)));
+
+NutCluster(k, total) :
+  when k < total ->
+    [ /(k * (360 / total) + 18) &(132) '(2) !(0.05 * nut_scale) F(0.32 * nut_scale)
+      ContourSides(12) ContourCircle !(0) StartGC NutBody(0) ]
+    NutCluster(k + 1, total)
+  else -> empty;
+
+NutBody(k) :
+  when k < 5 ->
+    !(nut_profile((k + 1) / 6)) F(0.14 * nut_scale) NutBody(k + 1)
+  else ->
+    !(0) F(0.14 * nut_scale) EndGC;
+
+FrondRange(a, b) :
+  when b - a > 1 ->
+    FrondRange(a, floor((a + b) / 2))
+    FrondRange(floor((a + b) / 2), b)
+  else ->
+    MakeFrond(a, max(2, round(frond_n)));
+
+MakeFrond(idx, total) ->
+  [ /(idx * 137.508)
+    &(frond_pitch_base(idx / max(1, total - 1)))
+    $
+    Rachis(0, idx / max(1, total - 1)) ];
+
+Rachis(k, u) :
+  when k < rachis_segs ->
+    &(frond_droop / rachis_segs * lerp(0.65, 1.35, k / rachis_segs))
+    '(1) !(trunk_w * 0.16 * (1 - 0.82 * k / rachis_segs))
+    F(frond_len / rachis_segs)
+    LeafPair((k + 0.5) / rachis_segs, u)
+    Rachis(k + 1, u)
+  else ->
+    '(1) !(trunk_w * 0.03) F(frond_len * 0.05)
+    [ +(25) Leaflet(0, leaflet_len * 0.35, 0.07) ]
+    [ -(25) Leaflet(0, leaflet_len * 0.35, 0.07) ];
+
+LeafPair(t, u) :
+  when t > 0.12 && t < 0.96 ->
+    [ +(66) ^(10) /(24) Leaflet(0, leaflet_len * leaflet_env(t) * lerp(1.08, 0.90, u), 0.17 * leaflet_env(t) + 0.05) ]
+    [ -(66) ^(10) \(24) Leaflet(0, leaflet_len * leaflet_env(t) * lerp(1.08, 0.90, u), 0.17 * leaflet_env(t) + 0.05) ]
+  else -> empty;
+
+Leaflet(k, len, max_w) :
+  when k == 0 ->
+    '(1) ContourV(0.55) !(0.03) StartGC
+    &(6) !(max_w) F(len / leaflet_segs)
+    Leaflet(1, len, max_w)
+  when k < leaflet_segs - 1 ->
+    &(10) !(max_w * (1 - 0.45 * k / leaflet_segs)) F(len / leaflet_segs)
+    Leaflet(k + 1, len, max_w)
+  else ->
+    &(14) !(0) F(len / leaflet_segs) EndGC;

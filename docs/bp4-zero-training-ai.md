@@ -61,7 +61,7 @@ RubberPlant/
     └── tests/                            # Offline unit + Mesa/batch integration tests
 ```
 
-- **Flat `corpus/archetypes/*.rp`:** Guarantees unique `<family_id>` filenames by construction and gives every archetype uniform relative `.s` surface paths (`include Leaf = "../../examples/surfaces/leaf.s";`) without duplicating [`examples/surfaces/`](../examples/surfaces/).
+- **Flat `corpus/archetypes/*.rp`:** Guarantees unique `<family_id>` filenames by construction and keeps every archetype 100% self-contained pure `.rp` (zero external `.s` includes; `.s` surface assets remain strictly in [`examples/surfaces/`](../examples/surfaces/) for ABOP compatibility).
 - **Gitignored ephemeral artifacts:** `ml/.venv/`, `ml/runs/`, `benchmarks/v1/runs/`, `out/` (Native AOT build outputs), and `.pytest_cache/` stay untracked in `.gitignore`.
 - **All Python invocations use `uv`:** (`uv sync`, `uv run pytest`, `uv run ruff check`, `uv run rp-ai ...`)—never bare `python` or `pip`.
 
@@ -284,7 +284,7 @@ Every category contains **6 genuinely distinct `.rp` grammars** locked into a st
 | 5 | `palms` | Palms, cycads & rosettes | 6 | 4 | 1 | 1 | Curved pinnate palm, `ContourV` fan palm, cycad crown, phyllotactic agave, dichotomous dragon tree, banana/strelitzia |
 | 6 | `ferns` | Ferns & fronds | 6 | 4 | 1 | 1 | Arching sword fern, bipinnate bracken, coiled fiddlehead, tree fern, maidenhair fern, hart's-tongue rosette |
 | 7 | `grasses` | Grasses, sedges & reeds | 6 | 4 | 1 | 1 | Ornamental grass tuft, whorled bamboo culm, pinched-GC cattail reed, drooping wheat ear, tussock sedge, papyrus umbel |
-| 8 | `flowers` | Flowering plants | 6 | 4 | 1 | 1 | `.s` raceme, phyllotactic sunflower/daisy capitulum, `ContourCup` tulip/lily, branching orchid/iris stem, lupine/lavender flower spike, compound umbel wildflower |
+| 8 | `flowers` | Flowering plants | 6 | 4 | 1 | 1 | Swept-petal bell raceme, phyllotactic daisy capitulum, `ContourCup` tulip cluster, zygomorphic orchid stem, lupine flower spike, compound umbel wildflower |
 | 9 | `fruiting_herbs` | Fruiting herbaceous plants | 6 | 4 | 1 | 1 | Pinched-GC berry bush, pinched legume/pea pod vine, fruiting tomato/pepper shoot, strawberry runner with berries, clustered currant/nightshade herb, trailing gourd/squash vine |
 | 10 | `roots` | Root systems | 6 | 4 | 1 | 1 | `?P` deep taproot, shallow fibrous root mat, buttress surface roots, branching rhizome, tuberous rootstock, aerial prop roots |
 | 11 | `bonsai_desert` | Bonsai, gnarled & desert | 6 | 4 | 1 | 1 | Windswept bonsai, cascade bonsai (`y < 0`), `StartGC` saguaro cactus, opuntia pads, `fn`-tapered baobab, gnarled coastal olive |
@@ -294,9 +294,9 @@ Every category contains **6 genuinely distinct `.rp` grammars** locked into a st
 
 ### 6.2 Authoring Standards & `corpus/manifest.json` Schema
 
-- **Pure `.rp` files:** Archetypes contain standard `.rp` syntax only—no custom `@range` comment tags that `BP.5` models would mistakenly memorize.
+- **Pure, self-contained `.rp` files:** Archetypes contain standard `.rp` syntax only—no custom `@range` comment tags that `BP.5` models would mistakenly memorize, and zero `include` `.s` surface dependencies (keeping `.s` strictly in `examples/` for ABOP compatibility).
 - **Tunable `let` convention:** Every continuous tunable parameter (angles, contraction ratios, segment lengths, widths, `fn` curve parameters, `elasticity`, `tropism` tilt) is declared as a top-level numeric literal `let` in the prelude (using [`language.md` §4.2](language.md#42-names-and-scope) so `settings` entries such as `elasticity = droop;` or `angle = branch_angle;` reference earlier `let`s). `derivations` remains discrete/fixed per family. Each family exposes **5–10 continuous `let`s**.
-- **Idiomatic BP.3.5 showcase:** Families actively use `fn` profile curves, `clamp`/`lerp`/`smoothstep`, pinched `!(0)` closed `Circle` sweeps for fruits/buds, `ContourCup`/`ContourV`/`ContourFlat` for organs, `../../examples/surfaces/*.s` where appropriate, and `?P`/`?H` for roots, ground-aware weeping branches, and crown envelopes.
+- **Idiomatic BP.3.5 showcase:** Families actively use `fn` profile curves, `clamp`/`lerp`/`smoothstep`, pinched `!(0)` closed `Circle` sweeps for fruits/buds, `ContourCup`/`ContourV`/`ContourFlat` for organs, `{ . }` polygon frameworks for leaves/petals/florets, and `?P`/`?H` for roots, ground-aware weeping branches, and crown envelopes.
 
 ```json
 {
@@ -326,7 +326,7 @@ Every category contains **6 genuinely distinct `.rp` grammars** locked into a st
 
 `uv run rp-ai corpus-validate` checks all 66 families through `CliWorkerPool` (`batch --json`):
 1. Exact 1:1 correspondence between `corpus/manifest.json` entries and `corpus/archetypes/*.rp`, plus exact `44 train / 11 val / 11 test` stratified counts (`4/1/1` per category).
-2. Every `tunable_params` key matches an actual top-level numeric literal `let` in the `.rp` file, `min < max`, `min <= default <= max`, and `min > 0` whenever `scale == "log"`.
+2. Zero `include` directives (100% self-contained pure `.rp`, `surface_count == 0`), every `tunable_params` key matches an actual top-level numeric literal `let` in the `.rp` file, `min < max`, `min <= default <= max`, and `min > 0` whenever `scale == "log"`.
 3. At defaults (`default_seed`): `check` passes with `0` errors and `0` warnings; `stats` passes within `200k` modules / `100k` primitives with `0` dead rules (`count > 0` for every production), primitive count in `[50, 80_000]`, and finite `height` / `crown_width`.
 4. **Box-bound survival:** Replacing `let` values at deterministic boundary/midpoint probes across `[min, max]` (all-`min`, all-`max`, midpoint, and deterministic Latin-style samples) still compiles cleanly and stays within budgets with non-empty geometry—preventing `BP.4` CMA-ES and `BP.5` parameter sampling from hitting domain errors (`RP0209`, division by zero) inside valid boxes.
 5. Before merging PR 4, render all 66 `2×2` contact sheets locally for visual sign-off.

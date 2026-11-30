@@ -1,0 +1,62 @@
+(* Multi-stemmed alder with 5 divergent basal trunks from collar,
+   stochastic alternating laterals, and cupped ContourCup alder leaf clusters. *)
+let collar_spread = 24;
+let stem_w        = 0.26;
+let stem_step     = 0.84;
+let lat_angle     = 38;
+let len_ratio     = 0.82;
+let w_ratio       = 0.72;
+let leaf_scale    = 0.42;
+
+settings {
+  derivations = 9;
+  width_scale = 1;
+  tropism = (0, 0.52, 0);
+  elasticity = 0.05;
+}
+
+axiom:
+  '(2)
+  !(stem_w * 1.35) F(0.28)
+  [ /(0)   &(collar_spread)     AlderStem(stem_step, stem_w, 5) ]
+  [ /(72)  &(collar_spread + 3) AlderStem(stem_step * 0.94, stem_w * 0.94, 5) ]
+  [ /(144) &(collar_spread - 2) AlderStem(stem_step * 0.98, stem_w * 0.96, 5) ]
+  [ /(216) &(collar_spread + 2) AlderStem(stem_step * 0.92, stem_w * 0.92, 5) ]
+  [ /(288) &(collar_spread - 1) AlderStem(stem_step * 0.96, stem_w * 0.95, 5) ];
+
+AlderStem(l, w, d) :
+  when d > 0 weight 0.55 ->
+    '(2) !(w) F(l)
+    [ /(155 * d) &(lat_angle) $ AlderLat(l * 0.72, w * 0.68, 2) ]
+    /(45)
+    AlderStem(l * len_ratio, w * w_ratio, d - 1)
+  when d > 0 weight 0.45 ->
+    '(2) !(w) F(l * 0.95)
+    [ /(155 * d + 165) &(lat_angle + 4) $ AlderLat(l * 0.70, w * 0.66, 2) ]
+    [ /(155 * d + 15)  &(lat_angle - 6) $ AlderLat(l * 0.55, w * 0.58, 1) ]
+    /(-35)
+    AlderStem(l * len_ratio, w * w_ratio, d - 1)
+  else ->
+    '(2) !(w) F(l * 0.65)
+    AlderCluster(leaf_scale);
+
+AlderLat(l, w, m) :
+  when m > 0 weight 0.60 ->
+    '(2) !(w) F(l)
+    [ +(36) AlderCluster(leaf_scale * 0.92) ]
+    [ -(34) AlderCluster(leaf_scale * 0.90) ]
+    AlderLat(l * 0.78, w * 0.74, m - 1)
+  when m > 0 weight 0.40 ->
+    '(2) !(w) F(l * 0.92)
+    [ +(32) AlderCluster(leaf_scale * 0.90) ]
+    AlderLat(l * 0.76, w * 0.72, m - 1)
+  else ->
+    '(2) !(w) F(l * 0.62)
+    AlderCluster(leaf_scale);
+
+AlderCluster(ls) as
+  [ +(36) /(25)  '(2) !(max(0.008, ls * 0.03)) F(ls * 0.12) '(1) ContourSides(6) ContourCup(0.28) !(ls * 0.04) StartGC &(5) !(ls * 0.36) F(ls * 0.24) &(7) !(ls * 0.48) F(ls * 0.32) &(9) !(ls * 0.30) F(ls * 0.22) &(12) !(0) F(ls * 0.10) EndGC ]
+  [ -(36) /(-25) '(2) !(max(0.008, ls * 0.03)) F(ls * 0.12) '(1) ContourSides(6) ContourCup(0.28) !(ls * 0.04) StartGC &(5) !(ls * 0.36) F(ls * 0.24) &(7) !(ls * 0.48) F(ls * 0.32) &(9) !(ls * 0.30) F(ls * 0.22) &(12) !(0) F(ls * 0.10) EndGC ]
+  [ /(90) +(32)  '(2) !(max(0.008, ls * 0.03)) F(ls * 0.11) '(1) ContourSides(6) ContourCup(0.28) !(ls * 0.04) StartGC &(5) !(ls * 0.33) F(ls * 0.22) &(7) !(ls * 0.44) F(ls * 0.30) &(9) !(ls * 0.28) F(ls * 0.20) &(12) !(0) F(ls * 0.09) EndGC ]
+  [ /(90) -(32)  '(2) !(max(0.008, ls * 0.03)) F(ls * 0.11) '(1) ContourSides(6) ContourCup(0.28) !(ls * 0.04) StartGC &(5) !(ls * 0.33) F(ls * 0.22) &(7) !(ls * 0.44) F(ls * 0.30) &(9) !(ls * 0.28) F(ls * 0.20) &(12) !(0) F(ls * 0.09) EndGC ]
+                 '(2) !(max(0.008, ls * 0.03)) F(ls * 0.12) '(1) ContourSides(6) ContourCup(0.28) !(ls * 0.04) StartGC &(5) !(ls * 0.38) F(ls * 0.25) &(7) !(ls * 0.50) F(ls * 0.34) &(9) !(ls * 0.32) F(ls * 0.23) &(12) !(0) F(ls * 0.10) EndGC;

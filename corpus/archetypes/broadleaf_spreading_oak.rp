@@ -1,0 +1,52 @@
+(* Heavy-trunked wide spreading ternary oak with stochastic weight forks
+   and dense 3D polygon leaf clusters. *)
+let trunk_h     = 1.15;
+let trunk_w     = 0.68;
+let fork_angle  = 38;
+let len_decay   = 0.78;
+let width_decay = 0.66;
+let div_angle   = 118;
+let leaf_size   = 0.44;
+
+settings {
+  derivations = 8;
+  width_scale = 1;
+  tropism = (0, 0.20, 0);
+  elasticity = 0.03;
+}
+
+axiom:
+  '(2)
+  !(trunk_w) F(trunk_h * 0.55)
+  !(trunk_w * 0.88) F(trunk_h * 0.45)
+  [ /(0)   &(fork_angle + 8)  OakLimb(trunk_h * 0.92, trunk_w * 0.56, 4) ]
+  [ /(120) &(fork_angle + 12) OakLimb(trunk_h * 0.88, trunk_w * 0.54, 4) ]
+  [ /(240) &(fork_angle + 6)  OakLimb(trunk_h * 0.90, trunk_w * 0.55, 4) ];
+
+OakLimb(l, w, d) :
+  when d > 0 weight 0.52 ->
+    '(2) !(w) F(l)
+    [ /(div_angle * d)       &(fork_angle)       OakLimb(l * len_decay, w * width_decay, d - 1) ]
+    [ /(div_angle * d + 120) &(fork_angle + 4)   OakLimb(l * len_decay * 0.94, w * width_decay, d - 1) ]
+    [ /(div_angle * d + 240) &(fork_angle - 4)   OakLimb(l * len_decay * 0.96, w * width_decay, d - 1) ]
+  when d > 0 weight 0.30 ->
+    '(2) !(w) F(l * 1.05)
+    [ /(div_angle * d + 30)  &(fork_angle + 6)   OakLimb(l * len_decay * 0.98, w * width_decay, d - 1) ]
+    [ /(div_angle * d + 195) &(fork_angle - 2)   OakLimb(l * len_decay * 0.92, w * width_decay, d - 1) ]
+    [ &(24) OakCluster(leaf_size * 0.88) ]
+  when d > 0 weight 0.18 ->
+    '(2) !(w) F(l * 0.92) +(10)
+    [ /(div_angle * d + 60)  &(fork_angle + 4)   OakLimb(l * len_decay * 0.94, w * width_decay, d - 1) ]
+    [ /(div_angle * d + 220) &(fork_angle + 8)   OakLimb(l * len_decay * 0.90, w * width_decay, d - 1) ]
+  else ->
+    '(2) !(w) F(l * 0.72)
+    OakCluster(leaf_size);
+
+OakCluster(s) as
+  '(1)
+  [ +(36)  &(16) { . +(24) f(s * 0.55) -(48) f(s * 0.55) -(132) f(s * 0.55) -(48) f(s * 0.55) } ]
+  [ -(36)  &(16) { . +(24) f(s * 0.55) -(48) f(s * 0.55) -(132) f(s * 0.55) -(48) f(s * 0.55) } ]
+  [ /(72)  +(32) { . +(24) f(s * 0.52) -(48) f(s * 0.52) -(132) f(s * 0.52) -(48) f(s * 0.52) } ]
+  [ /(144) -(32) { . +(24) f(s * 0.52) -(48) f(s * 0.52) -(132) f(s * 0.52) -(48) f(s * 0.52) } ]
+  [ /(216) +(28) { . +(24) f(s * 0.54) -(48) f(s * 0.54) -(132) f(s * 0.54) -(48) f(s * 0.54) } ]
+  { . +(24) f(s * 0.60) -(48) f(s * 0.60) -(132) f(s * 0.60) -(48) f(s * 0.60) };

@@ -1,0 +1,120 @@
+(* Fruiting herb archetype: low strawberry rosette with trifoliate ContourCup
+   leaves, 5-petal ContourCup blooms, arching stolon runners, and nodding conical berries. *)
+let petiole_len = 0.62;
+let rosette_spread = 36;
+let leaflet_len = 0.56;
+let leaflet_width = 0.26;
+let runner_step = 0.36;
+let berry_scale = 1.12;
+let flower_scale = 0.32;
+
+settings {
+  derivations = 14;
+  width_scale = 1;
+  tropism = (0, -0.34, 0);
+  elasticity = 0.05;
+}
+
+fn leaflet_w(t) =
+  leaflet_width * sin(180 * clamp(t, 0, 1)) * lerp(0.55, 1.18, smoothstep(0.15, 0.65, clamp(t, 0, 1)));
+
+fn berry_cone(t) =
+  0.17
+  * sqrt(clamp(smoothstep(0.0, 0.26, clamp(t, 0, 1)), 0, 1))
+  * lerp(1.05, 0.0, smoothstep(0.22, 1.0, clamp(t, 0, 1)));
+
+axiom:
+  '(1) f(0.05)
+  [ /(0)   &(rosette_spread * 0.85) Petiole(1.05) ]
+  [ /(52)  &(rosette_spread * 1.10) Petiole(0.95) ]
+  [ /(104) &(rosette_spread * 0.90) Petiole(1.08) ]
+  [ /(156) &(rosette_spread * 1.15) Petiole(0.90) ]
+  [ /(208) &(rosette_spread * 0.95) Petiole(1.02) ]
+  [ /(260) &(rosette_spread * 1.08) Petiole(0.94) ]
+  [ /(312) &(rosette_spread * 0.88) Petiole(1.00) ]
+  [ /(30)  &(rosette_spread * 0.62) Peduncle(1.05) ]
+  [ /(150) &(rosette_spread * 0.68) Peduncle(0.96) ]
+  [ /(270) &(rosette_spread * 0.64) Peduncle(1.00) ]
+  [ /(85)  &(52) $ Runner(0) ]
+  [ /(215) &(54) $ Runner(0) ]
+  [ /(335) &(50) $ Runner(0) ];
+
+Petiole(s) ->
+  '(1) !(0.024) F(petiole_len * s * 0.55)
+  &(14) !(0.020) F(petiole_len * s * 0.50)
+  $ &(22)
+  [ +(54) Leaflet(s * 0.92) ]
+  [ -(54) Leaflet(s * 0.92) ]
+  Leaflet(s);
+
+Leaflet(s) as
+  '(1) ContourSides(8) ContourCup(0.24)
+  !(0.02) StartGC
+  &(6) !(leaflet_w(0.25) * s) F(leaflet_len * s * 0.26)
+  &(7) !(leaflet_w(0.55) * s) F(leaflet_len * s * 0.30)
+  &(8) !(leaflet_w(0.80) * s) F(leaflet_len * s * 0.26)
+  &(9) !(0) F(leaflet_len * s * 0.18)
+  EndGC;
+
+Peduncle(s) ->
+  '(1) !(0.022) F(petiole_len * 0.54 * s)
+  &(14) !(0.018) F(petiole_len * 0.46 * s)
+  [ +(28) $ &(68) !(0.015) F(0.22 * s) Berry(berry_scale * s) ]
+  [ -(32) $ &(64) !(0.015) F(0.20 * s) Berry(berry_scale * s * 0.84) ]
+  ^(12) !(0.015) F(0.26 * s)
+  Bloom(flower_scale * s);
+
+Berry(s) ->
+  [ '(1) Calyx /(72) Calyx /(72) Calyx /(72) Calyx /(72) Calyx ]
+  '(4) ContourSides(12) ContourCircle
+  !(0) StartGC
+  !(berry_cone(0.18) * s) F(0.06 * s)
+  !(berry_cone(0.36) * s) F(0.08 * s)
+  !(berry_cone(0.58) * s) F(0.09 * s)
+  !(berry_cone(0.80) * s) F(0.08 * s)
+  !(0) F(0.06 * s)
+  EndGC;
+
+Bloom(s) ->
+  [ '(3)
+    [ /(0)   &(68) StrawberryPetal(s) ]
+    [ /(72)  &(68) StrawberryPetal(s) ]
+    [ /(144) &(68) StrawberryPetal(s) ]
+    [ /(216) &(68) StrawberryPetal(s) ]
+    [ /(288) &(68) StrawberryPetal(s) ] ]
+  '(7) ContourSides(10) ContourCircle !(0) StartGC
+  !(0.09 * s * 3.5) F(0.03 * s * 3.5)
+  !(0) F(0.03 * s * 3.5)
+  EndGC;
+
+StrawberryPetal(s) as
+  '(3) ContourSides(8) ContourCup(0.28)
+  !(0.08 * s) StartGC
+  ^(4) !(0.46 * s) F(0.32 * s)
+  ^(3) !(0.56 * s) F(0.38 * s)
+  &(5) !(0.38 * s) F(0.24 * s)
+  &(8) !(0) F(0.14 * s)
+  EndGC;
+
+Runner(k) :
+  when k < 5 ->
+    '(1) !(0.018) F(runner_step)
+    &(10)
+    Runner(k + 1)
+  else ->
+    $ ^(75)
+    [ /(0)   &(40) DaughterLeaf(0.76) ]
+    [ /(120) &(42) DaughterLeaf(0.74) ]
+    [ /(240) &(38) DaughterLeaf(0.72) ]
+    [ /(60)  &(150) '(2) !(0.014) F(0.14) ]
+    [ /(200) &(155) '(2) !(0.014) F(0.12) ];
+
+DaughterLeaf(s) ->
+  '(1) !(0.014) F(petiole_len * s * 0.45)
+  $ &(20)
+  [ +(52) Leaflet(s * 0.9) ]
+  [ -(52) Leaflet(s * 0.9) ]
+  Leaflet(s);
+
+Calyx as
+  [ &(65) { . +(25) f(0.03) . -(50) f(0.05) . -(50) f(0.03) . } ];

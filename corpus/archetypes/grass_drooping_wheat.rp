@@ -1,0 +1,81 @@
+(* Sheaf of golden wheat culms bowing under heavy braided ears of pinched spikelets and bristle awns. *)
+let culm_count = 7;
+let culm_height = 4.0;
+let ear_droop = 5.6;
+let spikelet_pairs = 7;
+let grain_width = 0.056;
+let awn_len = 0.48;
+let sheaf_spread = 14;
+
+fn grain_profile(t, w) = w * sin(180 * clamp(t, 0, 1));
+
+settings {
+  derivations = 38;
+  width_scale = 1;
+}
+
+axiom: Sheaf;
+
+Sheaf -> CulmLoop(0);
+
+CulmLoop(k) :
+  when k < culm_count ->
+    [ /(137.508 * k)
+      +(4 + 6 * (k / max(1, culm_count - 1)))
+      f(0.06 + 0.08 * (k / max(1, culm_count - 1)))
+      &(sheaf_spread * (0.45 + 0.55 * (k / max(1, culm_count - 1))))
+      Culm(0, culm_height * (0.88 + 0.16 * sin(180 * (k + 0.5) / max(1, culm_count)))) ]
+    CulmLoop(k + 1)
+  else -> empty;
+
+Culm(s, h) :
+  when s == 2 || s == 4 ->
+    '(3) !(max(0.008, grain_width * 0.42 * (1 - 0.25 * s / 6)))
+    &(ear_droop * 0.35) F(h / 7)
+    [ /(180 * (s / 2)) &(28) WheatLeaf(h * 0.32) ]
+    Culm(s + 1, h)
+  when s < 6 ->
+    '(3) !(max(0.008, grain_width * 0.44 * (1 - 0.25 * s / 6)))
+    &(ear_droop * 0.35) F(h / 7)
+    Culm(s + 1, h)
+  else ->
+    '(7) Ear(0, h * 0.24);
+
+WheatLeaf(llen) ->
+  '(3) ContourV(0.45) !(max(0.015, grain_width * 0.72)) StartGC
+  LeafSeg(0, llen);
+
+LeafSeg(k, llen) :
+  when k < 6 ->
+    &(9.5) ContourV(0.45 * (1 - 0.5 * k / 6))
+    !(max(0.003, grain_width * 0.72 * (1 - (k + 0.85) / 6)))
+    F(llen / 6)
+    LeafSeg(k + 1, llen)
+  else ->
+    &(9.5) !(0) F(llen * 0.08) EndGC;
+
+Ear(p, ear_len) :
+  when p < spikelet_pairs ->
+    &(ear_droop * 1.55)
+    '(7) !(max(0.006, grain_width * 0.24 * (1 - 0.45 * p / max(1, spikelet_pairs))))
+    F(ear_len / max(1, spikelet_pairs))
+    /(90)
+    [ +(28) Spikelet(1.0 - 0.28 * (p / max(1, spikelet_pairs))) ]
+    [ -(28) Spikelet(1.0 - 0.28 * (p / max(1, spikelet_pairs))) ]
+    Ear(p + 1, ear_len)
+  else ->
+    &(ear_droop * 1.25) [ Spikelet(0.68) ];
+
+Spikelet(s) ->
+  '(3) ContourSides(8) ContourCircle !(0) StartGC
+  GrainSeg(0, 0.16 * s, grain_width * s)
+  '(7) &(6) !(max(0.002, grain_width * 0.10)) F(awn_len * 0.52 * s)
+  &(5) !(0.002) F(awn_len * 0.48 * s);
+
+GrainSeg(k, glen, w) :
+  when k < 3 ->
+    !(max(0.002, grain_profile((k + 1) / 4, w)))
+    F(glen / 4)
+    GrainSeg(k + 1, glen, w)
+  else ->
+    !(0) F(glen / 4) EndGC;

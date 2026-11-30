@@ -1,0 +1,120 @@
+(* Prickly-pear (Opuntia) cactus: multi-tiered rounded obovate ScaleContour paddle
+   cladodes, stochastic weight branching, face/rim spine tufts, and red pinched fruits. *)
+
+let pad_len = 1.58;
+let pad_width = 1.12;
+let pad_flatness = 0.30;
+let branch_angle = 36.0;
+let pad_twist = 34.0;
+let spine_len = 0.16;
+let fruit_scale = 1.0;
+
+fn pad_w(t, wsc) =
+  pad_width * wsc * 0.92
+  * sin(180.0 * clamp(t, 0.0, 1.0))
+  * lerp(0.56, 1.32, smoothstep(0.10, 0.74, clamp(t, 0.0, 1.0)));
+
+fn pad_h(lsc) = pad_len * lsc / 10.0;
+
+settings {
+  derivations = 8;
+  width_scale = 1;
+}
+
+axiom:
+  /(14)
+  [ PadBodyRoot(1.06, 1.06) ]
+  [ PadAreoles(1.06, 1.06) ]
+  PadRim(0, 1.06, 1.06);
+
+PadNode(ord, lsc, wsc) ->
+  [ PadBody(lsc, wsc) ]
+  [ PadAreoles(lsc, wsc) ]
+  PadRim(ord, lsc, wsc);
+
+PadBodyRoot(lsc, wsc) ->
+  '(1) ContourSides(14) ContourCircle
+  ScaleContour(1.0, pad_flatness * 1.12)
+  !(pad_width * wsc * 0.36) StartGC
+  !(pad_w(0.12, wsc)) F(pad_h(lsc))
+  !(pad_w(0.22, wsc)) F(pad_h(lsc))
+  !(pad_w(0.32, wsc)) F(pad_h(lsc))
+  !(pad_w(0.42, wsc)) F(pad_h(lsc))
+  !(pad_w(0.52, wsc)) F(pad_h(lsc))
+  !(pad_w(0.62, wsc)) F(pad_h(lsc))
+  !(pad_w(0.72, wsc)) F(pad_h(lsc))
+  !(pad_w(0.82, wsc)) F(pad_h(lsc))
+  !(pad_w(0.92, wsc)) F(pad_h(lsc))
+  !(0) F(pad_h(lsc))
+  EndGC;
+
+PadBody(lsc, wsc) ->
+  '(1) ContourSides(14) ContourCircle
+  ScaleContour(1.0, pad_flatness)
+  !(0) StartGC
+  !(pad_w(0.10, wsc)) F(pad_h(lsc))
+  !(pad_w(0.20, wsc)) F(pad_h(lsc))
+  !(pad_w(0.30, wsc)) F(pad_h(lsc))
+  !(pad_w(0.40, wsc)) F(pad_h(lsc))
+  !(pad_w(0.50, wsc)) F(pad_h(lsc))
+  !(pad_w(0.60, wsc)) F(pad_h(lsc))
+  !(pad_w(0.70, wsc)) F(pad_h(lsc))
+  !(pad_w(0.80, wsc)) F(pad_h(lsc))
+  !(pad_w(0.90, wsc)) F(pad_h(lsc))
+  !(0) F(pad_h(lsc))
+  EndGC;
+
+PadAreoles(lsc, wsc) ->
+  f(pad_h(lsc) * 2.2)
+  FaceTufts(pad_w(0.22, wsc) * 0.5 * pad_flatness)
+  f(pad_h(lsc) * 2.0)
+  FaceTufts(pad_w(0.42, wsc) * 0.5 * pad_flatness)
+  RimTufts(pad_w(0.42, wsc) * 0.5)
+  f(pad_h(lsc) * 2.0)
+  FaceTufts(pad_w(0.62, wsc) * 0.5 * pad_flatness)
+  f(pad_h(lsc) * 1.8)
+  FaceTufts(pad_w(0.80, wsc) * 0.5 * pad_flatness)
+  RimTufts(pad_w(0.80, wsc) * 0.5);
+
+FaceTufts(off) ->
+  [ &(90) f(off) SpinePair ]
+  [ ^(90) f(off) SpinePair ];
+
+RimTufts(off) ->
+  [ +(90) f(off) SpinePair ]
+  [ -(90) f(off) SpinePair ];
+
+SpinePair ->
+  '(3) !(0.018)
+  [ +(22) &(12) F(spine_len) ]
+  [ -(22) ^(12) F(spine_len * 0.88) ];
+
+PadRim(ord, lsc, wsc) :
+  when ord < 2 weight 0.44 ->
+    [ f(pad_len * lsc * 0.80) +(branch_angle * 0.88) /(pad_twist * 1.15) &(12) PadNode(ord + 1, lsc * 0.86, wsc * 0.88) ]
+    [ f(pad_len * lsc * 0.78) -(branch_angle * 0.94) /(-pad_twist * 1.05) ^(10) PadNode(ord + 1, lsc * 0.84, wsc * 0.86) ]
+  when ord < 2 weight 0.34 ->
+    [ f(pad_len * lsc * 0.78) +(branch_angle * 1.04) /(pad_twist * 1.25) &(14) PadNode(ord + 1, lsc * 0.82, wsc * 0.84) ]
+    [ f(pad_len * lsc * 0.90) -(5) /(-pad_twist * 0.6) PadNode(ord + 1, lsc * 0.88, wsc * 0.88) ]
+    [ f(pad_len * lsc * 0.76) -(branch_angle * 1.00) /(-pad_twist * 1.15) ^(12) PadNode(ord + 1, lsc * 0.80, wsc * 0.82) ]
+  when ord < 2 weight 0.22 ->
+    [ f(pad_len * lsc * 0.88) +(10) /(pad_twist * 0.8) &(8) PadNode(ord + 1, lsc * 0.88, wsc * 0.90) ]
+    [ f(pad_len * lsc * 0.76) -(branch_angle * 0.90) /(-pad_twist * 1.2) ^(14) PadNode(ord + 1, lsc * 0.82, wsc * 0.82) ]
+  when ord >= 2 weight 0.55 ->
+    [ f(pad_len * lsc * 0.80) +(branch_angle * 0.88) TunaFruit ]
+    [ f(pad_len * lsc * 0.92) -(4) TunaFruit ]
+    [ f(pad_len * lsc * 0.78) -(branch_angle * 0.90) TunaFruit ]
+  when ord >= 2 weight 0.45 ->
+    [ f(pad_len * lsc * 0.82) +(branch_angle * 0.74) TunaFruit ]
+    [ f(pad_len * lsc * 0.82) -(branch_angle * 0.76) TunaFruit ];
+
+TunaFruit ->
+  '(4) ContourSides(12) ContourCircle
+  ScaleContour(1.0, 0.92)
+  !(0) StartGC
+  !(0.10 * fruit_scale) F(0.08 * fruit_scale)
+  !(0.17 * fruit_scale) F(0.11 * fruit_scale)
+  !(0.18 * fruit_scale) F(0.10 * fruit_scale)
+  !(0.12 * fruit_scale) F(0.07 * fruit_scale)
+  !(0) F(0.03 * fruit_scale)
+  EndGC;

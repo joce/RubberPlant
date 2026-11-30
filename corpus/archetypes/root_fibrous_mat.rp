@@ -1,0 +1,63 @@
+(* Root archetype: dense shallow stochastic fibrous root mop below y = 0,
+   strictly ?P/?H subterranean with no central taproot. *)
+settings {
+  derivations = 11;
+  width_scale = 1;
+  tropism = (0, -0.58, 0);
+  elasticity = 0.05;
+}
+
+let max_depth = 2.4;
+let spread_angle = 74;
+let root_step = 0.42;
+let base_width = 0.048;
+let taper_rate = 0.68;
+let branch_angle = 36;
+let fork_scale = 0.74;
+
+axiom:
+  [ '(1)
+    [ /(15)  &(34) !(0.022) F(0.26) ]
+    [ /(75)  &(38) !(0.020) F(0.24) ]
+    [ /(135) &(32) !(0.022) F(0.28) ]
+    [ /(195) &(36) !(0.020) F(0.25) ]
+    [ /(255) &(35) !(0.022) F(0.27) ]
+    [ /(315) &(37) !(0.020) F(0.24) ] ]
+  |
+  '(2)
+  [ /(0)   &(spread_angle * 0.96) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(root_step, base_width, 1) ]
+  [ /(36)  &(spread_angle * 1.04) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(root_step * 0.95, base_width * 0.94, 1) ]
+  [ /(72)  &(spread_angle * 0.92) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(root_step * 1.02, base_width, 1) ]
+  [ /(108) &(spread_angle * 1.06) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(root_step * 0.92, base_width * 0.92, 1) ]
+  [ /(144) &(spread_angle * 0.98) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(root_step, base_width * 0.98, 1) ]
+  [ /(180) &(spread_angle * 1.02) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(root_step * 0.96, base_width * 0.94, 1) ]
+  [ /(216) &(spread_angle * 0.94) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(root_step * 1.04, base_width, 1) ]
+  [ /(252) &(spread_angle * 1.05) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(root_step * 0.94, base_width * 0.92, 1) ]
+  [ /(288) &(spread_angle * 0.96) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(root_step * 1.00, base_width * 0.96, 1) ]
+  [ /(324) &(spread_angle * 1.04) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(root_step * 0.95, base_width * 0.94, 1) ];
+
+?P(_, y, _) ?H(_, hy, _) < FibRoot(l, w, order) :
+  when y >= -0.05 && hy > -0.05 ->
+    empty
+  when y <= -max_depth || w < 0.008 ->
+    !(w * 0.5) F(l * 0.45)
+  when order <= 2 ->
+    !(w) F(l)
+    FibFork(l, w, order)
+  else ->
+    !(w) F(l)
+    /(48) &(6)
+    ?P(0, 0, 0) ?H(0, 0, 0)
+    FibRoot(l * 0.80, w * 0.76, order);
+
+FibFork(l, w, order) :
+  weight 0.55 ->
+    [ +(branch_angle) /(60) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(l * fork_scale, w * taper_rate, order + 1) ]
+    [ -(branch_angle * 0.9) /(130) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(l * fork_scale * 0.92, w * taper_rate * 0.94, order + 1) ]
+    /(44) &(4) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(l * 0.86, w * 0.84, order)
+  weight 0.45 ->
+    [ +(branch_angle * 1.1) /(95) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(l * fork_scale * 0.95, w * taper_rate, order + 1) ]
+    -(branch_angle * 0.35) /(52) &(5) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(l * 0.88, w * 0.82, order);
+
+?P(_, _, _) -> empty;
+?H(_, _, _) -> empty;

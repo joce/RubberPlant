@@ -1,0 +1,102 @@
+(* RubberPlant corpus family: palm_cycad_crown
+   Stout short ringed cycad caudex with stiff radial rosette of spine-like
+   pinnate fronds and a central pinched seed cone with spiral bract scales. *)
+
+let caudex_h = 2.8;
+let caudex_w = 1.25;
+let frond_n = 14;
+let frond_len = 5.2;
+let frond_tilt = 52.0;
+let pinna_len = 0.95;
+let cone_scale = 1.0;
+
+settings {
+  derivations = 32;
+  width_scale = 1;
+}
+
+let caudex_rings = 8;
+let rachis_segs = 10;
+let pinna_segs = 3;
+
+fn caudex_rad(t) =
+  caudex_w * (0.85 + 0.22 * sin(180 * clamp(t, 0, 1)));
+
+fn cone_rad(t) =
+  0.46 * cone_scale * sin(180 * clamp(t, 0, 1)) * lerp(1.15, 0.72, clamp(t, 0, 1));
+
+fn cycad_pinna_env(t) =
+  sin(180 * clamp(t, 0, 1)) ^ 0.55;
+
+axiom: '(2) Caudex(0);
+
+Caudex(k) :
+  when k < caudex_rings ->
+    !(caudex_rad(k / caudex_rings))
+    F((caudex_h / caudex_rings) * 0.72)
+    !(caudex_rad(k / caudex_rings) * 1.12)
+    F((caudex_h / caudex_rings) * 0.28)
+    Caudex(k + 1)
+  else ->
+    [ '(7) ContourSides(12) ContourCircle !(0) StartGC ConeBody(0) ]
+    ConeScaleRange(0, 16)
+    FrondRange(0, max(2, round(frond_n)));
+
+ConeBody(k) :
+  when k < 6 ->
+    !(cone_rad((k + 1) / 7)) F(0.24 * cone_scale) ConeBody(k + 1)
+  else ->
+    !(0) F(0.24 * cone_scale) EndGC;
+
+ConeScaleRange(a, b) :
+  when b - a > 1 ->
+    ConeScaleRange(a, floor((a + b) / 2))
+    ConeScaleRange(floor((a + b) / 2), b)
+  else ->
+    [ /(a * 137.508)
+      f(0.18 * cone_scale + 1.15 * cone_scale * (a / 16))
+      &(68)
+      f(cone_rad((a + 1) / 17) * 0.45)
+      '(7) { . +(32) f(0.24 * cone_scale) -(64) f(0.24 * cone_scale) } ];
+
+FrondRange(a, b) :
+  when b - a > 1 ->
+    FrondRange(a, floor((a + b) / 2))
+    FrondRange(floor((a + b) / 2), b)
+  else ->
+    MakeCycadFrond(a, max(2, round(frond_n)));
+
+MakeCycadFrond(idx, total) ->
+  [ /(idx * 137.508)
+    &(lerp(frond_tilt, frond_tilt * 0.45, idx / max(1, total - 1)))
+    $
+    CycadRachis(0) ];
+
+CycadRachis(k) :
+  when k < rachis_segs ->
+    &(2.8)
+    '(1) !(0.12 * (1 - 0.65 * k / rachis_segs))
+    F(frond_len / rachis_segs)
+    CycadPair((k + 0.5) / rachis_segs)
+    CycadRachis(k + 1)
+  else ->
+    '(1) !(0.03) F(frond_len * 0.05)
+    [ +(20) CycadPinna(0, pinna_len * 0.35, 0.06) ]
+    [ -(20) CycadPinna(0, pinna_len * 0.35, 0.06) ];
+
+CycadPair(t) :
+  when t > 0.14 && t < 0.96 ->
+    [ +(52) ^(20) /(18) CycadPinna(0, pinna_len * cycad_pinna_env(t), 0.11 * cycad_pinna_env(t) + 0.03) ]
+    [ -(52) ^(20) \(18) CycadPinna(0, pinna_len * cycad_pinna_env(t), 0.11 * cycad_pinna_env(t) + 0.03) ]
+  else -> empty;
+
+CycadPinna(k, len, max_w) :
+  when k == 0 ->
+    '(1) ContourV(0.75) !(0.03) StartGC
+    !(max_w) F(len / pinna_segs)
+    CycadPinna(1, len, max_w)
+  when k < pinna_segs - 1 ->
+    &(2.5) !(max_w * 0.72) F(len / pinna_segs)
+    CycadPinna(k + 1, len, max_w)
+  else ->
+    &(3.5) !(0) F(len / pinna_segs) EndGC;
