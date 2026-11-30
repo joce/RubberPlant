@@ -1,4 +1,4 @@
-(* Arching orchid stem with fleshy ContourCup basal leaves and alternating 3D zygomorphic blooms. *)
+(* Arching orchid stem with aerial roots, fleshy ContourCup leaves, and zygomorphic swept-contour 3D blooms and buds. *)
 let bloom_count = 6;
 let spike_arch = 7.5;
 let internode_len = 0.48;
@@ -9,14 +9,16 @@ let pedicel_len = 0.34;
 
 fn fleshy_leaf_w(t) = 0.06 + 0.24 * sin(180 * clamp(t, 0, 1)) * lerp(0.92, 1.08, smoothstep(0.2, 0.7, t));
 
+fn orchid_sepal_w(t, s) = s * (0.06 + 0.44 * sin(180 * clamp(t, 0, 1)) * lerp(0.90, 1.10, smoothstep(0.20, 0.75, t)));
+
+fn orchid_petal_w(t, s) = s * (0.08 + 0.82 * sin(180 * clamp(t, 0, 1)) * lerp(0.80, 1.18, smoothstep(0.25, 0.80, t)));
+
+fn orchid_bud_w(t, s) = s * 0.44 * sin(180 * clamp(t, 0, 1)) * lerp(1.15, 0.70, smoothstep(0.25, 0.85, t));
+
 settings {
   derivations = 28;
   width_scale = 1;
 }
-
-include Petal = "../../examples/surfaces/petal.s";
-include PetCup = "../../examples/surfaces/petal-cup.s";
-include Bud = "../../examples/surfaces/bud.s";
 
 axiom: OrchidPlant;
 
@@ -25,7 +27,7 @@ OrchidPlant -> CrownRoots(0) BasalLeafLoop(0) LowerStem(0);
 CrownRoots(r) :
   when r < 4 ->
     [ /(90 * r + 32)
-      '(2) &(88) !(0.022) F(0.22) &(4) !(0.016) F(0.20) ]
+      '(2) &(84) !(0.022) F(0.22) &(6) !(0.017) F(0.22) &(6) !(0.012) F(0.18) ]
     CrownRoots(r + 1)
   else -> empty;
 
@@ -75,20 +77,45 @@ SpikeNode(k) :
     SpikeNode(k + 1)
   else ->
     '(1) !(0.014) &(spike_arch) F(internode_len * 0.45)
-    [ /(162) +(28) $ '(1) !(0.010) F(pedicel_len * 0.55) '(6) ~Bud(bloom_scale * 0.58) ]
+    [ /(162) +(28) $ '(1) !(0.010) F(pedicel_len * 0.55) OrchidBud(bloom_scale * 0.58) ]
     !(0.011) &(spike_arch) F(internode_len * 0.38)
-    '(6) ~Bud(bloom_scale * 0.46);
+    OrchidBud(bloom_scale * 0.46);
 
 OrchidBloom(s) ->
-  &(90) +(180)
-  [ '(6) &(12) ~PetCup(s * 0.85, s * 1.18, s) ]
-  [ +(76)  '(6) &(8)  ~Petal(s * 1.25, s * 1.15, s) ]
-  [ -(76)  '(6) &(8)  ~Petal(s * 1.25, s * 1.15, s) ]
-  [ +(142) '(6) &(12) ~PetCup(s * 0.82, s * 1.05, s) ]
-  [ -(142) '(6) &(12) ~PetCup(s * 0.82, s * 1.05, s) ]
-  [ +(180) '(7) ^(18) ContourCup(0.45) !(0.06 * s) StartGC
-    &(10) !(0.34 * s) F(0.28 * s)
-    &(14) !(0.28 * s) F(0.26 * s)
-    &(16) !(0)        F(0.18 * s) EndGC ]
-  '(3) ^(85) !(0.042 * s) F(0.22 * s)
-  '(7) !(0.055 * s) F(0.08 * s);
+  [ /(180)       '(6) &(74) SepalCup(s, 1.10) ]
+  [ /(180 + 74)  '(6) &(78) WingPetalCup(s) ]
+  [ /(180 - 74)  '(6) &(78) WingPetalCup(s) ]
+  [ /(180 + 142) '(6) &(76) SepalCup(s, 1.00) ]
+  [ /(180 - 142) '(6) &(76) SepalCup(s, 1.00) ]
+  [              '(7) &(64) LabellumCup(s) ]
+  ^(10) '(3) !(0.048 * s) F(0.18 * s)
+  '(7) !(0.060 * s) F(0.08 * s);
+
+LabellumCup(s) ->
+  ContourCup(0.55) !(0.08 * s) StartGC
+  ^(10) ContourCup(0.60) !(0.42 * s) F(0.24 * s)
+  ^(12) ContourCup(0.50) !(0.46 * s) F(0.24 * s)
+  &(14) ContourCup(0.25) !(0)        F(0.20 * s) EndGC;
+
+SepalCup(s, lscale) ->
+  ContourCup(0.24) !(0.06 * s) StartGC
+  &(5) ContourCup(0.26) !(orchid_sepal_w(0.25, s)) F(0.26 * s * lscale)
+  &(6) ContourCup(0.22) !(orchid_sepal_w(0.55, s)) F(0.32 * s * lscale)
+  &(6) ContourCup(0.16) !(orchid_sepal_w(0.82, s)) F(0.28 * s * lscale)
+  &(7) ContourCup(0.08) !(0)                       F(0.22 * s * lscale) EndGC;
+
+WingPetalCup(s) ->
+  ContourCup(0.16) !(0.08 * s) StartGC
+  &(3) ContourCup(0.20) !(orchid_petal_w(0.25, s)) F(0.24 * s)
+  &(4) ContourCup(0.18) !(orchid_petal_w(0.55, s)) F(0.32 * s)
+  &(5) ContourCup(0.12) !(orchid_petal_w(0.82, s)) F(0.30 * s)
+  &(6) ContourCup(0.06) !(0)                       F(0.22 * s) EndGC;
+
+OrchidBud(s) ->
+  [ /(60)  '(1) &(32) !(0.009) F(0.22 * s) ]
+  [ /(240) '(1) &(32) !(0.009) F(0.22 * s) ]
+  '(6) ContourSides(10) ContourCircle !(0) StartGC
+  !(orchid_bud_w(0.25, s)) F(0.22 * s)
+  !(orchid_bud_w(0.50, s)) F(0.24 * s)
+  !(orchid_bud_w(0.75, s)) F(0.22 * s)
+  !(0) F(0.18 * s) EndGC;

@@ -1,4 +1,4 @@
-(* Multi-stemmed leafy daisy bouquet with domed floret.s centers, bract.s involucres, and radiating petal.s rays. *)
+(* Multi-stemmed leafy daisy bouquet with ContourV leaves, domed pinched disk centers, ContourV bracts, and ContourCup ray petals. *)
 let stem_count = 4;
 let stem_height = 3.1;
 let ray_count = 18;
@@ -7,17 +7,16 @@ let disk_radius = 0.34;
 let head_tilt = 24;
 let bouquet_spread = 20;
 
-fn stem_w(s) = lerp(0.042, 0.024, clamp(s / 8, 0, 1));
+fn stem_w(s) = lerp(0.044, 0.024, clamp(s / 8, 0, 1));
+
+fn stem_leaf_w(t) = 0.03 + 0.36 * sin(180 * clamp(t, 0, 1)) * lerp(0.85, 1.15, smoothstep(0.15, 0.70, t));
+
+fn ray_petal_w(t, len) = len * (0.04 + 0.24 * sin(180 * clamp(t, 0, 1)) * lerp(0.85, 1.15, smoothstep(0.25, 0.80, t)));
 
 settings {
   derivations = 36;
   width_scale = 1;
 }
-
-include Leaf = "../../examples/surfaces/leaf.s";
-include Floret = "../../examples/surfaces/floret.s";
-include Bract = "../../examples/surfaces/bract.s";
-include Petal = "../../examples/surfaces/petal.s";
 
 axiom: Bouquet;
 
@@ -35,7 +34,7 @@ StemLoop(k) :
 Stem(s, h) :
   when s == 2 || s == 4 || s == 6 ->
     '(1) !(stem_w(s)) &(1.2) F(h / 8)
-    [ /(137.5 * s) &(48) !(0.014) F(0.16) ~Leaf(0.75, 1.05, 0.85) ]
+    [ /(137.5 * s) &(52) !(0.015) F(0.12) StemLeaf ]
     Stem(s + 1, h)
   when s < 8 ->
     '(1) !(stem_w(s)) &(1.2) F(h / 8)
@@ -43,36 +42,58 @@ Stem(s, h) :
   else ->
     &(head_tilt)
     '(1) !(0.032) F(0.06)
-    &(90)
     Capitulum;
 
+StemLeaf ->
+  ContourV(0.32) !(0.04) StartGC
+  &(5) ContourV(0.38) !(stem_leaf_w(0.28)) F(0.20)
+  &(6) ContourV(0.42) !(stem_leaf_w(0.56)) F(0.24)
+  &(7) ContourV(0.28) !(stem_leaf_w(0.82)) F(0.22)
+  &(8) ContourV(0.12) !(0) F(0.18) EndGC;
+
 Capitulum ->
-  '(7) ~Floret(disk_radius * 1.45, disk_radius * 1.45, disk_radius * 0.85)
+  '(7) ContourSides(14) ContourCircle !(0) StartGC
+  !(1.45 * disk_radius) F(0.05 * disk_radius)
+  !(2.02 * disk_radius) F(0.09 * disk_radius)
+  !(1.72 * disk_radius) F(0.09 * disk_radius)
+  !(0.96 * disk_radius) F(0.06 * disk_radius)
+  !(0) F(0.04 * disk_radius) EndGC
   FloretRing(0)
   BractRing(0)
   RayRing(0);
 
 FloretRing(i) :
-  when i < 12 ->
-    [ +(137.508 * i)
-      f(disk_radius * 0.62 * sqrt((i + 1) / 12))
-      '(7) ~Floret(disk_radius * 0.55, disk_radius * 0.55, disk_radius * 0.65) ]
+  when i < 16 ->
+    [ /(137.508 * i)
+      &(90) f(disk_radius * 0.60 * sqrt((i + 1) / 16)) ^(90)
+      f(disk_radius * (0.28 - 0.14 * ((i + 1) / 16)))
+      '(7) ContourSides(8) ContourCircle !(0) StartGC
+      !(disk_radius * 0.30) F(disk_radius * 0.07)
+      !(0) F(disk_radius * 0.06) EndGC ]
     FloretRing(i + 1)
   else -> empty;
 
 BractRing(b) :
   when b < 12 ->
-    [ +(30 * b)
-      f(disk_radius * 0.72)
-      '(1) &(16) ~Bract(disk_radius * 0.75, disk_radius * 1.15, disk_radius * 0.8) ]
+    [ /(30 * b + 15)
+      &(106)
+      f(disk_radius * 0.42)
+      '(1) ContourV(0.28) !(0.08 * disk_radius) StartGC
+      &(4) !(0.28 * disk_radius) F(0.26 * disk_radius)
+      &(5) !(0.24 * disk_radius) F(0.26 * disk_radius)
+      &(6) !(0)                  F(0.22 * disk_radius) EndGC ]
     BractRing(b + 1)
   else -> empty;
 
 RayRing(r) :
   when r < ray_count ->
-    [ +(360 * r / max(1, ray_count))
-      f(disk_radius * 0.88)
-      '(3) ^(6 + 3 * (1 - cos(180 * r)))
-      ~Petal(petal_len * 0.58, petal_len, petal_len * 0.65) ]
+    [ /(360 * r / max(1, ray_count))
+      &(86 - 3 * (1 - cos(180 * r)))
+      f(disk_radius * 0.78)
+      '(7) ContourCup(0.14) !(0.04 * petal_len) StartGC
+      '(3) &(2) ContourCup(0.16) !(ray_petal_w(0.25, petal_len)) F(0.24 * petal_len)
+      '(3) &(3) ContourCup(0.14) !(ray_petal_w(0.54, petal_len)) F(0.28 * petal_len)
+      '(3) &(4) ContourCup(0.10) !(ray_petal_w(0.80, petal_len)) F(0.26 * petal_len)
+      '(3) &(5) ContourCup(0.05) !(0)                          F(0.22 * petal_len) EndGC ]
     RayRing(r + 1)
   else -> empty;

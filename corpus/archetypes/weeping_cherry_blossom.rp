@@ -1,5 +1,5 @@
 (* Gnarled weeping cherry blossom crown with stochastic twisted limbs and
-   drooping blossom curtains carrying flower5.s blooms and pinched buds. *)
+   drooping blossom curtains carrying 5-petal ContourCup blooms and pinched buds. *)
 let trunk_h = 2.0;
 let gnarl_angle = 14.0;
 let crown_spread = 46.0;
@@ -14,8 +14,6 @@ settings {
   elasticity = gravity_pull;
   width_scale = 1;
 }
-
-include Fl = "../../examples/surfaces/flower5.s";
 
 axiom:
   '(0)
@@ -65,8 +63,21 @@ GnarlStep(l, w, k) :
 
 BlossomCluster(s) as
   '(2) !(0.012) F(s * 0.35)
-  [ '(6) ~Fl(s) ]
-  [ /(120) &(35) '(6) ~Fl(s * 0.82) ]
+  [ '(3) !(s * 0.10) F(s * 0.14) ]
+  [ '(6) ContourSides(6) ContourCup(0.28)
+    [ &(54) !(s * 0.14) StartGC ^(10) !(s * 0.56) F(s * 0.48) !(0) F(s * 0.30) EndGC ]
+    /(72) [ &(54) !(s * 0.14) StartGC ^(10) !(s * 0.56) F(s * 0.48) !(0) F(s * 0.30) EndGC ]
+    /(72) [ &(54) !(s * 0.14) StartGC ^(10) !(s * 0.56) F(s * 0.48) !(0) F(s * 0.30) EndGC ]
+    /(72) [ &(54) !(s * 0.14) StartGC ^(10) !(s * 0.56) F(s * 0.48) !(0) F(s * 0.30) EndGC ]
+    /(72) [ &(54) !(s * 0.14) StartGC ^(10) !(s * 0.56) F(s * 0.48) !(0) F(s * 0.30) EndGC ] ]
+  [ /(120) &(35)
+    [ '(3) !(s * 0.08) F(s * 0.12) ]
+    '(6) ContourSides(6) ContourCup(0.28)
+    [ &(54) !(s * 0.12) StartGC ^(10) !(s * 0.46) F(s * 0.40) !(0) F(s * 0.24) EndGC ]
+    /(72) [ &(54) !(s * 0.12) StartGC ^(10) !(s * 0.46) F(s * 0.40) !(0) F(s * 0.24) EndGC ]
+    /(72) [ &(54) !(s * 0.12) StartGC ^(10) !(s * 0.46) F(s * 0.40) !(0) F(s * 0.24) EndGC ]
+    /(72) [ &(54) !(s * 0.12) StartGC ^(10) !(s * 0.46) F(s * 0.40) !(0) F(s * 0.24) EndGC ]
+    /(72) [ &(54) !(s * 0.12) StartGC ^(10) !(s * 0.46) F(s * 0.40) !(0) F(s * 0.24) EndGC ] ]
   [ /(240) &(30) '(6) ContourSides(8) ContourCircle !(0) StartGC F(s * 0.14) !(s * 0.34) F(s * 0.22) !(s * 0.26) F(s * 0.18) !(0) F(s * 0.16) EndGC ];
 
 BlossomBud(s) as
@@ -75,4 +86,11 @@ BlossomBud(s) as
   EndGC;
 
 BlossomEnd(s) as
-  '(6) ~Fl(s * 1.05);
+  '(2) !(0.010) F(s * 0.14)
+  [ '(3) !(s * 0.11) F(s * 0.15) ]
+  '(6) ContourSides(6) ContourCup(0.28)
+  [ &(54) !(s * 0.15) StartGC ^(10) !(s * 0.58) F(s * 0.50) !(0) F(s * 0.32) EndGC ]
+  /(72) [ &(54) !(s * 0.15) StartGC ^(10) !(s * 0.58) F(s * 0.50) !(0) F(s * 0.32) EndGC ]
+  /(72) [ &(54) !(s * 0.15) StartGC ^(10) !(s * 0.58) F(s * 0.50) !(0) F(s * 0.32) EndGC ]
+  /(72) [ &(54) !(s * 0.15) StartGC ^(10) !(s * 0.58) F(s * 0.50) !(0) F(s * 0.32) EndGC ]
+  /(72) [ &(54) !(s * 0.15) StartGC ^(10) !(s * 0.58) F(s * 0.50) !(0) F(s * 0.32) EndGC ];

@@ -1,12 +1,5 @@
 (* Fruiting herb archetype: sturdy branching tomato shoot with pinnate compound
-   leaves, forked trusses, yellow star flowers, and hanging pinched red fruits. *)
-settings {
-  derivations = 12;
-  width_scale = 1;
-  tropism = (0, -0.15, 0);
-  elasticity = 0.04;
-}
-
+   ContourV leaves, forked trusses, 5-pointed yellow ContourV star flowers, and pinched red fruits. *)
 let stem_step = 0.62;
 let branch_angle = 48;
 let leaf_scale = 0.48;
@@ -15,8 +8,12 @@ let fruit_radius = 0.27;
 let fruit_height = 0.34;
 let flower_scale = 0.25;
 
-include Leaf = "../../examples/surfaces/leaf.s";
-include Flower = "../../examples/surfaces/flower5.s";
+settings {
+  derivations = 14;
+  width_scale = 1;
+  tropism = (0, -0.15, 0);
+  elasticity = 0.04;
+}
 
 fn tomato_prof(t) =
   sqrt(clamp(1 - (2 * clamp(t, 0, 1) - 1)^2, 0, 1))
@@ -57,18 +54,27 @@ Branch(k, l, w) :
     !(w) F(l * 0.75)
     CompLeaf(leaf_scale * 0.65);
 
-CompLeaf(s) as
-  '(1) !(0.028) F(0.28 * s)
-  [ +(72) &(10) ~Leaf(1.3 * s, 0.85 * s, s) ]
-  [ -(72) &(10) ~Leaf(1.3 * s, 0.85 * s, s) ]
+CompLeaf(s) ->
+  $ '(1) !(0.028) F(0.28 * s)
+  [ +(72) &(10) TomatoLeaflet(0.57 * s, 0.85 * s) ]
+  [ -(72) &(10) TomatoLeaflet(0.57 * s, 0.85 * s) ]
   &(8) !(0.022) F(0.32 * s)
-  [ +(66) &(10) ~Leaf(1.5 * s, 1.05 * s, s) ]
-  [ -(66) &(10) ~Leaf(1.5 * s, 1.05 * s, s) ]
+  [ +(66) &(10) TomatoLeaflet(0.66 * s, 1.05 * s) ]
+  [ -(66) &(10) TomatoLeaflet(0.66 * s, 1.05 * s) ]
   &(8) !(0.018) F(0.28 * s)
-  [ +(58) &(8) ~Leaf(1.3 * s, 0.88 * s, s) ]
-  [ -(58) &(8) ~Leaf(1.3 * s, 0.88 * s, s) ]
+  [ +(58) &(8) TomatoLeaflet(0.57 * s, 0.88 * s) ]
+  [ -(58) &(8) TomatoLeaflet(0.57 * s, 0.88 * s) ]
   &(8) !(0.015) F(0.22 * s)
-  ~Leaf(1.4 * s, 1.05 * s, s);
+  TomatoLeaflet(0.62 * s, 1.05 * s);
+
+TomatoLeaflet(w, l) as
+  '(1) ContourSides(6) ContourV(0.30)
+  !(0.014) StartGC
+  &(6) !(0.52 * w) F(0.22 * l)
+  &(8) !(1.00 * w) F(0.30 * l)
+  &(9) !(0.74 * w) F(0.28 * l)
+  &(10) !(0) F(0.20 * l)
+  EndGC;
 
 Truss(s) ->
   '(1) !(0.026) F(0.26 * s)
@@ -82,7 +88,24 @@ TrussArm(s) ->
   &(16) !(0.018) F(0.24 * s)
   [ $ &(95) !(0.015) F(0.15 * s) TomatoFruit(0.82 * s) ]
   &(14) !(0.015) F(0.20 * s)
-  '(3) &(45) ~Flower(flower_scale * s);
+  &(45) StarFlower(flower_scale * s);
+
+StarFlower(s) ->
+  [ '(7) ContourSides(8) ContourCircle !(0.05 * s) StartGC
+    !(0.13 * s) F(0.18 * s) !(0.06 * s) F(0.16 * s) !(0) F(0.08 * s) EndGC ]
+  [ /(0)   &(76) StarPetal(s) ]
+  [ /(72)  &(76) StarPetal(s) ]
+  [ /(144) &(76) StarPetal(s) ]
+  [ /(216) &(76) StarPetal(s) ]
+  [ /(288) &(76) StarPetal(s) ];
+
+StarPetal(s) as
+  '(3) ContourSides(4) ContourV(0.36)
+  !(0.06 * s) StartGC
+  &(10) !(0.28 * s) F(0.34 * s)
+  &(12) !(0.22 * s) F(0.32 * s)
+  &(14) !(0) F(0.28 * s)
+  EndGC;
 
 TomatoFruit(s) ->
   [ '(1) Calyx /(72) Calyx /(72) Calyx /(72) Calyx /(72) Calyx ]

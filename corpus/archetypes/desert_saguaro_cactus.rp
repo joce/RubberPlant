@@ -1,5 +1,5 @@
 (* Sonoran saguaro cactus: fluted longitudinal spine-tuft ribs, !(0)-pinched
-   rounded dome crowns, four J-curving upward lateral arms, and yellow crown blossoms. *)
+   rounded dome crowns, four J-curving upward lateral arms, and multi-petal ContourCup yellow blossoms. *)
 
 let stem_height = 8.4;
 let stem_width = 1.06;
@@ -26,8 +26,6 @@ settings {
   derivations = 14;
   width_scale = 1;
 }
-
-include Blossom = "../../examples/surfaces/flower5.s";
 
 axiom:
   '(1)
@@ -125,8 +123,29 @@ ArmWalk(k, lsc, wsc) :
     CrownBlooms(wsc * 0.86);
 
 CrownBlooms(sc) ->
-  '(3)
-  [ ~Blossom(bloom_scale * sc) ]
-  [ /(25) &(26) f(0.18 * sc) ^(14) ~Blossom(bloom_scale * sc * 0.88) ]
-  [ /(150) &(28) f(0.18 * sc) ^(14) ~Blossom(bloom_scale * sc * 0.84) ]
-  [ /(270) &(24) f(0.18 * sc) ^(14) ~Blossom(bloom_scale * sc * 0.86) ];
+  [ SaguaroBlossom(bloom_scale * sc) ]
+  [ /(25) &(26) f(0.18 * sc) ^(14) SaguaroBlossom(bloom_scale * sc * 0.88) ]
+  [ /(150) &(28) f(0.18 * sc) ^(14) SaguaroBlossom(bloom_scale * sc * 0.84) ]
+  [ /(270) &(24) f(0.18 * sc) ^(14) SaguaroBlossom(bloom_scale * sc * 0.86) ];
+
+SaguaroBlossom(s) as
+  '(1) ContourSides(8) ContourCircle !(s * 0.08) StartGC F(s * 0.14) !(s * 0.16) F(s * 0.14) EndGC
+  f(s * 0.24)
+  [ /(0)   &(52) '(3) ContourSides(6) ContourCup(0.34) !(s * 0.14) StartGC ^(8) !(s * 0.38) F(s * 0.28) ^(10) !(s * 0.42) F(s * 0.28) ^(8) !(0) F(s * 0.22) EndGC ]
+  [ /(60)  &(52) '(3) ContourSides(6) ContourCup(0.34) !(s * 0.14) StartGC ^(8) !(s * 0.38) F(s * 0.28) ^(10) !(s * 0.42) F(s * 0.28) ^(8) !(0) F(s * 0.22) EndGC ]
+  [ /(120) &(52) '(3) ContourSides(6) ContourCup(0.34) !(s * 0.14) StartGC ^(8) !(s * 0.38) F(s * 0.28) ^(10) !(s * 0.42) F(s * 0.28) ^(8) !(0) F(s * 0.22) EndGC ]
+  [ /(180) &(52) '(3) ContourSides(6) ContourCup(0.34) !(s * 0.14) StartGC ^(8) !(s * 0.38) F(s * 0.28) ^(10) !(s * 0.42) F(s * 0.28) ^(8) !(0) F(s * 0.22) EndGC ]
+  [ /(240) &(52) '(3) ContourSides(6) ContourCup(0.34) !(s * 0.14) StartGC ^(8) !(s * 0.38) F(s * 0.28) ^(10) !(s * 0.42) F(s * 0.28) ^(8) !(0) F(s * 0.22) EndGC ]
+  [ /(300) &(52) '(3) ContourSides(6) ContourCup(0.34) !(s * 0.14) StartGC ^(8) !(s * 0.38) F(s * 0.28) ^(10) !(s * 0.42) F(s * 0.28) ^(8) !(0) F(s * 0.22) EndGC ]
+  [ /(30)  &(36) '(3) ContourSides(6) ContourCup(0.38) !(s * 0.12) StartGC ^(8) !(s * 0.32) F(s * 0.26) ^(10) !(s * 0.34) F(s * 0.26) ^(8) !(0) F(s * 0.20) EndGC ]
+  [ /(102) &(36) '(3) ContourSides(6) ContourCup(0.38) !(s * 0.12) StartGC ^(8) !(s * 0.32) F(s * 0.26) ^(10) !(s * 0.34) F(s * 0.26) ^(8) !(0) F(s * 0.20) EndGC ]
+  [ /(174) &(36) '(3) ContourSides(6) ContourCup(0.38) !(s * 0.12) StartGC ^(8) !(s * 0.32) F(s * 0.26) ^(10) !(s * 0.34) F(s * 0.26) ^(8) !(0) F(s * 0.20) EndGC ]
+  [ /(246) &(36) '(3) ContourSides(6) ContourCup(0.38) !(s * 0.12) StartGC ^(8) !(s * 0.32) F(s * 0.26) ^(10) !(s * 0.34) F(s * 0.26) ^(8) !(0) F(s * 0.20) EndGC ]
+  [ /(318) &(36) '(3) ContourSides(6) ContourCup(0.38) !(s * 0.12) StartGC ^(8) !(s * 0.32) F(s * 0.26) ^(10) !(s * 0.34) F(s * 0.26) ^(8) !(0) F(s * 0.20) EndGC ]
+  [ /(15)  &(16) '(7) !(s * 0.025) F(s * 0.32) '(3) !(s * 0.045) F(s * 0.08) ]
+  [ /(75)  &(16) '(7) !(s * 0.025) F(s * 0.32) '(3) !(s * 0.045) F(s * 0.08) ]
+  [ /(135) &(16) '(7) !(s * 0.025) F(s * 0.32) '(3) !(s * 0.045) F(s * 0.08) ]
+  [ /(195) &(16) '(7) !(s * 0.025) F(s * 0.32) '(3) !(s * 0.045) F(s * 0.08) ]
+  [ /(255) &(16) '(7) !(s * 0.025) F(s * 0.32) '(3) !(s * 0.045) F(s * 0.08) ]
+  [ /(315) &(16) '(7) !(s * 0.025) F(s * 0.32) '(3) !(s * 0.045) F(s * 0.08) ]
+  '(3) !(s * 0.04) F(s * 0.36);

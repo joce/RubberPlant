@@ -207,10 +207,10 @@ def test_live_corpus_validate_detects_failures_and_passes_valid(tmp_path: Path) 
         for e in dom_report.families[0].errors
     )
 
-    # 5. CRLF + @range + bad include + stochastic mismatch all caught
+    # 5. CRLF + @range + forbidden include (.s surface) + stochastic mismatch all caught
     bad_meta_rp = (
         "(* @range 0..1 *)\n"
-        'include L = "surfaces/leaf.s";\n'
+        'include L = "../../examples/surfaces/leaf.s";\n'
         + _VALID_PLANT
     )
     bad_frag = _write_temp_fragment(
@@ -233,7 +233,7 @@ def test_live_corpus_validate_detects_failures_and_passes_valid(tmp_path: Path) 
     errs = "\n".join(bad_report.families[0].errors)
     assert "CRLF" in errs
     assert "@range" in errs
-    assert "../../examples/surfaces/" in errs
+    assert "forbidden in corpus archetypes" in errs
     assert "stochastic" in errs
 
 

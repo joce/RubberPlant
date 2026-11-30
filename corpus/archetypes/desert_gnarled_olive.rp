@@ -1,5 +1,5 @@
 (* Ancient gnarled Mediterranean olive (Olea europaea): twisted fluted trunk, crooked
-   stochastic weight boughs, narrow leaf.s foliage puffs, and pinched !(0) olives. *)
+   stochastic weight boughs, narrow lanceolate ContourV foliage puffs, and pinched !(0) olives. *)
 
 let trunk_len = 0.88;
 let trunk_width = 0.92;
@@ -18,8 +18,6 @@ settings {
   tropism = (0, -1, 0);
   elasticity = 0.03;
 }
-
-include Leaf = "../../examples/surfaces/leaf.s";
 
 axiom:
   '(2)
@@ -95,19 +93,27 @@ Bough(ord, len, w) :
 
 LeafNode ->
   '(1) $
-  [ &(46) ~Leaf(leaf_scale * 0.54, leaf_scale * 1.12, leaf_scale * 0.85) ]
-  [ /(180) &(46) ~Leaf(leaf_scale * 0.54, leaf_scale * 1.12, leaf_scale * 0.85) ]
-  [ /(90) &(54) ~Leaf(leaf_scale * 0.50, leaf_scale * 1.02, leaf_scale * 0.80) ]
-  [ /(270) &(54) ~Leaf(leaf_scale * 0.50, leaf_scale * 1.02, leaf_scale * 0.80) ];
+  [ &(46) OliveLeaf(leaf_scale) ]
+  [ /(180) &(46) OliveLeaf(leaf_scale) ]
+  [ /(90) &(54) OliveLeaf(leaf_scale * 0.92) ]
+  [ /(270) &(54) OliveLeaf(leaf_scale * 0.92) ];
 
 LeafPuff ->
   '(1) $
-  [ &(42) ~Leaf(leaf_scale * 0.54, leaf_scale * 1.15, leaf_scale * 0.85) ]
-  [ /(72) &(48) ~Leaf(leaf_scale * 0.52, leaf_scale * 1.10, leaf_scale * 0.82) ]
-  [ /(144) &(44) ~Leaf(leaf_scale * 0.54, leaf_scale * 1.14, leaf_scale * 0.85) ]
-  [ /(216) &(50) ~Leaf(leaf_scale * 0.50, leaf_scale * 1.08, leaf_scale * 0.80) ]
-  [ /(288) &(46) ~Leaf(leaf_scale * 0.52, leaf_scale * 1.10, leaf_scale * 0.82) ]
-  [ &(18) ~Leaf(leaf_scale * 0.48, leaf_scale * 1.04, leaf_scale * 0.80) ];
+  [ &(42) OliveLeaf(leaf_scale * 1.04) ]
+  [ /(72) &(48) OliveLeaf(leaf_scale * 0.98) ]
+  [ /(144) &(44) OliveLeaf(leaf_scale * 1.02) ]
+  [ /(216) &(50) OliveLeaf(leaf_scale * 0.96) ]
+  [ /(288) &(46) OliveLeaf(leaf_scale * 0.98) ]
+  [ /(36) &(22) OliveLeaf(leaf_scale * 0.92) ]
+  [ /(216) &(22) OliveLeaf(leaf_scale * 0.90) ];
+
+OliveLeaf(s) as
+  '(1) ContourSides(4) ContourV(0.30) !(0.018 * s) StartGC
+  &(6) !(0.22 * s) F(s * 0.36)
+  &(10) !(0.25 * s) F(s * 0.40)
+  &(12) !(0) F(s * 0.34)
+  EndGC;
 
 OliveCluster ->
   [ $ &(118) OliveDrupe ]

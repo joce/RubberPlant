@@ -1,5 +1,5 @@
 (* African baobab (Adansonia digitata): massive smoothstep bottle trunk with basal
-   buttresses abruptly splitting into wide gnarled root-like crown boughs and leaf tufts. *)
+   buttresses abruptly splitting into wide gnarled root-like crown boughs and palmate leaf tufts. *)
 
 let trunk_height = 6.2;
 let trunk_width = 2.35;
@@ -22,8 +22,6 @@ settings {
   angle = 25;
   width_scale = 1;
 }
-
-include Leaf = "../../examples/surfaces/leaf.s";
 
 axiom:
   '(2)
@@ -103,8 +101,16 @@ Twig(ord, len, w) :
 
 LeafTuft ->
   '(1) $
-  [ &(48) ~Leaf(leaf_scale * 0.85, leaf_scale, leaf_scale) ]
-  [ /(72) &(52) ~Leaf(leaf_scale * 0.80, leaf_scale * 0.95, leaf_scale) ]
-  [ /(144) &(50) ~Leaf(leaf_scale * 0.85, leaf_scale, leaf_scale) ]
-  [ /(216) &(54) ~Leaf(leaf_scale * 0.80, leaf_scale * 0.92, leaf_scale) ]
-  [ /(288) &(48) ~Leaf(leaf_scale * 0.82, leaf_scale * 0.96, leaf_scale) ];
+  [ &(46) PalmateLeaf(leaf_scale) ]
+  [ /(90) &(52) PalmateLeaf(leaf_scale * 0.94) ]
+  [ /(180) &(48) PalmateLeaf(leaf_scale * 0.98) ]
+  [ /(270) &(52) PalmateLeaf(leaf_scale * 0.92) ]
+  [ &(18) PalmateLeaf(leaf_scale * 0.88) ];
+
+PalmateLeaf(s) as
+  '(1) !(0.018 * s) F(s * 0.22)
+  [ +(68) &(12) ContourSides(4) ContourV(0.28) !(0.02 * s) StartGC &(6) !(s * 0.18) F(s * 0.22) &(8) !(s * 0.25) F(s * 0.28) &(10) !(0) F(s * 0.22) EndGC ]
+  [ +(34) &(8)  ContourSides(4) ContourV(0.28) !(0.02 * s) StartGC &(6) !(s * 0.21) F(s * 0.25) &(8) !(s * 0.29) F(s * 0.32) &(10) !(0) F(s * 0.25) EndGC ]
+  [       &(6)  ContourSides(4) ContourV(0.28) !(0.02 * s) StartGC &(6) !(s * 0.22) F(s * 0.26) &(8) !(s * 0.31) F(s * 0.35) &(10) !(0) F(s * 0.27) EndGC ]
+  [ -(34) &(8)  ContourSides(4) ContourV(0.28) !(0.02 * s) StartGC &(6) !(s * 0.21) F(s * 0.25) &(8) !(s * 0.29) F(s * 0.32) &(10) !(0) F(s * 0.25) EndGC ]
+  [ -(68) &(12) ContourSides(4) ContourV(0.28) !(0.02 * s) StartGC &(6) !(s * 0.18) F(s * 0.22) &(8) !(s * 0.25) F(s * 0.28) &(10) !(0) F(s * 0.22) EndGC ];

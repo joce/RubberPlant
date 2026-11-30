@@ -1,22 +1,20 @@
 (* Root archetype: mangrove/banyan elevated trunk and arched stilt roots
    launching above y > 0, plunging down, and upon crossing y <= 0 (?P trigger)
-   bursting into fine submerged feeder roots. *)
+   bursting into fine submerged feeder roots, with leathery ContourCup crown leaves. *)
+let elev_height  = 1.45;
+let trunk_height = 1.65;
+let prop_spread  = 114;
+let prop_arch    = 11;
+let feeder_depth = 1.85;
+let feeder_len   = 0.34;
+let canopy_scale = 0.76;
+
 settings {
   derivations = 16;
   width_scale = 1;
   tropism = (0, -0.22, 0);
   elasticity = 0.03;
 }
-
-let elev_height = 1.45;
-let trunk_height = 1.65;
-let prop_spread = 114;
-let prop_arch = 11;
-let feeder_depth = 1.85;
-let feeder_len = 0.34;
-let canopy_scale = 0.76;
-
-include Leaf = "../../examples/surfaces/leaf.s";
 
 axiom:
   f(elev_height)
@@ -45,18 +43,28 @@ CrownTop(k) :
     CrownTop(1)
   else ->
     &(10) !(0.06) F(0.38)
-    [ +(32) '(1) ~Leaf(canopy_scale * 1.2, canopy_scale, canopy_scale) ]
-    [ -(32) '(1) ~Leaf(canopy_scale * 1.2, canopy_scale, canopy_scale) ];
+    [ +(32) MangroveLeaf(canopy_scale) ]
+    [ -(32) MangroveLeaf(canopy_scale) ];
 
 CrownBranch(k, l, w) :
   when k < 3 ->
     '(2) !(w) F(l)
-    [ /(137.5 * k) +(42) '(1) ~Leaf(canopy_scale * 1.25, canopy_scale, canopy_scale) ]
-    [ /(137.5 * k + 180) -(40) '(1) ~Leaf(canopy_scale * 1.25, canopy_scale, canopy_scale) ]
+    [ /(137.5 * k) +(42) MangroveLeaf(canopy_scale * 1.05) ]
+    [ /(137.5 * k + 180) -(40) MangroveLeaf(canopy_scale * 1.05) ]
     ^(4) CrownBranch(k + 1, l * 0.84, w * 0.78)
   else ->
     '(2) !(w) F(l * 0.75)
-    '(1) ~Leaf(canopy_scale * 1.15, canopy_scale * 0.95, canopy_scale);
+    MangroveLeaf(canopy_scale * 0.95);
+
+MangroveLeaf(ls) as
+  '(2) !(max(0.008, ls * 0.04)) F(ls * 0.12)
+  '(1) ContourSides(6) ContourCup(0.28)
+  !(ls * 0.06) StartGC
+  &(4)  !(ls * 0.38) F(ls * 0.32)
+  &(6)  !(ls * 0.46) F(ls * 0.40)
+  &(8)  !(ls * 0.28) F(ls * 0.28)
+  &(10) !(0)         F(ls * 0.14)
+  EndGC;
 
 ?P(_, y, _) < PropRoot(k, l, w, can_fork) :
   when y <= 0.0 ->

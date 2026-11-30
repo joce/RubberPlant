@@ -1,5 +1,5 @@
 (* Multi-stemmed alder with 5 divergent basal trunks from collar,
-   stochastic alternating laterals, and bicubic leaf.s clusters. *)
+   stochastic alternating laterals, and cupped ContourCup alder leaf clusters. *)
 let collar_spread = 24;
 let stem_w        = 0.26;
 let stem_step     = 0.84;
@@ -7,8 +7,6 @@ let lat_angle     = 38;
 let len_ratio     = 0.82;
 let w_ratio       = 0.72;
 let leaf_scale    = 0.42;
-
-include Leaf = "../../examples/surfaces/leaf.s";
 
 settings {
   derivations = 9;
@@ -57,9 +55,8 @@ AlderLat(l, w, m) :
     AlderCluster(leaf_scale);
 
 AlderCluster(ls) as
-  '(1)
-  [ +(36) /(25)  ~Leaf(ls) ]
-  [ -(36) /(-25) ~Leaf(ls) ]
-  [ /(90) +(32)  ~Leaf(ls * 0.92) ]
-  [ /(90) -(32)  ~Leaf(ls * 0.92) ]
-  ~Leaf(ls * 1.05);
+  [ +(36) /(25)  '(2) !(max(0.008, ls * 0.03)) F(ls * 0.12) '(1) ContourSides(6) ContourCup(0.28) !(ls * 0.04) StartGC &(5) !(ls * 0.36) F(ls * 0.24) &(7) !(ls * 0.48) F(ls * 0.32) &(9) !(ls * 0.30) F(ls * 0.22) &(12) !(0) F(ls * 0.10) EndGC ]
+  [ -(36) /(-25) '(2) !(max(0.008, ls * 0.03)) F(ls * 0.12) '(1) ContourSides(6) ContourCup(0.28) !(ls * 0.04) StartGC &(5) !(ls * 0.36) F(ls * 0.24) &(7) !(ls * 0.48) F(ls * 0.32) &(9) !(ls * 0.30) F(ls * 0.22) &(12) !(0) F(ls * 0.10) EndGC ]
+  [ /(90) +(32)  '(2) !(max(0.008, ls * 0.03)) F(ls * 0.11) '(1) ContourSides(6) ContourCup(0.28) !(ls * 0.04) StartGC &(5) !(ls * 0.33) F(ls * 0.22) &(7) !(ls * 0.44) F(ls * 0.30) &(9) !(ls * 0.28) F(ls * 0.20) &(12) !(0) F(ls * 0.09) EndGC ]
+  [ /(90) -(32)  '(2) !(max(0.008, ls * 0.03)) F(ls * 0.11) '(1) ContourSides(6) ContourCup(0.28) !(ls * 0.04) StartGC &(5) !(ls * 0.33) F(ls * 0.22) &(7) !(ls * 0.44) F(ls * 0.30) &(9) !(ls * 0.28) F(ls * 0.20) &(12) !(0) F(ls * 0.09) EndGC ]
+                 '(2) !(max(0.008, ls * 0.03)) F(ls * 0.12) '(1) ContourSides(6) ContourCup(0.28) !(ls * 0.04) StartGC &(5) !(ls * 0.38) F(ls * 0.25) &(7) !(ls * 0.50) F(ls * 0.34) &(9) !(ls * 0.32) F(ls * 0.23) &(12) !(0) F(ls * 0.10) EndGC;

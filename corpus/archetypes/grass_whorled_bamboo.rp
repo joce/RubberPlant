@@ -1,4 +1,4 @@
-(* Segmented bamboo grove with swollen node rings, upper nodal branch whorls, and lance leaf fans. *)
+(* Segmented bamboo grove with swollen node rings, upper nodal branch whorls, and slender ContourV lance leaf fans. *)
 let culm_count = 4;
 let culm_nodes = 9;
 let internode_len = 0.62;
@@ -13,8 +13,6 @@ settings {
   derivations = 28;
   width_scale = 1;
 }
-
-include Leaf = "../../examples/surfaces/leaf.s";
 
 axiom: Grove;
 
@@ -54,7 +52,16 @@ NodeBranch(r, blen) ->
 
 LeafFan(s) ->
   '(1)
-  [ &(22) +(34) ~Leaf(0.42 * s, 1.35 * s, 0.8 * s) ]
-  [ &(28) +(12) ~Leaf(0.45 * s, 1.48 * s, 0.8 * s) ]
-  [ &(28) -(12) ~Leaf(0.45 * s, 1.48 * s, 0.8 * s) ]
-  [ &(22) -(34) ~Leaf(0.42 * s, 1.35 * s, 0.8 * s) ];
+  [ &(22) +(34) BambooLeaf(0.18 * s, 1.35 * s) ]
+  [ &(28) +(12) BambooLeaf(0.20 * s, 1.48 * s) ]
+  [ &(28) -(12) BambooLeaf(0.20 * s, 1.48 * s) ]
+  [ &(22) -(34) BambooLeaf(0.18 * s, 1.35 * s) ];
+
+BambooLeaf(w, l) as
+  $ '(1) ContourSides(4) ContourV(0.28)
+  !(0.012) StartGC
+  &(6) !(0.72 * w) F(0.22 * l)
+  &(8) !(1.00 * w) F(0.30 * l)
+  &(10) !(0.68 * w) F(0.28 * l)
+  &(12) !(0) F(0.20 * l)
+  EndGC;

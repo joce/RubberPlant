@@ -1,4 +1,4 @@
-(* Branching herbaceous stem with lacy compound leaves topped by tiered compound umbels of flower5.s and disk.s florets. *)
+(* Branching herbaceous stem with lacy divided leaves topped by tiered compound umbels of 5-petal polygon florets. *)
 let umbel_count = 3;
 let primary_rays = 10;
 let ray_len = 0.68;
@@ -13,10 +13,6 @@ settings {
   derivations = 32;
   width_scale = 1;
 }
-
-include Flower5 = "../../examples/surfaces/flower5.s";
-include Disk = "../../examples/surfaces/disk.s";
-include Bract = "../../examples/surfaces/bract.s";
 
 axiom: HerbPlant;
 
@@ -53,22 +49,30 @@ LacyLeaf(p, lscale) :
     LacyLeaf(p + 1, lscale)
   else ->
     '(1) !(0.006) F(0.18 * lscale)
-    [ +(28) !(0.004) F(0.14 * lscale) ]
-    [ -(28) !(0.004) F(0.14 * lscale) ];
+    [ +(28) Pinnule(0.16 * lscale) ]
+    [ -(28) Pinnule(0.16 * lscale) ];
 
 Pinna(s) ->
   '(1) !(0.008) F(0.16 * s)
-  [ +(36) !(0.005) F(0.13 * s) ]
-  [ -(36) !(0.005) F(0.13 * s) ]
-  !(0.005) F(0.15 * s);
+  [ +(36) Pinnule(0.15 * s) ]
+  [ -(36) Pinnule(0.15 * s) ]
+  Pinnule(0.17 * s);
+
+Pinnule(s) ->
+  '(1) !(0.005) F(0.50 * s)
+  { . +(28) f(0.52 * s) -(48) f(0.46 * s) -(140) f(0.46 * s) -(48) f(0.52 * s) };
 
 Umbel(uscale) ->
   BractCollar(0, uscale)
   RayLoop(0, uscale);
 
 BractCollar(b, uscale) :
-  when b < 4 ->
-    [ /(90 * b) '(1) &(78) ~Bract(0.22 * uscale, 0.36 * uscale, 0.24 * uscale) ]
+  when b < 6 ->
+    [ /(60 * b)
+      &(80)
+      '(1) ContourV(0.32) !(0.03 * uscale) StartGC
+      &(4) !(0.08 * uscale) F(0.16 * uscale)
+      &(6) !(0)             F(0.16 * uscale) EndGC ]
     BractCollar(b + 1, uscale)
   else -> empty;
 
@@ -84,8 +88,7 @@ RayLoop(r, uscale) :
   else -> empty;
 
 Umbellet(uscale) ->
-  [ '(3) ~Flower5(floret_scale * uscale * 0.85) ]
-  [ &(90) '(7) ~Disk(floret_scale * uscale * 0.35) ]
+  [ PureFloret(floret_scale * uscale * 0.88) ]
   FloretLoop(0, uscale);
 
 FloretLoop(i, uscale) :
@@ -94,7 +97,18 @@ FloretLoop(i, uscale) :
       &(38)
       '(1) !(0.004) F(0.14 * uscale)
       ^(26)
-      '(3) ~Flower5(floret_scale * uscale)
-      &(90) '(7) ~Disk(floret_scale * uscale * 0.28) ]
+      PureFloret(floret_scale * uscale) ]
     FloretLoop(i + 1, uscale)
   else -> empty;
+
+PureFloret(s) ->
+  [ '(7) ContourSides(8) ContourCircle !(0) StartGC !(0.24 * s) F(0.05 * s) !(0) F(0.05 * s) EndGC ]
+  [ /(0)   FloretPetal(s) ]
+  [ /(72)  FloretPetal(s) ]
+  [ /(144) FloretPetal(s) ]
+  [ /(216) FloretPetal(s) ]
+  [ /(288) FloretPetal(s) ];
+
+FloretPetal(s) ->
+  '(3) &(74)
+  { . +(30) f(0.42 * s) -(26) f(0.38 * s) -(44) f(0.24 * s) -(50) f(0.164 * s) -(50) f(0.24 * s) -(44) f(0.38 * s) };

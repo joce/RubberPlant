@@ -1,5 +1,5 @@
 (* ?P-crowned bell-enveloped maple with decussate opposite branching and
-   as height-modulated autumn leaf.s / ContourFlat canopy. *)
+   height-modulated autumn palmate polygon and ContourFlat canopy. *)
 let crown_cy   = 4.0;
 let crown_rx   = 2.7;
 let crown_ry   = 2.4;
@@ -8,8 +8,6 @@ let trunk_w    = 0.44;
 let opp_angle  = 42;
 let step_len   = 0.94;
 let leaf_scale = 0.48;
-
-include Leaf = "../../examples/surfaces/leaf.s";
 
 settings {
   derivations = 9;
@@ -54,14 +52,14 @@ axiom:
 
 ?P(_, y, _) < MapleFoliage :
   when y >= crown_cy + 0.25 * crown_ry as
-    '(4) [ +(32) ~Leaf(leaf_scale) ] [ -(32) ~Leaf(leaf_scale) ]
-    '(7) [ /(90) +(28) ~Leaf(leaf_scale * 0.95) ] [ /(90) -(28) ~Leaf(leaf_scale * 0.95) ]
-    '(4) ContourFlat !(leaf_scale * 0.26) StartGC !(leaf_scale * 0.62) F(leaf_scale * 0.58) !(0) F(leaf_scale * 0.36) EndGC
+    '(4) [ +(32) &(8) { . -(61.4) f(leaf_scale * 0.54) +(121.1) f(leaf_scale * 0.30) -(37.9) f(leaf_scale * 0.58) +(136.4) f(leaf_scale * 0.58) -(37.9) f(leaf_scale * 0.30) } ]
+    '(7) [ -(32) &(8) { . -(61.4) f(leaf_scale * 0.54) +(121.1) f(leaf_scale * 0.30) -(37.9) f(leaf_scale * 0.58) +(136.4) f(leaf_scale * 0.58) -(37.9) f(leaf_scale * 0.30) } ]
+    '(4) /(90) ContourFlat !(leaf_scale * 0.30) StartGC !(leaf_scale * 0.72) F(leaf_scale * 0.62) !(0) F(leaf_scale * 0.40) EndGC
   when y >= crown_cy - 0.22 * crown_ry as
-    '(7) [ +(34) ~Leaf(leaf_scale) ] [ -(34) ~Leaf(leaf_scale) ]
-    '(3) [ /(90) +(28) ~Leaf(leaf_scale * 0.95) ] [ /(90) -(28) ~Leaf(leaf_scale * 0.95) ]
-    '(7) ContourFlat !(leaf_scale * 0.26) StartGC !(leaf_scale * 0.62) F(leaf_scale * 0.58) !(0) F(leaf_scale * 0.36) EndGC
+    '(7) [ +(34) &(8) { . -(61.4) f(leaf_scale * 0.54) +(121.1) f(leaf_scale * 0.30) -(37.9) f(leaf_scale * 0.58) +(136.4) f(leaf_scale * 0.58) -(37.9) f(leaf_scale * 0.30) } ]
+    '(3) [ -(34) &(8) { . -(61.4) f(leaf_scale * 0.54) +(121.1) f(leaf_scale * 0.30) -(37.9) f(leaf_scale * 0.58) +(136.4) f(leaf_scale * 0.58) -(37.9) f(leaf_scale * 0.30) } ]
+    '(7) /(90) ContourFlat !(leaf_scale * 0.30) StartGC !(leaf_scale * 0.72) F(leaf_scale * 0.62) !(0) F(leaf_scale * 0.40) EndGC
   else as
-    '(3) [ +(34) ~Leaf(leaf_scale * 0.95) ] [ -(34) ~Leaf(leaf_scale * 0.95) ]
-    '(1) [ /(90) +(28) ~Leaf(leaf_scale * 0.90) ] [ /(90) -(28) ~Leaf(leaf_scale * 0.90) ]
-    '(3) ContourFlat !(leaf_scale * 0.24) StartGC !(leaf_scale * 0.58) F(leaf_scale * 0.54) !(0) F(leaf_scale * 0.34) EndGC;
+    '(3) [ +(34) &(8) { . -(61.4) f(leaf_scale * 0.52) +(121.1) f(leaf_scale * 0.29) -(37.9) f(leaf_scale * 0.56) +(136.4) f(leaf_scale * 0.56) -(37.9) f(leaf_scale * 0.29) } ]
+    '(1) [ -(34) &(8) { . -(61.4) f(leaf_scale * 0.52) +(121.1) f(leaf_scale * 0.29) -(37.9) f(leaf_scale * 0.56) +(136.4) f(leaf_scale * 0.56) -(37.9) f(leaf_scale * 0.29) } ]
+    '(3) /(90) ContourFlat !(leaf_scale * 0.28) StartGC !(leaf_scale * 0.68) F(leaf_scale * 0.58) !(0) F(leaf_scale * 0.38) EndGC;

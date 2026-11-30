@@ -1,5 +1,5 @@
 (* Mounded ornamental azalea with stochastic layered woody branching,
-   leaf.s foliage rosettes, and bright flower5.s bloom clusters. *)
+   ContourCup foliage rosettes, and vivid 5-petal ContourCup funnel bloom clusters. *)
 let tier_step = 0.28;
 let spread_angle = 32.0;
 let fork_weight = 1.1;
@@ -14,9 +14,6 @@ settings {
   elasticity = upward_pull;
   width_scale = 1;
 }
-
-include Leaf = "../../examples/surfaces/leaf.s";
-include Flower = "../../examples/surfaces/flower5.s";
 
 axiom:
   '(2) !(twig_w * 1.4) F(0.08)
@@ -54,18 +51,39 @@ TierStep(l, w, k) :
 
 TwigFoliage(ls) as
   '(1)
-  [ &(48) ~Leaf(ls) ]
-  [ /(120) &(48) ~Leaf(ls) ]
-  [ /(240) &(48) ~Leaf(ls) ];
+  [ /(0)   &(48) ContourSides(6) ContourCup(0.26) !(0.02 * ls) StartGC &(6) !(ls * 0.42) F(ls * 0.34) &(8) !(ls * 0.50) F(ls * 0.36) &(10) !(0) F(ls * 0.30) EndGC ]
+  [ /(120) &(48) ContourSides(6) ContourCup(0.26) !(0.02 * ls) StartGC &(6) !(ls * 0.42) F(ls * 0.34) &(8) !(ls * 0.50) F(ls * 0.36) &(10) !(0) F(ls * 0.30) EndGC ]
+  [ /(240) &(48) ContourSides(6) ContourCup(0.26) !(0.02 * ls) StartGC &(6) !(ls * 0.42) F(ls * 0.34) &(8) !(ls * 0.50) F(ls * 0.36) &(10) !(0) F(ls * 0.30) EndGC ];
 
-BloomTip(ls, fs) as
+BloomTip(ls, fs) ->
   '(1)
-  [ &(62) ~Leaf(ls * 1.05) ]
-  [ /(90)  &(62) ~Leaf(ls * 0.95) ]
-  [ /(180) &(62) ~Leaf(ls * 1.05) ]
-  [ /(270) &(62) ~Leaf(ls * 0.95) ]
+  [ /(0)   &(62) AzaleaLeaf(ls * 1.05) ]
+  [ /(90)  &(62) AzaleaLeaf(ls * 0.95) ]
+  [ /(180) &(62) AzaleaLeaf(ls * 1.05) ]
+  [ /(270) &(62) AzaleaLeaf(ls * 0.95) ]
   '(1) !(0.012) F(0.06)
-  '(4)
-  [ &(14) ~Flower(fs) ]
-  [ /(120) &(28) ~Flower(fs * 0.90) ]
-  [ /(240) &(28) ~Flower(fs * 0.90) ];
+  [ &(14) AzaleaBloom(fs) ]
+  [ /(120) &(28) AzaleaBloom(fs * 0.90) ]
+  [ /(240) &(28) AzaleaBloom(fs * 0.90) ];
+
+AzaleaLeaf(ls) as
+  '(1) ContourSides(6) ContourCup(0.26) !(0.02 * ls) StartGC
+  &(6) !(ls * 0.42) F(ls * 0.34)
+  &(8) !(ls * 0.50) F(ls * 0.36)
+  &(10) !(0) F(ls * 0.30)
+  EndGC;
+
+AzaleaBloom(s) as
+  '(1) !(s * 0.07) F(s * 0.14)
+  '(4) ContourSides(6) ContourCircle !(s * 0.07) StartGC F(s * 0.10) !(s * 0.18) F(s * 0.14) EndGC
+  f(s * 0.18)
+  [ /(0)   &(46) '(4) ContourSides(6) ContourCup(0.32) !(s * 0.16) StartGC ^(6) !(s * 0.56) F(s * 0.36) ^(4) !(s * 0.64) F(s * 0.36) &(6) !(0) F(s * 0.24) EndGC ]
+  [ /(72)  &(46) '(4) ContourSides(6) ContourCup(0.32) !(s * 0.16) StartGC ^(6) !(s * 0.56) F(s * 0.36) ^(4) !(s * 0.64) F(s * 0.36) &(6) !(0) F(s * 0.24) EndGC ]
+  [ /(144) &(46) '(4) ContourSides(6) ContourCup(0.32) !(s * 0.16) StartGC ^(6) !(s * 0.56) F(s * 0.36) ^(4) !(s * 0.64) F(s * 0.36) &(6) !(0) F(s * 0.24) EndGC ]
+  [ /(216) &(46) '(4) ContourSides(6) ContourCup(0.32) !(s * 0.16) StartGC ^(6) !(s * 0.56) F(s * 0.36) ^(4) !(s * 0.64) F(s * 0.36) &(6) !(0) F(s * 0.24) EndGC ]
+  [ /(288) &(46) '(4) ContourSides(6) ContourCup(0.32) !(s * 0.16) StartGC ^(6) !(s * 0.56) F(s * 0.36) ^(4) !(s * 0.64) F(s * 0.36) &(6) !(0) F(s * 0.24) EndGC ]
+  [ /(36)  &(16) '(3) !(s * 0.024) F(s * 0.42) ]
+  [ /(108) &(16) '(3) !(s * 0.024) F(s * 0.42) ]
+  [ /(180) &(16) '(3) !(s * 0.024) F(s * 0.42) ]
+  [ /(252) &(16) '(3) !(s * 0.024) F(s * 0.42) ]
+  [ /(324) &(16) '(3) !(s * 0.024) F(s * 0.42) ];

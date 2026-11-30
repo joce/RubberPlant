@@ -1,12 +1,5 @@
-(* Fruiting herb archetype: multi-cane woody blueberry/cranberry shrub with
-   stochastic forks, surface foliage, and hanging pinched oblate berries. *)
-settings {
-  derivations = 12;
-  width_scale = 1;
-  tropism = (0, 0.12, 0);
-  elasticity = 0.05;
-}
-
+(* Fruiting herb archetype: multi-cane woody blueberry shrub with stochastic forks,
+   ContourCup leaves, and hanging pinched oblate berries with calyces. *)
 let cane_len = 0.68;
 let cane_spread = 32;
 let branch_angle = 38;
@@ -15,7 +8,12 @@ let berry_radius = 0.14;
 let berry_height = 0.21;
 let cluster_droop = 42;
 
-include Leaf = "../../examples/surfaces/leaf.s";
+settings {
+  derivations = 16;
+  width_scale = 1;
+  tropism = (0, 0.12, 0);
+  elasticity = 0.05;
+}
 
 fn berry_prof(t) =
   sqrt(clamp(1 - (2 * clamp(t, 0, 1) - 1)^2, 0, 1))
@@ -48,13 +46,13 @@ Fork(k, l, w) :
 Twig(k, l, w) :
   when k < 3 ->
     '(2) !(w) F(l * 0.62)
-    [ /(142 * k + 30) +(52) &(16) '(1) ~Leaf(leaf_size * 1.05, leaf_size, leaf_size) ]
-    [ /(142 * k + 210) -(48) &(18) '(1) ~Leaf(leaf_size * 0.95, leaf_size * 0.92, leaf_size) ]
+    [ /(142 * k + 30) +(52) &(16) BerryLeaf(leaf_size * 1.05) ]
+    [ /(142 * k + 210) -(48) &(18) BerryLeaf(leaf_size * 0.95) ]
     TwigFork(k + 1, l * 0.86, w * 0.78)
   else ->
     '(2) !(w * 0.8) F(l * 0.45)
-    [ /(40) +(45) '(1) ~Leaf(leaf_size * 0.85, leaf_size * 0.85, leaf_size) ]
-    [ /(220) -(45) '(1) ~Leaf(leaf_size * 0.85, leaf_size * 0.85, leaf_size) ]
+    [ /(40) +(45) BerryLeaf(leaf_size * 0.86) ]
+    [ /(220) -(45) BerryLeaf(leaf_size * 0.86) ]
     BerryCluster(1.0);
 
 TwigFork(k, l, w) :
@@ -63,6 +61,15 @@ TwigFork(k, l, w) :
   weight 0.32 ->
     [ +(branch_angle * 0.72) /(60) BerryCluster(0.84) ]
     -(12) /(120) Twig(k, l, w);
+
+BerryLeaf(s) as
+  $ '(1) ContourSides(8) ContourCup(0.22)
+  !(0.015 * max(0.4, s)) StartGC
+  &(7) !(0.22 * s) F(0.22 * s)
+  &(8) !(0.46 * s) F(0.28 * s)
+  &(9) !(0.34 * s) F(0.26 * s)
+  &(10) !(0) F(0.20 * s)
+  EndGC;
 
 BerryCluster(s) ->
   $ &(cluster_droop)

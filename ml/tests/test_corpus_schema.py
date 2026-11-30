@@ -67,6 +67,27 @@ def test_tunable_param_spec_validation_and_unit_mapping() -> None:
     assert logp.from_unit(1.0) == pytest.approx(10.0)
     assert logp.to_unit(1.0) == pytest.approx(0.5)
 
+    # Overflow-safe extreme bounds (Codex P2 fix)
+    huge_lin = TunableParamSpec(
+        min=-1e308, max=1e308, default=0.0, scale="linear", description="Huge linear"
+    )
+    assert huge_lin.from_unit(0.0) == -1e308
+    assert huge_lin.from_unit(1.0) == 1e308
+    assert huge_lin.from_unit(0.5) == 0.0
+    assert huge_lin.to_unit(0.0) == pytest.approx(0.5)
+    assert huge_lin.to_unit(-1e308) == 0.0
+    assert huge_lin.to_unit(1e308) == 1.0
+
+    huge_log = TunableParamSpec(
+        min=1e-300, max=1e300, default=1.0, scale="log", description="Huge log"
+    )
+    assert huge_log.from_unit(0.0) == 1e-300
+    assert huge_log.from_unit(1.0) == 1e300
+    assert huge_log.from_unit(0.5) == pytest.approx(1.0)
+    assert huge_log.to_unit(1.0) == pytest.approx(0.5)
+    assert huge_log.to_unit(1e-300) == 0.0
+    assert huge_log.to_unit(1e300) == 1.0
+
     # Reject min >= max, default out of range, log min <= 0, bool, non-finite
     with pytest.raises(ValidationError):
         TunableParamSpec(min=2.0, max=2.0, default=2.0, description="Equal")

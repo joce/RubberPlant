@@ -1,12 +1,5 @@
 (* Fruiting herb archetype: low strawberry rosette with trifoliate ContourCup
-   leaves, yellow-gold blooms, arching stolon runners, and nodding conical berries. *)
-settings {
-  derivations = 14;
-  width_scale = 1;
-  tropism = (0, -0.34, 0);
-  elasticity = 0.05;
-}
-
+   leaves, 5-petal ContourCup blooms, arching stolon runners, and nodding conical berries. *)
 let petiole_len = 0.62;
 let rosette_spread = 36;
 let leaflet_len = 0.56;
@@ -15,7 +8,12 @@ let runner_step = 0.36;
 let berry_scale = 1.12;
 let flower_scale = 0.32;
 
-include Petal = "../../examples/surfaces/petal.s";
+settings {
+  derivations = 14;
+  width_scale = 1;
+  tropism = (0, -0.34, 0);
+  elasticity = 0.05;
+}
 
 fn leaflet_w(t) =
   leaflet_width * sin(180 * clamp(t, 0, 1)) * lerp(0.55, 1.18, smoothstep(0.15, 0.65, clamp(t, 0, 1)));
@@ -77,16 +75,25 @@ Berry(s) ->
   !(0) F(0.06 * s)
   EndGC;
 
-Bloom(s) as
+Bloom(s) ->
   [ '(3)
-    [ /(0)   &(68) ~Petal(s) ]
-    [ /(72)  &(68) ~Petal(s) ]
-    [ /(144) &(68) ~Petal(s) ]
-    [ /(216) &(68) ~Petal(s) ]
-    [ /(288) &(68) ~Petal(s) ] ]
+    [ /(0)   &(68) StrawberryPetal(s) ]
+    [ /(72)  &(68) StrawberryPetal(s) ]
+    [ /(144) &(68) StrawberryPetal(s) ]
+    [ /(216) &(68) StrawberryPetal(s) ]
+    [ /(288) &(68) StrawberryPetal(s) ] ]
   '(7) ContourSides(10) ContourCircle !(0) StartGC
   !(0.09 * s * 3.5) F(0.03 * s * 3.5)
   !(0) F(0.03 * s * 3.5)
+  EndGC;
+
+StrawberryPetal(s) as
+  '(3) ContourSides(8) ContourCup(0.28)
+  !(0.08 * s) StartGC
+  ^(4) !(0.46 * s) F(0.32 * s)
+  ^(3) !(0.56 * s) F(0.38 * s)
+  &(5) !(0.38 * s) F(0.24 * s)
+  &(8) !(0) F(0.14 * s)
   EndGC;
 
 Runner(k) :

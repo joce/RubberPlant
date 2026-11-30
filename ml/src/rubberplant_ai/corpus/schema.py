@@ -111,25 +111,46 @@ class TunableParamSpec(BaseModel):
         return self
 
     def from_unit(self, u: float) -> float:
-        """Map `u in [0, 1]` to `[min, max]` with 1-ULP clamp protection (BP.4 §7.2)."""
+        """Map `u in [0, 1]` to `[min, max]` with overflow-safe 1-ULP clamping (BP.4 §7.2)."""
         u_f = _validate_finite_number(u, field_name="u")
         u_clamped = min(1.0, max(0.0, u_f))
+        if u_clamped == 0.0:
+            return 0.0 if self.min == 0.0 else self.min
+        if u_clamped == 1.0:
+            return 0.0 if self.max == 0.0 else self.max
         if self.scale == "log":
-            raw = self.min * ((self.max / self.min) ** u_clamped)
+            log_min = math.log(self.min)
+            log_max = math.log(self.max)
+            raw = math.exp((1.0 - u_clamped) * log_min + u_clamped * log_max)
+        elif self.min <= 0.0 <= self.max:
+            raw = (1.0 - u_clamped) * self.min + u_clamped * self.max
         else:
             raw = self.min + u_clamped * (self.max - self.min)
         clamped = min(self.max, max(self.min, raw))
         return 0.0 if clamped == 0.0 else clamped
 
     def to_unit(self, value: float) -> float:
-        """Map a parameter value in `[min, max]` back to `[0, 1]`."""
+        """Map a parameter value in `[min, max]` back to `[0, 1]` without overflow."""
         val_f = _validate_finite_number(value, field_name="value")
         val_clamped = min(self.max, max(self.min, val_f))
+        if val_clamped == self.min:
+            return 0.0
+        if val_clamped == self.max:
+            return 1.0
         if self.scale == "log":
-            denom = math.log(self.max / self.min)
-            u = math.log(val_clamped / self.min) / denom
+            log_min = math.log(self.min)
+            log_max = math.log(self.max)
+            denom = log_max - log_min
+            if denom == 0.0:
+                u = (val_clamped - self.min) / (self.max - self.min)
+            else:
+                u = (math.log(val_clamped) - log_min) / denom
         else:
-            u = (val_clamped - self.min) / (self.max - self.min)
+            span = self.max - self.min
+            if math.isfinite(span):
+                u = (val_clamped - self.min) / span
+            else:
+                u = (0.5 * val_clamped - 0.5 * self.min) / (0.5 * self.max - 0.5 * self.min)
         u_clamped = min(1.0, max(0.0, u))
         return 0.0 if u_clamped == 0.0 else u_clamped
 

@@ -1,5 +1,5 @@
 (* Graceful dichotomous birch with slender curving trunk, drooping outer twigs,
-   and bicubic surface leaf.s foliage. *)
+   and delicate deltoid-diamond polygon foliage. *)
 let trunk_step   = 0.80;
 let trunk_w      = 0.26;
 let trunk_sway   = 7;
@@ -7,8 +7,6 @@ let fork_angle   = 32;
 let branch_decay = 0.82;
 let twig_droop   = 0.12;
 let leaf_scale   = 0.42;
-
-include Leaf = "../../examples/surfaces/leaf.s";
 
 settings {
   derivations = 13;
@@ -60,10 +58,22 @@ BirchBough(l, w, d) :
 BirchTwig(l, w, m) :
   when m > 0 ->
     '(2) !(max(0.02, w)) F(l)
-    [ +(44) /(40) '(1) ~Leaf(leaf_scale) ]
-    [ -(44) /(-40) '(1) ~Leaf(leaf_scale) ]
+    [ +(44) /(40) BirchLeaf(leaf_scale) ]
+    [ -(44) /(-40) BirchLeaf(leaf_scale) ]
     /(85)
     BirchTwig(l * 0.92, w * 0.82, m - 1)
   else ->
     '(2) !(0.02) F(l * 0.75)
-    '(1) [ +(25) ~Leaf(leaf_scale) ] [ -(25) ~Leaf(leaf_scale) ] ~Leaf(leaf_scale * 1.05);
+    [ +(25) BirchLeaf(leaf_scale) ]
+    [ -(25) BirchLeaf(leaf_scale) ]
+    BirchLeaf(leaf_scale * 1.05);
+
+BirchLeaf(ls) as
+  '(2) !(max(0.008, ls * 0.025)) F(ls * 0.14)
+  '(1) { .
+    [ -(38) &(8) f(ls * 0.36) ]
+    [ -(20) &(4) f(ls * 0.56) ]
+    [       ^(4) f(ls * 0.90) ]
+    [ +(20) &(4) f(ls * 0.56) ]
+    [ +(38) &(8) f(ls * 0.36) ]
+  };

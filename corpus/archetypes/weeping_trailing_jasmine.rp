@@ -1,5 +1,5 @@
 (* Arching green jasmine canes cascading radially with opposite leaves and
-   yellow star blossoms built from petal.s, ?P/?H ground-halted. *)
+   yellow 5-petal ContourCup star blossoms, ?P/?H ground-halted. *)
 let cane_step = 0.26;
 let cane_pitch = 36.0;
 let gravity_pull = 0.24;
@@ -14,8 +14,6 @@ settings {
   elasticity = gravity_pull;
   width_scale = 1;
 }
-
-include Pet = "../../examples/surfaces/petal.s";
 
 axiom:
   '(2) !(0.12) F(0.22)
@@ -57,9 +55,9 @@ JasLeaf(s) as
 
 StarFlower(s) as
   '(1) !(0.012) F(s * 0.42)
-  '(3)
-  [ &(petal_tilt) ~Pet(s) ]
-  [ /(72)  &(petal_tilt) ~Pet(s) ]
-  [ /(144) &(petal_tilt) ~Pet(s) ]
-  [ /(216) &(petal_tilt) ~Pet(s) ]
-  [ /(288) &(petal_tilt) ~Pet(s) ];
+  [ '(7) !(s * 0.12) F(s * 0.12) ]
+  [ /(0)   &(petal_tilt) '(3) ContourSides(6) ContourCup(0.22) !(s * 0.14) StartGC ^(4) !(s * 0.48) F(s * 0.36) &(6) !(s * 0.48) F(s * 0.36) &(8) !(0) F(s * 0.28) EndGC ]
+  [ /(72)  &(petal_tilt) '(3) ContourSides(6) ContourCup(0.22) !(s * 0.14) StartGC ^(4) !(s * 0.48) F(s * 0.36) &(6) !(s * 0.48) F(s * 0.36) &(8) !(0) F(s * 0.28) EndGC ]
+  [ /(144) &(petal_tilt) '(3) ContourSides(6) ContourCup(0.22) !(s * 0.14) StartGC ^(4) !(s * 0.48) F(s * 0.36) &(6) !(s * 0.48) F(s * 0.36) &(8) !(0) F(s * 0.28) EndGC ]
+  [ /(216) &(petal_tilt) '(3) ContourSides(6) ContourCup(0.22) !(s * 0.14) StartGC ^(4) !(s * 0.48) F(s * 0.36) &(6) !(s * 0.48) F(s * 0.36) &(8) !(0) F(s * 0.28) EndGC ]
+  [ /(288) &(petal_tilt) '(3) ContourSides(6) ContourCup(0.22) !(s * 0.14) StartGC ^(4) !(s * 0.48) F(s * 0.36) &(6) !(s * 0.48) F(s * 0.36) &(8) !(0) F(s * 0.28) EndGC ];

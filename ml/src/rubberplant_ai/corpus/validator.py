@@ -29,7 +29,6 @@ MIN_DEFAULT_PRIMITIVES = 50
 MAX_DEFAULT_PRIMITIVES = 80_000
 
 _WARNING_CODE_RE = re.compile(r"\bwarning\s+(RP03\d\d)\b")
-_EXPECTED_SURFACE_PREFIX = "../../examples/surfaces/"
 
 
 @dataclass(frozen=True, slots=True)
@@ -209,33 +208,12 @@ def _check_filesystem_1to1(manifest: CorpusManifest, corpus_dir: Path) -> list[s
     return errors
 
 
-def _validate_include_paths(
-    includes: Sequence[IncludeDecl], repo_root: Path
-) -> list[str]:
-    errors: list[str] = []
-    surfaces_dir = (repo_root / "examples" / "surfaces").resolve()
-
-    for inc in includes:
-        if not inc.path.startswith(_EXPECTED_SURFACE_PREFIX) or not inc.path.endswith(".s"):
-            errors.append(
-                f"line {inc.line}: include `{inc.name}` path must use "
-                f"`{_EXPECTED_SURFACE_PREFIX}<file>.s`, got {inc.path!r}"
-            )
-            continue
-        rel_surface = inc.path[len(_EXPECTED_SURFACE_PREFIX) :]
-        if "/" in rel_surface or "\\" in rel_surface or ".." in rel_surface or not rel_surface:
-            errors.append(
-                f"line {inc.line}: include `{inc.name}` path must reference a flat `.s` file "
-                f"under examples/surfaces/, got {inc.path!r}"
-            )
-            continue
-        target = (surfaces_dir / rel_surface).resolve()
-        if not target.is_relative_to(surfaces_dir) or not target.is_file():
-            errors.append(
-                f"line {inc.line}: include `{inc.name}` target does not exist: {inc.path!r}"
-            )
-
-    return errors
+def _reject_includes(includes: Sequence[IncludeDecl]) -> list[str]:
+    return [
+        f"line {inc.line}: include `{inc.name}` ({inc.path!r}) is forbidden in corpus "
+        "archetypes; corpus `.rp` files must be 100% self-contained without external `.s` surfaces"
+        for inc in includes
+    ]
 
 
 def _validate_single_family(
@@ -243,7 +221,6 @@ def _validate_single_family(
     family: FamilyEntry,
     *,
     corpus_dir: Path,
-    repo_root: Path,
     latin_samples: int,
 ) -> FamilyValidationResult:
     errors: list[str] = []
@@ -283,7 +260,7 @@ def _validate_single_family(
     try:
         lets, includes = scan_prelude(source)
         prelude_ok = True
-        errors.extend(_validate_include_paths(includes, repo_root))
+        errors.extend(_reject_includes(includes))
     except RpSyntaxScanError as exc:
         errors.append(f"prelude scan error: {exc}")
 
@@ -365,6 +342,10 @@ def _validate_single_family(
             )
             if geom_err is not None:
                 errors.append(geom_err)
+            else:
+                geom_obj = stats_json.get("geometry")
+                if isinstance(geom_obj, dict) and geom_obj.get("surface_count", 0) != 0:
+                    errors.append("corpus archetypes must have surface_count == 0 (pure .rp only)")
 
         # Box-bound probes run only when check passed and all tunable lets are valid literals.
         can_probe = check_resp.ok and all(
@@ -527,7 +508,6 @@ def validate_corpus(
                 w,
                 fam,
                 corpus_dir=eff_corpus_dir,
-                repo_root=root,
                 latin_samples=latin_samples,
             ),
             selected,

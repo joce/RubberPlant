@@ -1,12 +1,5 @@
 (* Fruiting herb archetype: helically climbing pea/bean vine with trifoliate
-   leaves, coiled tendrils, and hanging pinched elliptical beaded seed pods. *)
-settings {
-  derivations = 24;
-  width_scale = 1;
-  tropism = (0, -0.10, 0);
-  elasticity = 0.03;
-}
-
+   ContourCup leaves, coiled tendrils, and hanging pinched elliptical beaded seed pods. *)
 let vine_step = 0.46;
 let helix_yaw = 34;
 let leaf_scale = 0.56;
@@ -15,7 +8,12 @@ let pod_len = 1.45;
 let pod_width = 0.25;
 let bump_amp = 0.24;
 
-include Leaf = "../../examples/surfaces/leaf.s";
+settings {
+  derivations = 24;
+  width_scale = 1;
+  tropism = (0, -0.10, 0);
+  elasticity = 0.03;
+}
 
 fn pod_env(t) =
   sin(180 * clamp(t, 0, 1)) * lerp(0.88, 1.08, smoothstep(0.12, 0.72, clamp(t, 0, 1)));
@@ -72,11 +70,21 @@ PodSeg(j, s) :
     !(0) F((pod_len * s) / 12)
     EndGC;
 
-TriLeaf(s) as
+TriLeaf(s) ->
   '(1) !(0.024) F(0.32 * s)
-  [ +(62) &(12) ~Leaf(1.35 * s, 0.85 * s, s) ]
-  [ -(62) &(12) ~Leaf(1.35 * s, 0.85 * s, s) ]
-  !(0.018) F(0.18 * s) &(10) ~Leaf(1.40 * s, 0.95 * s, s);
+  [ +(62) &(12) PeaLeaflet(0.58 * s, 0.86 * s) ]
+  [ -(62) &(12) PeaLeaflet(0.58 * s, 0.86 * s) ]
+  !(0.018) F(0.18 * s) &(10) PeaLeaflet(0.62 * s, 0.96 * s);
+
+PeaLeaflet(w, l) as
+  $ '(1) ContourSides(8) ContourCup(0.22)
+  ScaleContour(1, 1)
+  !(0.014) StartGC
+  &(6) !(0.56 * w) F(0.24 * l)
+  &(7) !(1.00 * w) F(0.30 * l)
+  &(8) !(0.76 * w) F(0.26 * l)
+  &(9) !(0) F(0.20 * l)
+  EndGC;
 
 Tendril(j) :
   when j < 8 ->

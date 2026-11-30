@@ -471,7 +471,7 @@
       "category": "broadleaf",
       "split": "train",
       "path": "archetypes/broadleaf_crowned_maple.rp",
-      "description": "?P-crowned bell-enveloped maple with decussate opposite branching and as height-modulated autumn leaf.s / ContourFlat canopy.",
+      "description": "?P-crowned bell-enveloped maple with decussate opposite branching and height-modulated autumn palmate polygon and ContourFlat canopy.",
       "tags": [
         "broadleaf",
         "maple",
@@ -485,7 +485,8 @@
         "query-pos",
         "fn",
         "smoothstep",
-        "surface-include",
+        "polygon",
+        "lobed-leaf",
         "contour-flat",
         "palette",
         "as"
@@ -545,7 +546,7 @@
           "max": 0.66,
           "default": 0.48,
           "scale": "linear",
-          "description": "Scale of autumn leaf.s and ContourFlat foliage"
+          "description": "Scale of autumn palmate polygon and ContourFlat foliage"
         }
       }
     },
@@ -634,7 +635,7 @@
       "category": "broadleaf",
       "split": "train",
       "path": "archetypes/broadleaf_slender_birch.rp",
-      "description": "Graceful dichotomous birch with slender curving trunk, drooping outer twigs, and bicubic surface leaf.s foliage.",
+      "description": "Graceful dichotomous birch with slender curving trunk, drooping outer twigs, and delicate deltoid-diamond polygon foliage.",
       "tags": [
         "broadleaf",
         "birch",
@@ -646,8 +647,9 @@
       "stochastic": true,
       "features": [
         "weight",
-        "surface-include",
-        "tropism"
+        "polygon",
+        "tropism",
+        "as"
       ],
       "tunable_params": {
         "trunk_step": {
@@ -697,7 +699,7 @@
           "max": 0.58,
           "default": 0.42,
           "scale": "linear",
-          "description": "Scale of bicubic leaf.s foliage blades"
+          "description": "Scale of deltoid-diamond polygon foliage blades"
         }
       }
     },
@@ -779,7 +781,7 @@
       "category": "broadleaf",
       "split": "val",
       "path": "archetypes/broadleaf_multistem_alder.rp",
-      "description": "Multi-stemmed alder with 5 divergent basal trunks from collar, stochastic alternating laterals, and bicubic leaf.s clusters.",
+      "description": "Multi-stemmed alder with 5 divergent basal trunks from collar, stochastic alternating laterals, and cupped ContourCup alder leaf clusters.",
       "tags": [
         "broadleaf",
         "alder",
@@ -791,7 +793,7 @@
       "stochastic": true,
       "features": [
         "weight",
-        "surface-include",
+        "contour-cup",
         "tropism",
         "roll-horizontal",
         "as"
@@ -844,7 +846,7 @@
           "max": 0.58,
           "default": 0.42,
           "scale": "linear",
-          "description": "Scale of clustered bicubic leaf.s blades"
+          "description": "Scale of clustered cupped ContourCup alder leaves"
         }
       }
     },
@@ -853,7 +855,7 @@
       "category": "broadleaf",
       "split": "test",
       "path": "archetypes/broadleaf_orchard_apple.rp",
-      "description": "Low-crotched open-center vase orchard apple tree with fruiting spurs, bicubic leaf.s canopy, and hanging pinched !(0) red '(4) apples.",
+      "description": "Low-crotched open-center vase orchard apple tree with fruiting spurs, cupped ContourCup leaf canopy, and hanging pinched !(0) red '(4) apples.",
       "tags": [
         "broadleaf",
         "apple",
@@ -864,7 +866,7 @@
       "default_seed": 0,
       "stochastic": false,
       "features": [
-        "surface-include",
+        "contour-cup",
         "contour-circle",
         "pinched-gc",
         "palette",
@@ -911,7 +913,7 @@
           "max": 0.6,
           "default": 0.42,
           "scale": "linear",
-          "description": "Scale of bicubic leaf.s spur rosettes"
+          "description": "Scale of cupped ContourCup spur rosettes"
         },
         "apple_rad": {
           "min": 0.1,
@@ -934,7 +936,7 @@
       "category": "weeping",
       "split": "train",
       "path": "archetypes/weeping_cherry_blossom.rp",
-      "description": "Dark gnarled weeping cherry crown with stochastic drooping blossom curtains carrying flower5.s blooms and pinched buds (?P halted).",
+      "description": "Dark gnarled weeping cherry crown with stochastic drooping blossom curtains carrying 5-petal ContourCup blooms and pinched buds (?P halted).",
       "tags": [
         "weeping",
         "cherry",
@@ -948,7 +950,7 @@
         "weight",
         "query_p",
         "query_h",
-        "surface",
+        "contour-cup",
         "gc"
       ],
       "tunable_params": {
@@ -992,7 +994,7 @@
           "max": 0.2,
           "default": 0.14,
           "scale": "log",
-          "description": "Uniform scale of 5-petal flower5.s blossoms and pinched buds."
+          "description": "Uniform scale of 5-petal ContourCup blossoms and pinched buds."
         },
         "ground_clear": {
           "min": 0.3,
@@ -1236,7 +1238,7 @@
       "category": "weeping",
       "split": "val",
       "path": "archetypes/weeping_trailing_jasmine.rp",
-      "description": "Arching green jasmine canes dotted with yellow petal.s star blossoms cascading radially (?P/?H ground-halted).",
+      "description": "Arching green jasmine canes dotted with yellow 5-petal ContourCup star blossoms cascading radially (?P/?H ground-halted).",
       "tags": [
         "weeping",
         "jasmine",
@@ -1250,7 +1252,7 @@
         "query_p",
         "query_h",
         "tropism",
-        "surface",
+        "contour-cup",
         "polygon"
       ],
       "tunable_params": {
@@ -1280,7 +1282,7 @@
           "max": 0.26,
           "default": 0.18,
           "scale": "log",
-          "description": "Scale of yellow petal.s blades forming 5-pointed star blossoms."
+          "description": "Scale of yellow ContourCup blades forming 5-pointed star blossoms."
         },
         "petal_tilt": {
           "min": 50.0,
@@ -1585,7 +1587,7 @@
       "category": "shrubs",
       "split": "train",
       "path": "archetypes/shrub_zigzag_bramble.rp",
-      "description": "Arching zig-zag thorny blackberry canes with stochastic alternating bends, pinched GC thorns, and leaf.s clusters.",
+      "description": "Arching zig-zag thorny blackberry canes with stochastic alternating bends, pinched GC thorns, and trifoliate ContourV leaf clusters.",
       "tags": [
         "shrub",
         "bramble",
@@ -1600,7 +1602,7 @@
         "query_p",
         "query_h",
         "gc",
-        "surface"
+        "contour-v"
       ],
       "tunable_params": {
         "cane_step": {
@@ -1643,7 +1645,7 @@
           "max": 0.48,
           "default": 0.34,
           "scale": "linear",
-          "description": "Scale of leaf.s blades in trifoliate bramble clusters."
+          "description": "Scale of ContourV blades in trifoliate bramble clusters."
         },
         "straight_w": {
           "min": 0.25,
@@ -1724,7 +1726,7 @@
       "category": "shrubs",
       "split": "test",
       "path": "archetypes/shrub_flowering_azalea.rp",
-      "description": "Mounded ornamental azalea with stochastic layered woody branching, leaf.s foliage, and clusters of bright flower5.s blooms.",
+      "description": "Mounded ornamental azalea with stochastic layered woody branching, ContourCup foliage rosettes, and clusters of vivid 5-petal ContourCup funnel blooms.",
       "tags": [
         "shrub",
         "azalea",
@@ -1737,7 +1739,8 @@
       "features": [
         "weight",
         "tropism",
-        "surface"
+        "gc",
+        "contour-cup"
       ],
       "tunable_params": {
         "tier_step": {
@@ -1766,14 +1769,14 @@
           "max": 0.36,
           "default": 0.25,
           "scale": "linear",
-          "description": "Scale of leaf.s foliage rosettes around shoots."
+          "description": "Scale of ContourCup foliage rosettes around shoots."
         },
         "flower_scale": {
           "min": 0.11,
           "max": 0.26,
           "default": 0.19,
           "scale": "log",
-          "description": "Scale of bright flower5.s azalea blooms at branch tips."
+          "description": "Scale of bright 5-petal ContourCup azalea blooms at branch tips."
         },
         "upward_pull": {
           "min": 0.04,
@@ -2915,7 +2918,7 @@
       "category": "grasses",
       "split": "train",
       "path": "archetypes/grass_whorled_bamboo.rp",
-      "description": "Grove of segmented bamboo culms with raised node rings, upper nodal branch whorls, and radiating lance leaf clusters.",
+      "description": "Grove of segmented bamboo culms with raised node rings, upper nodal branch whorls, and radiating ContourV lance leaf clusters.",
       "tags": [
         "bamboo",
         "grove",
@@ -2929,7 +2932,7 @@
         "node-rings",
         "nodal-whorls",
         "lance-leaves",
-        "surface-leaf",
+        "contour-v",
         "clump-grove"
       ],
       "tunable_params": {
@@ -3063,7 +3066,7 @@
       "category": "grasses",
       "split": "test",
       "path": "archetypes/grass_papyrus_umbel.rp",
-      "description": "Clump of smooth triangular papyrus stalks each crowned by an involucre collar and a fireworks umbel of arching bract rays.",
+      "description": "Clump of smooth triangular papyrus stalks each crowned by a ContourV involucre collar and a fireworks umbel of arching bract rays.",
       "tags": [
         "papyrus",
         "cyperus",
@@ -3133,25 +3136,99 @@
       }
     },
     {
+      "family_id": "flower_bell_raceme",
+      "category": "flowers",
+      "split": "train",
+      "path": "archetypes/flower_bell_raceme.rp",
+      "description": "Leafy basal ContourCup rosette and ascending raceme progressing via fn from open 5-petal ContourCup bell blooms with stamens to pinched ContourCircle apical buds.",
+      "tags": [
+        "raceme",
+        "rosette",
+        "bell-flower",
+        "developmental",
+        "herbaceous"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "contour-cup",
+        "pinched-buds",
+        "inner-stamens",
+        "fn-gradient",
+        "spiral-raceme"
+      ],
+      "tunable_params": {
+        "node_count": {
+          "min": 8.0,
+          "max": 16.0,
+          "default": 12.0,
+          "scale": "linear",
+          "description": "Total flowering nodes along the ascending raceme axis."
+        },
+        "rosette_leaves": {
+          "min": 6.0,
+          "max": 12.0,
+          "default": 9.0,
+          "scale": "linear",
+          "description": "Number of basal rosette leaves surrounding the stalk."
+        },
+        "internode_len": {
+          "min": 0.25,
+          "max": 0.52,
+          "default": 0.36,
+          "scale": "linear",
+          "description": "Stem spacing between consecutive spiraled raceme nodes."
+        },
+        "pedicel_len": {
+          "min": 0.24,
+          "max": 0.58,
+          "default": 0.38,
+          "scale": "linear",
+          "description": "Base pedicel length carrying each bloom outward from the stalk."
+        },
+        "bloom_scale": {
+          "min": 0.28,
+          "max": 0.68,
+          "default": 0.44,
+          "scale": "log",
+          "description": "Scale multiplier for open petal-cup blooms and apical buds."
+        },
+        "bud_fraction": {
+          "min": 0.2,
+          "max": 0.45,
+          "default": 0.3,
+          "scale": "linear",
+          "description": "Upper fraction of raceme nodes bearing unopened buds."
+        },
+        "leaf_scale": {
+          "min": 0.75,
+          "max": 1.55,
+          "default": 1.12,
+          "scale": "linear",
+          "description": "Scale multiplier for basal rosette leaves."
+        }
+      }
+    },
+    {
       "family_id": "flower_daisy_capitulum",
       "category": "flowers",
       "split": "train",
       "path": "archetypes/flower_daisy_capitulum.rp",
-      "description": "Multi-stemmed leafy daisy bouquet with domed floret.s disk centers, bract.s involucres, and radiating petal.s ray petals.",
+      "description": "Multi-stemmed leafy daisy bouquet with ContourV leaves, domed pinched ContourCircle disk centers, green ContourV involucres, and radiating ContourCup orange-yellow ray petals.",
       "tags": [
         "daisy",
         "asteraceae",
         "capitulum",
         "bouquet",
-        "surface-flowers"
+        "pure-rp"
       ],
       "default_seed": 0,
       "stochastic": false,
       "features": [
-        "surface-floret",
-        "surface-bract",
-        "surface-petal",
-        "surface-leaf",
+        "contour-cup",
+        "contour-v",
+        "contour-circle",
+        "pinched-dome",
         "multi-stem"
       ],
       "tunable_params": {
@@ -3211,7 +3288,7 @@
       "category": "flowers",
       "split": "train",
       "path": "archetypes/flower_orchid_stem.rp",
-      "description": "Fleshy ContourCup basal leaves and an arching spike bearing alternating sculpted 3D multi-petal orchid blooms and apical buds.",
+      "description": "Fleshy ContourCup basal leaves, aerial roots, and an arching spike bearing alternating 3D zygomorphic swept-contour orchid blooms and pinched ContourCircle apical buds.",
       "tags": [
         "orchid",
         "zygomorphic",
@@ -3223,9 +3300,9 @@
       "stochastic": false,
       "features": [
         "zygomorphic-bloom",
-        "contour-cup-lip",
-        "surface-petal",
-        "surface-petal-cup",
+        "contour-cup",
+        "pinched-buds",
+        "aerial-roots",
         "arching-spike"
       ],
       "tunable_params": {
@@ -3277,80 +3354,6 @@
           "default": 0.34,
           "scale": "linear",
           "description": "Pedicel length offsetting each orchid bloom from the spike."
-        }
-      }
-    },
-    {
-      "family_id": "flower_surface_raceme",
-      "category": "flowers",
-      "split": "train",
-      "path": "archetypes/flower_surface_raceme.rp",
-      "description": "Leafy basal rosette and ascending flowering raceme progressing via fn from open petal-cup.s blooms to tight apical bud.s buds.",
-      "tags": [
-        "raceme",
-        "rosette",
-        "surface-bloom",
-        "developmental",
-        "herbaceous"
-      ],
-      "default_seed": 0,
-      "stochastic": false,
-      "features": [
-        "surface-petal-cup",
-        "surface-bud",
-        "surface-leaf",
-        "fn-gradient",
-        "spiral-raceme"
-      ],
-      "tunable_params": {
-        "node_count": {
-          "min": 8.0,
-          "max": 16.0,
-          "default": 12.0,
-          "scale": "linear",
-          "description": "Total flowering nodes along the ascending raceme axis."
-        },
-        "rosette_leaves": {
-          "min": 6.0,
-          "max": 12.0,
-          "default": 9.0,
-          "scale": "linear",
-          "description": "Number of basal rosette leaves surrounding the stalk."
-        },
-        "internode_len": {
-          "min": 0.25,
-          "max": 0.52,
-          "default": 0.36,
-          "scale": "linear",
-          "description": "Stem spacing between consecutive spiraled raceme nodes."
-        },
-        "pedicel_len": {
-          "min": 0.24,
-          "max": 0.58,
-          "default": 0.38,
-          "scale": "linear",
-          "description": "Base pedicel length carrying each bloom outward from the stalk."
-        },
-        "bloom_scale": {
-          "min": 0.28,
-          "max": 0.68,
-          "default": 0.44,
-          "scale": "log",
-          "description": "Scale multiplier for open petal-cup blooms and apical buds."
-        },
-        "bud_fraction": {
-          "min": 0.2,
-          "max": 0.45,
-          "default": 0.3,
-          "scale": "linear",
-          "description": "Upper fraction of raceme nodes bearing unopened buds."
-        },
-        "leaf_scale": {
-          "min": 0.75,
-          "max": 1.55,
-          "default": 1.12,
-          "scale": "linear",
-          "description": "Scale multiplier for basal rosette leaves."
         }
       }
     },
@@ -3433,7 +3436,7 @@
       "category": "flowers",
       "split": "val",
       "path": "archetypes/flower_lupine_spike.rp",
-      "description": "Palmate compound basal leaves surrounding dense conical vertical spikes of purple and blue whorled lilac.s blooms.",
+      "description": "Palmate compound ContourV basal leaves surrounding dense conical vertical spires of whorled purple and blue keel-and-banner florets and pinched ContourCircle apical buds.",
       "tags": [
         "lupine",
         "spike",
@@ -3445,10 +3448,10 @@
       "stochastic": false,
       "features": [
         "palmate-leaves",
-        "conical-spire",
-        "verticillate-whorls",
-        "surface-lilac",
-        "surface-bud"
+        "contour-v",
+        "contour-cup",
+        "pinched-keel",
+        "verticillate-whorls"
       ],
       "tunable_params": {
         "spike_count": {
@@ -3507,7 +3510,7 @@
       "category": "flowers",
       "split": "test",
       "path": "archetypes/flower_compound_umbel.rp",
-      "description": "Branching herbaceous stem with lacy compound leaves topped by tiered flat primary rays branching into umbellets of flower5.s and disk.s florets.",
+      "description": "Branching herbaceous stem with lacy divided leaves topped by tiered flat primary rays branching into secondary umbellets of 5-petal polygon florets.",
       "tags": [
         "umbel",
         "apiaceae",
@@ -3520,8 +3523,8 @@
       "features": [
         "compound-umbel",
         "lacy-pinnate-leaf",
-        "surface-flower5",
-        "surface-disk",
+        "polygon-florets",
+        "contour-v-bracts",
         "tiered-rays"
       ],
       "tunable_params": {
@@ -3581,7 +3584,7 @@
       "category": "fruiting_herbs",
       "split": "train",
       "path": "archetypes/fruit_berry_bush.rp",
-      "description": "Multi-cane woody blueberry shrub with surface leaves, stochastic forks, and hanging pinched oblate berries with calyces.",
+      "description": "Multi-cane woody blueberry shrub with ContourCup leaves, stochastic forks, and hanging pinched oblate berries with calyces.",
       "tags": [
         "berry-bush",
         "shrub",
@@ -3593,7 +3596,7 @@
       "stochastic": true,
       "features": [
         "stochastic-weight",
-        "surface-leaf",
+        "contour-cup",
         "gc-circle",
         "pinched-gc",
         "polygon-calyx"
@@ -3625,7 +3628,7 @@
           "max": 0.85,
           "default": 0.56,
           "scale": "log",
-          "description": "Surface leaf scale factor"
+          "description": "ContourCup leaf scale factor"
         },
         "berry_radius": {
           "min": 0.08,
@@ -3655,7 +3658,7 @@
       "category": "fruiting_herbs",
       "split": "train",
       "path": "archetypes/fruit_legume_vine.rp",
-      "description": "Helically climbing pea vine with trifoliate leaves, coiled tendrils, and hanging pinched elliptical beaded seed pods.",
+      "description": "Helically climbing pea vine with trifoliate ContourCup leaves, coiled tendrils, and hanging pinched elliptical beaded seed pods.",
       "tags": [
         "legume",
         "vine",
@@ -3667,7 +3670,7 @@
       "stochastic": false,
       "features": [
         "helical-stem",
-        "surface-leaf",
+        "contour-cup",
         "scale-contour",
         "pinched-gc",
         "fn-profile"
@@ -3729,7 +3732,7 @@
       "category": "fruiting_herbs",
       "split": "train",
       "path": "archetypes/fruit_strawberry_runner.rp",
-      "description": "Low strawberry rosette with trifoliate ContourCup leaves, yellow-gold blooms, arching stolon runners, and nodding pinched conical red berries.",
+      "description": "Low strawberry rosette with trifoliate ContourCup leaves, 5-petal ContourCup yellow-gold blooms, arching stolon runners, and nodding pinched conical red berries.",
       "tags": [
         "strawberry",
         "rosette",
@@ -3741,7 +3744,6 @@
       "stochastic": false,
       "features": [
         "contour-cup",
-        "surface-petal",
         "pinched-gc",
         "stolon-runner",
         "polygon-calyx"
@@ -3803,7 +3805,7 @@
       "category": "fruiting_herbs",
       "split": "train",
       "path": "archetypes/fruit_tomato_shoot.rp",
-      "description": "Sturdy branching tomato shoot with pinnate compound leaves, forked trusses, yellow star flowers, and hanging pinched red fruits.",
+      "description": "Sturdy branching tomato shoot with pinnate compound ContourV leaves, forked trusses, 5-pointed yellow ContourV star flowers, and hanging pinched red fruits.",
       "tags": [
         "tomato",
         "compound-leaf",
@@ -3815,8 +3817,7 @@
       "stochastic": false,
       "features": [
         "pinnate-leaf",
-        "surface-leaf",
-        "surface-flower",
+        "contour-v",
         "pinched-gc",
         "polygon-calyx"
       ],
@@ -4394,7 +4395,7 @@
       "category": "roots",
       "split": "test",
       "path": "archetypes/root_aerial_prop.rp",
-      "description": "Mangrove/banyan elevated trunk and arched stilt roots launching above y > 0, plunging down, and upon crossing y <= 0 bursting into fine submerged feeder roots.",
+      "description": "Mangrove/banyan elevated trunk and arched stilt roots launching above y > 0, plunging down, and upon crossing y <= 0 bursting into fine submerged feeder roots with leathery ContourCup crown leaves.",
       "tags": [
         "aerial-root",
         "prop-root",
@@ -4406,10 +4407,11 @@
       "stochastic": false,
       "features": [
         "query-position",
-        "surface-leaf",
+        "contour-cup",
         "elevated-trunk",
         "stilt-arch",
-        "submerged-feeder"
+        "submerged-feeder",
+        "as"
       ],
       "tunable_params": {
         "elev_height": {
@@ -4459,7 +4461,7 @@
           "max": 1.15,
           "default": 0.76,
           "scale": "log",
-          "description": "Elevated mangrove crown leaf scale"
+          "description": "Elevated mangrove crown ContourCup leaf scale"
         }
       }
     },
@@ -4690,7 +4692,7 @@
       "category": "bonsai_desert",
       "split": "train",
       "path": "archetypes/desert_saguaro_cactus.rp",
-      "description": "Tall columnar Sonoran saguaro cactus with !(0)-pinched rounded dome crowns, four J-curving lateral arms, longitudinal areole spine-tuft ribs, and yellow crown blossoms.",
+      "description": "Tall columnar Sonoran saguaro cactus with !(0)-pinched rounded dome crowns, four J-curving lateral arms, longitudinal areole spine-tuft ribs, and multi-petal ContourCup yellow crown blossoms.",
       "tags": [
         "desert",
         "cactus",
@@ -4703,7 +4705,7 @@
       "features": [
         "generalized-cylinder",
         "pinched-dome",
-        "bezier-surface",
+        "contour-cup",
         "spines",
         "j-curve-arms"
       ],
@@ -4764,7 +4766,7 @@
       "category": "bonsai_desert",
       "split": "val",
       "path": "archetypes/desert_baobab_tree.rp",
-      "description": "African baobab tree with massive smoothstep bottle trunk, buttressed basal flare, abruptly splitting gnarled root-like crown boughs, and modest terminal leaf tufts.",
+      "description": "African baobab tree with massive smoothstep bottle trunk, buttressed basal flare, abruptly splitting gnarled root-like crown boughs, and modest palmate ContourV leaf tufts.",
       "tags": [
         "desert",
         "savanna",
@@ -4777,7 +4779,7 @@
       "features": [
         "generalized-cylinder",
         "smoothstep-profile",
-        "bezier-surface",
+        "contour-v",
         "root-flare",
         "gnarled-crown"
       ],
@@ -4838,7 +4840,7 @@
       "category": "bonsai_desert",
       "split": "test",
       "path": "archetypes/desert_gnarled_olive.rp",
-      "description": "Ancient twisted Mediterranean olive tree with fluted helical trunk, crooked stochastic weight boughs, narrow leaf.s foliage puffs, and small !(0)-pinched olives.",
+      "description": "Ancient twisted Mediterranean olive tree with fluted helical trunk, crooked stochastic weight boughs, narrow lanceolate ContourV foliage puffs, and small !(0)-pinched olives.",
       "tags": [
         "desert",
         "mediterranean",
@@ -4852,7 +4854,7 @@
         "generalized-cylinder",
         "scale-contour",
         "stochastic-weight",
-        "bezier-surface",
+        "contour-v",
         "fruits"
       ],
       "tunable_params": {

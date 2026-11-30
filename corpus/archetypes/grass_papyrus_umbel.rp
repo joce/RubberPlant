@@ -1,4 +1,4 @@
-(* Cyperus papyrus clump with smooth triangular stalks crowned by fireworks umbels of arching rays. *)
+(* Cyperus papyrus clump with smooth triangular stalks crowned by ContourV involucre collars and fireworks umbels of arching rays. *)
 let stalk_count = 6;
 let stalk_height = 4.4;
 let stalk_radius = 0.072;
@@ -14,8 +14,6 @@ settings {
   width_scale = 1;
 }
 
-include Bract = "../../examples/surfaces/bract.s";
-
 axiom: PapyrusClump;
 
 PapyrusClump -> StalkLoop(0);
@@ -25,8 +23,7 @@ StalkLoop(k) :
     [ /(137.508 * k)
       &(90) f(0.08 + 0.12 * (k / max(1, stalk_count - 1))) ^(90)
       &(2.5 + 3.5 * (k / max(1, stalk_count - 1)))
-      '(2) &(12) ~Bract(bract_scale * 0.75, bract_scale * 1.35, bract_scale)
-      ^(12)
+      [ '(2) &(12) BractBlade(0.36 * bract_scale, 1.35 * bract_scale) ]
       '(1) ContourSides(3) ContourCircle !(stalk_radius) StartGC
       Stalk(0, stalk_height * (0.84 + 0.20 * sin(180 * (k + 0.5) / max(1, stalk_count)))) ]
     StalkLoop(k + 1)
@@ -45,10 +42,18 @@ Umbel ->
   Involucre(0) RayLoop(0);
 
 Involucre(b) :
-  when b < 6 ->
-    [ /(60 * b) '(1) &(68) ~Bract(bract_scale * 0.9, bract_scale * 1.4, bract_scale) ]
+  when b < 8 ->
+    [ /(45 * b) '(1) &(68) BractBlade(0.42 * bract_scale, 1.40 * bract_scale) ]
     Involucre(b + 1)
   else -> empty;
+
+BractBlade(w, l) as
+  ContourSides(4) ContourV(0.42)
+  !(0.30 * w) StartGC
+  &(4) !(w) F(0.32 * l)
+  &(7) !(0.52 * w) F(0.38 * l)
+  &(9) !(0) F(0.30 * l)
+  EndGC;
 
 RayLoop(r) :
   when r < ray_count ->
