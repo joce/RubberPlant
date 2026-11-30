@@ -11,14 +11,17 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from .agent import AgentConfig, AgentResult, AgentRunner, BatchVerificationBackend
 from .bridge import (
     CliWorker,
+    ExecutionBudget,
     ViewerWorker,
     find_dotnet,
     find_repo_root,
     resolve_cli_binary,
     resolve_viewer_binary,
 )
+from .clients import create_client
 
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
@@ -160,6 +163,230 @@ def _cmd_bridge_check(args: argparse.Namespace) -> int:
     return 0
 
 
+def _parse_budget_limit(raw: str) -> int | str:
+    if raw == "unlimited":
+        return "unlimited"
+    try:
+        val = int(raw)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(
+            f"expected positive integer or 'unlimited', got {raw!r}"
+        ) from exc
+    if val < 1:
+        raise argparse.ArgumentTypeError(f"expected >= 1 or 'unlimited', got {val}")
+    return val
+
+
+def _add_agent_common_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument(
+        "--model",
+        default="gemini:gemini-4-neon",
+        help="Model spec `<provider>:<model>[@base_url]` (default: gemini:gemini-4-neon).",
+    )
+    p.add_argument("-o", "--output", default=None, help="Output `.rp` path (UTF-8 LF).")
+    p.add_argument(
+        "--base-dir",
+        default=None,
+        help="Base directory for relative `.s` includes (default: input dir or examples/).",
+    )
+    p.add_argument("--seed", type=int, default=0, help="RubberPlant RNG seed (default: 0).")
+    p.add_argument("--model-seed", type=int, default=None, help="Optional LLM sampling seed.")
+    p.add_argument(
+        "--temperature",
+        type=float,
+        default=0.2,
+        help="Sampling temperature (default: 0.2).",
+    )
+    p.add_argument(
+        "--max-tokens",
+        type=int,
+        default=4096,
+        help="Max output tokens per LLM call (default: 4096).",
+    )
+    p.add_argument(
+        "--thinking-level",
+        default=None,
+        help="Optional thinking level passed to provider adapter (e.g. low, medium, high).",
+    )
+    p.add_argument(
+        "--no-vision",
+        action="store_true",
+        help="Disable contact-sheet PNG attachment (text + stats telemetry only).",
+    )
+    p.add_argument(
+        "--best-valid",
+        action="store_true",
+        help="Interactive fallback: output the last valid `.rp` attempt if the final turn failed.",
+    )
+    p.add_argument(
+        "--trace-jsonl",
+        default=None,
+        help="Optional JSONL trajectory log file to append the run record to.",
+    )
+    p.add_argument(
+        "--artifacts-dir",
+        default=None,
+        help="Optional directory to save per-turn 768x768 contact-sheet PNG artifacts.",
+    )
+    p.add_argument("--task-id", default=None, help="Optional task identifier for trajectory logs.")
+    p.add_argument("--cli", default=None, help="Explicit rubberplant CLI binary path.")
+    p.add_argument("--viewer", default=None, help="Explicit rubberplant-viewer binary path.")
+    p.add_argument(
+        "--max-modules",
+        type=_parse_budget_limit,
+        default=200_000,
+        help="Engine --max-modules limit (default: 200000).",
+    )
+    p.add_argument(
+        "--max-primitives",
+        type=_parse_budget_limit,
+        default=100_000,
+        help="Engine --max-primitives limit (default: 100000).",
+    )
+    p.add_argument(
+        "--mock-response",
+        action="append",
+        default=None,
+        help="Scripted response for `mock:` provider testing (repeatable).",
+    )
+    p.add_argument("--json", action="store_true", help="Print machine-readable JSON summary.")
+
+
+def _emit_agent_result(args: argparse.Namespace, result: AgentResult) -> int:
+    selected = result.selected_rp(best_valid=bool(args.best_valid))
+    used_best_valid = bool(
+        args.best_valid and not result.final_ok and result.best_valid_rp is not None
+    )
+    succeeded = result.final_ok or used_best_valid
+
+    out_path: Path | None = Path(args.output) if args.output else None
+    wrote_output = False
+    if succeeded and out_path is not None and selected is not None:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        normalized = selected.replace("\r\n", "\n").replace("\r", "\n")
+        if not normalized.endswith("\n"):
+            normalized += "\n"
+        out_path.write_text(normalized, encoding="utf-8", newline="\n")
+        wrote_output = True
+
+    if args.json:
+        payload = {
+            "task_id": result.task_id,
+            "mode": result.mode,
+            "model": result.model,
+            "provider": result.provider,
+            "final_status": result.final_status,
+            "final_ok": result.final_ok,
+            "used_best_valid": used_best_valid,
+            "best_valid_turn": result.best_valid_turn,
+            "selected_rp": selected,
+            "final_rp": result.final_rp,
+            "output_path": str(out_path) if wrote_output else None,
+            "turns": len(result.turns),
+            "total_usage": {
+                "input_tokens": result.total_usage.input_tokens,
+                "output_tokens": result.total_usage.output_tokens,
+                "cached_tokens": result.total_usage.cached_tokens,
+            },
+            "total_latency_ms": result.total_latency_ms,
+        }
+        print(json.dumps(payload, indent=2))
+    elif out_path is not None:
+        status_note = f" (best-valid turn {result.best_valid_turn})" if used_best_valid else ""
+        if wrote_output:
+            print(
+                f"[{result.final_status}{status_note}] wrote {out_path} "
+                f"({len(result.turns)} turn(s))"
+            )
+        else:
+            print(
+                f"[{result.final_status}] no valid .rp produced ({len(result.turns)} turn(s))",
+                file=sys.stderr,
+            )
+    else:
+        status_note = f" (best-valid turn {result.best_valid_turn})" if used_best_valid else ""
+        print(
+            f"[{result.final_status}{status_note}] {len(result.turns)} turn(s)",
+            file=sys.stderr,
+        )
+        if succeeded and selected is not None:
+            sys.stdout.write(selected)
+
+    return 0 if succeeded else 1
+
+
+def _run_agent_cli(args: argparse.Namespace, *, mode: str) -> int:
+    repo_root = find_repo_root()
+    budget = ExecutionBudget(
+        max_modules=args.max_modules,
+        max_primitives=args.max_primitives,
+    )
+    config = AgentConfig(
+        temperature=args.temperature,
+        max_tokens=args.max_tokens,
+        seed=args.seed,
+        model_seed=args.model_seed,
+        thinking_level=args.thinking_level,
+        budget=budget,
+    )
+    supports_vision: bool | None = False if args.no_vision else None
+    client = create_client(
+        args.model,
+        supports_vision=supports_vision,
+        mock_responses=args.mock_response,
+    )
+    trace_path = Path(args.trace_jsonl) if args.trace_jsonl else None
+    artifacts_dir = Path(args.artifacts_dir) if args.artifacts_dir else None
+
+    with (
+        CliWorker(args.cli, default_budget=budget, repo_root=repo_root) as cli,
+        ViewerWorker(args.viewer, default_budget=budget, repo_root=repo_root) as viewer,
+    ):
+        verifier = BatchVerificationBackend(cli, viewer)
+        runner = AgentRunner(client, verifier, config=config, repo_root=repo_root)
+        if mode == "edit":
+            input_path = Path(args.input)
+            starter_source = (
+                input_path.read_text(encoding="utf-8-sig")
+                .replace("\r\n", "\n")
+                .replace("\r", "\n")
+            )
+            base_dir = (
+                Path(args.base_dir) if args.base_dir else input_path.parent
+            ).resolve()
+            task_id = args.task_id or input_path.stem
+            result = runner.run_edit(
+                starter_source,
+                args.instruction,
+                task_id=task_id,
+                base_dir=base_dir,
+                artifacts_dir=artifacts_dir,
+                trace_jsonl=trace_path,
+            )
+        else:
+            base_dir = (
+                Path(args.base_dir) if args.base_dir else (repo_root / "examples")
+            ).resolve()
+            task_id = args.task_id or "generate"
+            result = runner.run_generate(
+                args.instruction,
+                task_id=task_id,
+                base_dir=base_dir,
+                artifacts_dir=artifacts_dir,
+                trace_jsonl=trace_path,
+            )
+
+    return _emit_agent_result(args, result)
+
+
+def _cmd_edit(args: argparse.Namespace) -> int:
+    return _run_agent_cli(args, mode="edit")
+
+
+def _cmd_generate(args: argparse.Namespace) -> int:
+    return _run_agent_cli(args, mode="generate")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="rp-ai",
@@ -197,6 +424,23 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_check.add_argument("--json", action="store_true", help="Print machine-readable JSON summary.")
     p_check.set_defaults(func=_cmd_bridge_check)
+
+    p_edit = sub.add_parser(
+        "edit",
+        help="Edit an existing `.rp` file using the bounded 3-call agent loop.",
+    )
+    p_edit.add_argument("input", help="Path to the starter `.rp` file.")
+    p_edit.add_argument("instruction", help="Natural-language edit instruction.")
+    _add_agent_common_args(p_edit)
+    p_edit.set_defaults(func=_cmd_edit)
+
+    p_gen = sub.add_parser(
+        "generate",
+        help="Generate a `.rp` file from scratch using the bounded 3-call agent loop.",
+    )
+    p_gen.add_argument("instruction", help="Natural-language plant generation instruction.")
+    _add_agent_common_args(p_gen)
+    p_gen.set_defaults(func=_cmd_generate)
 
     return parser
 
