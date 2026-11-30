@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import math
+import sys
 from pathlib import Path
 
 import pytest
@@ -87,6 +89,32 @@ def test_tunable_param_spec_validation_and_unit_mapping() -> None:
     assert huge_log.to_unit(1.0) == pytest.approx(0.5)
     assert huge_log.to_unit(1e-300) == 0.0
     assert huge_log.to_unit(1e300) == 1.0
+
+    # Extreme IEEE-754 bounds (`subnormal` / `DBL_MAX`) never raise OverflowError
+    dbl_lin = TunableParamSpec(
+        min=-sys.float_info.max,
+        max=sys.float_info.max,
+        default=0.0,
+        scale="linear",
+        description="Full float64 linear",
+    )
+    for u in (0.0, 1e-16, 0.5, 1.0 - 1e-16, 1.0):
+        v = dbl_lin.from_unit(u)
+        assert dbl_lin.min <= v <= dbl_lin.max
+        assert 0.0 <= dbl_lin.to_unit(v) <= 1.0
+    assert dbl_lin.from_unit(0.5) == 0.0
+
+    sub_log = TunableParamSpec(
+        min=math.nextafter(0.0, 1.0),
+        max=sys.float_info.max,
+        default=1.0,
+        scale="log",
+        description="Full float64 positive log",
+    )
+    for u in (0.0, 1e-16, 0.5, 1.0 - 1e-16, 1.0):
+        v = sub_log.from_unit(u)
+        assert sub_log.min <= v <= sub_log.max
+        assert 0.0 <= sub_log.to_unit(v) <= 1.0
 
     # Reject min >= max, default out of range, log min <= 0, bool, non-finite
     with pytest.raises(ValidationError):

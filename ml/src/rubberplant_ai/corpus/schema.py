@@ -121,7 +121,11 @@ class TunableParamSpec(BaseModel):
         if self.scale == "log":
             log_min = math.log(self.min)
             log_max = math.log(self.max)
-            raw = math.exp((1.0 - u_clamped) * log_min + u_clamped * log_max)
+            log_val = min(log_max, max(log_min, (1.0 - u_clamped) * log_min + u_clamped * log_max))
+            try:
+                raw = math.exp(log_val)
+            except OverflowError:
+                raw = self.max
         elif self.min <= 0.0 <= self.max:
             raw = (1.0 - u_clamped) * self.min + u_clamped * self.max
         else:
