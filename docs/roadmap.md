@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current status: `v0.3` + `BP.3.5` implemented — ABOP string L-system coverage and pre-ML language polish complete.** ABOP Chapters 1–6 and the Chapter 8 self-similar L-system models are implemented, with SVG, OBJ, and glTF output, Native AOT CLI + `batch`, execution budgets + `rubberplant stats`, the OpenGL 3.3 `RubberPlant.Viewer`, and `BP.3.5` (`clamp`/`lerp`/`smoothstep`, pure prelude `fn` helpers, pinched `!(0)` closed-`Circle` pole welding, and `?P`/`?H` environmental queries).
+**Current version: 0.3** (`v0.3.0`, including `BP.3.5` and `batch --json`) — **ABOP string L-system coverage and pre-ML language polish complete.** ABOP Chapters 1–6 and the Chapter 8 self-similar L-system models are implemented, with SVG, OBJ, and glTF output, Native AOT CLI + `batch` / `batch --json`, execution budgets + `rubberplant stats`, the OpenGL 3.3 `RubberPlant.Viewer`, and `BP.3.5` (`clamp`/`lerp`/`smoothstep`, pure prelude `fn` helpers, pinched `!(0)` closed-`Circle` pole welding, and `?P`/`?H` environmental queries).
 
 Version numbers below 1.0 are notional. What matters is the milestones and their order; see [`battle-plan.md`](battle-plan.md) for the post-ABOP phases (`BP.3.5`–`BP.5`).
 
@@ -8,8 +8,7 @@ Version numbers below 1.0 are notional. What matters is the milestones and their
 |---|---|---|
 | 0.1 | ABOP Chapter 1 | ✅ released |
 | 0.2 | 3D output (OBJ, glTF); ABOP Chapters 2–3 | ✅ released |
-| 0.3 | ABOP Chapters 4–6 & Ch 8 L-system closeout; budgets/`stats`; 3D GPU viewer (**ABOP L-system coverage complete**) | ✅ implemented |
-| `BP.3.5` | Post-ABOP language polish (`clamp`/`lerp`/`smoothstep`, pure `fn`, pinched `!(0)` pole welding, `?P`/`?H` queries) | ✅ implemented |
+| 0.3 | ABOP Chapters 4–6 & Ch 8 L-system closeout; budgets/`stats`; 3D GPU viewer; `BP.3.5`; `batch --json` (**ABOP L-system coverage complete**) | ✅ released |
 | `BP.4`–`BP.5` | AI/ML workflows (zero-training agent loop, seed corpus, CMA-ES, synthetic data & Model v1 training) | next ([`battle-plan.md`](battle-plan.md)) |
 | 1.0 | L-Py / lpfg-level capability, including scripting (post-Model v1) | planned |
 

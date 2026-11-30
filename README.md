@@ -6,8 +6,10 @@
 An L-system modeling tool, following *The Algorithmic Beauty of Plants* (ABOP).
 The language is specified in [`docs/language.md`](docs/language.md).
 
-Version 0.2 implements ABOP Chapters 1–3, with SVG, OBJ and glTF output. See
-[`docs/roadmap.md`](docs/roadmap.md) for what comes next.
+Version 0.3 completes ABOP's string L-systems (Chapters 1–6 and Chapter 8) and
+adds `BP.3.5` language polish (`clamp`/`lerp`/`smoothstep`, pure `fn`, `?P`/`?H`
+queries), execution budgets + `stats`, `batch --json`, and the OpenGL 3.3
+`RubberPlant.Viewer`. See [`docs/roadmap.md`](docs/roadmap.md) for what comes next.
 
 ## Build and run
 
