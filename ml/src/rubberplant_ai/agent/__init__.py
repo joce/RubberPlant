@@ -1,0 +1,60 @@
+"""Agentic `.rp` editor and generator loop, prompt pack, extractor, and traces."""
+
+from __future__ import annotations
+
+from .extractor import ExtractionResult, ExtractKind, TurnKind, extract_response
+from .loop import AgentConfig, AgentRunner
+from .prompts import (
+    EXEMPLAR_SPECS,
+    MAX_PROMPT_PACK_TOKENS,
+    Exemplar,
+    PromptPack,
+    estimate_tokens,
+    load_prompt_pack,
+    strip_rp_comments,
+)
+from .stats_summary import find_dead_rules, format_stats_summary
+from .trace import (
+    AgentResult,
+    FinalStatus,
+    TurnRecord,
+    append_trajectory_jsonl,
+    sanitize_task_id,
+    save_png_artifact,
+    serialize_messages,
+)
+from .verify import (
+    BatchVerificationBackend,
+    VerificationBackend,
+    VerificationResult,
+    VerificationStatus,
+)
+
+__all__ = [
+    "EXEMPLAR_SPECS",
+    "MAX_PROMPT_PACK_TOKENS",
+    "AgentConfig",
+    "AgentResult",
+    "AgentRunner",
+    "BatchVerificationBackend",
+    "Exemplar",
+    "ExtractKind",
+    "ExtractionResult",
+    "FinalStatus",
+    "PromptPack",
+    "TurnKind",
+    "TurnRecord",
+    "VerificationBackend",
+    "VerificationResult",
+    "VerificationStatus",
+    "append_trajectory_jsonl",
+    "estimate_tokens",
+    "extract_response",
+    "find_dead_rules",
+    "format_stats_summary",
+    "load_prompt_pack",
+    "sanitize_task_id",
+    "save_png_artifact",
+    "serialize_messages",
+    "strip_rp_comments",
+]
