@@ -1,0 +1,77 @@
+(* Low-crotched open-center vase orchard apple tree with fruiting spurs,
+   bicubic leaf.s canopy, and hanging pinched !(0) red '(4) apples. *)
+let trunk_h    = 1.05;
+let trunk_w    = 0.42;
+let vase_angle = 48;
+let limb_len   = 0.88;
+let sub_angle  = 36;
+let leaf_scale = 0.42;
+let apple_rad  = 0.15;
+let spur_len   = 0.22;
+
+include Leaf = "../../examples/surfaces/leaf.s";
+
+settings {
+  derivations = 9;
+  width_scale = 1;
+  tropism = (0, 0.18, 0);
+  elasticity = 0.03;
+}
+
+axiom:
+  '(2)
+  !(trunk_w) F(trunk_h * 0.55)
+  !(trunk_w * 0.88) F(trunk_h * 0.45)
+  [ /(0)   &(vase_angle)     VaseLimb(limb_len, trunk_w * 0.54, 3) ]
+  [ /(72)  &(vase_angle + 4) VaseLimb(limb_len * 0.94, trunk_w * 0.52, 3) ]
+  [ /(144) &(vase_angle - 2) VaseLimb(limb_len * 0.98, trunk_w * 0.54, 3) ]
+  [ /(216) &(vase_angle + 2) VaseLimb(limb_len * 0.95, trunk_w * 0.52, 3) ]
+  [ /(288) &(vase_angle - 3) VaseLimb(limb_len, trunk_w * 0.54, 3) ];
+
+VaseLimb(l, w, d) :
+  when d > 0 ->
+    '(2) !(w) F(l)
+    [ +(sub_angle)     $ VaseSub(l * 0.78, w * 0.72, d - 1) ]
+    [ -(sub_angle)     $ VaseSub(l * 0.78, w * 0.72, d - 1) ]
+    [ /(90) +(28)      Spur(spur_len) ]
+    ^(8) /(16)
+    VaseLimb(l * 0.82, w * 0.74, d - 1)
+  else ->
+    '(2) !(w) F(l * 0.65)
+    [ +(26) AppleLeaves(leaf_scale) ]
+    [ -(26) AppleLeaves(leaf_scale) ]
+    Spur(spur_len);
+
+VaseSub(l, w, d) :
+  when d > 0 ->
+    '(2) !(w) F(l)
+    [ +(32) Spur(spur_len) ]
+    [ -(32) AppleLeaves(leaf_scale) ]
+    VaseSub(l * 0.78, w * 0.74, d - 1)
+  else ->
+    '(2) !(w) F(l * 0.60)
+    [ +(28) AppleLeaves(leaf_scale) ]
+    [ -(28) AppleLeaves(leaf_scale) ]
+    Spur(spur_len);
+
+Spur(sl) ->
+  '(2) !(0.05) F(sl)
+  [ AppleLeaves(leaf_scale) ]
+  $ &(90) '(1) !(0.025) F(0.14) Apple(apple_rad);
+
+AppleLeaves(ls) as
+  '(1)
+  [ +(38) /(20)  ~Leaf(ls) ]
+  [ -(38) /(-20) ~Leaf(ls) ]
+  [ /(90) +(30)  ~Leaf(ls * 0.94) ]
+  [ /(90) -(30)  ~Leaf(ls * 0.94) ]
+  ~Leaf(ls);
+
+Apple(r) as
+  '(4) ContourSides(12) ContourCircle !(0) StartGC
+  !(r * 1.40) F(r * 0.25)
+  !(r * 1.98) F(r * 0.45)
+  !(r * 2.02) F(r * 0.48)
+  !(r * 1.56) F(r * 0.36)
+  !(0)        F(r * 0.20)
+  EndGC;

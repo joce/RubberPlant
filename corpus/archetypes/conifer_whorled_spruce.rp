@@ -1,0 +1,77 @@
+(* Monopodial whorled spruce with 5-branch rhythmic whorls, fn crown taper,
+   downward gravity tropism, and $-leveled horizontal needle sprays. *)
+let trunk_step  = 0.58;
+let trunk_w     = 0.36;
+let whorl_pitch = 74;
+let crown_taper = 0.85;
+let spray_angle = 38;
+let needle_len  = 0.28;
+let droop       = 0.06;
+let whorl_twist = 36;
+
+settings {
+  derivations = 15;
+  width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = droop;
+}
+
+fn tier_reach(t) =
+  lerp(1.0, 0.18, smoothstep(0.02, 0.98, clamp(t, 0, 1))) ^ crown_taper;
+
+fn tier_pitch(t) =
+  lerp(whorl_pitch + 8, whorl_pitch - 18, smoothstep(0.0, 1.0, clamp(t, 0, 1)));
+
+fn tier_steps(t) =
+  max(2, round(lerp(5, 2, smoothstep(0.05, 0.95, clamp(t, 0, 1)))));
+
+axiom:
+  '(2)
+  !(trunk_w) F(trunk_step * 1.45)
+  !(trunk_w * 0.92) F(trunk_step * 1.35)
+  Leader(0, 10);
+
+Leader(k, n) :
+  when k < n ->
+    '(2)
+    !(trunk_w * lerp(0.86, 0.14, k / n))
+    F(trunk_step * lerp(1.0, 0.68, k / n))
+    [ /(whorl_twist * k)       &(tier_pitch(k / n)) $ Bough(0.56 * tier_reach(k / n), trunk_w * 0.36 * lerp(1.0, 0.32, k / n), tier_steps(k / n)) ]
+    [ /(whorl_twist * k + 72)  &(tier_pitch(k / n)) $ Bough(0.54 * tier_reach(k / n), trunk_w * 0.35 * lerp(1.0, 0.32, k / n), tier_steps(k / n)) ]
+    [ /(whorl_twist * k + 144) &(tier_pitch(k / n)) $ Bough(0.56 * tier_reach(k / n), trunk_w * 0.36 * lerp(1.0, 0.32, k / n), tier_steps(k / n)) ]
+    [ /(whorl_twist * k + 216) &(tier_pitch(k / n)) $ Bough(0.54 * tier_reach(k / n), trunk_w * 0.35 * lerp(1.0, 0.32, k / n), tier_steps(k / n)) ]
+    [ /(whorl_twist * k + 288) &(tier_pitch(k / n)) $ Bough(0.56 * tier_reach(k / n), trunk_w * 0.36 * lerp(1.0, 0.32, k / n), tier_steps(k / n)) ]
+    Leader(k + 1, n)
+  else ->
+    '(2) !(trunk_w * 0.10) F(trunk_step * 0.65)
+    NeedleSpray(needle_len);
+
+Bough(l, w, rem) :
+  when rem > 0 ->
+    '(2) !(w) F(l)
+    [ +(spray_angle)     $ Twig(l * 0.72, w * 0.68) ]
+    [ -(spray_angle)     $ Twig(l * 0.72, w * 0.68) ]
+    [ /(90) +(20)        $ NeedleSpray(needle_len * 0.90) ]
+    Bough(l * 0.84, w * 0.76, rem - 1)
+  else ->
+    '(2) !(w) F(l * 0.6)
+    [ +(24) NeedleSpray(needle_len) ]
+    [ -(24) NeedleSpray(needle_len) ]
+    NeedleSpray(needle_len);
+
+Twig(l, w) ->
+  '(2) !(w) F(l * 0.60)
+  [ +(30) NeedleSpray(needle_len * 0.90) ]
+  [ -(30) NeedleSpray(needle_len * 0.90) ]
+  '(2) !(w * 0.75) F(l * 0.45)
+  [ +(24) NeedleSpray(needle_len * 0.95) ]
+  [ -(24) NeedleSpray(needle_len * 0.95) ]
+  NeedleSpray(needle_len);
+
+NeedleSpray(s) as
+  '(1)
+  [ +(42) { . +(18) f(s * 0.55) -(36) f(s * 0.55) -(144) f(s * 0.55) -(36) f(s * 0.55) } ]
+  [ -(42) { . +(18) f(s * 0.55) -(36) f(s * 0.55) -(144) f(s * 0.55) -(36) f(s * 0.55) } ]
+  [ /(50) ^(28) { . +(18) f(s * 0.50) -(36) f(s * 0.50) -(144) f(s * 0.50) -(36) f(s * 0.50) } ]
+  [ /(-50) ^(28) { . +(18) f(s * 0.50) -(36) f(s * 0.50) -(144) f(s * 0.50) -(36) f(s * 0.50) } ]
+  { . +(18) f(s * 0.60) -(36) f(s * 0.60) -(144) f(s * 0.60) -(36) f(s * 0.60) };

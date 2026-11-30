@@ -1,0 +1,125 @@
+(* Ancient gnarled Mediterranean olive (Olea europaea): twisted fluted trunk, crooked
+   stochastic weight boughs, narrow leaf.s foliage puffs, and pinched !(0) olives. *)
+
+let trunk_len = 0.88;
+let trunk_width = 0.92;
+let trunk_twist = 28.0;
+let bough_spread = 46.0;
+let taper_rate = 0.72;
+let leaf_scale = 0.68;
+let olive_scale = 1.15;
+
+fn next_w(w, r) = max(0.028, w * r);
+
+settings {
+  derivations = 8;
+  angle = 28;
+  width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = 0.03;
+}
+
+include Leaf = "../../examples/surfaces/leaf.s";
+
+axiom:
+  '(2)
+  RootFlare
+  [ TrunkBole ]
+  TrunkCrown;
+
+RootFlare ->
+  [ /(22) &(85) RootLobe(trunk_width * 0.36, trunk_width * 1.15) ]
+  [ /(112) &(86) RootLobe(trunk_width * 0.34, trunk_width * 1.08) ]
+  [ /(204) &(84) RootLobe(trunk_width * 0.38, trunk_width * 1.22) ]
+  [ /(296) &(87) RootLobe(trunk_width * 0.32, trunk_width * 1.02) ];
+
+RootLobe(w, len) ->
+  '(2) ContourSides(10) ContourCircle
+  !(w) StartGC
+  &(3) !(w * 0.56) F(len * 0.44)
+  &(4) !(w * 0.26) F(len * 0.32)
+  &(4) !(0) F(len * 0.24)
+  EndGC;
+
+TrunkBole ->
+  '(2) ContourSides(14) ContourCircle
+  ScaleContour(1.22, 0.82)
+  !(trunk_width * 1.18) StartGC
+  +(trunk_twist * 0.65) /(trunk_twist) !(trunk_width * 0.96) F(trunk_len * 0.60)
+  -(trunk_twist * 0.85) /(trunk_twist) !(trunk_width * 0.84) F(trunk_len * 0.58)
+  +(trunk_twist * 0.75) /(trunk_twist) !(trunk_width * 0.74) F(trunk_len * 0.54)
+  -(trunk_twist * 0.60) /(trunk_twist) !(trunk_width * 0.64) F(trunk_len * 0.50)
+  +(trunk_twist * 0.42) /(trunk_twist) !(trunk_width * 0.50) F(trunk_len * 0.42)
+  !(0) F(0.14)
+  EndGC;
+
+TrunkCrown ->
+  +(trunk_twist * 0.65) /(trunk_twist) f(trunk_len * 0.60)
+  -(trunk_twist * 0.85) /(trunk_twist) f(trunk_len * 0.58)
+  +(trunk_twist * 0.75) /(trunk_twist) f(trunk_len * 0.54)
+  [ /(24) &(bough_spread * 1.06) Bough(1, trunk_len * 0.96, next_w(trunk_width, 0.38)) ]
+  -(trunk_twist * 0.60) /(trunk_twist) f(trunk_len * 0.50)
+  [ /(136) &(bough_spread * 0.98) Bough(1, trunk_len * 1.02, next_w(trunk_width, 0.42)) ]
+  [ /(246) &(bough_spread * 1.02) Bough(1, trunk_len * 0.98, next_w(trunk_width, 0.40)) ]
+  +(trunk_twist * 0.42) /(trunk_twist) f(trunk_len * 0.42)
+  [ /(342) &(bough_spread * 0.64) Bough(1, trunk_len * 0.88, next_w(trunk_width, 0.36)) ];
+
+Bough(ord, len, w) :
+  when ord < 3 weight 0.55 ->
+    '(2) $
+    +(bough_spread * 0.32) ^(12) !(w) F(len * 0.56)
+    -(bough_spread * 0.40) /(38) !(next_w(w, 0.86)) F(len * 0.50)
+    [ +(bough_spread * 0.84) /(28) Bough(ord + 1, len * 0.78, next_w(w, taper_rate)) ]
+    [ -(bough_spread * 0.74) /(-36) Bough(ord + 1, len * 0.74, next_w(w, taper_rate * 0.92)) ]
+    /(48) ^(10) Bough(ord + 1, len * 0.80, next_w(w, taper_rate))
+  when ord < 3 weight 0.45 ->
+    '(2) $
+    -(bough_spread * 0.30) ^(10) !(w) F(len * 0.54)
+    +(bough_spread * 0.38) /(-34) !(next_w(w, 0.85)) F(len * 0.48)
+    [ -(bough_spread * 0.80) /(-30) Bough(ord + 1, len * 0.76, next_w(w, taper_rate)) ]
+    [ +(bough_spread * 0.70) /(40) Bough(ord + 1, len * 0.72, next_w(w, taper_rate * 0.90)) ]
+    [ /(115) &(20) Bough(ord + 1, len * 0.66, next_w(w, taper_rate * 0.86)) ]
+  when ord >= 3 weight 0.60 ->
+    '(2)
+    +(14) !(w) F(len * 0.56) OliveCluster
+    -(18) /(40) !(next_w(w, 0.78)) F(len * 0.50) LeafNode
+    [ +(bough_spread * 0.65) !(next_w(w, 0.62)) F(len * 0.44) LeafPuff ]
+    [ -(bough_spread * 0.60) !(next_w(w, 0.62)) F(len * 0.42) LeafPuff ]
+    /(55) !(next_w(w, 0.56)) F(len * 0.42) LeafPuff
+  when ord >= 3 weight 0.40 ->
+    '(2)
+    -(14) !(w) F(len * 0.54) LeafNode
+    +(16) /(-36) !(next_w(w, 0.76)) F(len * 0.48) OliveCluster
+    [ -(bough_spread * 0.62) !(next_w(w, 0.60)) F(len * 0.44) LeafPuff ]
+    /(45) !(next_w(w, 0.56)) F(len * 0.44) LeafPuff;
+
+LeafNode ->
+  '(1) $
+  [ &(46) ~Leaf(leaf_scale * 0.54, leaf_scale * 1.12, leaf_scale * 0.85) ]
+  [ /(180) &(46) ~Leaf(leaf_scale * 0.54, leaf_scale * 1.12, leaf_scale * 0.85) ]
+  [ /(90) &(54) ~Leaf(leaf_scale * 0.50, leaf_scale * 1.02, leaf_scale * 0.80) ]
+  [ /(270) &(54) ~Leaf(leaf_scale * 0.50, leaf_scale * 1.02, leaf_scale * 0.80) ];
+
+LeafPuff ->
+  '(1) $
+  [ &(42) ~Leaf(leaf_scale * 0.54, leaf_scale * 1.15, leaf_scale * 0.85) ]
+  [ /(72) &(48) ~Leaf(leaf_scale * 0.52, leaf_scale * 1.10, leaf_scale * 0.82) ]
+  [ /(144) &(44) ~Leaf(leaf_scale * 0.54, leaf_scale * 1.14, leaf_scale * 0.85) ]
+  [ /(216) &(50) ~Leaf(leaf_scale * 0.50, leaf_scale * 1.08, leaf_scale * 0.80) ]
+  [ /(288) &(46) ~Leaf(leaf_scale * 0.52, leaf_scale * 1.10, leaf_scale * 0.82) ]
+  [ &(18) ~Leaf(leaf_scale * 0.48, leaf_scale * 1.04, leaf_scale * 0.80) ];
+
+OliveCluster ->
+  [ $ &(118) OliveDrupe ]
+  [ $ /(46) &(112) OliveDrupe ]
+  LeafNode;
+
+OliveDrupe ->
+  '(2) !(0.016) F(0.08 * olive_scale)
+  '(0) ContourSides(10) ContourCircle
+  !(0) StartGC
+  !(0.075 * olive_scale) F(0.06 * olive_scale)
+  !(0.105 * olive_scale) F(0.08 * olive_scale)
+  !(0.072 * olive_scale) F(0.06 * olive_scale)
+  !(0) F(0.032 * olive_scale)
+  EndGC;

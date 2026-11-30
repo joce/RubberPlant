@@ -1,0 +1,108 @@
+(* Fruiting herb archetype: sprawling ?P ground-hugging squash vine with tall
+   upright ContourCup shield leaves, coiled tendrils, and resting ribbed gourds. *)
+settings {
+  derivations = 14;
+  width_scale = 1;
+  tropism = (0, -0.05, 0);
+  elasticity = 0.03;
+}
+
+let vine_step = 0.54;
+let vine_zig = 28;
+let petiole_height = 0.86;
+let leaf_width = 0.92;
+let gourd_radius = 0.58;
+let gourd_height = 0.54;
+let tendril_curl = 0.14;
+
+fn shield_w(t) =
+  leaf_width * sin(180 * clamp(t, 0, 1)) * lerp(1.38, 0.64, smoothstep(0.12, 0.88, clamp(t, 0, 1)));
+
+fn rib_prof(t) =
+  sqrt(clamp(1 - (2 * clamp(t, 0, 1) - 1)^2, 0, 1))
+  * lerp(1.06, 0.94, smoothstep(0.15, 0.85, clamp(t, 0, 1)));
+
+axiom:
+  '(1) f(0.16)
+  [ /(15)  &(78) $ ?P(0, 0, 0) ?H(0, 0, 0) Vine(0, 1, 0.072) ]
+  [ /(135) &(79) $ ?P(0, 0, 0) ?H(0, 0, 0) Vine(0, -1, 0.068) ]
+  [ /(255) &(78) $ ?P(0, 0, 0) ?H(0, 0, 0) Vine(1, 1, 0.066) ];
+
+?P(_, y, _) ?H(_, hy, _) < Vine(k, dir, w) :
+  when k >= 7 ->
+    !(w * 0.7) F(vine_step * 0.65)
+    Tendril(0)
+  when y > 0.30 && hy > 0.0 ->
+    &(16) +(vine_zig * dir) !(w) F(vine_step)
+    VineExtras(k, dir)
+    $ ?P(0, 0, 0) ?H(0, 0, 0)
+    Vine(k + 1, -dir, w * 0.94)
+  when y < 0.10 && hy < 0.0 ->
+    ^(16) +(vine_zig * dir) !(w) F(vine_step)
+    VineExtras(k, dir)
+    $ ?P(0, 0, 0) ?H(0, 0, 0)
+    Vine(k + 1, -dir, w * 0.94)
+  else ->
+    +(vine_zig * dir) !(w) F(vine_step)
+    VineExtras(k, dir)
+    $ ?P(0, 0, 0) ?H(0, 0, 0)
+    Vine(k + 1, -dir, w * 0.94);
+
+VineExtras(k, dir) :
+  when k == 2 || k == 5 ->
+    [ $ ^(78) UprightLeaf(1.0 - 0.04 * k) ]
+    [ +(52 * dir) Tendril(0) ]
+    [ -(56 * dir) GourdPedicel(0.96 - 0.04 * k) ]
+  else ->
+    [ $ ^(76) UprightLeaf(0.95 - 0.04 * k) ]
+    [ +(48 * dir) Tendril(0) ];
+
+UprightLeaf(s) as
+  '(1) !(0.026) F(petiole_height * s * 0.48)
+  ^(4) !(0.022) F(petiole_height * s * 0.52)
+  &(76)
+  ContourSides(10) ContourCup(0.24)
+  !(0.03) StartGC
+  &(8)  !(shield_w(0.22) * s) F(leaf_width * s * 0.34)
+  &(10) !(shield_w(0.52) * s) F(leaf_width * s * 0.38)
+  &(12) !(shield_w(0.78) * s) F(leaf_width * s * 0.32)
+  &(14) !(0) F(leaf_width * s * 0.24)
+  EndGC;
+
+Tendril(j) :
+  when j < 6 ->
+    '(1) !(0.014) +(38) ^(12) F(tendril_curl) Tendril(j + 1)
+  else ->
+    !(0.010) +(42) ^(14) F(tendril_curl * 0.8);
+
+GourdPedicel(s) ->
+  '(1) !(0.032) F(0.32 * s)
+  $ &(25) !(0.030) F(0.18 * s)
+  ^(25) $ ^(90) f(-0.14 * s)
+  RibbedGourd(s)
+  f(gourd_height * s * 0.92) '(1) !(0.036) F(0.14 * s) &(28) !(0.028) F(0.12 * s);
+
+RibbedGourd(s) ->
+  '(7)
+  [ /(0)   GourdRib(s) ]
+  [ /(36)  GourdRib(s) ]
+  [ /(72)  GourdRib(s) ]
+  [ /(108) GourdRib(s) ]
+  [ /(144) GourdRib(s) ]
+  [ /(180) GourdRib(s) ]
+  [ /(216) GourdRib(s) ]
+  [ /(252) GourdRib(s) ]
+  [ /(288) GourdRib(s) ]
+  [ /(324) GourdRib(s) ];
+
+GourdRib(s) as
+  '(7) ContourSides(8) ContourCircle
+  &(34) !(0) StartGC
+  ^(14) !(gourd_radius * s * 0.56 * rib_prof(0.22)) F(gourd_height * s * 0.24)
+  ^(20) !(gourd_radius * s * 0.66 * rib_prof(0.50)) F(gourd_height * s * 0.28)
+  ^(22) !(gourd_radius * s * 0.56 * rib_prof(0.78)) F(gourd_height * s * 0.26)
+  ^(24) !(0) F(gourd_height * s * 0.22)
+  EndGC;
+
+?P(_, _, _) -> empty;
+?H(_, _, _) -> empty;

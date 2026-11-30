@@ -1,0 +1,48 @@
+(* V-forking tall savanna acacia rising into a wide ?P-bounded flat umbrella
+   canopy slab with horizontal leaf puffs. *)
+let trunk_h    = 2.50;
+let trunk_w    = 0.36;
+let v_angle    = 32;
+let umbrella_r = 3.80;
+let slab_min_y = 3.90;
+let slab_thick = 1.05;
+let limb_len   = 0.92;
+let puff_size  = 0.48;
+
+settings {
+  derivations = 10;
+  width_scale = 1;
+  tropism = (0, 0.22, 0);
+  elasticity = 0.03;
+}
+
+axiom:
+  '(2)
+  !(trunk_w) F(trunk_h * 0.54)
+  +(4) !(trunk_w * 0.86) F(trunk_h * 0.46)
+  [ /(0)   &(v_angle * 0.78) ?P(0, 0, 0) AcaciaFork(limb_len, trunk_w * 0.54, 0) ]
+  [ /(120) &(v_angle * 0.82) ?P(0, 0, 0) AcaciaFork(limb_len, trunk_w * 0.54, 0) ]
+  [ /(240) &(v_angle * 0.76) ?P(0, 0, 0) AcaciaFork(limb_len, trunk_w * 0.54, 0) ];
+
+?P(x, y, z) < AcaciaFork(l, w, k) :
+  when sqrt(x * x + z * z) > umbrella_r || y >= slab_min_y + slab_thick || k >= 5 ->
+    $ AcaciaPuff(puff_size)
+  when y >= slab_min_y ->
+    '(2) !(w) F(l * 0.82)
+    [ $ AcaciaPuff(puff_size * 0.88) ]
+    [ +(v_angle * 1.15) $ /(45) ?P(0, 0, 0) AcaciaFork(l * 0.86, w * 0.74, k + 1) ]
+    [ -(v_angle * 1.15) $ /(45) ?P(0, 0, 0) AcaciaFork(l * 0.86, w * 0.74, k + 1) ]
+  else ->
+    '(2) !(w) F(l)
+    [ +(v_angle) /(78) ?P(0, 0, 0) AcaciaFork(l * 0.90, w * 0.76, k + 1) ]
+    [ -(v_angle) /(78) ?P(0, 0, 0) AcaciaFork(l * 0.90, w * 0.76, k + 1) ];
+
+?P(_, _, _) -> empty;
+
+AcaciaPuff(ps) as
+  '(1)
+  [ +(48) $ ContourFlat !(ps * 0.35) StartGC !(ps * 0.95) F(ps * 0.55) !(ps * 0.72) F(ps * 0.42) !(0) F(ps * 0.16) EndGC ]
+  [ -(48) $ ContourFlat !(ps * 0.35) StartGC !(ps * 0.95) F(ps * 0.55) !(ps * 0.72) F(ps * 0.42) !(0) F(ps * 0.16) EndGC ]
+  [ +(22) $ ContourFlat !(ps * 0.38) StartGC !(ps * 1.05) F(ps * 0.60) !(ps * 0.76) F(ps * 0.44) !(0) F(ps * 0.18) EndGC ]
+  [ -(22) $ ContourFlat !(ps * 0.38) StartGC !(ps * 1.05) F(ps * 0.60) !(ps * 0.76) F(ps * 0.44) !(0) F(ps * 0.18) EndGC ]
+  $ ContourFlat !(ps * 0.40) StartGC !(ps * 1.10) F(ps * 0.62) !(ps * 0.80) F(ps * 0.46) !(0) F(ps * 0.18) EndGC;

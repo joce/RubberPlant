@@ -1,0 +1,111 @@
+(* Kengai cascade bonsai: clinging cliff roots, compact upper apex, deep cascading
+   trunk sweeping below y = 0 with ?P lower bound and ?H-leveled horizontal cloud pads. *)
+
+let arch_len = 0.92;
+let cascade_bend = 24.0;
+let gravity_pull = 0.08;
+let max_drop = 5.6;
+let trunk_width = 0.52;
+let pad_spread = 1.0;
+let taper_rate = 0.87;
+
+fn pad_pitch(hy) =
+  8.0 - asin(clamp(hy, -0.995, 0.995));
+
+fn step_bend(k) =
+  cascade_bend * lerp(1.05, 0.12, smoothstep(0.0, 8.0, k));
+
+fn step_yaw(k) =
+  16.0 * sin(k * 72.0);
+
+fn next_w(w, r) = max(0.035, w * r);
+
+settings {
+  derivations = 14;
+  angle = 24;
+  width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = gravity_pull;
+}
+
+axiom:
+  '(2)
+  CliffRoots
+  [ +(18) !(trunk_width * 0.44) F(0.55) -(26) !(trunk_width * 0.30) F(0.45) Pad(pad_spread * 0.92) ]
+  -(44) $ !(trunk_width * 1.10) F(arch_len * 0.68)
+  &(16) !(next_w(trunk_width, 0.92)) F(arch_len * 0.72)
+  ?P(0, 0, 0) ?H(0, 0, 0)
+  Cascade(0, arch_len, next_w(trunk_width, 0.86));
+
+CliffRoots ->
+  [ +(126) &(80) CliffRootArm(trunk_width * 0.36, 1.15) ]
+  [ +(156) /(48) &(84) CliffRootArm(trunk_width * 0.32, 1.02) ]
+  [ +(156) /(-48) &(84) CliffRootArm(trunk_width * 0.32, 1.02) ]
+  [ -(132) &(82) CliffRootArm(trunk_width * 0.28, 0.92) ];
+
+CliffRootArm(w, len) ->
+  '(2) ContourSides(10) ContourCircle
+  !(w) StartGC
+  &(5) !(w * 0.58) F(len * 0.45)
+  &(6) !(w * 0.28) F(len * 0.32)
+  &(5) !(0) F(len * 0.23)
+  EndGC;
+
+?P(_, y, _) ?H(_, hy, _) < Cascade(k, l, w) :
+  when y <= -max_drop || k >= 9 ->
+    $ ^(pad_pitch(hy) + 12.0)
+    !(w) F(l * 0.62)
+    !(next_w(w, 0.68)) F(l * 0.52)
+    [ -(34) !(next_w(w, 0.50)) F(0.32) Pad(pad_spread * 1.08) ]
+    [ +(34) !(next_w(w, 0.50)) F(0.32) Pad(pad_spread * 1.02) ]
+    Pad(pad_spread * 1.18)
+  else ->
+    $ &(step_bend(k) * 0.65) +(step_yaw(k))
+    !(w) F(l * 0.36)
+    &(step_bend(k) * 0.50)
+    !(next_w(w, 0.96)) F(l * 0.34)
+    &(step_bend(k) * 0.35)
+    !(next_w(w, 0.92)) F(l * 0.30)
+    [ $ ^(pad_pitch(hy) + step_bend(k) * 1.2) +(36 * cos(k * 95.0))
+      !(next_w(w, 0.48)) F(l * 0.78 * lerp(1.08, 0.72, k / 9.0))
+      Pad(pad_spread * lerp(1.16, 0.88, k / 9.0)) ]
+    ?P(0, 0, 0) ?H(0, 0, 0)
+    Cascade(k + 1, l * 0.96, next_w(w, taper_rate));
+
+Pad(sc) ->
+  $
+  [ -(58) &(2) Twig(sc * 0.78) ]
+  [ -(36) ^(4) Twig(sc * 0.94) ]
+  [ -(16) ^(6) Twig(sc * 1.04) ]
+  [ ^(8) Twig(sc * 1.08) ]
+  [ +(16) ^(6) Twig(sc * 1.02) ]
+  [ +(36) ^(4) Twig(sc * 0.92) ]
+  [ +(58) &(2) Twig(sc * 0.76) ];
+
+Twig(sc) ->
+  '(2) !(0.048) F(0.28 * sc)
+  NeedleFan(sc * 0.94)
+  ^(4) !(0.036) F(0.28 * sc)
+  NeedleFan(sc * 1.06)
+  NeedleFanTip(sc);
+
+NeedleFan(sc) ->
+  '(1) !(0.032)
+  [ -(48) ^(10) F(0.26 * sc) ]
+  [ -(24) ^(16) F(0.29 * sc) ]
+  [ ^(20) F(0.30 * sc) ]
+  [ +(24) ^(16) F(0.29 * sc) ]
+  [ +(48) ^(10) F(0.26 * sc) ]
+  [ /(90) ^(24) F(0.23 * sc) ]
+  [ /(-90) ^(24) F(0.23 * sc) ];
+
+NeedleFanTip(sc) ->
+  '(1) !(0.030)
+  [ -(36) ^(8) F(0.24 * sc) ]
+  [ -(14) ^(14) F(0.27 * sc) ]
+  [ ^(16) F(0.28 * sc) ]
+  [ +(14) ^(14) F(0.27 * sc) ]
+  [ +(36) ^(8) F(0.24 * sc) ];
+
+?P(_, _, _) -> empty;
+?H(_, _, _) -> empty;

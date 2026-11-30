@@ -1,0 +1,61 @@
+(* Tight fastigiate Italian cypress with steep acute upward limbs,
+   fn spindle envelope via smoothstep, and dense scale-foliage tufts. *)
+let tree_step      = 0.56;
+let trunk_w        = 0.28;
+let limb_angle     = 24;
+let spindle_radius = 0.95;
+let crown_base     = 0.12;
+let tuft_size      = 0.30;
+let upward_pull    = 0.10;
+
+settings {
+  derivations = 14;
+  width_scale = 1;
+  tropism = (0, 1, 0);
+  elasticity = upward_pull;
+}
+
+fn spindle_env(t) =
+  spindle_radius
+  * (0.34 + 0.66 * smoothstep(crown_base, 0.42, clamp(t, 0, 1)))
+  * (1 - 0.84 * smoothstep(0.46, 1.0, clamp(t, 0, 1)));
+
+axiom:
+  '(2)
+  !(trunk_w) F(tree_step * 0.75)
+  CypressLeader(0, 11);
+
+CypressLeader(k, n) :
+  when k < n ->
+    '(2)
+    !(trunk_w * lerp(0.88, 0.16, k / n))
+    F(tree_step * lerp(0.95, 0.72, k / n))
+    [ /(137.5 * k)       &(limb_angle) FastigiateLimb(spindle_env(k / n), trunk_w * 0.36 * lerp(1.0, 0.45, k / n), 2) ]
+    [ /(137.5 * k + 90)  &(limb_angle) FastigiateLimb(spindle_env(k / n), trunk_w * 0.36 * lerp(1.0, 0.45, k / n), 2) ]
+    [ /(137.5 * k + 180) &(limb_angle) FastigiateLimb(spindle_env(k / n), trunk_w * 0.36 * lerp(1.0, 0.45, k / n), 2) ]
+    [ /(137.5 * k + 270) &(limb_angle) FastigiateLimb(spindle_env(k / n), trunk_w * 0.36 * lerp(1.0, 0.45, k / n), 2) ]
+    CypressLeader(k + 1, n)
+  else ->
+    '(2) !(trunk_w * 0.14) F(tree_step * 0.65)
+    ScaleBlade(tuft_size * 0.95);
+
+FastigiateLimb(r, w, d) :
+  when d > 0 ->
+    '(2) !(w) F(r * 0.68)
+    [ +(24) ScaleBlade(tuft_size * 0.92) ]
+    [ -(24) ScaleBlade(tuft_size * 0.92) ]
+    [ /(90) +(18) ScaleBlade(tuft_size * 0.88) ]
+    FastigiateLimb(r * 0.76, w * 0.72, d - 1)
+  else ->
+    '(2) !(w) F(r * 0.48)
+    [ +(18) ScaleBlade(tuft_size) ]
+    [ -(18) ScaleBlade(tuft_size) ]
+    [ /(90) +(16) ScaleBlade(tuft_size * 0.95) ]
+    [ /(90) -(16) ScaleBlade(tuft_size * 0.95) ]
+    ScaleBlade(tuft_size * 1.12);
+
+ScaleBlade(s) as
+  '(1)
+  [ +(14) ContourV(0.42) !(s * 0.34) StartGC !(s * 0.62) F(s * 0.65) !(s * 0.44) F(s * 0.65) !(0) F(s * 0.45) EndGC ]
+  [ -(14) ContourV(0.42) !(s * 0.34) StartGC !(s * 0.62) F(s * 0.65) !(s * 0.44) F(s * 0.65) !(0) F(s * 0.45) EndGC ]
+  ContourV(0.42) !(s * 0.38) StartGC !(s * 0.68) F(s * 0.72) !(s * 0.48) F(s * 0.68) !(0) F(s * 0.48) EndGC;

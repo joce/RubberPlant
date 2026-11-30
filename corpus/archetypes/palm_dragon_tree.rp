@@ -1,0 +1,76 @@
+(* RubberPlant corpus family: palm_dragon_tree
+   Dichotomous umbrella dragon tree (Dracaena cinnabari) with thick smooth
+   forking trunk and upward starburst ContourV leaf rosettes at every tip. *)
+
+let trunk_h = 6.2;
+let trunk_w = 0.95;
+let fork_angle = 34.0;
+let branch_len = 2.2;
+let branch_taper = 0.74;
+let leaf_len = 1.35;
+let rosette_open = 54.0;
+
+settings {
+  derivations = 22;
+  width_scale = 1;
+  tropism = (0, 1, 0);
+  elasticity = 0.12;
+}
+
+let fork_depth = 4;
+let tuft_leaves = 14;
+
+fn trunk_seg_w(t) =
+  trunk_w * lerp(1.18, 0.80, clamp(t, 0, 1));
+
+axiom:
+  '(2)
+  !(trunk_seg_w(0.0)) F(trunk_h * 0.26)
+  !(trunk_seg_w(0.3)) F(trunk_h * 0.25)
+  !(trunk_seg_w(0.6)) F(trunk_h * 0.25)
+  !(trunk_seg_w(0.9)) F(trunk_h * 0.24)
+  CrownSplit(branch_len, trunk_w * 0.72);
+
+CrownSplit(len, w) ->
+  [ /(0)   &(fork_angle * 0.85) $ '(2) !(w) F(len * 0.55) !(w * 0.88) F(len * 0.45) Fork(1, len * branch_taper, w * 0.78) ]
+  [ /(120) &(fork_angle * 0.85) $ '(2) !(w) F(len * 0.55) !(w * 0.88) F(len * 0.45) Fork(1, len * branch_taper, w * 0.78) ]
+  [ /(240) &(fork_angle * 0.85) $ '(2) !(w) F(len * 0.55) !(w * 0.88) F(len * 0.45) Fork(1, len * branch_taper, w * 0.78) ];
+
+Fork(gen, len, w) :
+  when gen < fork_depth ->
+    /(68)
+    [ +(fork_angle * lerp(0.95, 0.65, gen / fork_depth))
+      ^(14)
+      '(2) !(w) F(len * 0.52) !(w * 0.88) F(len * 0.48)
+      Fork(gen + 1, len * branch_taper, w * 0.76) ]
+    [ -(fork_angle * lerp(0.95, 0.65, gen / fork_depth))
+      ^(14)
+      '(2) !(w) F(len * 0.52) !(w * 0.88) F(len * 0.48)
+      Fork(gen + 1, len * branch_taper, w * 0.76) ]
+  else ->
+    $
+    TuftRange(0, tuft_leaves);
+
+TuftRange(a, b) :
+  when b - a > 1 ->
+    TuftRange(a, floor((a + b) / 2))
+    TuftRange(floor((a + b) / 2), b)
+  else ->
+    MakeSwordLeaf(a);
+
+MakeSwordLeaf(idx) ->
+  [ /(idx * 137.508)
+    &(lerp(rosette_open, 10.0, idx / max(1, tuft_leaves - 1)))
+    $
+    DragonLeaf(0, leaf_len * lerp(1.05, 0.78, idx / max(1, tuft_leaves - 1))) ];
+
+DragonLeaf(k, len) :
+  when k == 0 ->
+    '(1) ContourV(0.55) !(0.06) StartGC
+    !(0.18) F(len * 0.34)
+    DragonLeaf(1, len)
+  when k == 1 ->
+    &(5) !(0.13) F(len * 0.34)
+    DragonLeaf(2, len)
+  else ->
+    &(7) !(0) F(len * 0.32) EndGC;

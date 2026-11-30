@@ -1,0 +1,78 @@
+(* Root archetype: lower trunk base flaring into 6 tall fin-like elliptical
+   ScaleContour plank buttresses sweeping into surface and ?P-bounded anchor roots. *)
+settings {
+  derivations = 12;
+  width_scale = 1;
+  tropism = (0, -0.30, 0);
+  elasticity = 0.04;
+}
+
+let trunk_height = 2.8;
+let trunk_radius = 0.38;
+let buttress_height = 1.38;
+let fin_len = 2.45;
+let fin_tallness = 2.6;
+let fin_thinness = 0.18;
+let max_depth = 2.2;
+
+fn fin_w(t) =
+  2.0 * trunk_radius * lerp(0.95, 0.32, smoothstep(0.05, 0.95, clamp(t, 0, 1)));
+
+axiom:
+  '(2)
+  !(trunk_radius * 2.1) F(buttress_height * 0.5)
+  !(trunk_radius * 1.85) F(buttress_height * 0.5)
+  [ /(0)   ButtressFin(1.04) ]
+  [ /(60)  ButtressFin(0.94) ]
+  [ /(120) ButtressFin(1.02) ]
+  [ /(180) ButtressFin(0.96) ]
+  [ /(240) ButtressFin(1.06) ]
+  [ /(300) ButtressFin(0.92) ]
+  !(trunk_radius * 1.62) F((trunk_height - buttress_height) * 0.5)
+  !(trunk_radius * 1.38) F((trunk_height - buttress_height) * 0.5)
+  [ /(35)  +(42) !(trunk_radius * 0.72) F(0.75) ]
+  [ /(165) +(46) !(trunk_radius * 0.66) F(0.68) ]
+  [ /(285) +(40) !(trunk_radius * 0.68) F(0.70) ];
+
+ButtressFin(s) ->
+  &(136) $
+  '(2) ContourSides(10) ContourCircle
+  ScaleContour(fin_thinness, fin_tallness * s)
+  !(fin_w(0.0)) StartGC
+  ^(7)  ScaleContour(fin_thinness * 1.15, lerp(fin_tallness * s, 0.9, 0.18)) !(fin_w(0.18)) F(fin_len * s * 0.17)
+  ^(7)  ScaleContour(fin_thinness * 1.35, lerp(fin_tallness * s, 0.9, 0.36)) !(fin_w(0.36)) F(fin_len * s * 0.17)
+  ^(7)  ScaleContour(fin_thinness * 1.65, lerp(fin_tallness * s, 0.9, 0.54)) !(fin_w(0.54)) F(fin_len * s * 0.17)
+  ^(7)  ScaleContour(fin_thinness * 2.20, lerp(fin_tallness * s, 0.9, 0.72)) !(fin_w(0.72)) F(fin_len * s * 0.17)
+  ^(6)  ScaleContour(0.75, 1.05) !(fin_w(0.88)) F(fin_len * s * 0.16)
+  ^(5)  ScaleContour(1.0, 1.0)  !(fin_w(1.0))  F(fin_len * s * 0.16)
+  EndGC
+  [ +(18) $ &(14) ?P(0, 0, 0) ?H(0, 0, 0) SurfRoot(0, 0.44 * s, fin_w(1.0) * 0.85, 1) ]
+  [ -(22) $ &(16) ?P(0, 0, 0) ?H(0, 0, 0) SurfRoot(0, 0.40 * s, fin_w(1.0) * 0.75, -1) ]
+  $ &(58) ?P(0, 0, 0) ?H(0, 0, 0) AnchorRoot(0.38 * s, fin_w(1.0) * 0.65, 1);
+
+?P(_, y, _) ?H(_, hy, _) < SurfRoot(k, l, w, dir) :
+  when k >= 6 || w < 0.018 ->
+    !(w * 0.5) F(l * 0.5)
+  when y > -0.04 && hy > -0.04 ->
+    &(16) +(14 * dir) !(w) F(l)
+    [ +(36 * dir) &(34) ?P(0, 0, 0) ?H(0, 0, 0) AnchorRoot(l * 0.72, w * 0.54, 1) ]
+    $ ?P(0, 0, 0) ?H(0, 0, 0) SurfRoot(k + 1, l * 0.88, w * 0.80, -dir)
+  else ->
+    +(14 * dir) !(w) F(l)
+    [ -(34 * dir) &(36) ?P(0, 0, 0) ?H(0, 0, 0) AnchorRoot(l * 0.68, w * 0.52, 1) ]
+    $ ?P(0, 0, 0) ?H(0, 0, 0) SurfRoot(k + 1, l * 0.88, w * 0.80, -dir);
+
+?P(_, y, _) ?H(_, _, _) < AnchorRoot(l, w, order) :
+  when y <= -max_depth || w < 0.012 ->
+    !(w * 0.5) F(l * 0.45)
+  when order <= 2 ->
+    !(w) F(l)
+    [ +(34) /(48) ?P(0, 0, 0) ?H(0, 0, 0) AnchorRoot(l * 0.72, w * 0.62, order + 1) ]
+    [ -(30) /(115) ?P(0, 0, 0) ?H(0, 0, 0) AnchorRoot(l * 0.66, w * 0.58, order + 1) ]
+    /(45) &(10) ?P(0, 0, 0) ?H(0, 0, 0) AnchorRoot(l * 0.80, w * 0.76, order)
+  else ->
+    !(w) F(l)
+    /(42) &(12) ?P(0, 0, 0) ?H(0, 0, 0) AnchorRoot(l * 0.74, w * 0.72, order);
+
+?P(_, _, _) -> empty;
+?H(_, _, _) -> empty;

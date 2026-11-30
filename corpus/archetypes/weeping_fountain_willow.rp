@@ -1,0 +1,66 @@
+(* Multi-cane shrubby fountain willow arching sharply outward from ground
+   level before cascading down with fine weeping sprays (?P/?H halted). *)
+let cane_step = 0.34;
+let cane_pitch = 22.0;
+let cane_w = 0.075;
+let gravity_pull = 0.25;
+let spray_step = 0.22;
+let leaf_len = 0.30;
+let ground_clear = 0.30;
+
+settings {
+  derivations = 18;
+  tropism = (0, -1, 0);
+  elasticity = gravity_pull;
+  width_scale = 1;
+}
+
+axiom:
+  '(2) !(cane_w * 1.4) F(0.10)
+  (* Outer ring of 7 arching fountain canes *)
+  [ /(0)   &(cane_pitch + 14) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, cane_w, 9) ]
+  [ /(51)  &(cane_pitch + 16) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, cane_w, 9) ]
+  [ /(103) &(cane_pitch + 13) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, cane_w, 9) ]
+  [ /(154) &(cane_pitch + 15) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, cane_w, 9) ]
+  [ /(206) &(cane_pitch + 14) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, cane_w, 9) ]
+  [ /(257) &(cane_pitch + 16) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, cane_w, 9) ]
+  [ /(309) &(cane_pitch + 13) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, cane_w, 9) ]
+  (* Inner ring of 5 taller canes *)
+  [ /(25)  &(cane_pitch)      ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step * 1.06, cane_w * 1.08, 10) ]
+  [ /(97)  &(cane_pitch + 2)  ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step * 1.06, cane_w * 1.08, 10) ]
+  [ /(169) &(cane_pitch)      ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step * 1.06, cane_w * 1.08, 10) ]
+  [ /(241) &(cane_pitch + 2)  ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step * 1.06, cane_w * 1.08, 10) ]
+  [ /(313) &(cane_pitch)      ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step * 1.06, cane_w * 1.08, 10) ];
+
+?P(_, y, _) ?H(_, hy, _) < Cane(l, w, k) :
+  when k <= 0 || (y <= ground_clear + 0.15 && hy < 0) ->
+    WillowTip(leaf_len)
+  else ->
+    '(2) !(w) F(l)
+    [ +(32) $ &(36) ?P(0, 0, 0) ?H(0, 0, 0) Spray(spray_step, max(0.015, w * 0.58), 7) ]
+    [ -(32) $ &(36) ?P(0, 0, 0) ?H(0, 0, 0) Spray(spray_step, max(0.015, w * 0.58), 7) ]
+    /(32)
+    ?P(0, 0, 0) ?H(0, 0, 0)
+    Cane(l * 0.96, max(0.016, w * 0.88), k - 1);
+
+?P(_, y, _) ?H(_, hy, _) < Spray(l, w, n) :
+  when n <= 0 || (y <= ground_clear && hy < 0) ->
+    WillowTip(leaf_len)
+  else ->
+    '(1) !(w) F(l)
+    [ +(28) WillowLeaf(leaf_len) ]
+    [ -(28) WillowLeaf(leaf_len) ]
+    /(78)
+    ?P(0, 0, 0) ?H(0, 0, 0)
+    Spray(l * 0.95, max(0.012, w * 0.90), n - 1);
+
+?P(_, _, _) -> empty;
+?H(_, _, _) -> empty;
+
+WillowLeaf(s) as
+  '(1) { . +(12) f(s * 0.45) -(24) f(s * 0.55) -(156) f(s * 0.55) -(24) f(s * 0.45) };
+
+WillowTip(s) as
+  '(1)
+  [ { . +(12) f(s * 0.45) -(24) f(s * 0.55) -(156) f(s * 0.55) -(24) f(s * 0.45) } ]
+  [ /(90) { . +(12) f(s * 0.38) -(24) f(s * 0.47) -(156) f(s * 0.47) -(24) f(s * 0.38) } ];

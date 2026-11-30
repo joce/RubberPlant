@@ -13,6 +13,7 @@ from typing import Any
 
 from .agent import AgentConfig, AgentResult, AgentRunner, BatchVerificationBackend
 from .bridge import (
+    BridgeError,
     CliWorker,
     ExecutionBudget,
     ViewerWorker,
@@ -22,6 +23,13 @@ from .bridge import (
     resolve_viewer_binary,
 )
 from .clients import create_client
+from .corpus import (
+    CATEGORIES,
+    check_grammar_similarity,
+    merge_fragments,
+    render_corpus_review,
+    validate_corpus,
+)
 
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
@@ -387,6 +395,140 @@ def _cmd_generate(args: argparse.Namespace) -> int:
     return _run_agent_cli(args, mode="generate")
 
 
+def _cmd_corpus_validate(args: argparse.Namespace) -> int:
+    repo_root = find_repo_root()
+    manifest_path = (
+        Path(args.manifest) if args.manifest else (repo_root / "corpus" / "manifest.json")
+    )
+    corpus_dir = Path(args.corpus_dir) if args.corpus_dir else None
+    try:
+        report = validate_corpus(
+            manifest_path,
+            corpus_dir=corpus_dir,
+            fragment=bool(args.fragment),
+            allow_partial=bool(args.allow_partial),
+            category=args.category,
+            family_ids=args.family,
+            latin_samples=args.latin_samples,
+            max_workers=args.workers,
+            cli_binary=args.cli,
+            repo_root=repo_root,
+        )
+    except (BridgeError, OSError, ValueError) as exc:
+        if args.json:
+            print(json.dumps({"ok": False, "global_errors": [str(exc)], "families": []}, indent=2))
+        else:
+            print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        for err in report.global_errors:
+            print(f"[GLOBAL ERROR] {err}", file=sys.stderr)
+        for fam in report.families:
+            if fam.ok:
+                print(
+                    f"[PASS] {fam.family_id} ({fam.category}/{fam.split}) "
+                    f"prims={fam.primitive_count} "
+                    f"probes={fam.probes_passed}/{fam.probes_run}"
+                )
+            else:
+                print(
+                    f"[FAIL] {fam.family_id} ({fam.category}/{fam.split}): "
+                    + "; ".join(fam.errors),
+                    file=sys.stderr,
+                )
+        print(
+            f"corpus-validate: {report.passed_count}/{len(report.families)} passed "
+            f"in {report.elapsed_s:.2f}s"
+        )
+
+    return 0 if report.ok else 1
+
+
+def _cmd_corpus_render(args: argparse.Namespace) -> int:
+    repo_root = find_repo_root()
+    manifest_path = (
+        Path(args.manifest) if args.manifest else (repo_root / "corpus" / "manifest.json")
+    )
+    corpus_dir = Path(args.corpus_dir) if args.corpus_dir else None
+    out_dir = Path(args.out_dir) if args.out_dir else (repo_root / "ml" / "runs" / "corpus-review")
+    try:
+        report = render_corpus_review(
+            manifest_path,
+            out_dir,
+            corpus_dir=corpus_dir,
+            fragment=bool(args.fragment),
+            category=args.category,
+            family_ids=args.family,
+            size=args.size,
+            max_workers=args.workers,
+            montage=not bool(args.no_montage),
+            viewer_binary=args.viewer,
+            repo_root=repo_root,
+        )
+    except (BridgeError, OSError, ValueError) as exc:
+        if args.json:
+            print(json.dumps({"ok": False, "error": str(exc), "families": []}, indent=2))
+        else:
+            print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        for fam in report.families:
+            if not fam.ok:
+                print(
+                    f"[RENDER FAIL] {fam.family_id}: {fam.error}",
+                    file=sys.stderr,
+                )
+        passed = sum(1 for f in report.families if f.ok)
+        print(
+            f"corpus-render: {passed}/{len(report.families)} rendered to {report.out_dir} "
+            f"in {report.elapsed_s:.2f}s"
+        )
+        if report.html_gallery:
+            print(f"  gallery: {report.html_gallery}")
+        for sheet in report.overview_sheets:
+            print(f"  overview: {sheet}")
+
+    return 0 if report.ok else 1
+
+
+def _cmd_corpus_merge(args: argparse.Namespace) -> int:
+    repo_root = find_repo_root()
+    output_path = Path(args.output) if args.output else (repo_root / "corpus" / "manifest.json")
+    fragment_paths = [Path(p) for p in args.fragments]
+    try:
+        merged = merge_fragments(fragment_paths, output_path)
+    except (OSError, ValueError) as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+    print(f"Merged {len(merged.families)} families -> {output_path.resolve()}")
+
+    if args.check_similarity:
+        corpus_dir = output_path.resolve().parent
+        matches = check_grammar_similarity(
+            merged,
+            corpus_dir,
+            examples_dir=repo_root / "examples",
+            warn_threshold=args.warn_threshold,
+        )
+        if not matches:
+            print(f"Similarity check: 0 pairs >= {args.warn_threshold:.2f}")
+        else:
+            print(f"Similarity warnings (>= {args.warn_threshold:.2f}): {len(matches)}")
+            for m in matches:
+                tag = "CROSS-SPLIT" if m.cross_split else "same-split"
+                print(
+                    f"  [{tag}] {m.left_id} ({m.left_split}) <-> {m.right_id} ({m.right_split}): "
+                    f"jaccard={m.jaccard_3gram:.3f}, seq={m.sequence_ratio:.3f}"
+                )
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="rp-ai",
@@ -441,6 +583,134 @@ def build_parser() -> argparse.ArgumentParser:
     p_gen.add_argument("instruction", help="Natural-language plant generation instruction.")
     _add_agent_common_args(p_gen)
     p_gen.set_defaults(func=_cmd_generate)
+
+    p_cv = sub.add_parser(
+        "corpus-validate",
+        help="Validate corpus manifest, `.rp` `let` sync, defaults, and parameter-box probes.",
+    )
+    p_cv.add_argument(
+        "--manifest",
+        default=None,
+        help="Path to corpus manifest or fragment JSON (default: corpus/manifest.json).",
+    )
+    p_cv.add_argument(
+        "--corpus-dir",
+        default=None,
+        help="Base corpus directory containing `archetypes/` (default: manifest dir or corpus/).",
+    )
+    p_cv.add_argument(
+        "--fragment",
+        action="store_true",
+        help="Validate a category fragment without requiring all 66 families or 1:1 disk sweep.",
+    )
+    p_cv.add_argument(
+        "--allow-partial",
+        action="store_true",
+        help="With --fragment, allow < 4/1/1 families while still enforcing upper bounds.",
+    )
+    p_cv.add_argument(
+        "--category",
+        choices=CATEGORIES,
+        default=None,
+        help="Filter validation to a single category slug.",
+    )
+    p_cv.add_argument(
+        "--family",
+        action="append",
+        default=None,
+        help="Filter validation to one or more specific family_id(s).",
+    )
+    p_cv.add_argument(
+        "--latin-samples",
+        type=int,
+        default=5,
+        help="Number of deterministic Latin-hypercube probes per family (default: 5).",
+    )
+    p_cv.add_argument(
+        "--workers",
+        type=int,
+        default=None,
+        help="CliWorkerPool size (default: min(cpu_count // 2 or 2, 8)).",
+    )
+    p_cv.add_argument("--cli", default=None, help="Explicit rubberplant CLI binary path.")
+    p_cv.add_argument("--json", action="store_true", help="Print machine-readable JSON summary.")
+    p_cv.set_defaults(func=_cmd_corpus_validate)
+
+    p_cr = sub.add_parser(
+        "corpus-render",
+        help="Render 2x2 contact sheets and overview grids via ViewerWorkerPool.",
+    )
+    p_cr.add_argument(
+        "--manifest",
+        default=None,
+        help="Path to corpus manifest or fragment JSON (default: corpus/manifest.json).",
+    )
+    p_cr.add_argument(
+        "--corpus-dir",
+        default=None,
+        help="Base corpus directory containing `archetypes/` (default: manifest dir or corpus/).",
+    )
+    p_cr.add_argument(
+        "--fragment",
+        action="store_true",
+        help="Resolve archetypes relative to `<repo>/corpus` when --corpus-dir is omitted.",
+    )
+    p_cr.add_argument(
+        "--category",
+        choices=CATEGORIES,
+        default=None,
+        help="Filter rendering to a single category slug.",
+    )
+    p_cr.add_argument(
+        "--family",
+        action="append",
+        default=None,
+        help="Filter rendering to one or more specific family_id(s).",
+    )
+    p_cr.add_argument(
+        "--out-dir",
+        default=None,
+        help="Output directory for PNG contact sheets and HTML gallery.",
+    )
+    p_cr.add_argument("--size", type=int, default=512, help="Contact-sheet square size (px).")
+    p_cr.add_argument(
+        "--workers",
+        type=int,
+        default=4,
+        help="ViewerWorkerPool size in 1..8 (default: 4).",
+    )
+    p_cr.add_argument(
+        "--no-montage",
+        action="store_true",
+        help="Skip category/overview montage generation and HTML gallery.",
+    )
+    p_cr.add_argument("--viewer", default=None, help="Explicit rubberplant-viewer binary path.")
+    p_cr.add_argument("--json", action="store_true", help="Print machine-readable JSON summary.")
+    p_cr.set_defaults(func=_cmd_corpus_render)
+
+    p_cm = sub.add_parser(
+        "corpus-merge",
+        help="Merge category manifest fragments into corpus/manifest.json.",
+    )
+    p_cm.add_argument("fragments", nargs="+", help="Paths to category fragment JSON files.")
+    p_cm.add_argument(
+        "-o",
+        "--output",
+        default=None,
+        help="Output manifest path (default: corpus/manifest.json).",
+    )
+    p_cm.add_argument(
+        "--check-similarity",
+        action="store_true",
+        help="Run structural rule-similarity check across families and prompt exemplars.",
+    )
+    p_cm.add_argument(
+        "--warn-threshold",
+        type=float,
+        default=0.72,
+        help="Similarity warning threshold (default: 0.72).",
+    )
+    p_cm.set_defaults(func=_cmd_corpus_merge)
 
     return parser
 

@@ -1,0 +1,91 @@
+(* RubberPlant corpus family: fern_tree_fern
+   Upright fibrous-trunked Dicksonia tree fern crowned by an umbrella
+   shuttlecock of long arching pinnate fronds. *)
+
+let trunk_h = 8.5;
+let trunk_w = 0.72;
+let frond_n = 12;
+let frond_len = 6.4;
+let shuttle_angle = 36.0;
+let frond_droop = 68.0;
+let pinna_len = 1.05;
+
+settings {
+  derivations = 44;
+  width_scale = 1;
+}
+
+let trunk_segs = 14;
+let rachis_segs = 14;
+let pinna_segs = 4;
+
+fn trunk_taper(t) =
+  trunk_w * lerp(1.32, 0.82, smoothstep(0.0, 0.85, clamp(t, 0, 1)));
+
+fn tree_pinna_env(t) =
+  lerp(0.28, 1.0, smoothstep(0.08, 0.36, clamp(t, 0, 1)))
+  * lerp(1.0, 0.0, smoothstep(0.38, 1.0, clamp(t, 0, 1)) ^ 1.15);
+
+axiom: '(2) FibrousTrunk(0);
+
+FibrousTrunk(k) :
+  when k < trunk_segs ->
+    !(trunk_taper(k / trunk_segs))
+    F(trunk_h / trunk_segs)
+    TrunkFibers(k / trunk_segs, k)
+    FibrousTrunk(k + 1)
+  else ->
+    !(trunk_w * 0.86) '(2) F(0.28)
+    FrondRange(0, max(3, round(frond_n)));
+
+TrunkFibers(t, k) :
+  when t > 0.25 ->
+    [ /(k * 137.508) &(48) !(trunk_w * 0.19) F(0.55 * lerp(0.65, 1.25, t)) ]
+    [ /(k * 137.508 + 180) &(48) !(trunk_w * 0.19) F(0.55 * lerp(0.65, 1.25, t)) ]
+  else -> empty;
+
+FrondRange(a, b) :
+  when b - a > 1 ->
+    FrondRange(a, floor((a + b) / 2))
+    FrondRange(floor((a + b) / 2), b)
+  else ->
+    MakeTreeFrond(a, max(3, round(frond_n)));
+
+MakeTreeFrond(idx, total) ->
+  [ /(idx * 137.508)
+    &(lerp(shuttle_angle + 14.0, shuttle_angle * 0.65, idx / max(1, total - 1)))
+    $
+    TreeRachis(0, frond_len * lerp(1.04, 0.80, idx / max(1, total - 1))) ];
+
+TreeRachis(k, len) :
+  when k < 2 ->
+    &(frond_droop * 0.45 / rachis_segs)
+    '(2) !(0.11 * (1 - 0.12 * k))
+    F(len / rachis_segs)
+    TreeRachis(k + 1, len)
+  when k < rachis_segs ->
+    &(frond_droop / rachis_segs * lerp(0.65, 1.40, k / rachis_segs))
+    '(1) !(0.10 * (1 - 0.80 * k / rachis_segs))
+    F(len / rachis_segs)
+    TreePinnaPair((k + 0.5) / rachis_segs)
+    TreeRachis(k + 1, len)
+  else ->
+    '(1) !(0.02) F(len * 0.04)
+    TreePinna(0, pinna_len * 0.28, 0.06);
+
+TreePinnaPair(t) :
+  when t > 0.12 && t < 0.96 ->
+    [ +(72) ^(10) /(15) TreePinna(0, pinna_len * tree_pinna_env(t), 0.18 * tree_pinna_env(t) + 0.04) ]
+    [ -(72) ^(10) \(15) TreePinna(0, pinna_len * tree_pinna_env(t), 0.18 * tree_pinna_env(t) + 0.04) ]
+  else -> empty;
+
+TreePinna(k, len, max_w) :
+  when k == 0 ->
+    '(1) ContourV(0.45) !(0.03) StartGC
+    &(4) !(max_w) F(len / pinna_segs)
+    TreePinna(1, len, max_w)
+  when k < pinna_segs - 1 ->
+    &(6) !(max_w * (1 - 0.40 * k / pinna_segs)) F(len / pinna_segs)
+    TreePinna(k + 1, len, max_w)
+  else ->
+    &(9) !(0) F(len / pinna_segs) EndGC;

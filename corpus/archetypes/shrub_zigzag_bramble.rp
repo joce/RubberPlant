@@ -1,0 +1,69 @@
+(* Arching zig-zag thorny blackberry bramble canes with stochastic alternating
+   bends, pinched GC thorns, and compound leaf.s trifoliate clusters. *)
+let cane_step = 0.28;
+let zig_angle = 22.0;
+let cane_w = 0.048;
+let gravity_pull = 0.16;
+let thorn_len = 0.105;
+let leaf_scale = 0.34;
+let straight_w = 0.60;
+
+settings {
+  derivations = 22;
+  tropism = (0, -1, 0);
+  elasticity = gravity_pull;
+  width_scale = 1;
+}
+
+include Leaf = "../../examples/surfaces/leaf.s";
+
+axiom:
+  '(2) !(cane_w * 1.3) F(0.08)
+  [ /(0)   &(22) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, cane_w, 10, 1) ]
+  [ /(51)  &(30) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, cane_w, 10, -1) ]
+  [ /(103) &(20) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, cane_w, 11, 1) ]
+  [ /(154) &(32) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, cane_w, 10, -1) ]
+  [ /(206) &(24) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, cane_w, 11, 1) ]
+  [ /(257) &(28) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, cane_w, 10, -1) ]
+  [ /(309) &(22) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, cane_w, 10, 1) ];
+
+?P(_, y, _) ?H(_, hy, _) < Cane(l, w, k, dir) :
+  when k <= 0 || (y <= 0.16 && hy < 0) ->
+    BrambleCluster(leaf_scale * 0.85)
+  else ->
+    ZigStep(l, w, k, dir);
+
+ZigStep(l, w, k, dir) :
+  weight 1.0 ->
+    '(2) !(w) +(dir * zig_angle) F(l)
+    [ /(90 * dir) &(72) Thorn(thorn_len) ]
+    [ /(137 * k) BrambleCluster(leaf_scale) ]
+    ?P(0, 0, 0) ?H(0, 0, 0) Cane(l * 0.96, max(0.014, w * 0.90), k - 1, -dir)
+  weight straight_w ->
+    '(2) !(w) +(dir * zig_angle * 0.45) ^(zig_angle * 0.35) F(l * 0.95)
+    [ /(60) &(75) Thorn(thorn_len) ]
+    [ /(210) &(75) Thorn(thorn_len * 0.85) ]
+    [ /(120 * k) BrambleCluster(leaf_scale * 0.92) ]
+    [ -(dir * 38) ?P(0, 0, 0) ?H(0, 0, 0) SideShoot(l * 0.72, max(0.012, w * 0.65), min(k - 1, 3)) ]
+    ?P(0, 0, 0) ?H(0, 0, 0) Cane(l * 0.95, max(0.014, w * 0.90), k - 1, -dir);
+
+?P(_, y, _) ?H(_, hy, _) < SideShoot(l, w, k) :
+  when k <= 0 || (y <= 0.16 && hy < 0) ->
+    BrambleCluster(leaf_scale * 0.75)
+  else ->
+    '(1) !(w) F(l)
+    [ /(90) &(70) Thorn(thorn_len * 0.75) ]
+    [ BrambleCluster(leaf_scale * 0.85) ]
+    ?P(0, 0, 0) ?H(0, 0, 0) SideShoot(l * 0.90, max(0.012, w * 0.86), k - 1);
+
+?P(_, _, _) -> empty;
+?H(_, _, _) -> empty;
+
+Thorn(s) as
+  '(2) ContourSides(6) ContourCircle !(s * 0.30) StartGC F(s * 0.60) !(0) F(s * 0.40) EndGC;
+
+BrambleCluster(s) as
+  '(1) !(0.012) F(s * 0.30)
+  [ &(55) ~Leaf(s) ]
+  [ +(46) &(52) ~Leaf(s * 0.78) ]
+  [ -(46) &(52) ~Leaf(s * 0.78) ];

@@ -1,0 +1,82 @@
+(* Compact sedge tussock hummock exploding into finely radiating stochastic wiry blades and nutlet culms. *)
+let blade_count = 40;
+let blade_len = 2.5;
+let blade_bend = 7.0;
+let hummock_radius = 0.24;
+let blade_width = 0.028;
+let culm_count = 6;
+let culm_height = 2.9;
+
+fn radial_len(frac, base_l) = base_l * (0.76 + 0.26 * sin(180 * clamp(frac, 0, 1)));
+
+settings {
+  derivations = 65;
+  width_scale = 1;
+}
+
+axiom: Tussock;
+
+Tussock -> BladeLoop(0) CulmLoop(0);
+
+BladeLoop(k) :
+  when k < blade_count ->
+    WirySpawn(k, k / max(1, blade_count - 1))
+    BladeLoop(k + 1)
+  else -> empty;
+
+WirySpawn(k, frac) :
+  weight 0.35 ->
+    [ /(137.508 * k)
+      &(90) f(hummock_radius * (0.15 + 0.85 * frac)) ^(90)
+      f(0.06 * (1 - 0.5 * frac))
+      &(10 + 30 * frac)
+      WiryBlade(0, radial_len(frac, blade_len) * 1.04, blade_bend * (0.55 + 0.35 * frac), 2.5) ]
+  weight 0.35 ->
+    [ /(137.508 * k + 9)
+      &(90) f(hummock_radius * (0.12 + 0.88 * frac)) ^(90)
+      f(0.06 * (1 - 0.5 * frac))
+      &(12 + 28 * frac)
+      WiryBlade(0, radial_len(frac, blade_len) * 0.94, blade_bend * (0.62 + 0.32 * frac), -2.5) ]
+  weight 0.30 ->
+    [ /(137.508 * k - 11)
+      &(90) f(hummock_radius * (0.18 + 0.82 * frac)) ^(90)
+      f(0.06 * (1 - 0.5 * frac))
+      &(8 + 32 * frac)
+      WiryBlade(0, radial_len(frac, blade_len) * 1.10, blade_bend * (0.50 + 0.38 * frac), 1.5) ];
+
+WiryBlade(s, len, bend, twist) :
+  when s < 7 ->
+    '(1) /(twist) &(bend)
+    !(max(0.002, blade_width * (1 - 0.82 * s / 7)))
+    F(len / 8)
+    WiryBlade(s + 1, len, bend, twist)
+  else ->
+    '(3) &(bend) !(0.002) F(len / 8);
+
+CulmLoop(k) :
+  when k < culm_count ->
+    [ /(137.508 * k + 40)
+      +(6 + 5 * (k / max(1, culm_count - 1)))
+      f(hummock_radius * 0.42)
+      &(4 + 8 * (k / max(1, culm_count - 1)))
+      SedgeCulm(0, culm_height * (0.86 + 0.18 * sin(180 * (k + 0.5) / max(1, culm_count)))) ]
+    CulmLoop(k + 1)
+  else -> empty;
+
+SedgeCulm(s, h) :
+  when s < 7 ->
+    '(1) !(max(0.006, blade_width * 0.85 * (1 - 0.35 * s / 7)))
+    &(1.2) F(h / 7)
+    SedgeCulm(s + 1, h)
+  else ->
+    [ '(1) &(45) !(max(0.004, blade_width * 0.45)) F(0.28) !(0.002) F(0.22) ]
+    [ /(120) '(2) &(24) Nutlet(1.0) ]
+    [ /(240) '(2) &(22) Nutlet(0.88) ]
+    '(2) Nutlet(1.05);
+
+Nutlet(s) ->
+  ContourSides(8) ContourCircle !(0) StartGC
+  !(max(0.012, blade_width * 1.45 * s)) F(0.08 * s)
+  !(max(0.010, blade_width * 1.10 * s)) F(0.07 * s)
+  !(0) F(0.05 * s)
+  EndGC;

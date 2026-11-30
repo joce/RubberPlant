@@ -1,0 +1,92 @@
+(* Palmate compound basal leaves surrounding dense conical vertical flower spikes of whorled lilac.s blooms. *)
+let spike_count = 3;
+let spike_tiers = 12;
+let whorl_florets = 5;
+let spike_height = 3.3;
+let floret_scale = 0.36;
+let palmate_leaves = 7;
+let leaflet_count = 7;
+
+fn tier_t(k, total) = clamp(k / max(1, total - 1), 0, 1);
+
+fn cone_scale(t, s) = s * lerp(1.20, 0.42, smoothstep(0.0, 0.92, t));
+
+settings {
+  derivations = 36;
+  width_scale = 1;
+}
+
+include Leaf = "../../examples/surfaces/leaf.s";
+include Lilac = "../../examples/surfaces/lilac.s";
+include Bud = "../../examples/surfaces/bud.s";
+
+axiom: LupineClump;
+
+LupineClump -> PalmateLoop(0) SpikeLoop(0);
+
+PalmateLoop(k) :
+  when k < palmate_leaves ->
+    [ /(137.508 * k)
+      &(90) f(0.14 + 0.14 * (k / max(1, palmate_leaves - 1))) ^(90)
+      &(38 + 20 * (k / max(1, palmate_leaves - 1)))
+      '(1) !(0.024) F(0.32) !(0.020) F(0.30) !(0.016) F(0.28)
+      &(24) LeafletLoop(0, 0.56 + 0.14 * sin(180 * (k + 0.5) / max(1, palmate_leaves))) ]
+    PalmateLoop(k + 1)
+  else -> empty;
+
+LeafletLoop(i, lscale) :
+  when i < leaflet_count ->
+    [ +(360 * i / max(1, leaflet_count) + 180)
+      '(1) &(18) ~Leaf(0.42 * lscale, 1.35 * lscale, 0.8 * lscale) ]
+    LeafletLoop(i + 1, lscale)
+  else -> empty;
+
+SpikeLoop(s) :
+  when s < spike_count ->
+    [ /(360 * s / max(1, spike_count) + 18)
+      &(90) f(0.12 + 0.08 * (s / max(1, spike_count))) ^(90)
+      &(4 + 4 * (s / max(1, spike_count)))
+      SpikeBase(spike_height * (0.86 + 0.18 * sin(180 * (s + 0.5) / max(1, spike_count)))) ]
+    SpikeLoop(s + 1)
+  else -> empty;
+
+SpikeBase(h) ->
+  '(1) !(0.052) F(h * 0.12)
+  !(0.048) F(h * 0.12)
+  Tier(0, h * 0.76);
+
+Tier(k, raceme_h) :
+  when k < floor(spike_tiers * 0.72) ->
+    '(1) !(max(0.018, 0.044 * (1 - 0.65 * tier_t(k, spike_tiers))))
+    F(raceme_h / max(1, spike_tiers))
+    /(180 / max(1, whorl_florets))
+    WhorlLoop(0, cone_scale(tier_t(k, spike_tiers), floret_scale), k)
+    Tier(k + 1, raceme_h)
+  when k < spike_tiers ->
+    '(1) !(max(0.012, 0.044 * (1 - 0.72 * tier_t(k, spike_tiers))))
+    F(raceme_h * 0.82 / max(1, spike_tiers))
+    /(180 / max(1, whorl_florets))
+    BudWhorl(0, cone_scale(tier_t(k, spike_tiers), floret_scale))
+    Tier(k + 1, raceme_h)
+  else ->
+    '(1) !(0.010) F(raceme_h * 0.05)
+    '(6) ~Bud(floret_scale * 0.36);
+
+WhorlLoop(w, s, tier_idx) :
+  when w < whorl_florets ->
+    [ /(360 * w / max(1, whorl_florets))
+      &(68)
+      '(1) !(0.008) F(0.16 * s)
+      '(5 + (tier_idx - 2 * floor(tier_idx / 2)))
+      ~Lilac(s * 1.08, s * 1.15, s * 1.08) ]
+    WhorlLoop(w + 1, s, tier_idx)
+  else -> empty;
+
+BudWhorl(w, s) :
+  when w < whorl_florets ->
+    [ /(360 * w / max(1, whorl_florets))
+      &(52)
+      '(1) !(0.006) F(0.10 * s)
+      '(6) ~Bud(s * 0.82) ]
+    BudWhorl(w + 1, s)
+  else -> empty;

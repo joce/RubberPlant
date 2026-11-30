@@ -1,0 +1,67 @@
+(* ?P-crowned bell-enveloped maple with decussate opposite branching and
+   as height-modulated autumn leaf.s / ContourFlat canopy. *)
+let crown_cy   = 4.0;
+let crown_rx   = 2.7;
+let crown_ry   = 2.4;
+let trunk_h    = 2.0;
+let trunk_w    = 0.44;
+let opp_angle  = 42;
+let step_len   = 0.94;
+let leaf_scale = 0.48;
+
+include Leaf = "../../examples/surfaces/leaf.s";
+
+settings {
+  derivations = 9;
+  width_scale = 1;
+  tropism = (0, 0.35, 0);
+  elasticity = 0.04;
+}
+
+fn bell_r(y) =
+  crown_rx * lerp(1.12, 0.56, smoothstep(crown_cy - crown_ry, crown_cy + crown_ry, y));
+
+fn in_bell(x, y, z) =
+  y >= trunk_h * 0.85
+  && (x * x + z * z) / (bell_r(y) * bell_r(y)) + ((y - crown_cy) / crown_ry)^2 <= 1;
+
+axiom:
+  '(2)
+  !(trunk_w) F(trunk_h * 0.55)
+  !(trunk_w * 0.86) F(trunk_h * 0.45)
+  [ /(15)  &(48) ?P(0, 0, 0) MapleShoot(step_len, trunk_w * 0.48, 0) ]
+  [ /(195) &(48) ?P(0, 0, 0) MapleShoot(step_len, trunk_w * 0.48, 0) ]
+  /(90)
+  [ /(15)  &(44) ?P(0, 0, 0) MapleShoot(step_len, trunk_w * 0.46, 0) ]
+  [ /(195) &(44) ?P(0, 0, 0) MapleShoot(step_len, trunk_w * 0.46, 0) ]
+  !(trunk_w * 0.65) F(step_len * 0.78)
+  ?P(0, 0, 0) MapleShoot(step_len * 0.95, trunk_w * 0.52, 0);
+
+?P(x, y, z) < MapleShoot(l, w, k) :
+  when (!in_bell(x, y, z) && k >= 1) || k >= 6 ->
+    ?P(0, 0, 0) MapleFoliage
+  when w < 0.06 ->
+    '(2) !(w) F(l * 0.70) ?P(0, 0, 0) MapleFoliage
+  else ->
+    '(2) !(w) F(l)
+    [ +(opp_angle) /(90) ?P(0, 0, 0) MapleShoot(l * 0.84, w * 0.72, k + 1) ]
+    [ -(opp_angle) /(90) ?P(0, 0, 0) MapleShoot(l * 0.84, w * 0.72, k + 1) ]
+    /(90)
+    ?P(0, 0, 0)
+    MapleShoot(l * 0.86, w * 0.78, k + 1);
+
+?P(_, _, _) > MapleShoot(_, _, _) -> empty;
+
+?P(_, y, _) < MapleFoliage :
+  when y >= crown_cy + 0.25 * crown_ry as
+    '(4) [ +(32) ~Leaf(leaf_scale) ] [ -(32) ~Leaf(leaf_scale) ]
+    '(7) [ /(90) +(28) ~Leaf(leaf_scale * 0.95) ] [ /(90) -(28) ~Leaf(leaf_scale * 0.95) ]
+    '(4) ContourFlat !(leaf_scale * 0.26) StartGC !(leaf_scale * 0.62) F(leaf_scale * 0.58) !(0) F(leaf_scale * 0.36) EndGC
+  when y >= crown_cy - 0.22 * crown_ry as
+    '(7) [ +(34) ~Leaf(leaf_scale) ] [ -(34) ~Leaf(leaf_scale) ]
+    '(3) [ /(90) +(28) ~Leaf(leaf_scale * 0.95) ] [ /(90) -(28) ~Leaf(leaf_scale * 0.95) ]
+    '(7) ContourFlat !(leaf_scale * 0.26) StartGC !(leaf_scale * 0.62) F(leaf_scale * 0.58) !(0) F(leaf_scale * 0.36) EndGC
+  else as
+    '(3) [ +(34) ~Leaf(leaf_scale * 0.95) ] [ -(34) ~Leaf(leaf_scale * 0.95) ]
+    '(1) [ /(90) +(28) ~Leaf(leaf_scale * 0.90) ] [ /(90) -(28) ~Leaf(leaf_scale * 0.90) ]
+    '(3) ContourFlat !(leaf_scale * 0.24) StartGC !(leaf_scale * 0.58) F(leaf_scale * 0.54) !(0) F(leaf_scale * 0.34) EndGC;

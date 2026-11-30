@@ -1,0 +1,95 @@
+(* Garden clump of tulips at varied heights with arching ContourCup basal leaves, two-whorl cups, and inner stamens. *)
+let tulip_count = 4;
+let stem_height = 3.0;
+let cup_open = 38;
+let petal_len = 1.02;
+let petal_width = 0.34;
+let leaf_count = 3;
+let clump_spread = 15;
+
+fn tulip_petal_w(t, w) = 0.05 + w * sin(180 * clamp(t, 0, 1)) * lerp(0.85, 1.08, smoothstep(0.15, 0.75, t));
+
+fn basal_leaf_w(t, w) = 0.04 + w * 0.92 * sin(180 * clamp(t, 0, 1)) * lerp(1.10, 0.72, smoothstep(0.15, 0.85, t));
+
+settings {
+  derivations = 28;
+  width_scale = 1;
+}
+
+axiom: TulipClump;
+
+TulipClump -> TulipLoop(0);
+
+TulipLoop(k) :
+  when k < tulip_count ->
+    [ /(137.508 * k + 20)
+      &(90) f(0.14 + 0.14 * (k / max(1, tulip_count - 1))) ^(90)
+      &(clump_spread * (0.25 + 0.75 * (k / max(1, tulip_count - 1))))
+      LeafWhorl(0, 1.05 - 0.15 * (k / max(1, tulip_count - 1)))
+      Stem(0, stem_height * (0.80 + 0.24 * sin(180 * (k + 0.5) / max(1, tulip_count))), 0.92 + 0.14 * sin(180 * (k + 0.5) / max(1, tulip_count))) ]
+    TulipLoop(k + 1)
+  else -> empty;
+
+LeafWhorl(l, lscale) :
+  when l < leaf_count ->
+    [ /(360 * l / max(1, leaf_count) + 25)
+      '(1) &(18 + 14 * (l / max(1, leaf_count)))
+      !(0.042) F(0.14) !(0.036) F(0.14)
+      ContourCup(0.28) !(0.05) StartGC
+      BasalLeaf(0, petal_len * 1.45 * lscale) ]
+    LeafWhorl(l + 1, lscale)
+  else -> empty;
+
+BasalLeaf(s, len) :
+  when s < 7 ->
+    &(6.2)
+    ContourCup(0.28 + 0.36 * sin(180 * (s + 1) / 8))
+    !(basal_leaf_w((s + 1) / 8, petal_width))
+    F(len / 8)
+    BasalLeaf(s + 1, len)
+  else ->
+    &(6.2) !(0) F(len / 8) EndGC;
+
+Stem(s, h, bscale) :
+  when s < 8 ->
+    '(1) !(max(0.025, 0.056 * (1 - 0.28 * s / 8)))
+    ^(0.6) F(h / 8)
+    Stem(s + 1, h, bscale)
+  else ->
+    TulipHead(bscale);
+
+TulipHead(s) ->
+  [ '(1) &(45) !(0.014) F(0.12 * s) ]
+  [ /(120) '(1) &(45) !(0.014) F(0.12 * s) ]
+  [ /(240) '(1) &(45) !(0.014) F(0.12 * s) ]
+  [ '(1) !(0.022) F(0.18 * s) '(3) !(0.028) F(0.08 * s) ]
+  StamenRing(0, s)
+  [ '(4) CupPetal(cup_open, 5.2, s) ]
+  /(120) [ '(4) CupPetal(cup_open, 5.2, s) ]
+  /(120) [ '(4) CupPetal(cup_open, 5.2, s) ]
+  /(60)
+  [ '(7) CupPetal(cup_open * 0.78, 5.8, s * 0.96) ]
+  /(120) [ '(7) CupPetal(cup_open * 0.78, 5.8, s * 0.96) ]
+  /(120) [ '(7) CupPetal(cup_open * 0.78, 5.8, s * 0.96) ];
+
+StamenRing(i, s) :
+  when i < 6 ->
+    [ /(60 * i + 15) &(14)
+      '(3) !(0.008) F(0.26 * s)
+      '(2) !(0.018) F(0.12 * s) ]
+    StamenRing(i + 1, s)
+  else -> empty;
+
+CupPetal(tilt, pitch_step, s) ->
+  ContourCup(0.22) &(tilt) !(0.05 * s) StartGC
+  PetalSeg(0, pitch_step, s);
+
+PetalSeg(k, pitch_step, s) :
+  when k < 7 ->
+    ^(pitch_step)
+    ContourCup(0.22 + 0.56 * sin(180 * (k + 1) / 8))
+    !(tulip_petal_w((k + 1) / 8, petal_width) * s)
+    F(petal_len * s / 8)
+    PetalSeg(k + 1, pitch_step, s)
+  else ->
+    ^(pitch_step * 0.6) !(0) F(petal_len * s * 0.14) EndGC;

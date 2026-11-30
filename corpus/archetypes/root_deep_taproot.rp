@@ -1,0 +1,100 @@
+(* Root archetype: ?P/?H subterranean taproot below y = 0 with swollen fn-profiled
+   pinched storage crown, depth-stratified lateral feeder roots, and green collar. *)
+settings {
+  derivations = 14;
+  width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = 0.06;
+}
+
+let crown_radius = 0.28;
+let crown_len = 1.45;
+let max_depth = 4.6;
+let tap_taper = 0.80;
+let lat_spread = 78;
+let lat_len = 0.82;
+let collar_height = 0.44;
+
+fn soil_depth(y) = clamp(-y / max_depth, 0, 1);
+fn lat_ang(d) = lerp(lat_spread, 32, smoothstep(0.05, 0.85, d));
+fn lat_step(d) = lerp(lat_len, lat_len * 0.36, smoothstep(0.08, 0.90, d));
+
+fn crown_w(t) =
+  2.0 * crown_radius
+  * sqrt(clamp(smoothstep(0.0, 0.22, clamp(t, 0, 1)), 0, 1))
+  * lerp(1.04, 0.28, smoothstep(0.24, 1.0, clamp(t, 0, 1)));
+
+axiom:
+  [ '(1)
+    !(0.18) F(collar_height * 0.55)
+    !(0.12) F(collar_height * 0.45)
+    [ /(20)  &(48) CollarLeaf ]
+    [ /(110) &(52) CollarLeaf ]
+    [ /(200) &(46) CollarLeaf ]
+    [ /(290) &(50) CollarLeaf ] ]
+  |
+  '(2)
+  [ /(18)  &(82) ?P(0, 0, 0) ?H(0, 0, 0) Lat(lat_len * 0.92, 0.065, 1) ]
+  [ /(108) &(80) ?P(0, 0, 0) ?H(0, 0, 0) Lat(lat_len * 0.88, 0.062, 1) ]
+  [ /(198) &(83) ?P(0, 0, 0) ?H(0, 0, 0) Lat(lat_len * 0.90, 0.064, 1) ]
+  [ /(288) &(81) ?P(0, 0, 0) ?H(0, 0, 0) Lat(lat_len * 0.86, 0.060, 1) ]
+  ContourSides(12) ContourCircle
+  !(0) StartGC
+  !(crown_w(0.16)) F(crown_len * 0.16)
+  !(crown_w(0.32)) F(crown_len * 0.18)
+  !(crown_w(0.50)) F(crown_len * 0.20)
+  !(crown_w(0.70)) F(crown_len * 0.22)
+  !(crown_w(0.92)) F(crown_len * 0.24)
+  EndGC
+  ?P(0, 0, 0) ?H(0, 0, 0)
+  Tap(0.56, crown_w(0.92), 0);
+
+?P(_, y, _) ?H(_, _, _) < Tap(l, w, k) :
+  when y <= -max_depth || w < 0.014 ->
+    !(w * 0.5) F(l * 0.5)
+  else ->
+    &(3)
+    !(w) F(l)
+    [ /(137.5 * k) &(lat_ang(soil_depth(y)))
+      ?P(0, 0, 0) ?H(0, 0, 0)
+      Lat(lat_step(soil_depth(y)), w * 0.50, 1) ]
+    [ /(137.5 * k + 180) &(lat_ang(soil_depth(y)) * 0.92)
+      ?P(0, 0, 0) ?H(0, 0, 0)
+      Lat(lat_step(soil_depth(y)) * 0.84, w * 0.42, 2) ]
+    /(137.5)
+    ?P(0, 0, 0) ?H(0, 0, 0)
+    Tap(l * 0.92, w * tap_taper, k + 1);
+
+?P(_, y, _) ?H(_, hy, _) < Lat(l, w, order) :
+  when y >= -0.10 && hy > -0.10 ->
+    empty
+  when y <= -max_depth || w < 0.010 ->
+    !(w * 0.5) F(l * 0.45)
+  when order <= 2 ->
+    !(w) F(l)
+    [ +(lerp(42, 24, smoothstep(0.08, 0.85, soil_depth(y))))
+      ?P(0, 0, 0) ?H(0, 0, 0)
+      Lat(l * 0.68, w * 0.60, order + 1) ]
+    [ -(lerp(38, 22, smoothstep(0.08, 0.85, soil_depth(y))))
+      /(68)
+      ?P(0, 0, 0) ?H(0, 0, 0)
+      Lat(l * 0.62, w * 0.56, order + 1) ]
+    /(52) &(lerp(6, 12, smoothstep(0.0, 0.8, soil_depth(y))))
+    ?P(0, 0, 0) ?H(0, 0, 0)
+    Lat(l * 0.78, w * 0.74, order)
+  else ->
+    !(w) F(l)
+    /(45) &(8)
+    ?P(0, 0, 0) ?H(0, 0, 0)
+    Lat(l * 0.72, w * 0.70, order);
+
+CollarLeaf as
+  '(1) ContourSides(6) ContourCup(0.20)
+  !(0.02) StartGC
+  &(6) !(0.12) F(0.16)
+  &(8) !(0.16) F(0.18)
+  &(10) !(0) F(0.14)
+  EndGC;
+
+?P(_, _, _) -> empty;
+?H(_, _, _) -> empty;

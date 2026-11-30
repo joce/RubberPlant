@@ -1,0 +1,94 @@
+(* Arching orchid stem with fleshy ContourCup basal leaves and alternating 3D zygomorphic blooms. *)
+let bloom_count = 6;
+let spike_arch = 7.5;
+let internode_len = 0.48;
+let bloom_scale = 0.52;
+let basal_leaves = 4;
+let leaf_len = 1.55;
+let pedicel_len = 0.34;
+
+fn fleshy_leaf_w(t) = 0.06 + 0.24 * sin(180 * clamp(t, 0, 1)) * lerp(0.92, 1.08, smoothstep(0.2, 0.7, t));
+
+settings {
+  derivations = 28;
+  width_scale = 1;
+}
+
+include Petal = "../../examples/surfaces/petal.s";
+include PetCup = "../../examples/surfaces/petal-cup.s";
+include Bud = "../../examples/surfaces/bud.s";
+
+axiom: OrchidPlant;
+
+OrchidPlant -> CrownRoots(0) BasalLeafLoop(0) LowerStem(0);
+
+CrownRoots(r) :
+  when r < 4 ->
+    [ /(90 * r + 32)
+      '(2) &(88) !(0.022) F(0.22) &(4) !(0.016) F(0.20) ]
+    CrownRoots(r + 1)
+  else -> empty;
+
+BasalLeafLoop(l) :
+  when l < basal_leaves ->
+    [ /(360 * l / max(1, basal_leaves) + 20)
+      '(1) &(26 + 18 * (l / max(1, basal_leaves - 1)))
+      ContourCup(0.22) !(0.06) StartGC
+      FleshyLeaf(0, leaf_len * (0.82 + 0.24 * sin(180 * (l + 0.5) / max(1, basal_leaves)))) ]
+    BasalLeafLoop(l + 1)
+  else -> empty;
+
+FleshyLeaf(s, len) :
+  when s < 6 ->
+    &(4.5)
+    ContourCup(0.22 + 0.28 * sin(180 * (s + 1) / 7))
+    !(fleshy_leaf_w((s + 1) / 7))
+    F(len / 7)
+    FleshyLeaf(s + 1, len)
+  else ->
+    &(4.5) !(0) F(len / 7) EndGC;
+
+LowerStem(s) :
+  when s < 3 ->
+    '(1) !(max(0.026, 0.044 - 0.004 * s))
+    &(spike_arch * 0.35) F(internode_len * 0.55)
+    [ /(180 * s) +(42) !(0.014) F(0.14) ]
+    !(max(0.024, 0.042 - 0.004 * s))
+    &(spike_arch * 0.35) F(internode_len * 0.55)
+    LowerStem(s + 1)
+  else ->
+    SpikeNode(0);
+
+SpikeNode(k) :
+  when k < bloom_count ->
+    '(1) !(max(0.015, 0.034 * (1 - 0.45 * k / max(1, bloom_count))))
+    &(spike_arch) F(internode_len * 0.52)
+    /(162)
+    [ +(42) $
+      '(1) !(0.014) F(0.11)
+      ^(14) !(0.013) F(pedicel_len * 0.52)
+      ^(6)  !(0.012) F(pedicel_len * 0.48)
+      $
+      OrchidBloom(bloom_scale * (1.06 - 0.22 * (k / max(1, bloom_count)))) ]
+    !(max(0.014, 0.032 * (1 - 0.45 * k / max(1, bloom_count))))
+    &(spike_arch * 0.85) F(internode_len * 0.48)
+    SpikeNode(k + 1)
+  else ->
+    '(1) !(0.014) &(spike_arch) F(internode_len * 0.45)
+    [ /(162) +(28) $ '(1) !(0.010) F(pedicel_len * 0.55) '(6) ~Bud(bloom_scale * 0.58) ]
+    !(0.011) &(spike_arch) F(internode_len * 0.38)
+    '(6) ~Bud(bloom_scale * 0.46);
+
+OrchidBloom(s) ->
+  &(90) +(180)
+  [ '(6) &(12) ~PetCup(s * 0.85, s * 1.18, s) ]
+  [ +(76)  '(6) &(8)  ~Petal(s * 1.25, s * 1.15, s) ]
+  [ -(76)  '(6) &(8)  ~Petal(s * 1.25, s * 1.15, s) ]
+  [ +(142) '(6) &(12) ~PetCup(s * 0.82, s * 1.05, s) ]
+  [ -(142) '(6) &(12) ~PetCup(s * 0.82, s * 1.05, s) ]
+  [ +(180) '(7) ^(18) ContourCup(0.45) !(0.06 * s) StartGC
+    &(10) !(0.34 * s) F(0.28 * s)
+    &(14) !(0.28 * s) F(0.26 * s)
+    &(16) !(0)        F(0.18 * s) EndGC ]
+  '(3) ^(85) !(0.042 * s) F(0.22 * s)
+  '(7) !(0.055 * s) F(0.08 * s);

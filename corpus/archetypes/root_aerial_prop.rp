@@ -1,0 +1,89 @@
+(* Root archetype: mangrove/banyan elevated trunk and arched stilt roots
+   launching above y > 0, plunging down, and upon crossing y <= 0 (?P trigger)
+   bursting into fine submerged feeder roots. *)
+settings {
+  derivations = 16;
+  width_scale = 1;
+  tropism = (0, -0.22, 0);
+  elasticity = 0.03;
+}
+
+let elev_height = 1.45;
+let trunk_height = 1.65;
+let prop_spread = 114;
+let prop_arch = 11;
+let feeder_depth = 1.85;
+let feeder_len = 0.34;
+let canopy_scale = 0.76;
+
+include Leaf = "../../examples/surfaces/leaf.s";
+
+axiom:
+  f(elev_height)
+  '(2)
+  [ /(0)   &(prop_spread) $ ?P(0, 0, 0) PropRoot(0, 0.42, 0.078, 1) ]
+  [ /(72)  &(prop_spread + 4) $ ?P(0, 0, 0) PropRoot(0, 0.44, 0.076, 1) ]
+  [ /(144) &(prop_spread - 3) $ ?P(0, 0, 0) PropRoot(0, 0.41, 0.078, 1) ]
+  [ /(216) &(prop_spread + 2) $ ?P(0, 0, 0) PropRoot(0, 0.43, 0.076, 1) ]
+  [ /(288) &(prop_spread - 2) $ ?P(0, 0, 0) PropRoot(0, 0.42, 0.078, 1) ]
+  !(0.22) F(trunk_height * 0.36)
+  [ /(36)  &(prop_spread + 6) $ ?P(0, 0, 0) PropRoot(0, 0.48, 0.068, 1) ]
+  [ /(126) &(prop_spread + 4) $ ?P(0, 0, 0) PropRoot(0, 0.47, 0.068, 1) ]
+  [ /(216) &(prop_spread + 7) $ ?P(0, 0, 0) PropRoot(0, 0.49, 0.068, 1) ]
+  [ /(306) &(prop_spread + 5) $ ?P(0, 0, 0) PropRoot(0, 0.48, 0.068, 1) ]
+  !(0.18) F(trunk_height * 0.34)
+  !(0.14) F(trunk_height * 0.30)
+  CrownTop(0);
+
+CrownTop(k) :
+  when k < 1 ->
+    [ /(0)   &(38) CrownBranch(0, 0.48, 0.088) ]
+    [ /(72)  &(42) CrownBranch(0, 0.44, 0.084) ]
+    [ /(144) &(40) CrownBranch(0, 0.50, 0.088) ]
+    [ /(216) &(44) CrownBranch(0, 0.46, 0.084) ]
+    [ /(288) &(39) CrownBranch(0, 0.47, 0.086) ]
+    CrownTop(1)
+  else ->
+    &(10) !(0.06) F(0.38)
+    [ +(32) '(1) ~Leaf(canopy_scale * 1.2, canopy_scale, canopy_scale) ]
+    [ -(32) '(1) ~Leaf(canopy_scale * 1.2, canopy_scale, canopy_scale) ];
+
+CrownBranch(k, l, w) :
+  when k < 3 ->
+    '(2) !(w) F(l)
+    [ /(137.5 * k) +(42) '(1) ~Leaf(canopy_scale * 1.25, canopy_scale, canopy_scale) ]
+    [ /(137.5 * k + 180) -(40) '(1) ~Leaf(canopy_scale * 1.25, canopy_scale, canopy_scale) ]
+    ^(4) CrownBranch(k + 1, l * 0.84, w * 0.78)
+  else ->
+    '(2) !(w) F(l * 0.75)
+    '(1) ~Leaf(canopy_scale * 1.15, canopy_scale * 0.95, canopy_scale);
+
+?P(_, y, _) < PropRoot(k, l, w, can_fork) :
+  when y <= 0.0 ->
+    '(2)
+    [ +(36) /(30)  ?P(0, 0, 0) FeederRoot(0, feeder_len, w * 0.46) ]
+    [ -(34) /(150) ?P(0, 0, 0) FeederRoot(0, feeder_len * 0.95, w * 0.44) ]
+    [ /(90) +(28)  ?P(0, 0, 0) FeederRoot(0, feeder_len * 0.90, w * 0.42) ]
+    &(8) ?P(0, 0, 0) FeederRoot(0, feeder_len * 1.05, w * 0.48)
+  when k >= 9 ->
+    '(2) !(w * 0.8) F(l)
+    [ +(34) ?P(0, 0, 0) FeederRoot(0, feeder_len, w * 0.44) ]
+    [ -(34) ?P(0, 0, 0) FeederRoot(0, feeder_len, w * 0.44) ]
+  when can_fork == 1 && k == 2 && y > 0.45 ->
+    '(2) !(w) F(l * (0.8 + 0.18 * elev_height))
+    [ +(22) &(prop_arch * 1.15) $ ?P(0, 0, 0) PropRoot(k + 1, l * 0.96, w * 0.74, 0) ]
+    -(10) &(prop_arch) $ ?P(0, 0, 0) PropRoot(k + 1, l, w * 0.90, 0)
+  else ->
+    '(2) !(w) F(l * (0.8 + 0.18 * elev_height))
+    &(prop_arch) $ ?P(0, 0, 0) PropRoot(k + 1, l, w * 0.94, can_fork);
+
+?P(_, y, _) < FeederRoot(j, l, w) :
+  when j >= 4 || y <= -feeder_depth || w < 0.008 ->
+    '(2) !(w * 0.5) F(l * 0.45)
+  else ->
+    '(2) !(w) F(l)
+    [ +(34) /(55)  ?P(0, 0, 0) FeederRoot(j + 2, l * 0.68, w * 0.62) ]
+    [ -(30) /(125) ?P(0, 0, 0) FeederRoot(j + 2, l * 0.64, w * 0.58) ]
+    /(48) &(8) ?P(0, 0, 0) FeederRoot(j + 1, l * 0.82, w * 0.78);
+
+?P(_, _, _) -> empty;

@@ -1,0 +1,94 @@
+(* RubberPlant corpus family: palm_fan_palmetto
+   Upright Sabal/Washingtonia fan palm with stout ringed trunk, persistent
+   petiole stubs, and radiating petioles ending in pleated 3D ContourV fans. *)
+
+let trunk_h = 11.0;
+let trunk_w = 0.68;
+let frond_n = 11;
+let petiole_len = 4.2;
+let fan_len = 2.8;
+let fan_spread = 220.0;
+let pleat_depth = 0.55;
+
+settings {
+  derivations = 38;
+  width_scale = 1;
+}
+
+let trunk_segs = 14;
+let pet_segs = 5;
+let fan_rays = 15;
+let ray_segs = 4;
+
+fn trunk_profile(t) =
+  trunk_w * lerp(1.25, 0.72, smoothstep(0.0, 0.92, clamp(t, 0, 1)));
+
+fn stub_scale(t) =
+  smoothstep(0.30, 0.65, clamp(t, 0, 1));
+
+fn fan_ray_env(u) =
+  lerp(0.68, 1.0, sin(180 * clamp(u, 0, 1)));
+
+axiom: '(2) Trunk(0);
+
+Trunk(k) :
+  when k < trunk_segs ->
+    !(trunk_profile(k / trunk_segs))
+    F(trunk_h / trunk_segs)
+    TrunkStubs(k / trunk_segs, k)
+    Trunk(k + 1)
+  else ->
+    !(trunk_w * 0.74) '(2) F(0.35)
+    FrondRange(0, max(2, round(frond_n)));
+
+TrunkStubs(t, k) :
+  when t > 0.35 ->
+    [ /(k * 137.508) &(48) !(trunk_w * 0.28 * stub_scale(t)) F(0.62 * stub_scale(t)) ]
+    [ /(k * 137.508 + 180) &(48) !(trunk_w * 0.28 * stub_scale(t)) F(0.62 * stub_scale(t)) ]
+  else -> empty;
+
+FrondRange(a, b) :
+  when b - a > 1 ->
+    FrondRange(a, floor((a + b) / 2))
+    FrondRange(floor((a + b) / 2), b)
+  else ->
+    MakeFanFrond(a, max(2, round(frond_n)));
+
+MakeFanFrond(idx, total) ->
+  [ /(idx * 137.508)
+    &(lerp(62.0, 22.0, idx / max(1, total - 1)))
+    $
+    Petiole(0) ];
+
+Petiole(k) :
+  when k < pet_segs ->
+    &(6.5)
+    '(1) !(trunk_w * 0.19 * (1 - 0.48 * k / pet_segs))
+    F(petiole_len / pet_segs)
+    Petiole(k + 1)
+  else ->
+    '(1) !(trunk_w * 0.11) F(0.18)
+    RayRange(0, fan_rays);
+
+RayRange(a, b) :
+  when b - a > 1 ->
+    RayRange(a, floor((a + b) / 2))
+    RayRange(floor((a + b) / 2), b)
+  else ->
+    MakeRay(a);
+
+MakeRay(r) ->
+  [ +((r / max(1, fan_rays - 1) - 0.5) * fan_spread)
+    ^((1 - 2 * (r - 2 * floor(r / 2))) * 8.0)
+    FanRay(0, fan_len * fan_ray_env(r / max(1, fan_rays - 1)), 0.34 * fan_ray_env(r / max(1, fan_rays - 1))) ];
+
+FanRay(k, len, max_w) :
+  when k == 0 ->
+    '(1) ContourV(pleat_depth) !(0.06) StartGC
+    &(5) !(max_w) F(len / ray_segs)
+    FanRay(1, len, max_w)
+  when k < ray_segs - 1 ->
+    &(9) !(max_w * (1 - 0.35 * k / ray_segs)) F(len / ray_segs)
+    FanRay(k + 1, len, max_w)
+  else ->
+    &(16) !(0) F(len / ray_segs) EndGC;

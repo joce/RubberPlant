@@ -1,0 +1,100 @@
+(* Branching herbaceous stem with lacy compound leaves topped by tiered compound umbels of flower5.s and disk.s florets. *)
+let umbel_count = 3;
+let primary_rays = 10;
+let ray_len = 0.68;
+let umbel_spread = 48;
+let florets_per_umbellet = 5;
+let floret_scale = 0.18;
+let stem_height = 2.9;
+
+fn ray_tilt(k, total, spread) = spread * (0.48 + 0.52 * clamp(k / max(1, total - 1), 0, 1));
+
+settings {
+  derivations = 32;
+  width_scale = 1;
+}
+
+include Flower5 = "../../examples/surfaces/flower5.s";
+include Disk = "../../examples/surfaces/disk.s";
+include Bract = "../../examples/surfaces/bract.s";
+
+axiom: HerbPlant;
+
+HerbPlant -> StemNode(0);
+
+StemNode(k) :
+  when k < 3 ->
+    '(1) !(max(0.022, 0.048 * (1 - 0.15 * k)))
+    &(1.2) F(stem_height * 0.13)
+    /(137.508)
+    [ +(48) $ LacyLeaf(0, 1.18 - 0.16 * k) ]
+    [ SideBranchCheck(k) ]
+    !(max(0.020, 0.044 * (1 - 0.15 * k)))
+    ^(1.0) F(stem_height * 0.12)
+    StemNode(k + 1)
+  else ->
+    '(1) !(0.024) F(stem_height * 0.25)
+    Umbel(1.0);
+
+SideBranchCheck(k) :
+  when k >= 4 - umbel_count ->
+    /(115 * k + 65) +(30 + 5 * k) $
+    '(1) !(0.020) F(stem_height * 0.24)
+    ^(14) !(0.018) F(stem_height * 0.22)
+    Umbel(0.78)
+  else -> empty;
+
+LacyLeaf(p, lscale) :
+  when p < 3 ->
+    '(1) !(max(0.008, 0.018 * (1 - 0.25 * p)))
+    &(4) F(0.24 * lscale)
+    [ +(54) Pinna(lscale * (1.0 - 0.22 * p)) ]
+    [ -(54) Pinna(lscale * (1.0 - 0.22 * p)) ]
+    LacyLeaf(p + 1, lscale)
+  else ->
+    '(1) !(0.006) F(0.18 * lscale)
+    [ +(28) !(0.004) F(0.14 * lscale) ]
+    [ -(28) !(0.004) F(0.14 * lscale) ];
+
+Pinna(s) ->
+  '(1) !(0.008) F(0.16 * s)
+  [ +(36) !(0.005) F(0.13 * s) ]
+  [ -(36) !(0.005) F(0.13 * s) ]
+  !(0.005) F(0.15 * s);
+
+Umbel(uscale) ->
+  BractCollar(0, uscale)
+  RayLoop(0, uscale);
+
+BractCollar(b, uscale) :
+  when b < 4 ->
+    [ /(90 * b) '(1) &(78) ~Bract(0.22 * uscale, 0.36 * uscale, 0.24 * uscale) ]
+    BractCollar(b + 1, uscale)
+  else -> empty;
+
+RayLoop(r, uscale) :
+  when r < primary_rays ->
+    [ /(137.508 * r)
+      &(ray_tilt(r, primary_rays, umbel_spread))
+      '(1) !(0.009) F(ray_len * 0.54 * uscale)
+      ^(ray_tilt(r, primary_rays, umbel_spread) * 0.55)
+      !(0.008) F(ray_len * 0.46 * uscale * (0.86 + 0.18 * (r / max(1, primary_rays - 1))))
+      Umbellet(uscale) ]
+    RayLoop(r + 1, uscale)
+  else -> empty;
+
+Umbellet(uscale) ->
+  [ '(3) ~Flower5(floret_scale * uscale * 0.85) ]
+  [ &(90) '(7) ~Disk(floret_scale * uscale * 0.35) ]
+  FloretLoop(0, uscale);
+
+FloretLoop(i, uscale) :
+  when i < florets_per_umbellet ->
+    [ /(360 * i / max(1, florets_per_umbellet))
+      &(38)
+      '(1) !(0.004) F(0.14 * uscale)
+      ^(26)
+      '(3) ~Flower5(floret_scale * uscale)
+      &(90) '(7) ~Disk(floret_scale * uscale * 0.28) ]
+    FloretLoop(i + 1, uscale)
+  else -> empty;

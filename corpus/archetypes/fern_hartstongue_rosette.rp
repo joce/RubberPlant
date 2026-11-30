@@ -1,0 +1,98 @@
+(* RubberPlant corpus family: fern_hartstongue_rosette
+   Dense basal rosette of undulating strap-leaved ContourCup fronds with fn
+   wavy margins, distinct dark midrib/petiole segments, and rhizome scales. *)
+
+let frond_n = 18;
+let frond_len = 4.8;
+let blade_w = 0.88;
+let wave_amp = 0.24;
+let wave_freq = 5.5;
+let arch_deg = 58.0;
+let petiole_len = 1.15;
+
+settings {
+  derivations = 30;
+  width_scale = 1;
+}
+
+let blade_segs = 18;
+
+fn strap_env(t) =
+  lerp(0.45, 1.0, smoothstep(0.0, 0.24, clamp(t, 0, 1)))
+  * lerp(1.0, 0.0, smoothstep(0.55, 1.0, clamp(t, 0, 1)) ^ 1.35);
+
+fn wavy_width(t, bw) =
+  bw * strap_env(t) * (1.0 + wave_amp * sin(360.0 * wave_freq * clamp(t, 0, 1)));
+
+fn wavy_cup(t) =
+  0.22 + wave_amp * 0.85 * sin(360.0 * wave_freq * clamp(t, 0, 1));
+
+axiom:
+  '(2) !(0.34) F(0.10)
+  ScaleRange(0, 16)
+  FrondRange(0, max(6, round(frond_n)));
+
+ScaleRange(a, b) :
+  when b - a > 1 ->
+    ScaleRange(a, floor((a + b) / 2))
+    ScaleRange(floor((a + b) / 2), b)
+  else ->
+    [ /(a * 137.508) &(36) '(2) { . [ +(14) f(0.28) ] [ f(0.40) ] [ -(14) f(0.28) ] } ];
+
+FrondRange(a, b) :
+  when b - a > 1 ->
+    FrondRange(a, floor((a + b) / 2))
+    FrondRange(floor((a + b) / 2), b)
+  else ->
+    [ /(a * 137.508)
+      &(lerp(arch_deg, 14.0, a / max(1, round(frond_n) - 1)))
+      $
+      Petiole(0, petiole_len * lerp(1.05, 0.68, a / max(1, round(frond_n) - 1)), frond_len * lerp(1.05, 0.68, a / max(1, round(frond_n) - 1)), blade_w * lerp(1.04, 0.78, a / max(1, round(frond_n) - 1))) ];
+
+Petiole(k, plen, blen, bw) :
+  when k < 3 ->
+    &(3.0)
+    '(2) !(0.08 * (1 - 0.12 * k))
+    F(plen / 3)
+    [ +(62) '(2) !(0.022) F(0.14) ]
+    Petiole(k + 1, plen, blen, bw)
+  else ->
+    [ StrapBlade(0, blen, bw) ]
+    [ StrapMidrib(0, blen) ];
+
+StrapBlade(k, blen, bw) :
+  when k == 0 ->
+    '(1) ContourCup(0.25) ScaleContour(1.0, 0.22) !(0.06) StartGC
+    &(arch_deg * 0.45 / blade_segs)
+    !(wavy_width(0.05, bw))
+    F(blen / blade_segs)
+    StrapBlade(1, blen, bw)
+  when k < blade_segs - 1 ->
+    &(arch_deg * 0.45 / blade_segs * lerp(0.75, 1.35, k / blade_segs))
+    /(3.5 * wave_amp * cos(360.0 * wave_freq * (k / blade_segs)))
+    ContourCup(wavy_cup(k / blade_segs))
+    ScaleContour(1.0, 0.18)
+    !(wavy_width((k + 0.5) / blade_segs, bw))
+    F(blen / blade_segs)
+    StrapBlade(k + 1, blen, bw)
+  else ->
+    &(arch_deg * 0.45 / blade_segs * 1.35)
+    !(0)
+    F(blen / blade_segs)
+    EndGC;
+
+StrapMidrib(k, blen) :
+  when k == 0 ->
+    &(arch_deg * 0.45 / blade_segs)
+    '(2) !(0.068)
+    F(blen / blade_segs)
+    StrapMidrib(1, blen)
+  when k < blade_segs - 1 ->
+    &(arch_deg * 0.45 / blade_segs * lerp(0.75, 1.35, k / blade_segs))
+    '(2) !(0.065 * (1 - 0.85 * k / blade_segs))
+    F(blen / blade_segs)
+    StrapMidrib(k + 1, blen)
+  else ->
+    &(arch_deg * 0.45 / blade_segs * 1.35)
+    '(2) !(0.008)
+    F(blen / blade_segs * 0.85);

@@ -1,0 +1,71 @@
+(* Cyperus papyrus clump with smooth triangular stalks crowned by fireworks umbels of arching rays. *)
+let stalk_count = 6;
+let stalk_height = 4.4;
+let stalk_radius = 0.072;
+let ray_count = 20;
+let ray_len = 1.22;
+let ray_droop = 10.5;
+let bract_scale = 0.42;
+
+fn stalk_taper(k, r) = r * (1.0 - 0.35 * clamp(k / 6, 0, 1));
+
+settings {
+  derivations = 58;
+  width_scale = 1;
+}
+
+include Bract = "../../examples/surfaces/bract.s";
+
+axiom: PapyrusClump;
+
+PapyrusClump -> StalkLoop(0);
+
+StalkLoop(k) :
+  when k < stalk_count ->
+    [ /(137.508 * k)
+      &(90) f(0.08 + 0.12 * (k / max(1, stalk_count - 1))) ^(90)
+      &(2.5 + 3.5 * (k / max(1, stalk_count - 1)))
+      '(2) &(12) ~Bract(bract_scale * 0.75, bract_scale * 1.35, bract_scale)
+      ^(12)
+      '(1) ContourSides(3) ContourCircle !(stalk_radius) StartGC
+      Stalk(0, stalk_height * (0.84 + 0.20 * sin(180 * (k + 0.5) / max(1, stalk_count)))) ]
+    StalkLoop(k + 1)
+  else -> empty;
+
+Stalk(s, h) :
+  when s < 6 ->
+    &(0.7) !(max(0.012, stalk_taper(s, stalk_radius)))
+    F(h / 6)
+    Stalk(s + 1, h)
+  else ->
+    !(max(0.015, stalk_radius * 0.78)) EndGC
+    Umbel;
+
+Umbel ->
+  Involucre(0) RayLoop(0);
+
+Involucre(b) :
+  when b < 6 ->
+    [ /(60 * b) '(1) &(68) ~Bract(bract_scale * 0.9, bract_scale * 1.4, bract_scale) ]
+    Involucre(b + 1)
+  else -> empty;
+
+RayLoop(r) :
+  when r < ray_count ->
+    [ /(137.508 * r)
+      &(24 + 42 * (r / max(1, ray_count - 1)))
+      RaySeg(0, ray_len * (0.80 + 0.28 * sin(180 * (r + 0.5) / max(1, ray_count))), ray_droop * (0.78 + 0.44 * (r / max(1, ray_count - 1)))) ]
+    RayLoop(r + 1)
+  else -> empty;
+
+RaySeg(s, rlen, droop) :
+  when s < 5 ->
+    '(1) &(droop)
+    !(max(0.004, stalk_radius * 0.14 * (1 - 0.55 * s / 5)))
+    F(rlen / 5)
+    RaySeg(s + 1, rlen, droop)
+  else ->
+    '(3)
+    [ +(22) !(max(0.003, stalk_radius * 0.06)) F(rlen * 0.12) ]
+    [ -(22) !(max(0.003, stalk_radius * 0.06)) F(rlen * 0.12) ]
+    !(max(0.002, stalk_radius * 0.05)) F(rlen * 0.14);

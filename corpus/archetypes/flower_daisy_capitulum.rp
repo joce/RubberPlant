@@ -1,0 +1,78 @@
+(* Multi-stemmed leafy daisy bouquet with domed floret.s centers, bract.s involucres, and radiating petal.s rays. *)
+let stem_count = 4;
+let stem_height = 3.1;
+let ray_count = 18;
+let petal_len = 0.82;
+let disk_radius = 0.34;
+let head_tilt = 24;
+let bouquet_spread = 20;
+
+fn stem_w(s) = lerp(0.042, 0.024, clamp(s / 8, 0, 1));
+
+settings {
+  derivations = 36;
+  width_scale = 1;
+}
+
+include Leaf = "../../examples/surfaces/leaf.s";
+include Floret = "../../examples/surfaces/floret.s";
+include Bract = "../../examples/surfaces/bract.s";
+include Petal = "../../examples/surfaces/petal.s";
+
+axiom: Bouquet;
+
+Bouquet -> StemLoop(0);
+
+StemLoop(k) :
+  when k < stem_count ->
+    [ /(137.508 * k + 15)
+      &(90) f(0.08 + 0.06 * (k / max(1, stem_count - 1))) ^(90)
+      &(bouquet_spread * (0.45 + 0.55 * (k / max(1, stem_count - 1))))
+      Stem(0, stem_height * (0.82 + 0.22 * sin(180 * (k + 0.5) / max(1, stem_count)))) ]
+    StemLoop(k + 1)
+  else -> empty;
+
+Stem(s, h) :
+  when s == 2 || s == 4 || s == 6 ->
+    '(1) !(stem_w(s)) &(1.2) F(h / 8)
+    [ /(137.5 * s) &(48) !(0.014) F(0.16) ~Leaf(0.75, 1.05, 0.85) ]
+    Stem(s + 1, h)
+  when s < 8 ->
+    '(1) !(stem_w(s)) &(1.2) F(h / 8)
+    Stem(s + 1, h)
+  else ->
+    &(head_tilt)
+    '(1) !(0.032) F(0.06)
+    &(90)
+    Capitulum;
+
+Capitulum ->
+  '(7) ~Floret(disk_radius * 1.45, disk_radius * 1.45, disk_radius * 0.85)
+  FloretRing(0)
+  BractRing(0)
+  RayRing(0);
+
+FloretRing(i) :
+  when i < 12 ->
+    [ +(137.508 * i)
+      f(disk_radius * 0.62 * sqrt((i + 1) / 12))
+      '(7) ~Floret(disk_radius * 0.55, disk_radius * 0.55, disk_radius * 0.65) ]
+    FloretRing(i + 1)
+  else -> empty;
+
+BractRing(b) :
+  when b < 12 ->
+    [ +(30 * b)
+      f(disk_radius * 0.72)
+      '(1) &(16) ~Bract(disk_radius * 0.75, disk_radius * 1.15, disk_radius * 0.8) ]
+    BractRing(b + 1)
+  else -> empty;
+
+RayRing(r) :
+  when r < ray_count ->
+    [ +(360 * r / max(1, ray_count))
+      f(disk_radius * 0.88)
+      '(3) ^(6 + 3 * (1 - cos(180 * r)))
+      ~Petal(petal_len * 0.58, petal_len, petal_len * 0.65) ]
+    RayRing(r + 1)
+  else -> empty;

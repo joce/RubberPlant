@@ -1,0 +1,4911 @@
+{
+  "split_version": 1,
+  "families": [
+    {
+      "family_id": "conifer_columnar_cypress",
+      "category": "conifers",
+      "split": "train",
+      "path": "archetypes/conifer_columnar_cypress.rp",
+      "description": "Tight fastigiate Italian cypress with steep acute upward limbs, fn spindle envelope via smoothstep, and dense scale-foliage tufts.",
+      "tags": [
+        "conifer",
+        "cypress",
+        "columnar",
+        "fastigiate",
+        "3d"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "fn",
+        "smoothstep",
+        "tropism",
+        "contour-v",
+        "as"
+      ],
+      "tunable_params": {
+        "tree_step": {
+          "min": 0.38,
+          "max": 0.8,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Vertical spacing between fastigiate cypress tiers"
+        },
+        "trunk_w": {
+          "min": 0.16,
+          "max": 0.42,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "Basal cypress trunk diameter"
+        },
+        "limb_angle": {
+          "min": 14.0,
+          "max": 34.0,
+          "default": 24.0,
+          "scale": "linear",
+          "description": "Steep acute upward limb departure angle"
+        },
+        "spindle_radius": {
+          "min": 0.6,
+          "max": 1.35,
+          "default": 0.95,
+          "scale": "linear",
+          "description": "Maximum lateral reach of the spindle crown envelope"
+        },
+        "crown_base": {
+          "min": 0.05,
+          "max": 0.24,
+          "default": 0.12,
+          "scale": "linear",
+          "description": "Normalized lower transition height of the spindle profile"
+        },
+        "tuft_size": {
+          "min": 0.18,
+          "max": 0.44,
+          "default": 0.3,
+          "scale": "linear",
+          "description": "Scale of upright ContourV scale-foliage tufts"
+        },
+        "upward_pull": {
+          "min": 0.03,
+          "max": 0.22,
+          "default": 0.1,
+          "scale": "linear",
+          "description": "Upward tropism elasticity keeping limbs columnar"
+        }
+      }
+    },
+    {
+      "family_id": "conifer_layered_cedar",
+      "category": "conifers",
+      "split": "train",
+      "path": "archetypes/conifer_layered_cedar.rp",
+      "description": "Wide horizontal tabular cedar with $ flat boughs, stochastic weight spray sub-branching, and ContourFlat needle pads.",
+      "tags": [
+        "conifer",
+        "cedar",
+        "tabular",
+        "stochastic",
+        "3d"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "weight",
+        "contour-flat",
+        "roll-horizontal",
+        "tropism",
+        "as"
+      ],
+      "tunable_params": {
+        "trunk_h": {
+          "min": 0.45,
+          "max": 0.95,
+          "default": 0.68,
+          "scale": "linear",
+          "description": "Trunk internode length between tabular branch shelves"
+        },
+        "trunk_w": {
+          "min": 0.25,
+          "max": 0.65,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Basal cedar trunk diameter"
+        },
+        "tier_pitch": {
+          "min": 72.0,
+          "max": 98.0,
+          "default": 84.0,
+          "scale": "linear",
+          "description": "Outward pitch angle for horizontal tabular boughs"
+        },
+        "bough_len": {
+          "min": 0.65,
+          "max": 1.3,
+          "default": 0.95,
+          "scale": "linear",
+          "description": "Primary horizontal bough segment length"
+        },
+        "pad_width": {
+          "min": 0.24,
+          "max": 0.62,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Width of ContourFlat foliage needle pads"
+        },
+        "pad_len": {
+          "min": 0.28,
+          "max": 0.68,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Length of ContourFlat foliage needle pads"
+        },
+        "fork_angle": {
+          "min": 22.0,
+          "max": 48.0,
+          "default": 34.0,
+          "scale": "linear",
+          "description": "Horizontal sub-branching fork angle on cedar shelves"
+        }
+      }
+    },
+    {
+      "family_id": "conifer_whorled_spruce",
+      "category": "conifers",
+      "split": "train",
+      "path": "archetypes/conifer_whorled_spruce.rp",
+      "description": "Conical monopodial spruce with 5-branch rhythmic whorls, fn crown taper, downward gravity tropism, and $-leveled needle sprays.",
+      "tags": [
+        "conifer",
+        "spruce",
+        "monopodial",
+        "whorled",
+        "3d"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "fn",
+        "tropism",
+        "roll-horizontal",
+        "polygon",
+        "as"
+      ],
+      "tunable_params": {
+        "trunk_step": {
+          "min": 0.42,
+          "max": 0.78,
+          "default": 0.58,
+          "scale": "linear",
+          "description": "Base vertical step between spruce whorl tiers"
+        },
+        "trunk_w": {
+          "min": 0.22,
+          "max": 0.55,
+          "default": 0.36,
+          "scale": "linear",
+          "description": "Basal trunk diameter in world units"
+        },
+        "whorl_pitch": {
+          "min": 55.0,
+          "max": 88.0,
+          "default": 74.0,
+          "scale": "linear",
+          "description": "Nominal downward pitch angle of whorl boughs"
+        },
+        "crown_taper": {
+          "min": 0.6,
+          "max": 1.05,
+          "default": 0.85,
+          "scale": "linear",
+          "description": "Exponent shaping the conical spruce crown taper"
+        },
+        "spray_angle": {
+          "min": 22.0,
+          "max": 52.0,
+          "default": 38.0,
+          "scale": "linear",
+          "description": "Lateral twig branching angle along leveled boughs"
+        },
+        "needle_len": {
+          "min": 0.16,
+          "max": 0.4,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "Length of individual needle spray polygons"
+        },
+        "droop": {
+          "min": 0.01,
+          "max": 0.16,
+          "default": 0.06,
+          "scale": "linear",
+          "description": "Gravity tropism elasticity causing bough droop"
+        },
+        "whorl_twist": {
+          "min": 18.0,
+          "max": 54.0,
+          "default": 36.0,
+          "scale": "linear",
+          "description": "Azimuthal twist between consecutive 5-branch whorls"
+        }
+      }
+    },
+    {
+      "family_id": "conifer_windswept_pine",
+      "category": "conifers",
+      "split": "train",
+      "path": "archetypes/conifer_windswept_pine.rp",
+      "description": "Leaning coastal pine with strong directional wind tropism, bare lower trunk, stochastic asymmetric boughs, and tufted ContourV needle pads.",
+      "tags": [
+        "conifer",
+        "pine",
+        "windswept",
+        "stochastic",
+        "3d"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "tropism",
+        "weight",
+        "contour-v",
+        "roll-horizontal",
+        "as"
+      ],
+      "tunable_params": {
+        "wind_x": {
+          "min": 0.35,
+          "max": 1.4,
+          "default": 0.95,
+          "scale": "linear",
+          "description": "Lateral X wind tropism component shaping leeward sweep"
+        },
+        "wind_z": {
+          "min": -0.35,
+          "max": 0.45,
+          "default": 0.22,
+          "scale": "linear",
+          "description": "Cross-depth Z wind tropism component"
+        },
+        "wind_bend": {
+          "min": 0.05,
+          "max": 0.22,
+          "default": 0.12,
+          "scale": "linear",
+          "description": "Elasticity of trunk and limbs under coastal wind"
+        },
+        "trunk_step": {
+          "min": 0.5,
+          "max": 0.95,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Trunk segment length along bare lower bole and crown"
+        },
+        "trunk_w": {
+          "min": 0.24,
+          "max": 0.56,
+          "default": 0.38,
+          "scale": "linear",
+          "description": "Basal coastal pine trunk diameter"
+        },
+        "bough_angle": {
+          "min": 32.0,
+          "max": 65.0,
+          "default": 48.0,
+          "scale": "linear",
+          "description": "Primary bough departure angle from upper trunk"
+        },
+        "pad_len": {
+          "min": 0.3,
+          "max": 0.72,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Length of tufted ContourV pine needle pads"
+        },
+        "pad_w": {
+          "min": 0.18,
+          "max": 0.46,
+          "default": 0.32,
+          "scale": "linear",
+          "description": "Width of tufted ContourV pine needle pads"
+        }
+      }
+    },
+    {
+      "family_id": "conifer_drooping_larch",
+      "category": "conifers",
+      "split": "val",
+      "path": "archetypes/conifer_drooping_larch.rp",
+      "description": "Slender larch leader with arching limbs, pendulous curtain twigs via tropism, and golden-green needle rosettes.",
+      "tags": [
+        "conifer",
+        "larch",
+        "pendulous",
+        "autumn",
+        "3d"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "tropism",
+        "roll-horizontal",
+        "polygon",
+        "palette",
+        "as"
+      ],
+      "tunable_params": {
+        "leader_step": {
+          "min": 0.4,
+          "max": 0.78,
+          "default": 0.62,
+          "scale": "linear",
+          "description": "Vertical spacing between arching larch limb whorls"
+        },
+        "trunk_w": {
+          "min": 0.18,
+          "max": 0.42,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "Slender basal trunk diameter"
+        },
+        "limb_pitch": {
+          "min": 60.0,
+          "max": 92.0,
+          "default": 78.0,
+          "scale": "linear",
+          "description": "Initial outward pitch angle of primary larch limbs"
+        },
+        "limb_reach": {
+          "min": 0.52,
+          "max": 1.05,
+          "default": 0.82,
+          "scale": "linear",
+          "description": "Basal segment length of arching primary limbs"
+        },
+        "curtain_len": {
+          "min": 0.2,
+          "max": 0.44,
+          "default": 0.3,
+          "scale": "linear",
+          "description": "Segment length along pendulous curtain twigs"
+        },
+        "curtain_droop": {
+          "min": 0.08,
+          "max": 0.26,
+          "default": 0.16,
+          "scale": "linear",
+          "description": "Gravity tropism elasticity driving twig pendulousness"
+        },
+        "rosette_size": {
+          "min": 0.12,
+          "max": 0.32,
+          "default": 0.2,
+          "scale": "linear",
+          "description": "Radius of golden-green larch needle rosettes"
+        }
+      }
+    },
+    {
+      "family_id": "conifer_pyramidal_fir",
+      "category": "conifers",
+      "split": "test",
+      "path": "archetypes/conifer_pyramidal_fir.rp",
+      "description": "Symmetrical pyramidal fir with fn profile, upturned outer tips, and upright pinched !(0) cylindrical cones on upper whorls.",
+      "tags": [
+        "conifer",
+        "fir",
+        "pyramidal",
+        "cones",
+        "3d"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "fn",
+        "contour-flat",
+        "contour-circle",
+        "pinched-gc",
+        "as"
+      ],
+      "tunable_params": {
+        "tier_step": {
+          "min": 0.38,
+          "max": 0.74,
+          "default": 0.54,
+          "scale": "linear",
+          "description": "Vertical tier spacing along the pyramidal fir leader"
+        },
+        "trunk_w": {
+          "min": 0.22,
+          "max": 0.5,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Basal fir trunk diameter"
+        },
+        "whorl_pitch": {
+          "min": 60.0,
+          "max": 88.0,
+          "default": 76.0,
+          "scale": "linear",
+          "description": "Outward departure angle of symmetrical 5-branch whorls"
+        },
+        "upturn_angle": {
+          "min": 6.0,
+          "max": 24.0,
+          "default": 14.0,
+          "scale": "linear",
+          "description": "Upward tip curl along outer fir boughs"
+        },
+        "crown_width": {
+          "min": 0.72,
+          "max": 1.45,
+          "default": 1.05,
+          "scale": "linear",
+          "description": "Horizontal spread scale of the pyramidal fir profile"
+        },
+        "needle_w": {
+          "min": 0.14,
+          "max": 0.32,
+          "default": 0.22,
+          "scale": "linear",
+          "description": "Width of flat horizontal needle pads"
+        },
+        "cone_height": {
+          "min": 0.2,
+          "max": 0.5,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Height of erect pinched !(0) cylindrical fir cones"
+        },
+        "cone_rad": {
+          "min": 0.07,
+          "max": 0.17,
+          "default": 0.11,
+          "scale": "linear",
+          "description": "Radius of erect cylindrical fir cones"
+        }
+      }
+    },
+    {
+      "family_id": "broadleaf_crowned_maple",
+      "category": "broadleaf",
+      "split": "train",
+      "path": "archetypes/broadleaf_crowned_maple.rp",
+      "description": "?P-crowned bell-enveloped maple with decussate opposite branching and as height-modulated autumn leaf.s / ContourFlat canopy.",
+      "tags": [
+        "broadleaf",
+        "maple",
+        "decussate",
+        "autumn",
+        "3d"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "query-pos",
+        "fn",
+        "smoothstep",
+        "surface-include",
+        "contour-flat",
+        "palette",
+        "as"
+      ],
+      "tunable_params": {
+        "crown_cy": {
+          "min": 3.4,
+          "max": 5.6,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Vertical center height of the bell crown envelope"
+        },
+        "crown_rx": {
+          "min": 1.9,
+          "max": 3.6,
+          "default": 2.7,
+          "scale": "linear",
+          "description": "Horizontal radius of the bell crown envelope"
+        },
+        "crown_ry": {
+          "min": 1.6,
+          "max": 3.2,
+          "default": 2.4,
+          "scale": "linear",
+          "description": "Vertical half-height of the bell crown envelope"
+        },
+        "trunk_h": {
+          "min": 1.2,
+          "max": 2.6,
+          "default": 2.0,
+          "scale": "linear",
+          "description": "Clear trunk height below the primary maple crown"
+        },
+        "trunk_w": {
+          "min": 0.28,
+          "max": 0.64,
+          "default": 0.44,
+          "scale": "linear",
+          "description": "Basal maple trunk diameter"
+        },
+        "opp_angle": {
+          "min": 28.0,
+          "max": 54.0,
+          "default": 42.0,
+          "scale": "linear",
+          "description": "Opposite decussate lateral branching angle"
+        },
+        "step_len": {
+          "min": 0.68,
+          "max": 1.25,
+          "default": 0.94,
+          "scale": "linear",
+          "description": "Basal shoot segment length inside crown envelope"
+        },
+        "leaf_scale": {
+          "min": 0.3,
+          "max": 0.66,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Scale of autumn leaf.s and ContourFlat foliage"
+        }
+      }
+    },
+    {
+      "family_id": "broadleaf_flattop_acacia",
+      "category": "broadleaf",
+      "split": "train",
+      "path": "archetypes/broadleaf_flattop_acacia.rp",
+      "description": "V-forking tall savanna acacia rising into a wide ?P-bounded flat umbrella canopy slab with horizontal leaf puffs.",
+      "tags": [
+        "broadleaf",
+        "acacia",
+        "umbrella",
+        "savanna",
+        "3d"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "query-pos",
+        "contour-flat",
+        "roll-horizontal",
+        "as"
+      ],
+      "tunable_params": {
+        "trunk_h": {
+          "min": 1.8,
+          "max": 3.6,
+          "default": 2.5,
+          "scale": "linear",
+          "description": "Height of clear lower trunk before V-fork scaffolding"
+        },
+        "trunk_w": {
+          "min": 0.22,
+          "max": 0.54,
+          "default": 0.36,
+          "scale": "linear",
+          "description": "Basal acacia trunk diameter"
+        },
+        "v_angle": {
+          "min": 24.0,
+          "max": 48.0,
+          "default": 32.0,
+          "scale": "linear",
+          "description": "V-fork branching angle spreading the umbrella scaffold"
+        },
+        "umbrella_r": {
+          "min": 2.6,
+          "max": 5.2,
+          "default": 3.8,
+          "scale": "linear",
+          "description": "Maximum horizontal radius of the umbrella canopy"
+        },
+        "slab_min_y": {
+          "min": 3.0,
+          "max": 5.2,
+          "default": 3.9,
+          "scale": "linear",
+          "description": "Floor height where limbs flatten into the canopy slab"
+        },
+        "slab_thick": {
+          "min": 0.65,
+          "max": 1.65,
+          "default": 1.05,
+          "scale": "linear",
+          "description": "Vertical thickness of the flat umbrella slab"
+        },
+        "limb_len": {
+          "min": 0.68,
+          "max": 1.28,
+          "default": 0.92,
+          "scale": "linear",
+          "description": "Base V-fork scaffold limb segment length"
+        },
+        "puff_size": {
+          "min": 0.28,
+          "max": 0.68,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Scale of horizontal ContourFlat umbrella leaf puffs"
+        }
+      }
+    },
+    {
+      "family_id": "broadleaf_slender_birch",
+      "category": "broadleaf",
+      "split": "train",
+      "path": "archetypes/broadleaf_slender_birch.rp",
+      "description": "Graceful dichotomous birch with slender curving trunk, drooping outer twigs, and bicubic surface leaf.s foliage.",
+      "tags": [
+        "broadleaf",
+        "birch",
+        "dichotomous",
+        "stochastic",
+        "3d"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "weight",
+        "surface-include",
+        "tropism"
+      ],
+      "tunable_params": {
+        "trunk_step": {
+          "min": 0.55,
+          "max": 1.15,
+          "default": 0.8,
+          "scale": "linear",
+          "description": "Internode length along slender curving birch trunk"
+        },
+        "trunk_w": {
+          "min": 0.16,
+          "max": 0.4,
+          "default": 0.26,
+          "scale": "linear",
+          "description": "Slender basal birch trunk diameter"
+        },
+        "trunk_sway": {
+          "min": 2.0,
+          "max": 14.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Lateral S-curve sway angle of the main birch stem"
+        },
+        "fork_angle": {
+          "min": 18.0,
+          "max": 44.0,
+          "default": 32.0,
+          "scale": "linear",
+          "description": "Dichotomous ascending limb departure angle"
+        },
+        "branch_decay": {
+          "min": 0.7,
+          "max": 0.9,
+          "default": 0.82,
+          "scale": "linear",
+          "description": "Length contraction ratio across dichotomous boughs"
+        },
+        "twig_droop": {
+          "min": 0.04,
+          "max": 0.2,
+          "default": 0.12,
+          "scale": "linear",
+          "description": "Gravity tropism elasticity driving outer twig droop"
+        },
+        "leaf_scale": {
+          "min": 0.24,
+          "max": 0.58,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Scale of bicubic leaf.s foliage blades"
+        }
+      }
+    },
+    {
+      "family_id": "broadleaf_spreading_oak",
+      "category": "broadleaf",
+      "split": "train",
+      "path": "archetypes/broadleaf_spreading_oak.rp",
+      "description": "Heavy-trunked wide spreading ternary oak with stochastic weight forks and dense 3D polygon leaf clusters.",
+      "tags": [
+        "broadleaf",
+        "oak",
+        "ternary",
+        "stochastic",
+        "3d"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "weight",
+        "polygon",
+        "tropism",
+        "as"
+      ],
+      "tunable_params": {
+        "trunk_h": {
+          "min": 0.8,
+          "max": 1.55,
+          "default": 1.15,
+          "scale": "linear",
+          "description": "Lower trunk height before ternary scaffold fork"
+        },
+        "trunk_w": {
+          "min": 0.45,
+          "max": 0.98,
+          "default": 0.68,
+          "scale": "linear",
+          "description": "Heavy basal oak trunk diameter"
+        },
+        "fork_angle": {
+          "min": 26.0,
+          "max": 52.0,
+          "default": 38.0,
+          "scale": "linear",
+          "description": "Primary and secondary limb fork angle"
+        },
+        "len_decay": {
+          "min": 0.66,
+          "max": 0.88,
+          "default": 0.78,
+          "scale": "linear",
+          "description": "Branch length contraction ratio per generation"
+        },
+        "width_decay": {
+          "min": 0.55,
+          "max": 0.76,
+          "default": 0.66,
+          "scale": "linear",
+          "description": "Branch diameter contraction ratio per generation"
+        },
+        "div_angle": {
+          "min": 95.0,
+          "max": 145.0,
+          "default": 118.0,
+          "scale": "linear",
+          "description": "Azimuthal divergence angle between stochastic forks"
+        },
+        "leaf_size": {
+          "min": 0.28,
+          "max": 0.62,
+          "default": 0.44,
+          "scale": "linear",
+          "description": "Scale of polygon oak leaf rosette clusters"
+        }
+      }
+    },
+    {
+      "family_id": "broadleaf_multistem_alder",
+      "category": "broadleaf",
+      "split": "val",
+      "path": "archetypes/broadleaf_multistem_alder.rp",
+      "description": "Multi-stemmed alder with 5 divergent basal trunks from collar, stochastic alternating laterals, and bicubic leaf.s clusters.",
+      "tags": [
+        "broadleaf",
+        "alder",
+        "multistem",
+        "stochastic",
+        "3d"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "weight",
+        "surface-include",
+        "tropism",
+        "roll-horizontal",
+        "as"
+      ],
+      "tunable_params": {
+        "collar_spread": {
+          "min": 14.0,
+          "max": 36.0,
+          "default": 24.0,
+          "scale": "linear",
+          "description": "Outward tilt angle of the 5 basal trunks from the root collar"
+        },
+        "stem_w": {
+          "min": 0.16,
+          "max": 0.4,
+          "default": 0.26,
+          "scale": "linear",
+          "description": "Initial diameter of each basal alder stem"
+        },
+        "stem_step": {
+          "min": 0.6,
+          "max": 1.15,
+          "default": 0.84,
+          "scale": "linear",
+          "description": "Internode length along primary alder trunks"
+        },
+        "lat_angle": {
+          "min": 25.0,
+          "max": 52.0,
+          "default": 38.0,
+          "scale": "linear",
+          "description": "Departure angle of alternating lateral branches"
+        },
+        "len_ratio": {
+          "min": 0.7,
+          "max": 0.9,
+          "default": 0.82,
+          "scale": "linear",
+          "description": "Segment length contraction ratio along stems"
+        },
+        "w_ratio": {
+          "min": 0.6,
+          "max": 0.82,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Stem diameter taper ratio per internode"
+        },
+        "leaf_scale": {
+          "min": 0.26,
+          "max": 0.58,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Scale of clustered bicubic leaf.s blades"
+        }
+      }
+    },
+    {
+      "family_id": "broadleaf_orchard_apple",
+      "category": "broadleaf",
+      "split": "test",
+      "path": "archetypes/broadleaf_orchard_apple.rp",
+      "description": "Low-crotched open-center vase orchard apple tree with fruiting spurs, bicubic leaf.s canopy, and hanging pinched !(0) red '(4) apples.",
+      "tags": [
+        "broadleaf",
+        "apple",
+        "orchard",
+        "fruiting",
+        "3d"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "surface-include",
+        "contour-circle",
+        "pinched-gc",
+        "palette",
+        "as"
+      ],
+      "tunable_params": {
+        "trunk_h": {
+          "min": 0.65,
+          "max": 1.55,
+          "default": 1.05,
+          "scale": "linear",
+          "description": "Low crotch trunk height below the open-center vase"
+        },
+        "trunk_w": {
+          "min": 0.26,
+          "max": 0.62,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Sturdy orchard trunk diameter"
+        },
+        "vase_angle": {
+          "min": 34.0,
+          "max": 62.0,
+          "default": 48.0,
+          "scale": "linear",
+          "description": "Open-center scaffold limb departure angle"
+        },
+        "limb_len": {
+          "min": 0.62,
+          "max": 1.18,
+          "default": 0.88,
+          "scale": "linear",
+          "description": "Primary scaffold limb segment length"
+        },
+        "sub_angle": {
+          "min": 24.0,
+          "max": 50.0,
+          "default": 36.0,
+          "scale": "linear",
+          "description": "Secondary lateral branching angle on vase limbs"
+        },
+        "leaf_scale": {
+          "min": 0.28,
+          "max": 0.6,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Scale of bicubic leaf.s spur rosettes"
+        },
+        "apple_rad": {
+          "min": 0.1,
+          "max": 0.24,
+          "default": 0.15,
+          "scale": "linear",
+          "description": "Radius of hanging pinched !(0) red apples"
+        },
+        "spur_len": {
+          "min": 0.14,
+          "max": 0.34,
+          "default": 0.22,
+          "scale": "linear",
+          "description": "Length of woody fruiting spurs carrying leaves and apples"
+        }
+      }
+    },
+    {
+      "family_id": "weeping_cherry_blossom",
+      "category": "weeping",
+      "split": "train",
+      "path": "archetypes/weeping_cherry_blossom.rp",
+      "description": "Dark gnarled weeping cherry crown with stochastic drooping blossom curtains carrying flower5.s blooms and pinched buds (?P halted).",
+      "tags": [
+        "weeping",
+        "cherry",
+        "blossom",
+        "stochastic",
+        "flower"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "weight",
+        "query_p",
+        "query_h",
+        "surface",
+        "gc"
+      ],
+      "tunable_params": {
+        "trunk_h": {
+          "min": 1.5,
+          "max": 2.8,
+          "default": 2.0,
+          "scale": "linear",
+          "description": "Height of the dark gnarled main cherry trunk."
+        },
+        "gnarl_angle": {
+          "min": 6.0,
+          "max": 24.0,
+          "default": 14.0,
+          "scale": "linear",
+          "description": "Stochastic bend angle creating gnarled woody scaffold limbs."
+        },
+        "crown_spread": {
+          "min": 34.0,
+          "max": 58.0,
+          "default": 46.0,
+          "scale": "linear",
+          "description": "Outward pitch angle of primary crown boughs."
+        },
+        "curtain_step": {
+          "min": 0.18,
+          "max": 0.32,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "Internode spacing along pendulous blossom curtains."
+        },
+        "gravity_pull": {
+          "min": 0.2,
+          "max": 0.42,
+          "default": 0.3,
+          "scale": "linear",
+          "description": "Downward tropism elasticity shaping drooping blossom curtains."
+        },
+        "flower_size": {
+          "min": 0.09,
+          "max": 0.2,
+          "default": 0.14,
+          "scale": "log",
+          "description": "Uniform scale of 5-petal flower5.s blossoms and pinched buds."
+        },
+        "ground_clear": {
+          "min": 0.3,
+          "max": 0.95,
+          "default": 0.55,
+          "scale": "linear",
+          "description": "Ground clearance halting drooping blossom curtains."
+        }
+      }
+    },
+    {
+      "family_id": "weeping_fountain_willow",
+      "category": "weeping",
+      "split": "train",
+      "path": "archetypes/weeping_fountain_willow.rp",
+      "description": "Multi-cane shrubby fountain willow arching sharply outward from ground level before cascading down (?P/?H halted).",
+      "tags": [
+        "weeping",
+        "willow",
+        "fountain",
+        "multi-cane",
+        "query"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "query_p",
+        "query_h",
+        "tropism",
+        "polygon"
+      ],
+      "tunable_params": {
+        "cane_step": {
+          "min": 0.24,
+          "max": 0.44,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Segment length along primary basal fountain canes."
+        },
+        "cane_pitch": {
+          "min": 14.0,
+          "max": 32.0,
+          "default": 22.0,
+          "scale": "linear",
+          "description": "Initial upward-outward pitch angle of basal canes."
+        },
+        "cane_w": {
+          "min": 0.04,
+          "max": 0.12,
+          "default": 0.075,
+          "scale": "log",
+          "description": "Basal diameter of primary arching canes."
+        },
+        "gravity_pull": {
+          "min": 0.18,
+          "max": 0.36,
+          "default": 0.25,
+          "scale": "linear",
+          "description": "Downward gravitropism elasticity bending canes into a fountain."
+        },
+        "spray_step": {
+          "min": 0.15,
+          "max": 0.3,
+          "default": 0.22,
+          "scale": "linear",
+          "description": "Internode step along cascading lateral willow sprays."
+        },
+        "leaf_len": {
+          "min": 0.2,
+          "max": 0.44,
+          "default": 0.3,
+          "scale": "linear",
+          "description": "Length of narrow polygon willow leaves along sprays."
+        },
+        "ground_clear": {
+          "min": 0.18,
+          "max": 0.65,
+          "default": 0.3,
+          "scale": "linear",
+          "description": "Ground clearance height halting downward sprays and canes."
+        }
+      }
+    },
+    {
+      "family_id": "weeping_hanging_ivy",
+      "category": "weeping",
+      "split": "train",
+      "path": "archetypes/weeping_hanging_ivy.rp",
+      "description": "Elevated wooden trellis spilling stochastic trailing English ivy runners with 5-lobed polygon leaves halted above ground via ?P.",
+      "tags": [
+        "weeping",
+        "ivy",
+        "trellis",
+        "vine",
+        "stochastic"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "weight",
+        "query_p",
+        "tropism",
+        "polygon"
+      ],
+      "tunable_params": {
+        "ledge_h": {
+          "min": 1.9,
+          "max": 3.4,
+          "default": 2.6,
+          "scale": "linear",
+          "description": "Height of the horizontal wooden trellis ledge."
+        },
+        "span_w": {
+          "min": 1.8,
+          "max": 3.8,
+          "default": 2.8,
+          "scale": "linear",
+          "description": "Horizontal span width between trellis posts."
+        },
+        "runner_step": {
+          "min": 0.18,
+          "max": 0.32,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "Internode step length along trailing ivy runners."
+        },
+        "fork_w": {
+          "min": 0.15,
+          "max": 0.85,
+          "default": 0.36,
+          "scale": "linear",
+          "description": "Stochastic weight controlling lateral runner forking frequency."
+        },
+        "meander_ang": {
+          "min": 8.0,
+          "max": 30.0,
+          "default": 18.0,
+          "scale": "linear",
+          "description": "Lateral meander bend angle along trailing ivy shoots."
+        },
+        "leaf_size": {
+          "min": 0.16,
+          "max": 0.34,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "Scale of 5-lobed polygon English ivy leaves."
+        },
+        "ground_clear": {
+          "min": 0.2,
+          "max": 0.8,
+          "default": 0.35,
+          "scale": "linear",
+          "description": "Minimum height above y = 0 where trailing runners terminate."
+        }
+      }
+    },
+    {
+      "family_id": "weeping_willow_canopy",
+      "category": "weeping",
+      "split": "train",
+      "path": "archetypes/weeping_willow_canopy.rp",
+      "description": "Ground-aware weeping willow with bifurcating arched boughs and ribbon ContourV leaves along pendulous curtains halting above y = 0.",
+      "tags": [
+        "weeping",
+        "willow",
+        "tree",
+        "query",
+        "contourv"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "query_p",
+        "query_h",
+        "tropism",
+        "gc",
+        "contour_v",
+        "fn"
+      ],
+      "tunable_params": {
+        "trunk_h": {
+          "min": 1.8,
+          "max": 3.4,
+          "default": 2.7,
+          "scale": "linear",
+          "description": "Primary willow trunk height before crown bifurcation."
+        },
+        "bough_len": {
+          "min": 0.55,
+          "max": 1.15,
+          "default": 0.85,
+          "scale": "linear",
+          "description": "Initial length of primary arching scaffold boughs."
+        },
+        "bough_pitch": {
+          "min": 30.0,
+          "max": 56.0,
+          "default": 44.0,
+          "scale": "linear",
+          "description": "Outward pitch angle of primary crown boughs in degrees."
+        },
+        "curtain_step": {
+          "min": 0.24,
+          "max": 0.44,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Internode step length along pendulous willow curtains."
+        },
+        "gravity_pull": {
+          "min": 0.18,
+          "max": 0.4,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "Downward gravitropism elasticity governing bough arch and curtain drape."
+        },
+        "leaf_len": {
+          "min": 0.28,
+          "max": 0.56,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Base length of slender ContourV willow ribbon leaves."
+        },
+        "leaf_w": {
+          "min": 0.06,
+          "max": 0.14,
+          "default": 0.09,
+          "scale": "linear",
+          "description": "Maximum blade width of ContourV ribbon leaves."
+        },
+        "ground_clear": {
+          "min": 0.35,
+          "max": 1.1,
+          "default": 0.78,
+          "scale": "linear",
+          "description": "Minimum ground clearance height where weeping curtains halt."
+        }
+      }
+    },
+    {
+      "family_id": "weeping_trailing_jasmine",
+      "category": "weeping",
+      "split": "val",
+      "path": "archetypes/weeping_trailing_jasmine.rp",
+      "description": "Arching green jasmine canes dotted with yellow petal.s star blossoms cascading radially (?P/?H ground-halted).",
+      "tags": [
+        "weeping",
+        "jasmine",
+        "flowers",
+        "canes",
+        "query"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "query_p",
+        "query_h",
+        "tropism",
+        "surface",
+        "polygon"
+      ],
+      "tunable_params": {
+        "cane_step": {
+          "min": 0.18,
+          "max": 0.36,
+          "default": 0.26,
+          "scale": "linear",
+          "description": "Internode step along arching green jasmine canes."
+        },
+        "cane_pitch": {
+          "min": 24.0,
+          "max": 50.0,
+          "default": 36.0,
+          "scale": "linear",
+          "description": "Initial outward pitch angle of radiating jasmine canes."
+        },
+        "gravity_pull": {
+          "min": 0.16,
+          "max": 0.34,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "Downward gravitropism elasticity causing canes to cascade."
+        },
+        "petal_size": {
+          "min": 0.12,
+          "max": 0.26,
+          "default": 0.18,
+          "scale": "log",
+          "description": "Scale of yellow petal.s blades forming 5-pointed star blossoms."
+        },
+        "petal_tilt": {
+          "min": 50.0,
+          "max": 82.0,
+          "default": 66.0,
+          "scale": "linear",
+          "description": "Opening pitch angle of each petal in star jasmine blossoms."
+        },
+        "leaf_len": {
+          "min": 0.14,
+          "max": 0.3,
+          "default": 0.2,
+          "scale": "linear",
+          "description": "Length of opposite green jasmine leaflets along canes."
+        },
+        "ground_clear": {
+          "min": 0.15,
+          "max": 0.6,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "Minimum height above ground where cascading canes halt."
+        }
+      }
+    },
+    {
+      "family_id": "weeping_pergola_wisteria",
+      "category": "weeping",
+      "split": "test",
+      "path": "archetypes/weeping_pergola_wisteria.rp",
+      "description": "Horizontal overhead pergola arbor with climbing woody vines and long tapered pendulous purple pinched-floret racemes (?P bounded).",
+      "tags": [
+        "weeping",
+        "wisteria",
+        "pergola",
+        "raceme",
+        "gc"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "query_p",
+        "gc",
+        "fn",
+        "polygon"
+      ],
+      "tunable_params": {
+        "arbor_h": {
+          "min": 2.4,
+          "max": 4.2,
+          "default": 3.2,
+          "scale": "linear",
+          "description": "Height of the overhead wooden pergola beams."
+        },
+        "arbor_len": {
+          "min": 2.6,
+          "max": 4.8,
+          "default": 3.6,
+          "scale": "linear",
+          "description": "Length of the pergola arbor along the X axis."
+        },
+        "arbor_w": {
+          "min": 1.4,
+          "max": 2.8,
+          "default": 2.0,
+          "scale": "linear",
+          "description": "Width of the pergola arbor along the Z axis."
+        },
+        "raceme_step": {
+          "min": 0.08,
+          "max": 0.17,
+          "default": 0.12,
+          "scale": "linear",
+          "description": "Vertical spacing between floret whorls along wisteria racemes."
+        },
+        "floret_size": {
+          "min": 0.09,
+          "max": 0.21,
+          "default": 0.14,
+          "scale": "log",
+          "description": "Base size of pinched purple ContourCircle wisteria florets."
+        },
+        "raceme_taper": {
+          "min": 0.45,
+          "max": 0.85,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Fractional taper reduction from raceme top to tip."
+        },
+        "ground_clear": {
+          "min": 0.35,
+          "max": 1.2,
+          "default": 0.65,
+          "scale": "linear",
+          "description": "Minimum ground clearance bounding pendulous wisteria racemes."
+        }
+      }
+    },
+    {
+      "family_id": "shrub_box_hedge",
+      "category": "shrubs",
+      "split": "train",
+      "path": "archetypes/shrub_box_hedge.rp",
+      "description": "Formal ?P rectangular clipped boxwood hedge grown from 3 aligned basal stems inside an explicit box envelope.",
+      "tags": [
+        "shrub",
+        "hedge",
+        "boxwood",
+        "clipped",
+        "query"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "query_p",
+        "fn",
+        "polygon"
+      ],
+      "tunable_params": {
+        "half_x": {
+          "min": 0.9,
+          "max": 1.8,
+          "default": 1.35,
+          "scale": "linear",
+          "description": "Half-length of the rectangular hedge along the X axis."
+        },
+        "half_z": {
+          "min": 0.4,
+          "max": 0.85,
+          "default": 0.58,
+          "scale": "linear",
+          "description": "Half-width of the rectangular hedge along the Z axis."
+        },
+        "top_y": {
+          "min": 0.85,
+          "max": 1.65,
+          "default": 1.2,
+          "scale": "linear",
+          "description": "Clipped flat top height of the boxwood hedge."
+        },
+        "branch_step": {
+          "min": 0.16,
+          "max": 0.3,
+          "default": 0.21,
+          "scale": "linear",
+          "description": "Internode step length of interior boxwood shoots."
+        },
+        "branch_angle": {
+          "min": 24.0,
+          "max": 46.0,
+          "default": 36.0,
+          "scale": "linear",
+          "description": "Branching spread angle filling the hedge volume."
+        },
+        "leaf_size": {
+          "min": 0.14,
+          "max": 0.32,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "Scale of small boxwood polygon leaf clusters."
+        }
+      }
+    },
+    {
+      "family_id": "shrub_clipped_dome",
+      "category": "shrubs",
+      "split": "train",
+      "path": "archetypes/shrub_clipped_dome.rp",
+      "description": "Formal ?P ellipsoidal dome topiary shrub with dense outer foliage clipped cleanly to an explicit fn dome.",
+      "tags": [
+        "shrub",
+        "topiary",
+        "dome",
+        "clipped",
+        "query"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "query_p",
+        "fn",
+        "polygon"
+      ],
+      "tunable_params": {
+        "dome_rx": {
+          "min": 0.85,
+          "max": 1.75,
+          "default": 1.25,
+          "scale": "linear",
+          "description": "Horizontal radius of the clipped ellipsoidal topiary dome."
+        },
+        "dome_ry": {
+          "min": 0.65,
+          "max": 1.35,
+          "default": 0.95,
+          "scale": "linear",
+          "description": "Vertical semi-axis of the clipped ellipsoidal dome."
+        },
+        "dome_cy": {
+          "min": 0.75,
+          "max": 1.45,
+          "default": 1.05,
+          "scale": "linear",
+          "description": "Center height of the ellipsoidal dome envelope."
+        },
+        "branch_step": {
+          "min": 0.18,
+          "max": 0.34,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "Initial interior branching step length inside the dome."
+        },
+        "branch_angle": {
+          "min": 24.0,
+          "max": 44.0,
+          "default": 34.0,
+          "scale": "linear",
+          "description": "Lateral branching angle of interior filling shoots."
+        },
+        "leaf_size": {
+          "min": 0.14,
+          "max": 0.32,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "Scale of outer clipped foliage rosette polygons."
+        }
+      }
+    },
+    {
+      "family_id": "shrub_woody_bush",
+      "category": "shrubs",
+      "split": "train",
+      "path": "archetypes/shrub_woody_bush.rp",
+      "description": "Irregular ground-level multi-stem woody thicket with stochastic weight forks and polygon leaf sprigs.",
+      "tags": [
+        "shrub",
+        "woody",
+        "thicket",
+        "stochastic",
+        "bush"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "weight",
+        "tropism",
+        "polygon"
+      ],
+      "tunable_params": {
+        "stem_len": {
+          "min": 0.28,
+          "max": 0.6,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Initial internode length of basal woody thicket stems."
+        },
+        "stem_w": {
+          "min": 0.045,
+          "max": 0.13,
+          "default": 0.085,
+          "scale": "log",
+          "description": "Basal diameter of primary woody stems."
+        },
+        "fork_angle": {
+          "min": 20.0,
+          "max": 46.0,
+          "default": 32.0,
+          "scale": "linear",
+          "description": "Branching divergence angle of stochastic woody forks."
+        },
+        "fork_weight": {
+          "min": 0.5,
+          "max": 2.2,
+          "default": 1.2,
+          "scale": "linear",
+          "description": "Stochastic weight favoring binary stem forking over side twigs."
+        },
+        "leaf_size": {
+          "min": 0.14,
+          "max": 0.36,
+          "default": 0.26,
+          "scale": "linear",
+          "description": "Scale of polygon leaves along terminal sprigs."
+        },
+        "upward_bias": {
+          "min": 0.04,
+          "max": 0.24,
+          "default": 0.12,
+          "scale": "linear",
+          "description": "Upward phototropic elasticity lifting thicket shoots."
+        },
+        "taper_ratio": {
+          "min": 0.58,
+          "max": 0.85,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Width retention factor across successive branch orders."
+        }
+      }
+    },
+    {
+      "family_id": "shrub_zigzag_bramble",
+      "category": "shrubs",
+      "split": "train",
+      "path": "archetypes/shrub_zigzag_bramble.rp",
+      "description": "Arching zig-zag thorny blackberry canes with stochastic alternating bends, pinched GC thorns, and leaf.s clusters.",
+      "tags": [
+        "shrub",
+        "bramble",
+        "blackberry",
+        "thorny",
+        "stochastic"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "weight",
+        "query_p",
+        "query_h",
+        "gc",
+        "surface"
+      ],
+      "tunable_params": {
+        "cane_step": {
+          "min": 0.2,
+          "max": 0.38,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "Internode length between zig-zag bends along bramble canes."
+        },
+        "zig_angle": {
+          "min": 12.0,
+          "max": 34.0,
+          "default": 22.0,
+          "scale": "linear",
+          "description": "Alternating zig-zag bend angle at each cane node."
+        },
+        "cane_w": {
+          "min": 0.03,
+          "max": 0.08,
+          "default": 0.048,
+          "scale": "log",
+          "description": "Basal diameter of primary arching bramble canes."
+        },
+        "gravity_pull": {
+          "min": 0.08,
+          "max": 0.26,
+          "default": 0.16,
+          "scale": "linear",
+          "description": "Downward gravitropism elasticity arching canes outward."
+        },
+        "thorn_len": {
+          "min": 0.06,
+          "max": 0.16,
+          "default": 0.105,
+          "scale": "linear",
+          "description": "Length of pinched conical ContourCircle thorns."
+        },
+        "leaf_scale": {
+          "min": 0.22,
+          "max": 0.48,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Scale of leaf.s blades in trifoliate bramble clusters."
+        },
+        "straight_w": {
+          "min": 0.25,
+          "max": 1.2,
+          "default": 0.6,
+          "scale": "linear",
+          "description": "Stochastic weight controlling lateral shoot and twin-thorn nodes."
+        }
+      }
+    },
+    {
+      "family_id": "shrub_prostrate_juniper",
+      "category": "shrubs",
+      "split": "val",
+      "path": "archetypes/shrub_prostrate_juniper.rp",
+      "description": "Low ground-hugging juniper (aspect_ratio < 0.45) with $ roll-to-horizontal spreading limbs, upturned needle sprays, and ?P floor clearance.",
+      "tags": [
+        "shrub",
+        "juniper",
+        "prostrate",
+        "conifer",
+        "groundcover"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "query_p",
+        "roll_horizontal",
+        "polygon"
+      ],
+      "tunable_params": {
+        "limb_step": {
+          "min": 0.22,
+          "max": 0.4,
+          "default": 0.3,
+          "scale": "linear",
+          "description": "Segment length along horizontal prostrate juniper limbs."
+        },
+        "limb_spread": {
+          "min": 22.0,
+          "max": 44.0,
+          "default": 32.0,
+          "scale": "linear",
+          "description": "Horizontal splay angle of lateral juniper pad shoots."
+        },
+        "limb_w": {
+          "min": 0.04,
+          "max": 0.11,
+          "default": 0.068,
+          "scale": "log",
+          "description": "Basal diameter of spreading prostrate woody limbs."
+        },
+        "needle_len": {
+          "min": 0.12,
+          "max": 0.28,
+          "default": 0.2,
+          "scale": "linear",
+          "description": "Length of upturned evergreen juniper needle sprays."
+        },
+        "needle_lift": {
+          "min": 22.0,
+          "max": 52.0,
+          "default": 36.0,
+          "scale": "linear",
+          "description": "Upward pitch angle lifting needle sprays above spreading limbs."
+        },
+        "floor_clear": {
+          "min": 0.08,
+          "max": 0.24,
+          "default": 0.14,
+          "scale": "linear",
+          "description": "Minimum floor clearance height halting prostrate limbs via ?P."
+        }
+      }
+    },
+    {
+      "family_id": "shrub_flowering_azalea",
+      "category": "shrubs",
+      "split": "test",
+      "path": "archetypes/shrub_flowering_azalea.rp",
+      "description": "Mounded ornamental azalea with stochastic layered woody branching, leaf.s foliage, and clusters of bright flower5.s blooms.",
+      "tags": [
+        "shrub",
+        "azalea",
+        "flowering",
+        "stochastic",
+        "ornamental"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "weight",
+        "tropism",
+        "surface"
+      ],
+      "tunable_params": {
+        "tier_step": {
+          "min": 0.2,
+          "max": 0.38,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "Internode length between layered woody azalea tiers."
+        },
+        "spread_angle": {
+          "min": 22.0,
+          "max": 44.0,
+          "default": 32.0,
+          "scale": "linear",
+          "description": "Lateral spread angle of mounded woody branches."
+        },
+        "fork_weight": {
+          "min": 0.5,
+          "max": 2.0,
+          "default": 1.1,
+          "scale": "linear",
+          "description": "Stochastic weight favoring branching forks over foliage whorls."
+        },
+        "leaf_scale": {
+          "min": 0.16,
+          "max": 0.36,
+          "default": 0.25,
+          "scale": "linear",
+          "description": "Scale of leaf.s foliage rosettes around shoots."
+        },
+        "flower_scale": {
+          "min": 0.11,
+          "max": 0.26,
+          "default": 0.19,
+          "scale": "log",
+          "description": "Scale of bright flower5.s azalea blooms at branch tips."
+        },
+        "upward_pull": {
+          "min": 0.04,
+          "max": 0.2,
+          "default": 0.1,
+          "scale": "linear",
+          "description": "Upward phototropic elasticity rounding the azalea mound."
+        },
+        "twig_w": {
+          "min": 0.035,
+          "max": 0.095,
+          "default": 0.06,
+          "scale": "log",
+          "description": "Basal width of primary woody azalea stems."
+        }
+      }
+    },
+    {
+      "family_id": "palm_agave_rosette",
+      "category": "palms",
+      "split": "train",
+      "path": "archetypes/palm_agave_rosette.rp",
+      "description": "Stemless 137.5-degree phyllotactic rosette of fleshy ContourCup/ScaleContour agave leaves with marginal spine teeth and terminal spines.",
+      "tags": [
+        "palm",
+        "agave",
+        "rosette",
+        "succulent",
+        "phyllotaxis"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "generalized-cylinder",
+        "contour-cup",
+        "scale-contour",
+        "fn-helper",
+        "roll-to-horiz"
+      ],
+      "tunable_params": {
+        "leaf_n": {
+          "min": 30.0,
+          "max": 50.0,
+          "default": 40.0,
+          "scale": "linear",
+          "description": "Number of succulent leaves in the golden-spiral rosette"
+        },
+        "leaf_len": {
+          "min": 2.2,
+          "max": 5.8,
+          "default": 3.8,
+          "scale": "linear",
+          "description": "Outer agave leaf blade length"
+        },
+        "leaf_w": {
+          "min": 0.42,
+          "max": 1.25,
+          "default": 0.78,
+          "scale": "log",
+          "description": "Maximum fleshy width of agave blades"
+        },
+        "cup_depth": {
+          "min": 0.18,
+          "max": 0.85,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "ContourCup concavity depth along leaf cross-section"
+        },
+        "rosette_spread": {
+          "min": 52.0,
+          "max": 96.0,
+          "default": 76.0,
+          "scale": "linear",
+          "description": "Outermost leaf splay angle from vertical in degrees"
+        },
+        "recurve": {
+          "min": 0.0,
+          "max": 45.0,
+          "default": 22.0,
+          "scale": "linear",
+          "description": "Outward recurve bend angle along each blade"
+        },
+        "spine_len": {
+          "min": 0.06,
+          "max": 0.35,
+          "default": 0.18,
+          "scale": "linear",
+          "description": "Length of marginal teeth and terminal spines"
+        }
+      }
+    },
+    {
+      "family_id": "palm_curved_coconut",
+      "category": "palms",
+      "split": "train",
+      "path": "archetypes/palm_curved_coconut.rp",
+      "description": "Ringed curved coconut palm with fn-tapered trunk, radial arching pinnate ContourV fronds, and pinched !(0) coconuts at the crownshaft.",
+      "tags": [
+        "palm",
+        "coconut",
+        "pinnate",
+        "curved-trunk",
+        "fruiting"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "generalized-cylinder",
+        "contour-v",
+        "contour-circle",
+        "fn-helper",
+        "roll-to-horiz"
+      ],
+      "tunable_params": {
+        "trunk_h": {
+          "min": 8.0,
+          "max": 22.0,
+          "default": 14.0,
+          "scale": "linear",
+          "description": "Total height of the curved ringed coconut trunk"
+        },
+        "trunk_lean": {
+          "min": 5.0,
+          "max": 55.0,
+          "default": 28.0,
+          "scale": "linear",
+          "description": "S-curve lean sweep angle of the trunk in degrees"
+        },
+        "trunk_w": {
+          "min": 0.3,
+          "max": 0.9,
+          "default": 0.55,
+          "scale": "log",
+          "description": "Base diameter of the ringed trunk"
+        },
+        "frond_n": {
+          "min": 7.0,
+          "max": 18.0,
+          "default": 12.0,
+          "scale": "linear",
+          "description": "Number of radial arching pinnate fronds in the crown"
+        },
+        "frond_len": {
+          "min": 4.5,
+          "max": 11.5,
+          "default": 7.5,
+          "scale": "linear",
+          "description": "Rachis length of each arching frond"
+        },
+        "frond_droop": {
+          "min": 35.0,
+          "max": 105.0,
+          "default": 68.0,
+          "scale": "linear",
+          "description": "Cumulative downward arch angle along the frond rachis"
+        },
+        "leaflet_len": {
+          "min": 0.75,
+          "max": 2.1,
+          "default": 1.35,
+          "scale": "linear",
+          "description": "Maximum length of ContourV pinnate leaflets"
+        },
+        "nut_scale": {
+          "min": 0.55,
+          "max": 1.6,
+          "default": 1.0,
+          "scale": "log",
+          "description": "Scale factor for the crownshaft coconut cluster"
+        }
+      }
+    },
+    {
+      "family_id": "palm_cycad_crown",
+      "category": "palms",
+      "split": "train",
+      "path": "archetypes/palm_cycad_crown.rp",
+      "description": "Stout short ringed cycad caudex with stiff radial rosette of spine-like ContourV pinnate fronds and a central pinched seed cone.",
+      "tags": [
+        "palm",
+        "cycad",
+        "rosette",
+        "cone",
+        "pinnate"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "generalized-cylinder",
+        "contour-v",
+        "contour-circle",
+        "polygon",
+        "fn-helper"
+      ],
+      "tunable_params": {
+        "caudex_h": {
+          "min": 1.4,
+          "max": 5.2,
+          "default": 2.8,
+          "scale": "linear",
+          "description": "Height of the stout barrel-shaped cycad caudex"
+        },
+        "caudex_w": {
+          "min": 0.75,
+          "max": 2.0,
+          "default": 1.25,
+          "scale": "log",
+          "description": "Diameter of the armored ringed caudex"
+        },
+        "frond_n": {
+          "min": 8.0,
+          "max": 20.0,
+          "default": 14.0,
+          "scale": "linear",
+          "description": "Number of stiff radial pinnate fronds"
+        },
+        "frond_len": {
+          "min": 3.0,
+          "max": 8.0,
+          "default": 5.2,
+          "scale": "linear",
+          "description": "Length of each stiff cycad frond"
+        },
+        "frond_tilt": {
+          "min": 25.0,
+          "max": 80.0,
+          "default": 52.0,
+          "scale": "linear",
+          "description": "Outward tilt angle of outer fronds in degrees"
+        },
+        "pinna_len": {
+          "min": 0.45,
+          "max": 1.55,
+          "default": 0.95,
+          "scale": "linear",
+          "description": "Length of stiff needle-like pinnae"
+        },
+        "cone_scale": {
+          "min": 0.5,
+          "max": 1.75,
+          "default": 1.0,
+          "scale": "log",
+          "description": "Scale factor for the central pinched seed cone"
+        }
+      }
+    },
+    {
+      "family_id": "palm_fan_palmetto",
+      "category": "palms",
+      "split": "train",
+      "path": "archetypes/palm_fan_palmetto.rp",
+      "description": "Upright fan palm with stout ringed trunk, upper petiole boot stubs, and radiating petioles ending in pleated 3D ContourV radial fans.",
+      "tags": [
+        "palm",
+        "palmetto",
+        "fan-palm",
+        "palmate",
+        "pleated"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "generalized-cylinder",
+        "contour-v",
+        "fn-helper",
+        "roll-to-horiz"
+      ],
+      "tunable_params": {
+        "trunk_h": {
+          "min": 5.5,
+          "max": 18.0,
+          "default": 11.0,
+          "scale": "linear",
+          "description": "Height of the upright palmetto trunk"
+        },
+        "trunk_w": {
+          "min": 0.38,
+          "max": 1.15,
+          "default": 0.68,
+          "scale": "log",
+          "description": "Stout trunk base diameter"
+        },
+        "frond_n": {
+          "min": 7.0,
+          "max": 16.0,
+          "default": 11.0,
+          "scale": "linear",
+          "description": "Number of radiating fan fronds in the crown"
+        },
+        "petiole_len": {
+          "min": 2.2,
+          "max": 6.8,
+          "default": 4.2,
+          "scale": "linear",
+          "description": "Petiole length from crown to fan blade hub"
+        },
+        "fan_len": {
+          "min": 1.6,
+          "max": 4.4,
+          "default": 2.8,
+          "scale": "linear",
+          "description": "Length of the pleated radial fan segments"
+        },
+        "fan_spread": {
+          "min": 130.0,
+          "max": 300.0,
+          "default": 220.0,
+          "scale": "linear",
+          "description": "Angular span of each palmate fan blade in degrees"
+        },
+        "pleat_depth": {
+          "min": 0.2,
+          "max": 0.9,
+          "default": 0.55,
+          "scale": "linear",
+          "description": "ContourV fold depth for fan ray pleats"
+        }
+      }
+    },
+    {
+      "family_id": "palm_dragon_tree",
+      "category": "palms",
+      "split": "val",
+      "path": "archetypes/palm_dragon_tree.rp",
+      "description": "Dichotomous umbrella dragon tree (Dracaena cinnabari) with thick smooth forking trunk and upward starburst ContourV leaf rosettes at every tip.",
+      "tags": [
+        "palm",
+        "dragon-tree",
+        "dracaena",
+        "umbrella",
+        "dichotomous"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "generalized-cylinder",
+        "contour-v",
+        "tropism",
+        "roll-to-horiz",
+        "fn-helper"
+      ],
+      "tunable_params": {
+        "trunk_h": {
+          "min": 3.5,
+          "max": 9.5,
+          "default": 6.2,
+          "scale": "linear",
+          "description": "Lower unbranched trunk height"
+        },
+        "trunk_w": {
+          "min": 0.55,
+          "max": 1.5,
+          "default": 0.95,
+          "scale": "log",
+          "description": "Base diameter of the thick smooth trunk"
+        },
+        "fork_angle": {
+          "min": 20.0,
+          "max": 50.0,
+          "default": 34.0,
+          "scale": "linear",
+          "description": "Dichotomous branching half-angle in degrees"
+        },
+        "branch_len": {
+          "min": 1.3,
+          "max": 3.3,
+          "default": 2.2,
+          "scale": "linear",
+          "description": "First fork internode length"
+        },
+        "branch_taper": {
+          "min": 0.6,
+          "max": 0.86,
+          "default": 0.74,
+          "scale": "linear",
+          "description": "Branch length ratio per dichotomous generation"
+        },
+        "leaf_len": {
+          "min": 0.75,
+          "max": 2.15,
+          "default": 1.35,
+          "scale": "linear",
+          "description": "Sword leaf length in each terminal starburst tuft"
+        },
+        "rosette_open": {
+          "min": 32.0,
+          "max": 78.0,
+          "default": 54.0,
+          "scale": "linear",
+          "description": "Angular spread of terminal leaf tufts in degrees"
+        }
+      }
+    },
+    {
+      "family_id": "palm_banana_clump",
+      "category": "palms",
+      "split": "test",
+      "path": "archetypes/palm_banana_clump.rp",
+      "description": "Multi-stem tropical banana clump with layered pseudostems, broad arching ContourCup paddle leaves with raised midribs, and hanging purple flower bract heart.",
+      "tags": [
+        "palm",
+        "banana",
+        "clump",
+        "broadleaf",
+        "fruiting"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "generalized-cylinder",
+        "contour-cup",
+        "scale-contour",
+        "contour-circle",
+        "fn-helper"
+      ],
+      "tunable_params": {
+        "stem_n": {
+          "min": 2.0,
+          "max": 6.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Number of pseudostems in the banana clump"
+        },
+        "main_h": {
+          "min": 4.2,
+          "max": 10.0,
+          "default": 6.8,
+          "scale": "linear",
+          "description": "Height of the tallest mature fruiting pseudostem"
+        },
+        "stem_w": {
+          "min": 0.35,
+          "max": 0.9,
+          "default": 0.58,
+          "scale": "log",
+          "description": "Diameter of the main banana pseudostem"
+        },
+        "leaf_len": {
+          "min": 2.8,
+          "max": 7.0,
+          "default": 4.6,
+          "scale": "linear",
+          "description": "Length of broad arching paddle leaf blades"
+        },
+        "leaf_w": {
+          "min": 0.8,
+          "max": 2.0,
+          "default": 1.35,
+          "scale": "log",
+          "description": "Maximum paddle blade width"
+        },
+        "leaf_droop": {
+          "min": 32.0,
+          "max": 95.0,
+          "default": 62.0,
+          "scale": "linear",
+          "description": "Cumulative arching droop angle of banana leaves"
+        },
+        "heart_scale": {
+          "min": 0.55,
+          "max": 1.65,
+          "default": 1.0,
+          "scale": "log",
+          "description": "Scale of the hanging purple flower bract heart"
+        }
+      }
+    },
+    {
+      "family_id": "fern_arching_sword",
+      "category": "ferns",
+      "split": "train",
+      "path": "archetypes/fern_arching_sword.rp",
+      "description": "Full phyllotactic rosette of arching pinnate sword fronds with fn-tapered rachises and folded ContourV pinnae.",
+      "tags": [
+        "fern",
+        "sword-fern",
+        "pinnate",
+        "rosette",
+        "arching"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "generalized-cylinder",
+        "contour-v",
+        "fn-helper",
+        "roll-to-horiz"
+      ],
+      "tunable_params": {
+        "frond_n": {
+          "min": 7.0,
+          "max": 15.0,
+          "default": 11.0,
+          "scale": "linear",
+          "description": "Number of arching sword fronds in the rosette"
+        },
+        "frond_len": {
+          "min": 3.8,
+          "max": 9.8,
+          "default": 6.5,
+          "scale": "linear",
+          "description": "Length of outer sword fronds"
+        },
+        "frond_arch": {
+          "min": 35.0,
+          "max": 100.0,
+          "default": 66.0,
+          "scale": "linear",
+          "description": "Cumulative arching angle along each frond rachis"
+        },
+        "pinna_len": {
+          "min": 0.5,
+          "max": 1.55,
+          "default": 0.95,
+          "scale": "linear",
+          "description": "Maximum length of ContourV pinnae"
+        },
+        "pinna_w": {
+          "min": 0.12,
+          "max": 0.38,
+          "default": 0.24,
+          "scale": "log",
+          "description": "Maximum width of individual sword-fern pinnae"
+        },
+        "rosette_splay": {
+          "min": 22.0,
+          "max": 68.0,
+          "default": 44.0,
+          "scale": "linear",
+          "description": "Outermost frond base tilt angle from vertical"
+        },
+        "fold_depth": {
+          "min": 0.12,
+          "max": 0.72,
+          "default": 0.38,
+          "scale": "linear",
+          "description": "ContourV midrib fold depth of each pinna"
+        }
+      }
+    },
+    {
+      "family_id": "fern_bipinnate_bracken",
+      "category": "ferns",
+      "split": "train",
+      "path": "archetypes/fern_bipinnate_bracken.rp",
+      "description": "Tall triangular bracken fern clump with stout upright stipes and lacy tiered bipinnate ContourFlat pinnules and polygon apex lobes.",
+      "tags": [
+        "fern",
+        "bracken",
+        "bipinnate",
+        "triangular",
+        "deltoid"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "generalized-cylinder",
+        "contour-flat",
+        "polygon",
+        "fn-helper",
+        "roll-to-horiz"
+      ],
+      "tunable_params": {
+        "stipe_h": {
+          "min": 2.2,
+          "max": 6.8,
+          "default": 4.2,
+          "scale": "linear",
+          "description": "Height of the bare stout upright stipe"
+        },
+        "blade_len": {
+          "min": 3.2,
+          "max": 8.2,
+          "default": 5.4,
+          "scale": "linear",
+          "description": "Length of the deltoid bipinnate blade"
+        },
+        "blade_tilt": {
+          "min": 28.0,
+          "max": 78.0,
+          "default": 52.0,
+          "scale": "linear",
+          "description": "Forward tilt angle of the blade from the stipe"
+        },
+        "pinna_span": {
+          "min": 1.5,
+          "max": 4.0,
+          "default": 2.6,
+          "scale": "linear",
+          "description": "Half-span of the widest basal primary pinna"
+        },
+        "pinnule_len": {
+          "min": 0.22,
+          "max": 0.68,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Length of secondary bipinnate ContourFlat pinnules"
+        },
+        "stipe_w": {
+          "min": 0.1,
+          "max": 0.3,
+          "default": 0.18,
+          "scale": "log",
+          "description": "Base diameter of the stout stipe"
+        },
+        "arch_deg": {
+          "min": 8.0,
+          "max": 45.0,
+          "default": 24.0,
+          "scale": "linear",
+          "description": "Gentle forward arch along the central blade rachis"
+        }
+      }
+    },
+    {
+      "family_id": "fern_coiled_fiddlehead",
+      "category": "ferns",
+      "split": "train",
+      "path": "archetypes/fern_coiled_fiddlehead.rp",
+      "description": "Spring fern clump combining tightly coiled golden-spiral fiddlehead crosiers with half-unfurled fronds, emerging ContourV pinnae, and basal scales.",
+      "tags": [
+        "fern",
+        "fiddlehead",
+        "crosier",
+        "spiral",
+        "spring"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "generalized-cylinder",
+        "contour-circle",
+        "contour-v",
+        "polygon",
+        "fn-helper"
+      ],
+      "tunable_params": {
+        "crosier_n": {
+          "min": 3.0,
+          "max": 7.0,
+          "default": 5.0,
+          "scale": "linear",
+          "description": "Number of tightly coiled fiddlehead crosiers"
+        },
+        "uncurl_n": {
+          "min": 2.0,
+          "max": 6.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Number of half-unfurled spring fronds"
+        },
+        "stipe_h": {
+          "min": 2.2,
+          "max": 6.8,
+          "default": 4.2,
+          "scale": "linear",
+          "description": "Upright stipe height of the crosiers"
+        },
+        "coil_turns": {
+          "min": 1.1,
+          "max": 2.6,
+          "default": 1.85,
+          "scale": "linear",
+          "description": "Number of spiral turns in each fiddlehead coil"
+        },
+        "stem_w": {
+          "min": 0.12,
+          "max": 0.36,
+          "default": 0.22,
+          "scale": "log",
+          "description": "Fleshy stem diameter of crosier shoots"
+        },
+        "pinna_len": {
+          "min": 0.32,
+          "max": 1.0,
+          "default": 0.62,
+          "scale": "linear",
+          "description": "Length of emerging basal pinnae on unfurling fronds"
+        },
+        "clump_splay": {
+          "min": 10.0,
+          "max": 42.0,
+          "default": 24.0,
+          "scale": "linear",
+          "description": "Outward splay angle of spring shoots in degrees"
+        }
+      }
+    },
+    {
+      "family_id": "fern_tree_fern",
+      "category": "ferns",
+      "split": "train",
+      "path": "archetypes/fern_tree_fern.rp",
+      "description": "Upright fibrous-trunked Dicksonia tree fern crowned by an umbrella shuttlecock of long arching pinnate ContourV fronds.",
+      "tags": [
+        "fern",
+        "tree-fern",
+        "dicksonia",
+        "shuttlecock",
+        "pinnate"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "generalized-cylinder",
+        "contour-v",
+        "fn-helper",
+        "roll-to-horiz"
+      ],
+      "tunable_params": {
+        "trunk_h": {
+          "min": 4.5,
+          "max": 14.0,
+          "default": 8.5,
+          "scale": "linear",
+          "description": "Height of the upright fibrous Dicksonia trunk"
+        },
+        "trunk_w": {
+          "min": 0.4,
+          "max": 1.15,
+          "default": 0.72,
+          "scale": "log",
+          "description": "Diameter of the shaggy fibrous trunk"
+        },
+        "frond_n": {
+          "min": 8.0,
+          "max": 16.0,
+          "default": 12.0,
+          "scale": "linear",
+          "description": "Number of arching fronds in the crown shuttlecock"
+        },
+        "frond_len": {
+          "min": 3.8,
+          "max": 9.5,
+          "default": 6.4,
+          "scale": "linear",
+          "description": "Length of each arching tree-fern frond"
+        },
+        "shuttle_angle": {
+          "min": 20.0,
+          "max": 56.0,
+          "default": 36.0,
+          "scale": "linear",
+          "description": "Initial upward funnel angle of the crown shuttlecock"
+        },
+        "frond_droop": {
+          "min": 38.0,
+          "max": 98.0,
+          "default": 68.0,
+          "scale": "linear",
+          "description": "Cumulative downward arch angle along each frond"
+        },
+        "pinna_len": {
+          "min": 0.55,
+          "max": 1.65,
+          "default": 1.05,
+          "scale": "linear",
+          "description": "Maximum pinna leaflet length"
+        }
+      }
+    },
+    {
+      "family_id": "fern_maidenhair",
+      "category": "ferns",
+      "split": "val",
+      "path": "archetypes/fern_maidenhair.rp",
+      "description": "Airy delicate maidenhair fern with slender dark-brown wiry stochastic forked rachises and light-green fan-shaped polygon pinnules.",
+      "tags": [
+        "fern",
+        "maidenhair",
+        "adiantum",
+        "stochastic",
+        "delicate"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "stochastic",
+        "polygon",
+        "roll-to-horiz"
+      ],
+      "tunable_params": {
+        "stipe_n": {
+          "min": 7.0,
+          "max": 16.0,
+          "default": 11.0,
+          "scale": "linear",
+          "description": "Number of wiry arching stipes in the tuft"
+        },
+        "stipe_len": {
+          "min": 2.2,
+          "max": 6.0,
+          "default": 3.8,
+          "scale": "linear",
+          "description": "Length of slender basal stipes"
+        },
+        "stipe_w": {
+          "min": 0.03,
+          "max": 0.095,
+          "default": 0.055,
+          "scale": "log",
+          "description": "Diameter of slender wiry brown rachises"
+        },
+        "fork_angle": {
+          "min": 22.0,
+          "max": 52.0,
+          "default": 36.0,
+          "scale": "linear",
+          "description": "Pedate forking angle in degrees"
+        },
+        "branch_droop": {
+          "min": 22.0,
+          "max": 72.0,
+          "default": 44.0,
+          "scale": "linear",
+          "description": "Fountain arch angle of the wiry rachises"
+        },
+        "pinnule_size": {
+          "min": 0.26,
+          "max": 0.78,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Radius of fan-shaped polygon pinnules"
+        },
+        "pinnule_spacing": {
+          "min": 0.35,
+          "max": 0.85,
+          "default": 0.55,
+          "scale": "linear",
+          "description": "Internode spacing along terminal rachillae"
+        }
+      }
+    },
+    {
+      "family_id": "fern_hartstongue_rosette",
+      "category": "ferns",
+      "split": "test",
+      "path": "archetypes/fern_hartstongue_rosette.rp",
+      "description": "Dense basal rosette of undulating strap-leaved ContourCup fronds with fn wavy margins, distinct dark midrib/petiole segments, and rhizome scales.",
+      "tags": [
+        "fern",
+        "hartstongue",
+        "rosette",
+        "strap-leaf",
+        "undulating"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "generalized-cylinder",
+        "contour-cup",
+        "scale-contour",
+        "polygon",
+        "fn-helper"
+      ],
+      "tunable_params": {
+        "frond_n": {
+          "min": 12.0,
+          "max": 24.0,
+          "default": 18.0,
+          "scale": "linear",
+          "description": "Number of undulating strap fronds in the rosette"
+        },
+        "frond_len": {
+          "min": 2.8,
+          "max": 7.2,
+          "default": 4.8,
+          "scale": "linear",
+          "description": "Length of outer strap leaf blades"
+        },
+        "blade_w": {
+          "min": 0.48,
+          "max": 1.38,
+          "default": 0.88,
+          "scale": "log",
+          "description": "Maximum width of strap blades"
+        },
+        "wave_amp": {
+          "min": 0.05,
+          "max": 0.45,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "Amplitude of sinusoidal margin undulation"
+        },
+        "wave_freq": {
+          "min": 3.0,
+          "max": 8.5,
+          "default": 5.5,
+          "scale": "linear",
+          "description": "Number of margin undulation waves per frond"
+        },
+        "arch_deg": {
+          "min": 30.0,
+          "max": 88.0,
+          "default": 58.0,
+          "scale": "linear",
+          "description": "Outward arching angle of outer strap fronds"
+        },
+        "petiole_len": {
+          "min": 0.55,
+          "max": 1.9,
+          "default": 1.15,
+          "scale": "linear",
+          "description": "Length of dark scaly basal petioles"
+        }
+      }
+    },
+    {
+      "family_id": "grass_cattail_reed",
+      "category": "grasses",
+      "split": "train",
+      "path": "archetypes/grass_cattail_reed.rp",
+      "description": "Marsh clump of stiff reed culms topped by pinched brown cylindrical cattail spikes and slender apical tips amid tall ContourV blades.",
+      "tags": [
+        "cattail",
+        "reed",
+        "marsh",
+        "wetland",
+        "spike"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "pinched-gc-spike",
+        "contour-v",
+        "apical-tip",
+        "segmented-culm",
+        "marsh-clump"
+      ],
+      "tunable_params": {
+        "culm_count": {
+          "min": 5.0,
+          "max": 8.0,
+          "default": 6.0,
+          "scale": "linear",
+          "description": "Number of stiff cattail stalks in the marsh clump."
+        },
+        "culm_height": {
+          "min": 3.6,
+          "max": 6.2,
+          "default": 4.8,
+          "scale": "linear",
+          "description": "Height of reed culms below the cylindrical cattail spike."
+        },
+        "spike_len": {
+          "min": 0.55,
+          "max": 1.15,
+          "default": 0.82,
+          "scale": "linear",
+          "description": "Length of the brown cylindrical cattail spike."
+        },
+        "spike_radius": {
+          "min": 0.065,
+          "max": 0.14,
+          "default": 0.095,
+          "scale": "log",
+          "description": "Radius of the cylindrical cattail seed spike."
+        },
+        "blade_count": {
+          "min": 14.0,
+          "max": 24.0,
+          "default": 18.0,
+          "scale": "linear",
+          "description": "Number of tall sword-like ContourV marsh blades."
+        },
+        "blade_len": {
+          "min": 2.4,
+          "max": 4.4,
+          "default": 3.4,
+          "scale": "linear",
+          "description": "Length of tall arching marsh reed blades."
+        },
+        "blade_arch": {
+          "min": 2.5,
+          "max": 6.5,
+          "default": 4.2,
+          "scale": "linear",
+          "description": "Per-segment outward pitch curvature of marsh blades."
+        }
+      }
+    },
+    {
+      "family_id": "grass_drooping_wheat",
+      "category": "grasses",
+      "split": "train",
+      "path": "archetypes/grass_drooping_wheat.rp",
+      "description": "Sheaf of golden curved culms bowing under heavy braided wheat ears of pinched yellow spikelets and long bristle awns.",
+      "tags": [
+        "wheat",
+        "cereal",
+        "grain",
+        "drooping",
+        "sheaf"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "braided-ear",
+        "pinched-spikelet",
+        "bristle-awns",
+        "contour-v",
+        "nodding-culm"
+      ],
+      "tunable_params": {
+        "culm_count": {
+          "min": 5.0,
+          "max": 9.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Number of golden wheat culms in the sheaf."
+        },
+        "culm_height": {
+          "min": 3.0,
+          "max": 5.2,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Stem length of each wheat culm before the braided ear."
+        },
+        "ear_droop": {
+          "min": 3.0,
+          "max": 8.5,
+          "default": 5.6,
+          "scale": "linear",
+          "description": "Curvature rate driving the heavy nodding bow of the wheat ear."
+        },
+        "spikelet_pairs": {
+          "min": 5.0,
+          "max": 9.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Number of braided spikelet tiers along each wheat ear."
+        },
+        "grain_width": {
+          "min": 0.035,
+          "max": 0.085,
+          "default": 0.056,
+          "scale": "log",
+          "description": "Peak radial width of pinched wheat spikelet grains."
+        },
+        "awn_len": {
+          "min": 0.25,
+          "max": 0.75,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Length of bristle awns extending from spikelet tips."
+        },
+        "sheaf_spread": {
+          "min": 8.0,
+          "max": 22.0,
+          "default": 14.0,
+          "scale": "linear",
+          "description": "Outward tilt angle fanning culms from the sheaf base."
+        }
+      }
+    },
+    {
+      "family_id": "grass_ornamental_tuft",
+      "category": "grasses",
+      "split": "train",
+      "path": "archetypes/grass_ornamental_tuft.rp",
+      "description": "Ornamental fountain grass tuft with stochastic radially arching ContourV blades and tall feathery panicle seed plumes.",
+      "tags": [
+        "ornamental",
+        "fountain-grass",
+        "plume",
+        "tuft",
+        "stochastic"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "contour-v",
+        "panicle-plume",
+        "basal-rosette",
+        "radial-symmetry",
+        "stochastic-arch"
+      ],
+      "tunable_params": {
+        "blade_count": {
+          "min": 22.0,
+          "max": 34.0,
+          "default": 28.0,
+          "scale": "linear",
+          "description": "Number of radially arching ContourV grass blades in the basal tuft."
+        },
+        "blade_len": {
+          "min": 2.2,
+          "max": 4.2,
+          "default": 3.1,
+          "scale": "linear",
+          "description": "Base length of arching fountain blades."
+        },
+        "blade_width": {
+          "min": 0.05,
+          "max": 0.14,
+          "default": 0.085,
+          "scale": "log",
+          "description": "Basal width of ContourV grass blades."
+        },
+        "blade_arch": {
+          "min": 4.5,
+          "max": 10.5,
+          "default": 7.2,
+          "scale": "linear",
+          "description": "Per-segment downward pitch angle controlling fountain blade droop."
+        },
+        "plume_count": {
+          "min": 4.0,
+          "max": 8.0,
+          "default": 6.0,
+          "scale": "linear",
+          "description": "Number of flowering culms bearing feathery seed plumes."
+        },
+        "plume_height": {
+          "min": 3.8,
+          "max": 6.6,
+          "default": 5.0,
+          "scale": "linear",
+          "description": "Total height of flowering panicle culms."
+        },
+        "plume_spread": {
+          "min": 16.0,
+          "max": 40.0,
+          "default": 26.0,
+          "scale": "linear",
+          "description": "Lateral flare angle of panicle rachilla branches."
+        },
+        "v_depth": {
+          "min": 0.35,
+          "max": 0.85,
+          "default": 0.62,
+          "scale": "linear",
+          "description": "Midrib fold depth of ContourV grass blades."
+        }
+      }
+    },
+    {
+      "family_id": "grass_whorled_bamboo",
+      "category": "grasses",
+      "split": "train",
+      "path": "archetypes/grass_whorled_bamboo.rp",
+      "description": "Grove of segmented bamboo culms with raised node rings, upper nodal branch whorls, and radiating lance leaf clusters.",
+      "tags": [
+        "bamboo",
+        "grove",
+        "segmented",
+        "whorled",
+        "culm"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "node-rings",
+        "nodal-whorls",
+        "lance-leaves",
+        "surface-leaf",
+        "clump-grove"
+      ],
+      "tunable_params": {
+        "culm_count": {
+          "min": 3.0,
+          "max": 5.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Number of bamboo culms in the clump."
+        },
+        "culm_nodes": {
+          "min": 7.0,
+          "max": 12.0,
+          "default": 9.0,
+          "scale": "linear",
+          "description": "Number of internode segments along each bamboo culm."
+        },
+        "internode_len": {
+          "min": 0.45,
+          "max": 0.85,
+          "default": 0.62,
+          "scale": "linear",
+          "description": "Basal internode length along each culm."
+        },
+        "culm_radius": {
+          "min": 0.04,
+          "max": 0.11,
+          "default": 0.068,
+          "scale": "log",
+          "description": "Basal culm radius before nodal tapering."
+        },
+        "culm_lean": {
+          "min": 0.8,
+          "max": 3.2,
+          "default": 1.8,
+          "scale": "linear",
+          "description": "Per-node outward pitch curvature along the culm."
+        },
+        "branch_angle": {
+          "min": 26.0,
+          "max": 54.0,
+          "default": 38.0,
+          "scale": "linear",
+          "description": "Divergence angle of upper nodal bamboo branches."
+        },
+        "leaf_scale": {
+          "min": 0.55,
+          "max": 1.15,
+          "default": 0.82,
+          "scale": "linear",
+          "description": "Uniform multiplier for radiating lance leaf fans."
+        }
+      }
+    },
+    {
+      "family_id": "grass_tussock_sedge",
+      "category": "grasses",
+      "split": "val",
+      "path": "archetypes/grass_tussock_sedge.rp",
+      "description": "Compact hummock exploding into finely radiating stochastic wiry blades and slender sedge culms with clustered nutlet spikes.",
+      "tags": [
+        "sedge",
+        "tussock",
+        "wiry",
+        "hummock",
+        "stochastic"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "wiry-segments",
+        "nutlet-spikes",
+        "compact-hummock",
+        "radial-explosion",
+        "stochastic-arch"
+      ],
+      "tunable_params": {
+        "blade_count": {
+          "min": 34.0,
+          "max": 48.0,
+          "default": 40.0,
+          "scale": "linear",
+          "description": "Number of radiating wiry blades emerging from the tussock."
+        },
+        "blade_len": {
+          "min": 1.8,
+          "max": 3.4,
+          "default": 2.5,
+          "scale": "linear",
+          "description": "Base length of radiating wiry sedge blades."
+        },
+        "blade_bend": {
+          "min": 4.0,
+          "max": 10.5,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Per-segment outward bend angle of wiry sedge blades."
+        },
+        "hummock_radius": {
+          "min": 0.12,
+          "max": 0.42,
+          "default": 0.24,
+          "scale": "log",
+          "description": "Basal cushion radius of the tussock crown."
+        },
+        "blade_width": {
+          "min": 0.015,
+          "max": 0.045,
+          "default": 0.028,
+          "scale": "log",
+          "description": "Basal diameter of fine wiry sedge blades."
+        },
+        "culm_count": {
+          "min": 4.0,
+          "max": 8.0,
+          "default": 6.0,
+          "scale": "linear",
+          "description": "Number of flowering sedge culms bearing terminal nutlets."
+        },
+        "culm_height": {
+          "min": 2.2,
+          "max": 3.8,
+          "default": 2.9,
+          "scale": "linear",
+          "description": "Height of slender flowering sedge culms."
+        }
+      }
+    },
+    {
+      "family_id": "grass_papyrus_umbel",
+      "category": "grasses",
+      "split": "test",
+      "path": "archetypes/grass_papyrus_umbel.rp",
+      "description": "Clump of smooth triangular papyrus stalks each crowned by an involucre collar and a fireworks umbel of arching bract rays.",
+      "tags": [
+        "papyrus",
+        "cyperus",
+        "umbel",
+        "aquatic",
+        "triangular-stalk"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "triangular-gc",
+        "fireworks-umbel",
+        "involucre-bracts",
+        "arching-rays",
+        "spikelet-tips"
+      ],
+      "tunable_params": {
+        "stalk_count": {
+          "min": 4.0,
+          "max": 8.0,
+          "default": 6.0,
+          "scale": "linear",
+          "description": "Number of triangular papyrus stalks in the clump."
+        },
+        "stalk_height": {
+          "min": 3.2,
+          "max": 5.8,
+          "default": 4.4,
+          "scale": "linear",
+          "description": "Height of each smooth triangular papyrus stalk."
+        },
+        "stalk_radius": {
+          "min": 0.045,
+          "max": 0.11,
+          "default": 0.072,
+          "scale": "log",
+          "description": "Basal radius of triangular papyrus culms."
+        },
+        "ray_count": {
+          "min": 16.0,
+          "max": 26.0,
+          "default": 20.0,
+          "scale": "linear",
+          "description": "Number of arching bract rays radiating from each umbel crown."
+        },
+        "ray_len": {
+          "min": 0.85,
+          "max": 1.65,
+          "default": 1.22,
+          "scale": "linear",
+          "description": "Arc length of each radiating papyrus bract ray."
+        },
+        "ray_droop": {
+          "min": 6.0,
+          "max": 15.0,
+          "default": 10.5,
+          "scale": "linear",
+          "description": "Per-segment droop angle shaping the fireworks umbel dome."
+        },
+        "bract_scale": {
+          "min": 0.25,
+          "max": 0.65,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Scale of involucre and basal sheathing bracts."
+        }
+      }
+    },
+    {
+      "family_id": "flower_daisy_capitulum",
+      "category": "flowers",
+      "split": "train",
+      "path": "archetypes/flower_daisy_capitulum.rp",
+      "description": "Multi-stemmed leafy daisy bouquet with domed floret.s disk centers, bract.s involucres, and radiating petal.s ray petals.",
+      "tags": [
+        "daisy",
+        "asteraceae",
+        "capitulum",
+        "bouquet",
+        "surface-flowers"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "surface-floret",
+        "surface-bract",
+        "surface-petal",
+        "surface-leaf",
+        "multi-stem"
+      ],
+      "tunable_params": {
+        "stem_count": {
+          "min": 3.0,
+          "max": 5.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Number of leafy flowering stems in the daisy bouquet."
+        },
+        "stem_height": {
+          "min": 2.2,
+          "max": 4.2,
+          "default": 3.1,
+          "scale": "linear",
+          "description": "Base height of daisy stems below each capitulum head."
+        },
+        "ray_count": {
+          "min": 14.0,
+          "max": 24.0,
+          "default": 18.0,
+          "scale": "linear",
+          "description": "Number of radiating ray petals around each flowerhead."
+        },
+        "petal_len": {
+          "min": 0.55,
+          "max": 1.15,
+          "default": 0.82,
+          "scale": "linear",
+          "description": "Length of radiating daisy ray petals."
+        },
+        "disk_radius": {
+          "min": 0.22,
+          "max": 0.48,
+          "default": 0.34,
+          "scale": "log",
+          "description": "Radius of the domed floret disk and involucre collar."
+        },
+        "head_tilt": {
+          "min": 12.0,
+          "max": 38.0,
+          "default": 24.0,
+          "scale": "linear",
+          "description": "Outward tilt angle orienting each capitulum face."
+        },
+        "bouquet_spread": {
+          "min": 12.0,
+          "max": 32.0,
+          "default": 20.0,
+          "scale": "linear",
+          "description": "Divergence angle spreading stems across the bouquet."
+        }
+      }
+    },
+    {
+      "family_id": "flower_orchid_stem",
+      "category": "flowers",
+      "split": "train",
+      "path": "archetypes/flower_orchid_stem.rp",
+      "description": "Fleshy ContourCup basal leaves and an arching spike bearing alternating sculpted 3D multi-petal orchid blooms and apical buds.",
+      "tags": [
+        "orchid",
+        "zygomorphic",
+        "arching-spike",
+        "epiphyte",
+        "labellum"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "zygomorphic-bloom",
+        "contour-cup-lip",
+        "surface-petal",
+        "surface-petal-cup",
+        "arching-spike"
+      ],
+      "tunable_params": {
+        "bloom_count": {
+          "min": 5.0,
+          "max": 8.0,
+          "default": 6.0,
+          "scale": "linear",
+          "description": "Number of open alternating orchid blooms along the spike."
+        },
+        "spike_arch": {
+          "min": 4.0,
+          "max": 12.0,
+          "default": 7.5,
+          "scale": "linear",
+          "description": "Per-segment arch angle curving the flowering orchid spike."
+        },
+        "internode_len": {
+          "min": 0.35,
+          "max": 0.65,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Spacing between alternating blooms along the orchid stem."
+        },
+        "bloom_scale": {
+          "min": 0.35,
+          "max": 0.75,
+          "default": 0.52,
+          "scale": "log",
+          "description": "Overall scale of sculpted 3D orchid blooms."
+        },
+        "basal_leaves": {
+          "min": 3.0,
+          "max": 6.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Number of fleshy strap-like basal ContourCup leaves."
+        },
+        "leaf_len": {
+          "min": 1.1,
+          "max": 2.1,
+          "default": 1.55,
+          "scale": "linear",
+          "description": "Length of fleshy basal orchid leaves."
+        },
+        "pedicel_len": {
+          "min": 0.22,
+          "max": 0.48,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Pedicel length offsetting each orchid bloom from the spike."
+        }
+      }
+    },
+    {
+      "family_id": "flower_surface_raceme",
+      "category": "flowers",
+      "split": "train",
+      "path": "archetypes/flower_surface_raceme.rp",
+      "description": "Leafy basal rosette and ascending flowering raceme progressing via fn from open petal-cup.s blooms to tight apical bud.s buds.",
+      "tags": [
+        "raceme",
+        "rosette",
+        "surface-bloom",
+        "developmental",
+        "herbaceous"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "surface-petal-cup",
+        "surface-bud",
+        "surface-leaf",
+        "fn-gradient",
+        "spiral-raceme"
+      ],
+      "tunable_params": {
+        "node_count": {
+          "min": 8.0,
+          "max": 16.0,
+          "default": 12.0,
+          "scale": "linear",
+          "description": "Total flowering nodes along the ascending raceme axis."
+        },
+        "rosette_leaves": {
+          "min": 6.0,
+          "max": 12.0,
+          "default": 9.0,
+          "scale": "linear",
+          "description": "Number of basal rosette leaves surrounding the stalk."
+        },
+        "internode_len": {
+          "min": 0.25,
+          "max": 0.52,
+          "default": 0.36,
+          "scale": "linear",
+          "description": "Stem spacing between consecutive spiraled raceme nodes."
+        },
+        "pedicel_len": {
+          "min": 0.24,
+          "max": 0.58,
+          "default": 0.38,
+          "scale": "linear",
+          "description": "Base pedicel length carrying each bloom outward from the stalk."
+        },
+        "bloom_scale": {
+          "min": 0.28,
+          "max": 0.68,
+          "default": 0.44,
+          "scale": "log",
+          "description": "Scale multiplier for open petal-cup blooms and apical buds."
+        },
+        "bud_fraction": {
+          "min": 0.2,
+          "max": 0.45,
+          "default": 0.3,
+          "scale": "linear",
+          "description": "Upper fraction of raceme nodes bearing unopened buds."
+        },
+        "leaf_scale": {
+          "min": 0.75,
+          "max": 1.55,
+          "default": 1.12,
+          "scale": "linear",
+          "description": "Scale multiplier for basal rosette leaves."
+        }
+      }
+    },
+    {
+      "family_id": "flower_tulip_cluster",
+      "category": "flowers",
+      "split": "train",
+      "path": "archetypes/flower_tulip_cluster.rp",
+      "description": "Garden clump of tulips at varied heights with arching ContourCup basal leaves, smooth stems, two-whorl cups, and inner stamens.",
+      "tags": [
+        "tulip",
+        "bulb",
+        "clump",
+        "cup-flower",
+        "stamens"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "contour-cup",
+        "two-whorl-corolla",
+        "inner-stamens",
+        "basal-leaves",
+        "multi-stem"
+      ],
+      "tunable_params": {
+        "tulip_count": {
+          "min": 3.0,
+          "max": 5.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Number of flowering tulips in the garden clump."
+        },
+        "stem_height": {
+          "min": 2.2,
+          "max": 4.0,
+          "default": 3.0,
+          "scale": "linear",
+          "description": "Base stem height of tulips in the clump."
+        },
+        "cup_open": {
+          "min": 24.0,
+          "max": 54.0,
+          "default": 38.0,
+          "scale": "linear",
+          "description": "Outward flare angle of the outer ContourCup petal whorl."
+        },
+        "petal_len": {
+          "min": 0.75,
+          "max": 1.35,
+          "default": 1.02,
+          "scale": "linear",
+          "description": "Length of cupped tulip petals."
+        },
+        "petal_width": {
+          "min": 0.22,
+          "max": 0.48,
+          "default": 0.34,
+          "scale": "log",
+          "description": "Peak width of ContourCup tulip petals."
+        },
+        "leaf_count": {
+          "min": 2.0,
+          "max": 4.0,
+          "default": 3.0,
+          "scale": "linear",
+          "description": "Number of clasping basal leaves per tulip stem."
+        },
+        "clump_spread": {
+          "min": 8.0,
+          "max": 24.0,
+          "default": 15.0,
+          "scale": "linear",
+          "description": "Outward lean angle spreading tulip stems across the clump."
+        }
+      }
+    },
+    {
+      "family_id": "flower_lupine_spike",
+      "category": "flowers",
+      "split": "val",
+      "path": "archetypes/flower_lupine_spike.rp",
+      "description": "Palmate compound basal leaves surrounding dense conical vertical spikes of purple and blue whorled lilac.s blooms.",
+      "tags": [
+        "lupine",
+        "spike",
+        "palmate",
+        "whorled",
+        "conical"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "palmate-leaves",
+        "conical-spire",
+        "verticillate-whorls",
+        "surface-lilac",
+        "surface-bud"
+      ],
+      "tunable_params": {
+        "spike_count": {
+          "min": 2.0,
+          "max": 4.0,
+          "default": 3.0,
+          "scale": "linear",
+          "description": "Number of vertical conical lupine flower spikes."
+        },
+        "spike_tiers": {
+          "min": 9.0,
+          "max": 15.0,
+          "default": 12.0,
+          "scale": "linear",
+          "description": "Number of vertical floret and bud whorls per spike."
+        },
+        "whorl_florets": {
+          "min": 4.0,
+          "max": 7.0,
+          "default": 5.0,
+          "scale": "linear",
+          "description": "Number of radiating blooms in each vertical whorl tier."
+        },
+        "spike_height": {
+          "min": 2.4,
+          "max": 4.4,
+          "default": 3.3,
+          "scale": "linear",
+          "description": "Total height of each lupine flower spire."
+        },
+        "floret_scale": {
+          "min": 0.22,
+          "max": 0.52,
+          "default": 0.36,
+          "scale": "log",
+          "description": "Base scale of whorled lilac.s lupine blooms."
+        },
+        "palmate_leaves": {
+          "min": 5.0,
+          "max": 9.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Number of palmate compound leaves at the plant base."
+        },
+        "leaflet_count": {
+          "min": 6.0,
+          "max": 9.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Number of radiating leaflets per palmate compound leaf."
+        }
+      }
+    },
+    {
+      "family_id": "flower_compound_umbel",
+      "category": "flowers",
+      "split": "test",
+      "path": "archetypes/flower_compound_umbel.rp",
+      "description": "Branching herbaceous stem with lacy compound leaves topped by tiered flat primary rays branching into umbellets of flower5.s and disk.s florets.",
+      "tags": [
+        "umbel",
+        "apiaceae",
+        "compound-umbel",
+        "lacy-leaf",
+        "herbaceous"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "compound-umbel",
+        "lacy-pinnate-leaf",
+        "surface-flower5",
+        "surface-disk",
+        "tiered-rays"
+      ],
+      "tunable_params": {
+        "umbel_count": {
+          "min": 2.0,
+          "max": 4.0,
+          "default": 3.0,
+          "scale": "linear",
+          "description": "Total primary compound umbels across main and lateral branches."
+        },
+        "primary_rays": {
+          "min": 7.0,
+          "max": 13.0,
+          "default": 10.0,
+          "scale": "linear",
+          "description": "Number of primary rays radiating inside each compound umbel."
+        },
+        "ray_len": {
+          "min": 0.45,
+          "max": 0.95,
+          "default": 0.68,
+          "scale": "linear",
+          "description": "Length of primary rays supporting secondary umbellets."
+        },
+        "umbel_spread": {
+          "min": 35.0,
+          "max": 65.0,
+          "default": 48.0,
+          "scale": "linear",
+          "description": "Maximum divergence angle of outer primary umbel rays."
+        },
+        "florets_per_umbellet": {
+          "min": 4.0,
+          "max": 7.0,
+          "default": 5.0,
+          "scale": "linear",
+          "description": "Number of peripheral florets surrounding each secondary umbellet."
+        },
+        "floret_scale": {
+          "min": 0.12,
+          "max": 0.28,
+          "default": 0.18,
+          "scale": "log",
+          "description": "Scale multiplier for flower5.s and disk.s umbellet florets."
+        },
+        "stem_height": {
+          "min": 2.2,
+          "max": 3.8,
+          "default": 2.9,
+          "scale": "linear",
+          "description": "Main herbaceous stem height supporting the tiered umbels."
+        }
+      }
+    },
+    {
+      "family_id": "fruit_berry_bush",
+      "category": "fruiting_herbs",
+      "split": "train",
+      "path": "archetypes/fruit_berry_bush.rp",
+      "description": "Multi-cane woody blueberry shrub with surface leaves, stochastic forks, and hanging pinched oblate berries with calyces.",
+      "tags": [
+        "berry-bush",
+        "shrub",
+        "woody",
+        "stochastic",
+        "oblate-fruit"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "stochastic-weight",
+        "surface-leaf",
+        "gc-circle",
+        "pinched-gc",
+        "polygon-calyx"
+      ],
+      "tunable_params": {
+        "cane_len": {
+          "min": 0.45,
+          "max": 1.05,
+          "default": 0.68,
+          "scale": "log",
+          "description": "Basal woody cane segment length"
+        },
+        "cane_spread": {
+          "min": 18.0,
+          "max": 48.0,
+          "default": 32.0,
+          "scale": "linear",
+          "description": "Basal cane outward tilt angle in degrees"
+        },
+        "branch_angle": {
+          "min": 22.0,
+          "max": 54.0,
+          "default": 38.0,
+          "scale": "linear",
+          "description": "Lateral twig branching angle in degrees"
+        },
+        "leaf_size": {
+          "min": 0.34,
+          "max": 0.85,
+          "default": 0.56,
+          "scale": "log",
+          "description": "Surface leaf scale factor"
+        },
+        "berry_radius": {
+          "min": 0.08,
+          "max": 0.22,
+          "default": 0.14,
+          "scale": "log",
+          "description": "Oblate berry equatorial radius"
+        },
+        "berry_height": {
+          "min": 0.14,
+          "max": 0.34,
+          "default": 0.21,
+          "scale": "log",
+          "description": "Oblate berry polar height"
+        },
+        "cluster_droop": {
+          "min": 20.0,
+          "max": 64.0,
+          "default": 42.0,
+          "scale": "linear",
+          "description": "Hanging berry cluster droop angle in degrees"
+        }
+      }
+    },
+    {
+      "family_id": "fruit_legume_vine",
+      "category": "fruiting_herbs",
+      "split": "train",
+      "path": "archetypes/fruit_legume_vine.rp",
+      "description": "Helically climbing pea vine with trifoliate leaves, coiled tendrils, and hanging pinched elliptical beaded seed pods.",
+      "tags": [
+        "legume",
+        "vine",
+        "climbing",
+        "tendril",
+        "seed-pod"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "helical-stem",
+        "surface-leaf",
+        "scale-contour",
+        "pinched-gc",
+        "fn-profile"
+      ],
+      "tunable_params": {
+        "vine_step": {
+          "min": 0.28,
+          "max": 0.68,
+          "default": 0.46,
+          "scale": "log",
+          "description": "Climbing vine internode step length"
+        },
+        "helix_yaw": {
+          "min": 20.0,
+          "max": 52.0,
+          "default": 34.0,
+          "scale": "linear",
+          "description": "Helical yaw turn per node in degrees"
+        },
+        "leaf_scale": {
+          "min": 0.34,
+          "max": 0.84,
+          "default": 0.56,
+          "scale": "log",
+          "description": "Trifoliate leaf size factor"
+        },
+        "tendril_len": {
+          "min": 0.08,
+          "max": 0.2,
+          "default": 0.13,
+          "scale": "log",
+          "description": "Coiled tendril segment length"
+        },
+        "pod_len": {
+          "min": 0.95,
+          "max": 2.2,
+          "default": 1.45,
+          "scale": "log",
+          "description": "Seed pod total length"
+        },
+        "pod_width": {
+          "min": 0.15,
+          "max": 0.36,
+          "default": 0.25,
+          "scale": "log",
+          "description": "Seed pod nominal width"
+        },
+        "bump_amp": {
+          "min": 0.1,
+          "max": 0.45,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "Seed bulge amplitude along pod"
+        }
+      }
+    },
+    {
+      "family_id": "fruit_strawberry_runner",
+      "category": "fruiting_herbs",
+      "split": "train",
+      "path": "archetypes/fruit_strawberry_runner.rp",
+      "description": "Low strawberry rosette with trifoliate ContourCup leaves, yellow-gold blooms, arching stolon runners, and nodding pinched conical red berries.",
+      "tags": [
+        "strawberry",
+        "rosette",
+        "stolon",
+        "runner",
+        "conical-berry"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "contour-cup",
+        "surface-petal",
+        "pinched-gc",
+        "stolon-runner",
+        "polygon-calyx"
+      ],
+      "tunable_params": {
+        "petiole_len": {
+          "min": 0.4,
+          "max": 0.9,
+          "default": 0.62,
+          "scale": "log",
+          "description": "Rosette petiole length"
+        },
+        "rosette_spread": {
+          "min": 22.0,
+          "max": 50.0,
+          "default": 36.0,
+          "scale": "linear",
+          "description": "Rosette petiole outward pitch angle in degrees"
+        },
+        "leaflet_len": {
+          "min": 0.36,
+          "max": 0.82,
+          "default": 0.56,
+          "scale": "log",
+          "description": "Cupped leaflet length"
+        },
+        "leaflet_width": {
+          "min": 0.16,
+          "max": 0.38,
+          "default": 0.26,
+          "scale": "log",
+          "description": "Cupped leaflet width"
+        },
+        "runner_step": {
+          "min": 0.24,
+          "max": 0.54,
+          "default": 0.36,
+          "scale": "log",
+          "description": "Arching stolon runner segment length"
+        },
+        "berry_scale": {
+          "min": 0.72,
+          "max": 1.55,
+          "default": 1.12,
+          "scale": "log",
+          "description": "Conical berry size multiplier"
+        },
+        "flower_scale": {
+          "min": 0.2,
+          "max": 0.46,
+          "default": 0.32,
+          "scale": "log",
+          "description": "Bloom size factor"
+        }
+      }
+    },
+    {
+      "family_id": "fruit_tomato_shoot",
+      "category": "fruiting_herbs",
+      "split": "train",
+      "path": "archetypes/fruit_tomato_shoot.rp",
+      "description": "Sturdy branching tomato shoot with pinnate compound leaves, forked trusses, yellow star flowers, and hanging pinched red fruits.",
+      "tags": [
+        "tomato",
+        "compound-leaf",
+        "truss",
+        "solanaceae",
+        "fruiting-shoot"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "pinnate-leaf",
+        "surface-leaf",
+        "surface-flower",
+        "pinched-gc",
+        "polygon-calyx"
+      ],
+      "tunable_params": {
+        "stem_step": {
+          "min": 0.4,
+          "max": 0.9,
+          "default": 0.62,
+          "scale": "log",
+          "description": "Main stem internode length"
+        },
+        "branch_angle": {
+          "min": 28.0,
+          "max": 64.0,
+          "default": 48.0,
+          "scale": "linear",
+          "description": "Sympodial branch divergence angle in degrees"
+        },
+        "leaf_scale": {
+          "min": 0.3,
+          "max": 0.72,
+          "default": 0.48,
+          "scale": "log",
+          "description": "Pinnate compound leaf scale"
+        },
+        "truss_droop": {
+          "min": 24.0,
+          "max": 60.0,
+          "default": 42.0,
+          "scale": "linear",
+          "description": "Fruiting truss droop angle in degrees"
+        },
+        "fruit_radius": {
+          "min": 0.16,
+          "max": 0.4,
+          "default": 0.27,
+          "scale": "log",
+          "description": "Plump tomato fruit radius"
+        },
+        "fruit_height": {
+          "min": 0.22,
+          "max": 0.5,
+          "default": 0.34,
+          "scale": "log",
+          "description": "Tomato fruit polar height"
+        },
+        "flower_scale": {
+          "min": 0.16,
+          "max": 0.38,
+          "default": 0.25,
+          "scale": "log",
+          "description": "Yellow star flower scale"
+        }
+      }
+    },
+    {
+      "family_id": "fruit_currant_herb",
+      "category": "fruiting_herbs",
+      "split": "val",
+      "path": "archetypes/fruit_currant_herb.rp",
+      "description": "Branching currant herb with 5-lobed palmate ContourCup leaves and pendulous strigs carrying rows of graduated pinched red berries.",
+      "tags": [
+        "currant",
+        "raceme",
+        "strig",
+        "palmate-leaf",
+        "berry"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "contour-cup",
+        "lobed-leaf",
+        "pendulous-raceme",
+        "pinched-gc",
+        "polygon-calyx"
+      ],
+      "tunable_params": {
+        "stem_step": {
+          "min": 0.38,
+          "max": 0.88,
+          "default": 0.6,
+          "scale": "log",
+          "description": "Woody stem segment length"
+        },
+        "branch_angle": {
+          "min": 24.0,
+          "max": 54.0,
+          "default": 38.0,
+          "scale": "linear",
+          "description": "Lateral shoot branching angle in degrees"
+        },
+        "leaf_scale": {
+          "min": 0.46,
+          "max": 1.05,
+          "default": 0.72,
+          "scale": "log",
+          "description": "Palmate lobed leaf scale"
+        },
+        "strig_step": {
+          "min": 0.1,
+          "max": 0.24,
+          "default": 0.16,
+          "scale": "log",
+          "description": "Pendulous strig internode spacing"
+        },
+        "strig_droop": {
+          "min": 88.0,
+          "max": 135.0,
+          "default": 112.0,
+          "scale": "linear",
+          "description": "Strig downward droop angle in degrees"
+        },
+        "berry_radius": {
+          "min": 0.065,
+          "max": 0.155,
+          "default": 0.105,
+          "scale": "log",
+          "description": "Basal currant berry radius"
+        },
+        "berry_taper": {
+          "min": 0.28,
+          "max": 0.74,
+          "default": 0.46,
+          "scale": "linear",
+          "description": "Distal berry size ratio along strig"
+        }
+      }
+    },
+    {
+      "family_id": "fruit_trailing_gourd",
+      "category": "fruiting_herbs",
+      "split": "test",
+      "path": "archetypes/fruit_trailing_gourd.rp",
+      "description": "Sprawling ?P ground-hugging squash vine with tall upright ContourCup shield leaves, coiled tendrils, and resting pinched ribbed orange gourds.",
+      "tags": [
+        "gourd",
+        "squash",
+        "trailing-vine",
+        "ribbed-fruit",
+        "query-bounded"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "query-position",
+        "query-heading",
+        "contour-cup",
+        "ribbed-gc",
+        "tendril"
+      ],
+      "tunable_params": {
+        "vine_step": {
+          "min": 0.36,
+          "max": 0.82,
+          "default": 0.54,
+          "scale": "log",
+          "description": "Ground-hugging vine segment length"
+        },
+        "vine_zig": {
+          "min": 14.0,
+          "max": 44.0,
+          "default": 28.0,
+          "scale": "linear",
+          "description": "Alternating horizontal zigzag yaw in degrees"
+        },
+        "petiole_height": {
+          "min": 0.56,
+          "max": 1.28,
+          "default": 0.86,
+          "scale": "log",
+          "description": "Upright shield leaf petiole height"
+        },
+        "leaf_width": {
+          "min": 0.58,
+          "max": 1.32,
+          "default": 0.92,
+          "scale": "log",
+          "description": "Shield leaf blade width"
+        },
+        "gourd_radius": {
+          "min": 0.36,
+          "max": 0.86,
+          "default": 0.58,
+          "scale": "log",
+          "description": "Ribbed orange gourd radius"
+        },
+        "gourd_height": {
+          "min": 0.34,
+          "max": 0.82,
+          "default": 0.54,
+          "scale": "log",
+          "description": "Ribbed orange gourd height"
+        },
+        "tendril_curl": {
+          "min": 0.09,
+          "max": 0.22,
+          "default": 0.14,
+          "scale": "log",
+          "description": "Coiled tendril segment length"
+        }
+      }
+    },
+    {
+      "family_id": "root_branching_rhizome",
+      "category": "roots",
+      "split": "train",
+      "path": "archetypes/root_branching_rhizome.rp",
+      "description": "Nodular horizontal creeping ginger/iris rhizome network just below y = 0 with fn node swells, ?P depth-band steering, descending rootlets, and shoot buds.",
+      "tags": [
+        "rhizome",
+        "creeping-stem",
+        "nodular",
+        "shoot-bud",
+        "query-banded"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "query-position",
+        "query-heading",
+        "scale-contour",
+        "fn-profile",
+        "contour-cup"
+      ],
+      "tunable_params": {
+        "rhizome_step": {
+          "min": 0.36,
+          "max": 0.84,
+          "default": 0.56,
+          "scale": "log",
+          "description": "Rhizome internode segment length"
+        },
+        "node_swelling": {
+          "min": 0.12,
+          "max": 0.34,
+          "default": 0.21,
+          "scale": "log",
+          "description": "Rhizome node diameter swell scale"
+        },
+        "branch_angle": {
+          "min": 28.0,
+          "max": 64.0,
+          "default": 44.0,
+          "scale": "linear",
+          "description": "Lateral rhizome fork angle in degrees"
+        },
+        "band_depth": {
+          "min": 0.42,
+          "max": 1.05,
+          "default": 0.68,
+          "scale": "log",
+          "description": "Lower ?P subterranean band depth limit"
+        },
+        "rootlet_len": {
+          "min": 0.22,
+          "max": 0.54,
+          "default": 0.34,
+          "scale": "log",
+          "description": "Descending rootlet step length"
+        },
+        "bud_height": {
+          "min": 0.44,
+          "max": 1.1,
+          "default": 0.72,
+          "scale": "log",
+          "description": "Emergent green shoot bud height"
+        },
+        "rhizome_curl": {
+          "min": 8.0,
+          "max": 32.0,
+          "default": 18.0,
+          "scale": "linear",
+          "description": "Alternating horizontal rhizome meander yaw"
+        }
+      }
+    },
+    {
+      "family_id": "root_buttress_surface",
+      "category": "roots",
+      "split": "train",
+      "path": "archetypes/root_buttress_surface.rp",
+      "description": "Lower trunk base flaring into 6 tall fin-like elliptical ScaleContour plank buttresses sweeping into surface and ?P-bounded descending anchor roots.",
+      "tags": [
+        "buttress-root",
+        "plank-buttress",
+        "surface-root",
+        "anchor-root",
+        "tropical-trunk"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "scale-contour",
+        "gc-circle",
+        "query-position",
+        "query-heading",
+        "surface-anchor-roots"
+      ],
+      "tunable_params": {
+        "trunk_height": {
+          "min": 2.0,
+          "max": 4.2,
+          "default": 2.8,
+          "scale": "log",
+          "description": "Lower trunk base height above ground"
+        },
+        "trunk_radius": {
+          "min": 0.24,
+          "max": 0.58,
+          "default": 0.38,
+          "scale": "log",
+          "description": "Basal trunk nominal radius"
+        },
+        "buttress_height": {
+          "min": 0.95,
+          "max": 1.95,
+          "default": 1.38,
+          "scale": "log",
+          "description": "Buttress fin origin height along trunk"
+        },
+        "fin_len": {
+          "min": 1.65,
+          "max": 3.6,
+          "default": 2.45,
+          "scale": "log",
+          "description": "Sweeping plank buttress arc length"
+        },
+        "fin_tallness": {
+          "min": 1.6,
+          "max": 3.8,
+          "default": 2.6,
+          "scale": "linear",
+          "description": "Vertical elliptical fin ScaleContour stretch"
+        },
+        "fin_thinness": {
+          "min": 0.12,
+          "max": 0.32,
+          "default": 0.18,
+          "scale": "linear",
+          "description": "Tangential plank fin ScaleContour thickness"
+        },
+        "max_depth": {
+          "min": 1.35,
+          "max": 3.4,
+          "default": 2.2,
+          "scale": "log",
+          "description": "Descending anchor root depth limit"
+        }
+      }
+    },
+    {
+      "family_id": "root_deep_taproot",
+      "category": "roots",
+      "split": "train",
+      "path": "archetypes/root_deep_taproot.rp",
+      "description": "Subterranean ?P/?H taproot below y = 0 with swollen fn-profiled pinched storage crown, depth-stratified lateral feeder roots, and green collar stub.",
+      "tags": [
+        "taproot",
+        "storage-crown",
+        "depth-stratified",
+        "subterranean",
+        "query-bounded"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "query-position",
+        "query-heading",
+        "pinched-gc",
+        "fn-profile",
+        "contour-cup"
+      ],
+      "tunable_params": {
+        "crown_radius": {
+          "min": 0.16,
+          "max": 0.45,
+          "default": 0.28,
+          "scale": "log",
+          "description": "Swollen storage crown radius"
+        },
+        "crown_len": {
+          "min": 0.9,
+          "max": 2.2,
+          "default": 1.45,
+          "scale": "log",
+          "description": "Storage crown vertical length"
+        },
+        "max_depth": {
+          "min": 2.8,
+          "max": 7.2,
+          "default": 4.6,
+          "scale": "log",
+          "description": "Maximum taproot soil depth"
+        },
+        "tap_taper": {
+          "min": 0.68,
+          "max": 0.9,
+          "default": 0.8,
+          "scale": "linear",
+          "description": "Taproot diameter taper ratio per step"
+        },
+        "lat_spread": {
+          "min": 58.0,
+          "max": 86.0,
+          "default": 78.0,
+          "scale": "linear",
+          "description": "Topsoil lateral root branching angle in degrees"
+        },
+        "lat_len": {
+          "min": 0.5,
+          "max": 1.25,
+          "default": 0.82,
+          "scale": "log",
+          "description": "Shallow lateral feeder root step length"
+        },
+        "collar_height": {
+          "min": 0.24,
+          "max": 0.72,
+          "default": 0.44,
+          "scale": "log",
+          "description": "Above-ground green collar stub height"
+        }
+      }
+    },
+    {
+      "family_id": "root_fibrous_mat",
+      "category": "roots",
+      "split": "train",
+      "path": "archetypes/root_fibrous_mat.rp",
+      "description": "Dense shallow stochastic weight fibrous root mop below y = 0 with ?P/?H keeping all roots strictly subterranean and no central taproot.",
+      "tags": [
+        "fibrous-root",
+        "shallow-mat",
+        "stochastic",
+        "subterranean",
+        "query-bounded"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "stochastic-weight",
+        "query-position",
+        "query-heading",
+        "adventitious-mop"
+      ],
+      "tunable_params": {
+        "max_depth": {
+          "min": 1.4,
+          "max": 3.8,
+          "default": 2.4,
+          "scale": "log",
+          "description": "Maximum fibrous root mat depth"
+        },
+        "spread_angle": {
+          "min": 56.0,
+          "max": 84.0,
+          "default": 74.0,
+          "scale": "linear",
+          "description": "Primary adventitious root spread angle from -Y"
+        },
+        "root_step": {
+          "min": 0.26,
+          "max": 0.64,
+          "default": 0.42,
+          "scale": "log",
+          "description": "Primary fibrous root segment length"
+        },
+        "base_width": {
+          "min": 0.028,
+          "max": 0.078,
+          "default": 0.048,
+          "scale": "log",
+          "description": "Basal adventitious root diameter"
+        },
+        "taper_rate": {
+          "min": 0.56,
+          "max": 0.82,
+          "default": 0.68,
+          "scale": "linear",
+          "description": "Child branch diameter taper ratio"
+        },
+        "branch_angle": {
+          "min": 24.0,
+          "max": 52.0,
+          "default": 36.0,
+          "scale": "linear",
+          "description": "Fibrous root fork angle in degrees"
+        },
+        "fork_scale": {
+          "min": 0.58,
+          "max": 0.88,
+          "default": 0.74,
+          "scale": "linear",
+          "description": "Child branch length scale factor"
+        }
+      }
+    },
+    {
+      "family_id": "root_tuberous_stock",
+      "category": "roots",
+      "split": "val",
+      "path": "archetypes/root_tuberous_stock.rp",
+      "description": "Dahlia/sweet-potato crown radiating 7 swollen spindle pinched !(0) storage tubers tapering into fine ?P-bounded absorptive roots.",
+      "tags": [
+        "tuberous",
+        "storage-tuber",
+        "spindle-root",
+        "dahlia",
+        "subterranean"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "pinched-gc",
+        "fn-profile",
+        "scale-contour",
+        "query-position",
+        "query-heading"
+      ],
+      "tunable_params": {
+        "tuber_len": {
+          "min": 0.92,
+          "max": 2.2,
+          "default": 1.45,
+          "scale": "log",
+          "description": "Swollen storage tuber length"
+        },
+        "tuber_radius": {
+          "min": 0.15,
+          "max": 0.38,
+          "default": 0.24,
+          "scale": "log",
+          "description": "Storage tuber peak radius"
+        },
+        "tuber_pitch": {
+          "min": 32.0,
+          "max": 66.0,
+          "default": 48.0,
+          "scale": "linear",
+          "description": "Tuber outward radiation pitch from -Y"
+        },
+        "neck_len": {
+          "min": 0.16,
+          "max": 0.44,
+          "default": 0.26,
+          "scale": "log",
+          "description": "Fibrous tuber attachment neck length"
+        },
+        "absorptive_len": {
+          "min": 0.24,
+          "max": 0.58,
+          "default": 0.38,
+          "scale": "log",
+          "description": "Distal absorptive root segment length"
+        },
+        "max_depth": {
+          "min": 2.0,
+          "max": 5.0,
+          "default": 3.2,
+          "scale": "log",
+          "description": "Maximum absorptive root depth"
+        },
+        "collar_height": {
+          "min": 0.26,
+          "max": 0.74,
+          "default": 0.46,
+          "scale": "log",
+          "description": "Above-ground stem collar height"
+        }
+      }
+    },
+    {
+      "family_id": "root_aerial_prop",
+      "category": "roots",
+      "split": "test",
+      "path": "archetypes/root_aerial_prop.rp",
+      "description": "Mangrove/banyan elevated trunk and arched stilt roots launching above y > 0, plunging down, and upon crossing y <= 0 bursting into fine submerged feeder roots.",
+      "tags": [
+        "aerial-root",
+        "prop-root",
+        "stilt-root",
+        "mangrove",
+        "waterline-trigger"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "query-position",
+        "surface-leaf",
+        "elevated-trunk",
+        "stilt-arch",
+        "submerged-feeder"
+      ],
+      "tunable_params": {
+        "elev_height": {
+          "min": 0.85,
+          "max": 2.2,
+          "default": 1.45,
+          "scale": "log",
+          "description": "Elevated trunk base height above waterline"
+        },
+        "trunk_height": {
+          "min": 1.05,
+          "max": 2.4,
+          "default": 1.65,
+          "scale": "log",
+          "description": "Elevated main trunk height"
+        },
+        "prop_spread": {
+          "min": 100.0,
+          "max": 128.0,
+          "default": 114.0,
+          "scale": "linear",
+          "description": "Aerial stilt root launch angle from +Y"
+        },
+        "prop_arch": {
+          "min": 7.0,
+          "max": 16.0,
+          "default": 11.0,
+          "scale": "linear",
+          "description": "Downward arch curvature per prop step"
+        },
+        "feeder_depth": {
+          "min": 1.15,
+          "max": 2.9,
+          "default": 1.85,
+          "scale": "log",
+          "description": "Submerged feeder root depth below y = 0"
+        },
+        "feeder_len": {
+          "min": 0.22,
+          "max": 0.52,
+          "default": 0.34,
+          "scale": "log",
+          "description": "Submerged feeder root segment length"
+        },
+        "canopy_scale": {
+          "min": 0.46,
+          "max": 1.15,
+          "default": 0.76,
+          "scale": "log",
+          "description": "Elevated mangrove crown leaf scale"
+        }
+      }
+    },
+    {
+      "family_id": "bonsai_cascade_cliff",
+      "category": "bonsai_desert",
+      "split": "train",
+      "path": "archetypes/bonsai_cascade_cliff.rp",
+      "description": "Kengai cliff-cascade bonsai arching over a ledge and sweeping deeply below y = 0 with ?P lower-bound floor stop and ?H-leveled horizontal upturned cloud pads.",
+      "tags": [
+        "bonsai",
+        "cascade",
+        "cliff",
+        "query",
+        "cloud-pads"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "turtle-query",
+        "tropism",
+        "roll-to-horizontal",
+        "sub-zero-y",
+        "root-flare"
+      ],
+      "tunable_params": {
+        "arch_len": {
+          "min": 0.68,
+          "max": 1.28,
+          "default": 0.92,
+          "scale": "linear",
+          "description": "Base internode length along the plunging cascade trunk."
+        },
+        "cascade_bend": {
+          "min": 16.0,
+          "max": 34.0,
+          "default": 24.0,
+          "scale": "linear",
+          "description": "Downward pitch bend angle per step over the cliff lip."
+        },
+        "gravity_pull": {
+          "min": 0.03,
+          "max": 0.16,
+          "default": 0.08,
+          "scale": "linear",
+          "description": "Gravity tropism elasticity drawing cascading branches downward."
+        },
+        "max_drop": {
+          "min": 3.6,
+          "max": 7.8,
+          "default": 5.6,
+          "scale": "linear",
+          "description": "Lower-bound depth below y = 0 where ?P halts downward cascade."
+        },
+        "trunk_width": {
+          "min": 0.34,
+          "max": 0.72,
+          "default": 0.52,
+          "scale": "linear",
+          "description": "Basal trunk diameter on the cliff ledge."
+        },
+        "pad_spread": {
+          "min": 0.7,
+          "max": 1.38,
+          "default": 1.0,
+          "scale": "linear",
+          "description": "Horizontal foliage cloud pad breadth multiplier."
+        },
+        "taper_rate": {
+          "min": 0.78,
+          "max": 0.93,
+          "default": 0.87,
+          "scale": "linear",
+          "description": "Trunk diameter retention factor per cascade step."
+        }
+      }
+    },
+    {
+      "family_id": "bonsai_windswept_pine",
+      "category": "bonsai_desert",
+      "split": "train",
+      "path": "archetypes/bonsai_windswept_pine.rp",
+      "description": "Fukinagashi windswept bonsai pine with curved leaning trunk, nebari root flare, strong horizontal wind tropism, and compact asymmetric green cloud pads.",
+      "tags": [
+        "bonsai",
+        "windswept",
+        "pine",
+        "tropism",
+        "cloud-pads"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "generalized-cylinder",
+        "tropism",
+        "roll-to-horizontal",
+        "taper",
+        "root-flare"
+      ],
+      "tunable_params": {
+        "trunk_len": {
+          "min": 0.68,
+          "max": 1.3,
+          "default": 0.88,
+          "scale": "linear",
+          "description": "Base trunk segment length scaling overall tree height and reach."
+        },
+        "trunk_lean": {
+          "min": 15.0,
+          "max": 44.0,
+          "default": 30.0,
+          "scale": "linear",
+          "description": "Initial windward lean angle of the sweeping trunk in degrees."
+        },
+        "wind_pull": {
+          "min": 0.08,
+          "max": 0.28,
+          "default": 0.16,
+          "scale": "linear",
+          "description": "Horizontal wind tropism elasticity pulling limbs and pads downwind."
+        },
+        "trunk_width": {
+          "min": 0.36,
+          "max": 0.78,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Basal trunk diameter in world units."
+        },
+        "branch_spread": {
+          "min": 24.0,
+          "max": 54.0,
+          "default": 38.0,
+          "scale": "linear",
+          "description": "Divergence angle of primary and secondary windswept boughs."
+        },
+        "pad_scale": {
+          "min": 0.68,
+          "max": 1.42,
+          "default": 1.0,
+          "scale": "linear",
+          "description": "Foliage cloud pad breadth and needle-fan size multiplier."
+        },
+        "taper_rate": {
+          "min": 0.7,
+          "max": 0.88,
+          "default": 0.8,
+          "scale": "linear",
+          "description": "Diameter retention factor along successive trunk and limb steps."
+        }
+      }
+    },
+    {
+      "family_id": "desert_opuntia_pads",
+      "category": "bonsai_desert",
+      "split": "train",
+      "path": "archetypes/desert_opuntia_pads.rp",
+      "description": "Branching prickly-pear (Opuntia) cactus with flattened obovate ScaleContour pinched paddle cladodes, stochastic weight branching, spine tufts, and red pinched fruits.",
+      "tags": [
+        "desert",
+        "cactus",
+        "opuntia",
+        "prickly-pear",
+        "stochastic"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "generalized-cylinder",
+        "scale-contour",
+        "stochastic-weight",
+        "spines",
+        "fruits"
+      ],
+      "tunable_params": {
+        "pad_len": {
+          "min": 1.08,
+          "max": 2.18,
+          "default": 1.58,
+          "scale": "linear",
+          "description": "Base length of obovate cactus paddle cladodes."
+        },
+        "pad_width": {
+          "min": 0.75,
+          "max": 1.5,
+          "default": 1.12,
+          "scale": "linear",
+          "description": "Maximum lateral breadth across each cladode paddle."
+        },
+        "pad_flatness": {
+          "min": 0.18,
+          "max": 0.44,
+          "default": 0.3,
+          "scale": "linear",
+          "description": "ScaleContour thickness-to-width flattening ratio of cladodes."
+        },
+        "branch_angle": {
+          "min": 20.0,
+          "max": 52.0,
+          "default": 36.0,
+          "scale": "linear",
+          "description": "Rim branching angle for child pads in degrees."
+        },
+        "pad_twist": {
+          "min": 12.0,
+          "max": 58.0,
+          "default": 34.0,
+          "scale": "linear",
+          "description": "Roll twist angle between parent and child cladode planes."
+        },
+        "spine_len": {
+          "min": 0.08,
+          "max": 0.26,
+          "default": 0.16,
+          "scale": "linear",
+          "description": "Length of areole spine pairs on cladode faces and rims."
+        },
+        "fruit_scale": {
+          "min": 0.6,
+          "max": 1.48,
+          "default": 1.0,
+          "scale": "linear",
+          "description": "Size multiplier for red pinched prickly-pear fruits."
+        }
+      }
+    },
+    {
+      "family_id": "desert_saguaro_cactus",
+      "category": "bonsai_desert",
+      "split": "train",
+      "path": "archetypes/desert_saguaro_cactus.rp",
+      "description": "Tall columnar Sonoran saguaro cactus with !(0)-pinched rounded dome crowns, four J-curving lateral arms, longitudinal areole spine-tuft ribs, and yellow crown blossoms.",
+      "tags": [
+        "desert",
+        "cactus",
+        "saguaro",
+        "succulent",
+        "blossoms"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "generalized-cylinder",
+        "pinched-dome",
+        "bezier-surface",
+        "spines",
+        "j-curve-arms"
+      ],
+      "tunable_params": {
+        "stem_height": {
+          "min": 5.8,
+          "max": 11.4,
+          "default": 8.4,
+          "scale": "linear",
+          "description": "Total height of the main columnar cactus stem."
+        },
+        "stem_width": {
+          "min": 0.72,
+          "max": 1.44,
+          "default": 1.06,
+          "scale": "linear",
+          "description": "Column diameter of the central saguaro stem."
+        },
+        "arm_scale": {
+          "min": 0.62,
+          "max": 1.42,
+          "default": 1.0,
+          "scale": "linear",
+          "description": "Relative length multiplier for the four lateral J-curving arms."
+        },
+        "arm_spread": {
+          "min": 58.0,
+          "max": 90.0,
+          "default": 78.0,
+          "scale": "linear",
+          "description": "Initial outward emergence pitch of lateral arms in degrees."
+        },
+        "arm_curve": {
+          "min": 0.72,
+          "max": 1.3,
+          "default": 1.0,
+          "scale": "linear",
+          "description": "Curvature strength of the upward J-bend in lateral arms."
+        },
+        "spine_len": {
+          "min": 0.09,
+          "max": 0.26,
+          "default": 0.16,
+          "scale": "linear",
+          "description": "Length of radiating spines along longitudinal rib areoles."
+        },
+        "bloom_scale": {
+          "min": 0.28,
+          "max": 0.74,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Scale of yellow crown blossoms atop stem and arm domes."
+        }
+      }
+    },
+    {
+      "family_id": "desert_baobab_tree",
+      "category": "bonsai_desert",
+      "split": "val",
+      "path": "archetypes/desert_baobab_tree.rp",
+      "description": "African baobab tree with massive smoothstep bottle trunk, buttressed basal flare, abruptly splitting gnarled root-like crown boughs, and modest terminal leaf tufts.",
+      "tags": [
+        "desert",
+        "savanna",
+        "baobab",
+        "bottle-trunk",
+        "tree"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "generalized-cylinder",
+        "smoothstep-profile",
+        "bezier-surface",
+        "root-flare",
+        "gnarled-crown"
+      ],
+      "tunable_params": {
+        "trunk_height": {
+          "min": 4.2,
+          "max": 8.5,
+          "default": 6.2,
+          "scale": "linear",
+          "description": "Height of the massive swollen bottle trunk."
+        },
+        "trunk_width": {
+          "min": 1.55,
+          "max": 3.2,
+          "default": 2.35,
+          "scale": "linear",
+          "description": "Characteristic diameter of the swollen barrel trunk."
+        },
+        "basal_flare": {
+          "min": 1.1,
+          "max": 1.72,
+          "default": 1.38,
+          "scale": "linear",
+          "description": "Root-buttress flare multiplier at ground level."
+        },
+        "crown_spread": {
+          "min": 40.0,
+          "max": 78.0,
+          "default": 60.0,
+          "scale": "linear",
+          "description": "Outward emergence pitch angle of primary crown boughs."
+        },
+        "bough_len": {
+          "min": 1.6,
+          "max": 3.2,
+          "default": 2.35,
+          "scale": "linear",
+          "description": "Reach of primary gnarled root-like crown boughs."
+        },
+        "branch_kink": {
+          "min": 12.0,
+          "max": 42.0,
+          "default": 26.0,
+          "scale": "linear",
+          "description": "Angular kink amplitude along crooked secondary twigs."
+        },
+        "leaf_scale": {
+          "min": 0.32,
+          "max": 0.88,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Scale of modest terminal leaf tufts on outer twigs."
+        }
+      }
+    },
+    {
+      "family_id": "desert_gnarled_olive",
+      "category": "bonsai_desert",
+      "split": "test",
+      "path": "archetypes/desert_gnarled_olive.rp",
+      "description": "Ancient twisted Mediterranean olive tree with fluted helical trunk, crooked stochastic weight boughs, narrow leaf.s foliage puffs, and small !(0)-pinched olives.",
+      "tags": [
+        "desert",
+        "mediterranean",
+        "olive",
+        "gnarled",
+        "stochastic"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "generalized-cylinder",
+        "scale-contour",
+        "stochastic-weight",
+        "bezier-surface",
+        "fruits"
+      ],
+      "tunable_params": {
+        "trunk_len": {
+          "min": 0.62,
+          "max": 1.22,
+          "default": 0.88,
+          "scale": "linear",
+          "description": "Base segment scale for the twisted bole and bough framework."
+        },
+        "trunk_width": {
+          "min": 0.62,
+          "max": 1.28,
+          "default": 0.92,
+          "scale": "linear",
+          "description": "Basal diameter of the fluted twisted olive trunk."
+        },
+        "trunk_twist": {
+          "min": 12.0,
+          "max": 44.0,
+          "default": 28.0,
+          "scale": "linear",
+          "description": "Helical roll and bend angle of the ancient trunk."
+        },
+        "bough_spread": {
+          "min": 28.0,
+          "max": 62.0,
+          "default": 46.0,
+          "scale": "linear",
+          "description": "Divergence angle of crooked stochastic crown boughs."
+        },
+        "taper_rate": {
+          "min": 0.64,
+          "max": 0.83,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Bough diameter taper factor across branching orders."
+        },
+        "leaf_scale": {
+          "min": 0.42,
+          "max": 1.02,
+          "default": 0.68,
+          "scale": "linear",
+          "description": "Scale multiplier for lanceolate olive foliage puffs."
+        },
+        "olive_scale": {
+          "min": 0.7,
+          "max": 1.65,
+          "default": 1.15,
+          "scale": "linear",
+          "description": "Size multiplier for small pinched olive drupes."
+        }
+      }
+    }
+  ]
+}

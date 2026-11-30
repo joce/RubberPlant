@@ -1,0 +1,78 @@
+(* RubberPlant corpus family: fern_maidenhair
+   Airy delicate maidenhair fern with slender dark-brown wiry stochastic
+   forked rachises and light-green fan-shaped polygon pinnules. *)
+
+let stipe_n = 11;
+let stipe_len = 3.8;
+let stipe_w = 0.055;
+let fork_angle = 36.0;
+let branch_droop = 44.0;
+let pinnule_size = 0.48;
+let pinnule_spacing = 0.55;
+
+settings {
+  derivations = 22;
+  width_scale = 1;
+}
+
+axiom:
+  '(2) !(stipe_w * 2.2) F(0.08)
+  StipeRange(0, max(4, round(stipe_n)));
+
+StipeRange(a, b) :
+  when b - a > 1 ->
+    StipeRange(a, floor((a + b) / 2))
+    StipeRange(floor((a + b) / 2), b)
+  else ->
+    [ /(a * 137.508)
+      &(lerp(44.0, 16.0, a / max(1, round(stipe_n) - 1)))
+      $
+      WiryStipe(0, stipe_len * lerp(1.06, 0.78, a / max(1, round(stipe_n) - 1))) ];
+
+WiryStipe(k, len) :
+  when k < 3 ->
+    &(branch_droop * 0.25 / 3)
+    '(2) !(stipe_w * (1 - 0.14 * k))
+    F(len / 3)
+    WiryStipe(k + 1, len)
+  else ->
+    ForkBranch(0, len * 0.34, stipe_w * 0.68);
+
+ForkBranch(depth, seg_len, w) :
+  when depth < 2 weight 0.62 ->
+    /(22)
+    [ +(fork_angle) &(branch_droop * 0.14) '(2) !(w) F(seg_len) ForkBranch(depth + 1, seg_len * 0.80, w * 0.78) ]
+    [ -(fork_angle) &(branch_droop * 0.14) '(2) !(w) F(seg_len) ForkBranch(depth + 1, seg_len * 0.80, w * 0.78) ]
+  when depth < 2 weight 0.38 ->
+    \(18)
+    [ +(fork_angle * 1.15) &(branch_droop * 0.16) '(2) !(w) F(seg_len * 0.92) ForkBranch(depth + 1, seg_len * 0.78, w * 0.76) ]
+    [ -(fork_angle * 0.52) &(branch_droop * 0.10) '(2) !(w) F(seg_len * 1.05) ForkBranch(depth + 1, seg_len * 0.82, w * 0.80) ]
+  else ->
+    $ Rachilla(0, 5, w * 0.85);
+
+Rachilla(k, n_nodes, w) :
+  when k < n_nodes ->
+    &(branch_droop * 0.08)
+    '(2) !(w * (1 - 0.45 * k / n_nodes))
+    F(pinnule_spacing)
+    EmitFanPinnule(k, pinnule_size * lerp(1.08, 0.68, k / n_nodes))
+    Rachilla(k + 1, n_nodes, w)
+  else ->
+    '(2) !(w * 0.40) F(pinnule_spacing * 0.55)
+    FanPolygon(pinnule_size * 0.72);
+
+EmitFanPinnule(k, s) :
+  when k - 2 * floor(k / 2) < 0.5 ->
+    [ +(64) ^(8) '(2) !(stipe_w * 0.40) F(s * 0.40) FanPolygon(s) ]
+  else ->
+    [ -(64) ^(8) '(2) !(stipe_w * 0.40) F(s * 0.40) FanPolygon(s) ];
+
+FanPolygon(s) ->
+  '(1)
+  { .
+    [ +(40) ^(4) f(s * 0.94) ]
+    [ +(20) ^(2) f(s * 1.05) ]
+    [ f(s * 1.10) ]
+    [ -(20) ^(2) f(s * 1.05) ]
+    [ -(40) ^(4) f(s * 0.94) ]
+  };

@@ -1,0 +1,84 @@
+(* Leafy basal rosette and ascending raceme progressing via fn from open petal-cup blooms to apical buds. *)
+let node_count = 12;
+let rosette_leaves = 9;
+let internode_len = 0.36;
+let pedicel_len = 0.38;
+let bloom_scale = 0.44;
+let bud_fraction = 0.30;
+let leaf_scale = 1.12;
+
+fn raceme_t(k, total) = clamp(k / max(1, total - 1), 0, 1);
+
+fn bloom_size(t, s) = s * lerp(1.22, 0.58, smoothstep(0.0, 0.88, t));
+
+fn petal_flare(t) = lerp(68, 30, smoothstep(0.0, 0.85, t));
+
+fn pedicel_pitch(t) = lerp(62, 34, smoothstep(0.0, 0.90, t));
+
+settings {
+  derivations = 24;
+  width_scale = 1;
+}
+
+include Leaf = "../../examples/surfaces/leaf.s";
+include PetCup = "../../examples/surfaces/petal-cup.s";
+include Bud = "../../examples/surfaces/bud.s";
+
+axiom: Raceme;
+
+Raceme -> RosetteLoop(0) StalkNode(0);
+
+RosetteLoop(k) :
+  when k < rosette_leaves ->
+    [ /(137.508 * k)
+      &(56 + 16 * (k / max(1, rosette_leaves - 1)))
+      '(1) !(0.036) F(0.14) !(0.024) F(0.14)
+      ~Leaf(0.85 * leaf_scale, 1.25 * leaf_scale, leaf_scale) ]
+    RosetteLoop(k + 1)
+  else -> empty;
+
+StalkNode(k) :
+  when k < floor(node_count * (1.0 - bud_fraction)) ->
+    '(1) !(max(0.016, 0.045 * (1 - 0.55 * raceme_t(k, node_count))))
+    &(1.2) F(internode_len * 0.55)
+    /(137.508)
+    [ +(pedicel_pitch(raceme_t(k, node_count)))
+      $
+      '(1) !(0.014) F(pedicel_len * 0.52 * (1 - 0.35 * raceme_t(k, node_count)))
+      !(0.012) F(pedicel_len * 0.48 * (1 - 0.35 * raceme_t(k, node_count)))
+      OpenBloom(bloom_size(raceme_t(k, node_count), bloom_scale), petal_flare(raceme_t(k, node_count))) ]
+    !(max(0.015, 0.043 * (1 - 0.55 * raceme_t(k, node_count))))
+    ^(0.8) F(internode_len * 0.45)
+    StalkNode(k + 1)
+  when k < node_count ->
+    '(1) !(max(0.012, 0.045 * (1 - 0.55 * raceme_t(k, node_count))))
+    &(1.0) F(internode_len * 0.48)
+    /(137.508)
+    [ +(pedicel_pitch(raceme_t(k, node_count)))
+      $
+      '(1) !(0.011) F(pedicel_len * 0.40 * (1 - 0.35 * raceme_t(k, node_count)))
+      !(0.010) F(pedicel_len * 0.35 * (1 - 0.35 * raceme_t(k, node_count)))
+      TightBud(bloom_size(raceme_t(k, node_count), bloom_scale)) ]
+    !(max(0.010, 0.043 * (1 - 0.55 * raceme_t(k, node_count))))
+    ^(0.6) F(internode_len * 0.40)
+    StalkNode(k + 1)
+  else ->
+    '(1) !(0.010) F(internode_len * 0.35)
+    TightBud(bloom_size(1.0, bloom_scale) * 0.82);
+
+OpenBloom(s, flare) ->
+  [ /(0)   '(1) &(78) !(0.010) F(0.18 * s) ]
+  [ /(180) '(1) &(78) !(0.010) F(0.18 * s) ]
+  [ /(0)   '(6) &(flare) ~PetCup(s * 1.15, s * 1.45, s) ]
+  [ /(72)  '(6) &(flare) ~PetCup(s * 1.15, s * 1.45, s) ]
+  [ /(144) '(6) &(flare) ~PetCup(s * 1.15, s * 1.45, s) ]
+  [ /(216) '(6) &(flare) ~PetCup(s * 1.15, s * 1.45, s) ]
+  [ /(288) '(6) &(flare) ~PetCup(s * 1.15, s * 1.45, s) ]
+  [ /(30)  '(3) &(14) !(0.006) F(0.38 * s) ]
+  [ /(150) '(3) &(14) !(0.006) F(0.38 * s) ]
+  [ /(270) '(3) &(14) !(0.006) F(0.38 * s) ];
+
+TightBud(s) ->
+  [ /(60)  '(1) &(32) !(0.009) F(0.24 * s) ]
+  [ /(240) '(1) &(32) !(0.009) F(0.24 * s) ]
+  '(6) ~Bud(s * 0.92, s * 1.15, s * 0.92);

@@ -1,0 +1,69 @@
+(* Slender larch leader with arching limbs, pendulous curtain twigs via tropism,
+   and golden-green needle rosettes. *)
+let leader_step   = 0.62;
+let trunk_w       = 0.28;
+let limb_pitch    = 78;
+let limb_reach    = 0.82;
+let curtain_len   = 0.30;
+let curtain_droop = 0.16;
+let rosette_size  = 0.20;
+
+settings {
+  derivations = 14;
+  width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = curtain_droop;
+}
+
+fn limb_scale(k, n) = lerp(1.12, 0.18, smoothstep(0.0, 1.0, clamp(k / n, 0, 1)));
+
+axiom:
+  '(2)
+  !(trunk_w) F(leader_step * 1.45)
+  !(trunk_w * 0.90) F(leader_step * 1.30)
+  LarchTrunk(0, 9);
+
+LarchTrunk(k, n) :
+  when k < n ->
+    '(2)
+    !(trunk_w * lerp(0.84, 0.14, k / n))
+    F(leader_step * lerp(1.0, 0.72, k / n))
+    [ /(55 * k)       &(limb_pitch) $ ArchLimb(limb_reach * limb_scale(k, n), trunk_w * 0.34 * lerp(1.0, 0.42, k / n), 3) ]
+    [ /(55 * k + 90)  &(limb_pitch) $ ArchLimb(limb_reach * limb_scale(k, n), trunk_w * 0.34 * lerp(1.0, 0.42, k / n), 3) ]
+    [ /(55 * k + 180) &(limb_pitch) $ ArchLimb(limb_reach * limb_scale(k, n), trunk_w * 0.34 * lerp(1.0, 0.42, k / n), 3) ]
+    [ /(55 * k + 270) &(limb_pitch) $ ArchLimb(limb_reach * limb_scale(k, n), trunk_w * 0.34 * lerp(1.0, 0.42, k / n), 3) ]
+    LarchTrunk(k + 1, n)
+  else ->
+    '(2) !(trunk_w * 0.12) F(leader_step * 0.75)
+    Rosette(rosette_size);
+
+ArchLimb(l, w, d) :
+  when d > 0 ->
+    '(2) !(w) ^(4) F(l)
+    [ +(36) &(55) $ Curtain(curtain_len, 3) ]
+    [ -(36) &(55) $ Curtain(curtain_len, 3) ]
+    ArchLimb(l * 0.78, w * 0.74, d - 1)
+  else ->
+    '(2) !(w) ^(8) F(l * 0.65)
+    [ +(24) &(45) $ Curtain(curtain_len * 0.9, 2) ]
+    Rosette(rosette_size);
+
+Curtain(cl, m) :
+  when m > 0 ->
+    '(2) !(0.04) F(cl)
+    [ /(90 * m) Rosette(rosette_size) ]
+    Curtain(cl * 0.92, m - 1)
+  else ->
+    '(2) !(0.03) F(cl * 0.8) Rosette(rosette_size * 0.95);
+
+Rosette(s) as
+  [ '(3)
+    [ +(30)  { . +(22) f(s * 0.55) -(44) f(s * 0.55) -(136) f(s * 0.55) -(44) f(s * 0.55) } ]
+    [ +(150) { . +(22) f(s * 0.55) -(44) f(s * 0.55) -(136) f(s * 0.55) -(44) f(s * 0.55) } ]
+    [ +(270) { . +(22) f(s * 0.55) -(44) f(s * 0.55) -(136) f(s * 0.55) -(44) f(s * 0.55) } ]
+  ]
+  [ /(45) '(1)
+    [ +(90)  { . +(22) f(s * 0.52) -(44) f(s * 0.52) -(136) f(s * 0.52) -(44) f(s * 0.52) } ]
+    [ +(210) { . +(22) f(s * 0.52) -(44) f(s * 0.52) -(136) f(s * 0.52) -(44) f(s * 0.52) } ]
+    [ +(330) { . +(22) f(s * 0.52) -(44) f(s * 0.52) -(136) f(s * 0.52) -(44) f(s * 0.52) } ]
+  ];

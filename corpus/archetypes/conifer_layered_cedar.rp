@@ -1,0 +1,72 @@
+(* Wide horizontal tabular cedar with $ flat boughs, stochastic weight
+   spray sub-branching, and ContourFlat needle pads. *)
+settings {
+  derivations = 13;
+  width_scale = 1;
+  tropism = (0, -0.35, 0);
+  elasticity = 0.04;
+}
+
+let trunk_h    = 0.68;
+let trunk_w    = 0.42;
+let tier_pitch = 84;
+let bough_len  = 0.95;
+let pad_width  = 0.42;
+let pad_len    = 0.48;
+let fork_angle = 34;
+
+fn tier_scale(k, n) = lerp(1.05, 0.36, smoothstep(0.0, 1.0, clamp(k / n, 0, 1)));
+
+axiom:
+  '(2)
+  !(trunk_w) F(trunk_h * 1.45)
+  !(trunk_w * 0.90) F(trunk_h * 1.30)
+  CedarTrunk(0, 7);
+
+CedarTrunk(k, n) :
+  when k < n weight 0.65 ->
+    '(2) !(trunk_w * lerp(0.84, 0.24, k / n)) F(trunk_h * lerp(1.0, 0.78, k / n))
+    [ /(47 * k)       &(tier_pitch) $ CedarBough(bough_len * tier_scale(k, n), trunk_w * 0.40 * lerp(1.0, 0.45, k / n), 3) ]
+    [ /(47 * k + 120) &(tier_pitch) $ CedarBough(bough_len * tier_scale(k, n) * 0.94, trunk_w * 0.38 * lerp(1.0, 0.45, k / n), 3) ]
+    [ /(47 * k + 240) &(tier_pitch) $ CedarBough(bough_len * tier_scale(k, n) * 0.98, trunk_w * 0.40 * lerp(1.0, 0.45, k / n), 3) ]
+    CedarTrunk(k + 1, n)
+  when k < n weight 0.35 ->
+    '(2) !(trunk_w * lerp(0.84, 0.24, k / n)) F(trunk_h * lerp(1.0, 0.78, k / n))
+    [ /(47 * k + 35)  &(tier_pitch - 3) $ CedarBough(bough_len * tier_scale(k, n) * 1.06, trunk_w * 0.38 * lerp(1.0, 0.45, k / n), 3) ]
+    [ /(47 * k + 205) &(tier_pitch - 2) $ CedarBough(bough_len * tier_scale(k, n) * 0.96, trunk_w * 0.36 * lerp(1.0, 0.45, k / n), 3) ]
+    CedarTrunk(k + 1, n)
+  else ->
+    '(2) !(trunk_w * 0.20) F(trunk_h * 0.55)
+    [ /(15)  &(82) $ CedarBough(bough_len * 0.55, trunk_w * 0.22, 2) ]
+    [ /(105) &(84) $ CedarBough(bough_len * 0.52, trunk_w * 0.22, 2) ]
+    [ /(195) &(82) $ CedarBough(bough_len * 0.55, trunk_w * 0.22, 2) ]
+    [ /(285) &(84) $ CedarBough(bough_len * 0.52, trunk_w * 0.22, 2) ];
+
+CedarBough(l, w, d) :
+  when d > 0 weight 0.55 ->
+    '(2) !(w) F(l)
+    [ +(fork_angle)       $ PadSpray(pad_len * 0.95, pad_width * 0.95) ]
+    [ -(fork_angle * 0.9) $ CedarBough(l * 0.78, w * 0.74, d - 1) ]
+    $ ^(4) CedarBough(l * 0.82, w * 0.78, d - 1)
+  when d > 0 weight 0.45 ->
+    '(2) !(w) F(l * 0.92)
+    [ +(fork_angle * 0.78) $ CedarBough(l * 0.76, w * 0.74, d - 1) ]
+    [ -(fork_angle * 0.78) $ CedarBough(l * 0.74, w * 0.72, d - 1) ]
+    [ PadSpray(pad_len * 0.90, pad_width * 0.90) ]
+  else ->
+    '(2) !(w) F(l * 0.55) $ PadSpray(pad_len, pad_width);
+
+PadSpray(pl, pw) ->
+  '(1)
+  [ +(38) $ CedarPad(pl * 0.92, pw * 0.90) ]
+  [ -(38) $ CedarPad(pl * 0.92, pw * 0.90) ]
+  [ +(16) ^(6) $ CedarPad(pl * 0.96, pw * 0.95) ]
+  [ -(16) ^(6) $ CedarPad(pl * 0.96, pw * 0.95) ]
+  $ CedarPad(pl, pw);
+
+CedarPad(pl, pw) as
+  '(1) ContourFlat !(pw * 0.35) StartGC
+  !(pw) F(pl * 0.52)
+  !(pw * 0.72) F(pl * 0.42)
+  !(0) F(pl * 0.16)
+  EndGC;

@@ -1,0 +1,81 @@
+(* RubberPlant corpus family: fern_bipinnate_bracken
+   Tall triangular (deltoid) bracken fern clump with stout stipes and lacy
+   tiered bipinnate ContourFlat pinnules and polygon apex segments. *)
+
+let stipe_h = 4.2;
+let blade_len = 5.4;
+let blade_tilt = 52.0;
+let pinna_span = 2.6;
+let pinnule_len = 0.42;
+let stipe_w = 0.18;
+let arch_deg = 24.0;
+
+settings {
+  derivations = 32;
+  width_scale = 1;
+}
+
+let stipe_segs = 4;
+let blade_tiers = 8;
+
+fn tier_span(t) =
+  pinna_span * lerp(1.0, 0.14, clamp(t, 0, 1) ^ 0.92);
+
+fn pinnule_env(u) =
+  lerp(0.65, 1.0, smoothstep(0.0, 0.28, clamp(u, 0, 1)))
+  * lerp(1.0, 0.25, smoothstep(0.45, 1.0, clamp(u, 0, 1)));
+
+axiom:
+  '(2) !(stipe_w * 1.3) F(0.14)
+  [ /(0)   &(6)  $ Stipe(0, 1.0) ]
+  [ /(128) &(14) $ Stipe(0, 0.78) ]
+  [ /(246) &(18) $ Stipe(0, 0.64) ];
+
+Stipe(k, sc) :
+  when k < stipe_segs ->
+    &(2.5)
+    '(2) !(stipe_w * sc * lerp(1.15, 0.78, k / stipe_segs))
+    F(stipe_h * sc / stipe_segs)
+    Stipe(k + 1, sc)
+  else ->
+    &(blade_tilt * 0.45) '(1) !(stipe_w * sc * 0.75) F(0.28 * sc)
+    &(blade_tilt * 0.55) $
+    BrackenRachis(0, sc);
+
+BrackenRachis(t_idx, sc) :
+  when t_idx < blade_tiers ->
+    &(arch_deg / blade_tiers)
+    '(1) !(stipe_w * sc * 0.72 * (1 - 0.78 * t_idx / blade_tiers))
+    F(blade_len * sc / blade_tiers)
+    [ +(66) ^(6) Costa(0, max(3, round(8 - t_idx * 0.7)), tier_span(t_idx / blade_tiers) * sc, sc) ]
+    [ -(66) ^(6) Costa(0, max(3, round(8 - t_idx * 0.7)), tier_span(t_idx / blade_tiers) * sc, sc) ]
+    BrackenRachis(t_idx + 1, sc)
+  else ->
+    '(1) { . [ +(22) f(0.28 * sc) ] [ f(0.42 * sc) ] [ -(22) f(0.28 * sc) ] };
+
+Costa(j, n_segs, total_span, sc) :
+  when j < n_segs ->
+    &(2.5)
+    '(1) !(0.055 * sc * (1 - 0.65 * j / n_segs))
+    F(total_span / n_segs)
+    PinnulePair((j + 0.5) / n_segs, total_span, sc)
+    Costa(j + 1, n_segs, total_span, sc)
+  else ->
+    '(1) { . [ +(20) f(0.18 * sc) ] [ f(0.28 * sc) ] [ -(20) f(0.18 * sc) ] };
+
+PinnulePair(u, span, sc) :
+  when u < 0.96 ->
+    [ +(72) ^(6) PinnuleLobe(0, pinnule_len * sc * pinnule_env(u) * lerp(0.55, 1.0, span / max(0.1, pinna_span)), 0.14 * sc * pinnule_env(u) + 0.03) ]
+    [ -(72) ^(6) PinnuleLobe(0, pinnule_len * sc * pinnule_env(u) * lerp(0.55, 1.0, span / max(0.1, pinna_span)), 0.14 * sc * pinnule_env(u) + 0.03) ]
+  else -> empty;
+
+PinnuleLobe(k, len, w) :
+  when k == 0 ->
+    '(1) ContourFlat !(0.03) StartGC
+    &(4) !(w) F(len * 0.35)
+    PinnuleLobe(1, len, w)
+  when k == 1 ->
+    &(6) !(w * 0.85) F(len * 0.35)
+    PinnuleLobe(2, len, w)
+  else ->
+    &(8) !(0) F(len * 0.30) EndGC;
