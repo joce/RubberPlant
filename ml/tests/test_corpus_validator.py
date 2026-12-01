@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from rubberplant_ai.cli import main as cli_main
 from rubberplant_ai.corpus import (
     CATEGORIES,
@@ -121,6 +123,21 @@ def test_merge_fragments_canonical_ordering(tmp_path: Path) -> None:
     assert merged.families[4].split == "val"
     assert merged.families[5].split == "test"
     assert "\r" not in out_path.read_text(encoding="utf-8")
+
+    # Preserves higher split_version (e.g. 2) and rejects inconsistent versions across fragments
+    v2_paths: list[Path] = []
+    for p in frag_paths:
+        data = json.loads(p.read_text(encoding="utf-8"))
+        data["split_version"] = 2
+        v2_p = tmp_path / f"v2_{p.name}"
+        v2_p.write_text(json.dumps(data), encoding="utf-8", newline="\n")
+        v2_paths.append(v2_p)
+
+    merged_v2 = merge_fragments(v2_paths, tmp_path / "manifest_v2.json")
+    assert merged_v2.split_version == 2
+
+    with pytest.raises(ValueError, match="inconsistent split_version"):
+        merge_fragments([frag_paths[0], *v2_paths[1:]], tmp_path / "manifest_mixed.json")
 
 
 def test_similarity_checker_flags_near_duplicate_cross_split(tmp_path: Path) -> None:

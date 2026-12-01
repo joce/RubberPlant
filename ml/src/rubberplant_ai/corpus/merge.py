@@ -19,10 +19,12 @@ def merge_fragments(fragment_paths: Sequence[Path], output_path: Path) -> Corpus
 
     all_families: list[FamilyEntry] = []
     seen_ids: dict[str, Path] = {}
+    split_versions: set[int] = set()
 
     for raw_path in fragment_paths:
         frag_path = Path(raw_path).resolve()
         frag = load_manifest(frag_path)
+        split_versions.add(frag.split_version)
         for fam in frag.families:
             if fam.family_id in seen_ids:
                 raise ValueError(
@@ -32,10 +34,15 @@ def merge_fragments(fragment_paths: Sequence[Path], output_path: Path) -> Corpus
             seen_ids[fam.family_id] = frag_path
             all_families.append(fam)
 
+    if len(split_versions) != 1:
+        raise ValueError(
+            f"inconsistent split_version across fragments: {sorted(split_versions)}"
+        )
+
     all_families.sort(
         key=lambda f: (_CATEGORY_ORDER[f.category], _SPLIT_ORDER[f.split], f.family_id)
     )
-    merged = CorpusManifest(split_version=1, families=all_families)
+    merged = CorpusManifest(split_version=next(iter(split_versions)), families=all_families)
     strat_errors = merged.check_stratification(fragment=False)
     if strat_errors:
         raise ValueError(
