@@ -13,6 +13,7 @@ from rubberplant_ai.agent.prompts import (
     build_edit_user_prompt,
     build_generate_user_prompt,
     build_repair_user_prompt,
+    compute_prompt_pack_hash,
     estimate_tokens,
     load_prompt_pack,
     strip_rp_comments,
@@ -56,6 +57,12 @@ def test_prompt_pack_exemplars_from_examples_only_and_token_budget() -> None:
     assert pack.exemplars_tokens <= 2200
     assert pack.total_tokens <= MAX_PROMPT_PACK_TOKENS
     assert estimate_tokens(pack.system_prompt) == pack.total_tokens
+
+    # Deterministic sha256 hash across repeated loads and CRLF/LF normalization
+    pack2 = load_prompt_pack(repo_root)
+    assert len(pack.sha256) == 64
+    assert pack.sha256 == pack2.sha256
+    assert compute_prompt_pack_hash(pack.system_prompt.replace("\n", "\r\n")) == pack.sha256
 
 
 def test_language_digest_covers_all_required_traps() -> None:
@@ -140,10 +147,15 @@ def test_turn_prompt_builders_enforce_contract() -> None:
     crit = build_critique_user_prompt(
         instruction="Make a tree.",
         current_source="axiom: F;\n",
-        stats_summary="- Dead rules (count == 0): 0",
+        stats_summary="- Unexercised productions in this run (count == 0): 0",
         has_image=False,
         is_first_visual_critique=True,
     )
     assert "First Visual Critique" in crit
     assert "Vision is unavailable" in crit
+    assert "unexercised productions" in crit
+    assert "informational" in crit
+    assert "?P" in crit
+    assert "conditional behavior" in crit
+    assert "absence of dead rules" not in crit
     assert "<ACCEPT/>" in crit

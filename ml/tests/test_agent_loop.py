@@ -11,6 +11,8 @@ from rubberplant_ai.agent import (
     AgentConfig,
     AgentRunner,
     VerificationResult,
+    find_dead_rules,
+    find_unexercised_rules,
     format_stats_summary,
     load_prompt_pack,
     sanitize_task_id,
@@ -126,11 +128,21 @@ def _ok_verif(
     )
 
 
-def _err_verif(status: str = "compile_error", diag: str = "syntax error") -> VerificationResult:
+def _err_verif(
+    status: str = "compile_error",
+    diag: str = "syntax error",
+    *,
+    check_ok: bool = False,
+    stats_ok: bool = False,
+    render_ok: bool = False,
+) -> VerificationResult:
     return VerificationResult(
         ok=False,
         status=status,  # type: ignore[arg-type]
         diagnostics=(diag,),
+        check_ok=check_ok,
+        stats_ok=stats_ok,
+        render_ok=render_ok,
     )
 
 
@@ -350,12 +362,18 @@ def test_edit_deltas_dead_rules_and_no_vision_mode(tmp_path: Path) -> None:
         for msg in call.messages:
             assert not any(isinstance(p, ImagePart) for p in msg.parts)
 
-    # Verify Turn 2 critique prompt contains edit deltas & dead rule warning
+    # Verify Turn 2 critique prompt contains edit deltas & informational unexercised rule telemetry
     turn2_text = no_vision_client.calls[1].messages[-1].parts[0].text  # type: ignore[union-attr]
     assert "Deltas vs starter:" in turn2_text
     assert "+100.0%" in turn2_text
-    assert "Dead rules (count == 0): 1" in turn2_text
+    assert "Unexercised productions in this run (count == 0, informational): 1" in turn2_text
     assert "B/0" in turn2_text
+    assert "Dead rules" not in turn2_text
+
+    # Alias compatibility: find_dead_rules and find_unexercised_rules return identical results
+    sample_dead_stats = _make_stats(dead_rule=True)
+    assert find_dead_rules(sample_dead_stats) == find_unexercised_rules(sample_dead_stats)
+    assert len(find_unexercised_rules(sample_dead_stats)) == 1
 
     # Also verify format_stats_summary directly handles zero/None safely
     zero_summary = format_stats_summary(
@@ -363,6 +381,7 @@ def test_edit_deltas_dead_rules_and_no_vision_mode(tmp_path: Path) -> None:
         starter_stats=_make_stats(height=0.0, crown_width=0.0),
     )
     assert "Deltas vs starter:" in zero_summary
+    assert "Unexercised productions in this run (count == 0): 0" in zero_summary
 
 
 def test_sanitize_task_id() -> None:
@@ -567,3 +586,246 @@ def test_artifact_paths_stay_distinct_across_repeated_runs(tmp_path: Path) -> No
     assert p1 is not None and p2 is not None
     assert p1 != p2
     assert Path(p1).is_file() and Path(p2).is_file()
+
+
+def test_verification_result_stage_flags_across_post_compile_failures() -> None:
+    from rubberplant_ai.agent.verify import BatchVerificationBackend
+    from rubberplant_ai.bridge import BatchResponse, WorkerCrashedError, WorkerTimeoutError
+
+    # VerificationResult(ok=True, status="ok") auto-sets all stage flags to True
+    ok_res = VerificationResult(ok=True, status="ok")
+    assert ok_res.check_ok is True
+    assert ok_res.stats_ok is True
+    assert ok_res.render_ok is True
+
+    # 1. check BridgeError -> check_ok=False, stats_ok=False, render_ok=False
+    class _CheckCrashCli:
+        def check(self, **_kwargs: Any) -> BatchResponse:
+            raise WorkerTimeoutError("check", 5.0, "check stalled")
+
+    r_check_err = BatchVerificationBackend(_CheckCrashCli(), object()).verify(  # type: ignore[arg-type]
+        "axiom: F;", base_dir=None
+    )
+    assert r_check_err.status == "bridge_error"
+    assert (r_check_err.check_ok, r_check_err.stats_ok, r_check_err.render_ok) == (
+        False,
+        False,
+        False,
+    )
+
+    # 2. stats BridgeError after clean check -> check_ok=True, stats_ok=False, render_ok=False
+    class _StatsCrashCli:
+        def check(self, **_kwargs: Any) -> BatchResponse:
+            return BatchResponse(exit_code=0, stdout="", stderr="")
+
+        def stats(self, **_kwargs: Any) -> BatchResponse:
+            raise WorkerCrashedError("stats boom", returncode=1)
+
+    r_stats_err = BatchVerificationBackend(_StatsCrashCli(), object()).verify(  # type: ignore[arg-type]
+        "axiom: F;", base_dir=None
+    )
+    assert r_stats_err.status == "bridge_error"
+    assert (r_stats_err.check_ok, r_stats_err.stats_ok, r_stats_err.render_ok) == (
+        True,
+        False,
+        False,
+    )
+
+    # 3. Ok CLI helper for viewer failure cases
+    class _OkCli:
+        def check(self, **_kwargs: Any) -> BatchResponse:
+            return BatchResponse(exit_code=0, stdout="", stderr="")
+
+        def stats(self, **_kwargs: Any) -> BatchResponse:
+            return BatchResponse(
+                exit_code=0,
+                stdout=json.dumps(_make_stats(height=2.0, crown_width=1.0)),
+                stderr="",
+            )
+
+    # 3a. viewer.load_and_contact_sheet BridgeError -> check_ok=True, stats_ok=True, render_ok=False
+    class _LoadCrashViewer:
+        def load_and_contact_sheet(self, **_kwargs: Any) -> tuple[BatchResponse, BatchResponse]:
+            raise WorkerCrashedError("gl init crash", returncode=11)
+
+    r_load_bridge = BatchVerificationBackend(_OkCli(), _LoadCrashViewer()).verify(  # type: ignore[arg-type]
+        "axiom: F;", base_dir=None
+    )
+    assert r_load_bridge.status == "bridge_error"
+    assert (r_load_bridge.check_ok, r_load_bridge.stats_ok, r_load_bridge.render_ok) == (
+        True,
+        True,
+        False,
+    )
+    assert r_load_bridge.stats is not None
+
+    # 3b. viewer.silhouette BridgeError after contact_sheet -> preserves stats + contact_sheet_png
+    class _SilCrashViewer:
+        def load_and_contact_sheet(self, **_kwargs: Any) -> tuple[BatchResponse, BatchResponse]:
+            return (
+                BatchResponse(exit_code=0, stdout="", stderr=""),
+                BatchResponse(exit_code=0, stdout="", stderr="", png_bytes=_FAKE_PNG),
+            )
+
+        def silhouette(self, **_kwargs: Any) -> BatchResponse:
+            raise WorkerTimeoutError("silhouette", 3.0, "gl hang")
+
+    r_sil_bridge = BatchVerificationBackend(_OkCli(), _SilCrashViewer()).verify(  # type: ignore[arg-type]
+        "axiom: F;", base_dir=None
+    )
+    assert r_sil_bridge.status == "bridge_error"
+    assert (r_sil_bridge.check_ok, r_sil_bridge.stats_ok, r_sil_bridge.render_ok) == (
+        True,
+        True,
+        False,
+    )
+    assert r_sil_bridge.stats is not None
+    assert r_sil_bridge.contact_sheet_png == _FAKE_PNG
+
+    # 3c. viewer_error on failed contact sheet -> check_ok=True, stats_ok=True, render_ok=False
+    class _FailedSheetViewer:
+        def load_and_contact_sheet(self, **_kwargs: Any) -> tuple[BatchResponse, BatchResponse]:
+            return (
+                BatchResponse(exit_code=0, stdout="", stderr=""),
+                BatchResponse(exit_code=1, stdout="", stderr="gl render failed"),
+            )
+
+    r_sheet_err = BatchVerificationBackend(_OkCli(), _FailedSheetViewer()).verify(  # type: ignore[arg-type]
+        "axiom: F;", base_dir=None
+    )
+    assert r_sheet_err.status == "viewer_error"
+    assert (r_sheet_err.check_ok, r_sheet_err.stats_ok, r_sheet_err.render_ok) == (
+        True,
+        True,
+        False,
+    )
+
+    # 3d. empty_geometry -> check_ok=True, stats_ok=False, render_ok=False
+    class _EmptyCli:
+        def check(self, **_kwargs: Any) -> BatchResponse:
+            return BatchResponse(exit_code=0, stdout="", stderr="")
+
+        def stats(self, **_kwargs: Any) -> BatchResponse:
+            empty_stats = _make_stats(height=0.0, crown_width=0.0, segments=0)
+            empty_stats["geometry"]["polygon_count"] = 0
+            empty_stats["geometry"]["gc_count"] = 0
+            return BatchResponse(exit_code=0, stdout=json.dumps(empty_stats), stderr="")
+
+    r_empty = BatchVerificationBackend(_EmptyCli(), object()).verify(  # type: ignore[arg-type]
+        "axiom: A;", base_dir=None
+    )
+    assert r_empty.status == "empty_geometry"
+    assert (r_empty.check_ok, r_empty.stats_ok, r_empty.render_ok) == (True, False, False)
+
+    # 3e. blank_render -> check_ok=True, stats_ok=True, render_ok=False
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("L", (16, 16), 0).save(buf, format="PNG")
+    black_png = buf.getvalue()
+
+    class _BlankViewer:
+        def load_and_contact_sheet(self, **_kwargs: Any) -> tuple[BatchResponse, BatchResponse]:
+            return (
+                BatchResponse(exit_code=0, stdout="", stderr=""),
+                BatchResponse(exit_code=0, stdout="", stderr="", png_bytes=_FAKE_PNG),
+            )
+
+        def silhouette(self, **_kwargs: Any) -> BatchResponse:
+            return BatchResponse(exit_code=0, stdout="", stderr="", png_bytes=black_png)
+
+    r_blank = BatchVerificationBackend(_OkCli(), _BlankViewer()).verify(  # type: ignore[arg-type]
+        "axiom: !(0) F(1);", base_dir=None
+    )
+    assert r_blank.status == "blank_render"
+    assert (r_blank.check_ok, r_blank.stats_ok, r_blank.render_ok) == (True, True, False)
+
+
+def test_agent_result_serializes_run_config_and_turn_stage_flags(tmp_path: Path) -> None:
+    from rubberplant_ai.agent.trace import AgentResult, append_trajectory_jsonl
+
+    v1 = "axiom: F;"
+    v2 = "axiom: F F;"
+    verifier = _ScriptedVerifier({
+        v1: _err_verif(
+            "viewer_error",
+            "headless gl crash",
+            check_ok=True,
+            stats_ok=True,
+            render_ok=False,
+        ),
+        v2: _ok_verif(),
+    })
+    pack = load_prompt_pack(find_repo_root())
+    cfg = AgentConfig(
+        temperature=0.35,
+        max_tokens=2048,
+        seed=42,
+        model_seed=99,
+        thinking_level="medium",
+        budget=ExecutionBudget(max_modules=150_000, max_primitives="unlimited"),
+        contact_sheet_size=512,
+    )
+    client = MockModelClient([f"```rp\n{v1}\n```", f"```rp\n{v2}\n```", "<ACCEPT/>"])
+    trace_path = tmp_path / "config_trace.jsonl"
+
+    res = AgentRunner(client, verifier, prompt_pack=pack, config=cfg).run_generate(
+        "Stem",
+        task_id="cfg_test",
+        trace_jsonl=trace_path,
+    )
+
+    assert res.final_status == "accepted"
+    assert res.turns[0].verification_status == "viewer_error"
+    assert (res.turns[0].check_ok, res.turns[0].stats_ok, res.turns[0].render_ok) == (
+        True,
+        True,
+        False,
+    )
+    assert (res.turns[1].check_ok, res.turns[1].stats_ok, res.turns[1].render_ok) == (
+        True,
+        True,
+        True,
+    )
+    # Turn 3 is <ACCEPT/> (no verification executed)
+    assert res.turns[2].verification_status is None
+    assert (res.turns[2].check_ok, res.turns[2].stats_ok, res.turns[2].render_ok) == (
+        False,
+        False,
+        False,
+    )
+
+    row = json.loads(trace_path.read_text(encoding="utf-8").strip())
+    assert row["engine_seed"] == 42
+    assert row["model_seed"] == 99
+    assert row["temperature"] == 0.35
+    assert row["max_tokens"] == 2048
+    assert row["thinking_level"] == "medium"
+    assert row["budget"] == {"max_modules": 150_000, "max_primitives": "unlimited"}
+    assert row["contact_sheet_size"] == 512
+    assert row["prompt_pack_hash"] == pack.sha256
+    assert len(row["prompt_pack_hash"]) == 64
+    assert row["turns"][0]["check_ok"] is True
+    assert row["turns"][0]["stats_ok"] is True
+    assert row["turns"][0]["render_ok"] is False
+
+    # Backward compatibility: minimal AgentResult constructor + NaN temperature sanitization
+    minimal = AgentResult(
+        task_id="compat",
+        mode="generate",
+        model="mock-v1",
+        provider="mock",
+        supports_vision=False,
+        instruction="x",
+        starter_source=None,
+        starter_stats=None,
+        temperature=float("nan"),
+    )
+    compat_path = tmp_path / "compat.jsonl"
+    append_trajectory_jsonl(compat_path, minimal)
+    compat_row = json.loads(compat_path.read_text(encoding="utf-8").strip())
+    assert compat_row["temperature"] is None
+    assert compat_row["budget"] is None
+    assert compat_row["prompt_pack_hash"] is None

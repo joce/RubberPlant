@@ -1,4 +1,4 @@
-"""Compact morphology stats summary, edit deltas, and dead-rule reporting (BP.4 §4.3)."""
+"""Compact morphology stats summary, edit deltas, and unexercised-rule telemetry (BP.4 §4.3)."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ def _max_branch_order(geom: Mapping[str, Any]) -> int:
     return max(valid) if valid else 0
 
 
-def find_dead_rules(stats: Mapping[str, Any]) -> list[dict[str, Any]]:
+def find_unexercised_rules(stats: Mapping[str, Any]) -> list[dict[str, Any]]:
     """Return production rule firing entries with `count == 0`."""
     deriv = stats.get("derivation")
     if not isinstance(deriv, Mapping):
@@ -52,14 +52,17 @@ def find_dead_rules(stats: Mapping[str, Any]) -> list[dict[str, Any]]:
     firings = deriv.get("rule_firings")
     if not isinstance(firings, list):
         return []
-    dead: list[dict[str, Any]] = []
+    unexercised: list[dict[str, Any]] = []
     for entry in firings:
         if not isinstance(entry, Mapping):
             continue
         count = _as_int(entry.get("count"))
         if count == 0:
-            dead.append(dict(entry))
-    return dead
+            unexercised.append(dict(entry))
+    return unexercised
+
+
+find_dead_rules = find_unexercised_rules
 
 
 def _fmt_delta(
@@ -92,7 +95,7 @@ def format_stats_summary(
     *,
     starter_stats: Mapping[str, Any] | None = None,
 ) -> str:
-    """Format a compact multi-line summary of `rubberplant stats` (+ edit deltas & dead rules)."""
+    """Format a compact summary of `rubberplant stats` (+ edit deltas & rule coverage)."""
     deriv = stats.get("derivation") if isinstance(stats.get("derivation"), Mapping) else {}
     geom = stats.get("geometry") if isinstance(stats.get("geometry"), Mapping) else {}
     bbox = geom.get("bbox") if isinstance(geom.get("bbox"), Mapping) else {}
@@ -147,18 +150,22 @@ def format_stats_summary(
                 lean_str = f"({lx:.3g}, {lz:.3g})"
         lines.append(f"- Balance: center_of_mass={_fmt_vec3(com)}, lean={lean_str}")
 
-    dead = find_dead_rules(stats)
-    if dead:
-        dead_desc = ", ".join(
+    unexercised = find_unexercised_rules(stats)
+    if unexercised:
+        unexercised_desc = ", ".join(
             f"line {d.get('line', '?')} {d.get('predecessor', '?')}/{d.get('arity', '?')}"
-            for d in dead[:8]
+            for d in unexercised[:8]
         )
-        if len(dead) > 8:
-            dead_desc += f", ... (+{len(dead) - 8} more)"
-        lines.append(f"- Dead rules (count == 0): {len(dead)} [{dead_desc}]")
+        if len(unexercised) > 8:
+            unexercised_desc += f", ... (+{len(unexercised) - 8} more)"
+        lines.append(
+            "- Unexercised productions in this run (count == 0, informational): "
+            f"{len(unexercised)} [{unexercised_desc}]"
+        )
     else:
         lines.append(
-            f"- Dead rules (count == 0): 0 (all {len(rule_firings)} production rules fired)"
+            "- Unexercised productions in this run (count == 0): "
+            f"0 (all {len(rule_firings)} production rules fired)"
         )
 
     if starter_stats is not None:
@@ -223,5 +230,6 @@ def format_stats_summary(
 
 __all__ = [
     "find_dead_rules",
+    "find_unexercised_rules",
     "format_stats_summary",
 ]

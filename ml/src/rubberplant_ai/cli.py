@@ -401,10 +401,12 @@ def _cmd_corpus_validate(args: argparse.Namespace) -> int:
         Path(args.manifest) if args.manifest else (repo_root / "corpus" / "manifest.json")
     )
     corpus_dir = Path(args.corpus_dir) if args.corpus_dir else None
+    split_lock_path = Path(args.split_lock) if args.split_lock else None
     try:
         report = validate_corpus(
             manifest_path,
             corpus_dir=corpus_dir,
+            split_lock_path=split_lock_path,
             fragment=bool(args.fragment),
             allow_partial=bool(args.allow_partial),
             category=args.category,
@@ -597,6 +599,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--corpus-dir",
         default=None,
         help="Base corpus directory containing `archetypes/` (default: manifest dir or corpus/).",
+    )
+    p_cv.add_argument(
+        "--split-lock",
+        default=None,
+        help="Optional split lockfile path (default: <corpus_dir>/splits.v<N>.lock.json).",
     )
     p_cv.add_argument(
         "--fragment",

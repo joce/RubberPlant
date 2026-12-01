@@ -35,9 +35,12 @@ from .schema import (
     CorpusManifest,
     FamilyEntry,
     ParamScale,
+    SplitLock,
     SplitName,
     TunableParamSpec,
     load_manifest,
+    load_split_lock,
+    split_lock_filename,
 )
 from .similarity import SimilarityMatch, check_grammar_similarity, normalize_rules_tokens
 from .validator import (
@@ -77,6 +80,7 @@ __all__ = [
     "ReviewRenderReport",
     "RpSyntaxScanError",
     "SimilarityMatch",
+    "SplitLock",
     "SplitName",
     "TunableParamSpec",
     "check_grammar_similarity",
@@ -86,6 +90,7 @@ __all__ = [
     "has_weight_keyword",
     "is_valid_rp_let_ident",
     "load_manifest",
+    "load_split_lock",
     "merge_fragments",
     "normalize_rules_tokens",
     "parse_includes",
@@ -93,6 +98,7 @@ __all__ = [
     "render_corpus_review",
     "rewrite_let_values",
     "scan_prelude",
+    "split_lock_filename",
     "strip_comments_and_strings",
     "validate_corpus",
 ]

@@ -10,12 +10,16 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from rubberplant_ai.bridge import find_repo_root
 from rubberplant_ai.corpus import (
     CATEGORIES,
     CorpusManifest,
     FamilyEntry,
+    SplitLock,
     TunableParamSpec,
     load_manifest,
+    load_split_lock,
+    split_lock_filename,
 )
 
 
@@ -219,3 +223,126 @@ def test_manifest_stratification_full_and_fragment(tmp_path: Path) -> None:
     )
     with pytest.raises(ValueError, match="non-finite"):
         load_manifest(inf_json)
+
+
+def _full_synthetic_manifest(split_version: int = 1) -> CorpusManifest:
+    families: list[dict[str, object]] = []
+    for cat in CATEGORIES:
+        for i in range(4):
+            families.append(_sample_family(f"{cat}_tr_{i}", category=cat, split="train"))
+        families.append(_sample_family(f"{cat}_va", category=cat, split="val"))
+        families.append(_sample_family(f"{cat}_te", category=cat, split="test"))
+    return CorpusManifest.model_validate({"split_version": split_version, "families": families})
+
+
+def test_committed_split_lock_matches_corpus_manifest() -> None:
+    repo_root = find_repo_root()
+    manifest_path = repo_root / "corpus" / "manifest.json"
+    lock_path = repo_root / "corpus" / split_lock_filename(1)
+    assert manifest_path.is_file()
+    assert lock_path.is_file()
+    assert b"\r" not in lock_path.read_bytes()
+
+    manifest = load_manifest(manifest_path)
+    lock = load_split_lock(lock_path)
+    assert lock.split_version == 1
+    assert len(lock.splits) == 66
+    assert sum(1 for s in lock.splits.values() if s == "train") == 44
+    assert sum(1 for s in lock.splits.values() if s == "val") == 11
+    assert sum(1 for s in lock.splits.values() if s == "test") == 11
+    assert manifest.check_split_lock(lock) == []
+    assert lock.to_json_text() == lock_path.read_text(encoding="utf-8")
+
+
+def test_split_lock_immutability_and_train_only_additions(tmp_path: Path) -> None:
+    base = _full_synthetic_manifest(split_version=1)
+    lock = SplitLock.from_manifest(base)
+
+    # 1. Swapping a train and test family in the same category keeps 4/1/1 stratification
+    #    intact, yet MUST fail split lock immutability.
+    swapped_families = [fam.model_copy() for fam in base.families]
+    for idx, fam in enumerate(swapped_families):
+        if fam.family_id == "conifers_tr_0":
+            swapped_families[idx] = fam.model_copy(update={"split": "test"})
+        elif fam.family_id == "conifers_te":
+            swapped_families[idx] = fam.model_copy(update={"split": "train"})
+    swapped = CorpusManifest(split_version=1, families=swapped_families)
+    assert swapped.check_stratification(fragment=False) == []
+    swap_errs = swapped.check_split_lock(lock)
+    assert len(swap_errs) == 2
+    assert any("conifers_tr_0" in e and "immutability" in e for e in swap_errs)
+    assert any("conifers_te" in e and "immutability" in e for e in swap_errs)
+
+    # 2. Swapping val <-> train fails
+    val_swapped = CorpusManifest(
+        split_version=1,
+        families=[
+            fam.model_copy(update={"split": "val"})
+            if fam.family_id == "conifers_tr_0"
+            else (
+                fam.model_copy(update={"split": "train"})
+                if fam.family_id == "conifers_va"
+                else fam
+            )
+            for fam in base.families
+        ],
+    )
+    assert len(val_swapped.check_split_lock(lock)) == 2
+
+    # 3. Removing/renaming a locked family fails
+    missing_fam = CorpusManifest(
+        split_version=1,
+        families=[fam for fam in base.families if fam.family_id != "conifers_va"],
+    )
+    assert any("missing from manifest" in e for e in missing_fam.check_split_lock(lock))
+
+    # 4. Adding a hypothetical new train family passes stratification & split lock
+    added_train = CorpusManifest(
+        split_version=1,
+        families=[
+            *base.families,
+            FamilyEntry.model_validate(_sample_family("conifers_tr_extra", "conifers", "train")),
+        ],
+    )
+    assert added_train.check_stratification(fragment=False) == []
+    assert added_train.check_split_lock(lock) == []
+
+    # 5. Adding a new val or test family under split_version=1 fails
+    for bad_split in ("val", "test"):
+        added_bad = CorpusManifest(
+            split_version=1,
+            families=[
+                *base.families,
+                FamilyEntry.model_validate(
+                    _sample_family(f"conifers_{bad_split}_extra", "conifers", bad_split)
+                ),
+            ],
+        )
+        assert added_bad.check_stratification(fragment=False)
+        assert any("only 'train' additions" in e for e in added_bad.check_split_lock(lock))
+
+    # 6. Tamper cases: version mismatch, duplicate JSON keys, invalid split_version
+    bumped_manifest = CorpusManifest(split_version=2, families=base.families)
+    assert any("does not match lockfile" in e for e in bumped_manifest.check_split_lock(lock))
+    lock_v2 = SplitLock.from_manifest(bumped_manifest)
+    assert bumped_manifest.check_split_lock(lock_v2) == []
+
+    bad_name_lock = tmp_path / "splits.v1.lock.json"
+    bad_name_lock.write_text(lock_v2.to_json_text(), encoding="utf-8", newline="\n")
+    with pytest.raises(ValueError, match="declares split_version=2"):
+        load_split_lock(bad_name_lock)
+
+    dup_lock = tmp_path / "splits.v1.lock.json"
+    dup_lock.write_text(
+        '{"split_version": 1, "splits": {"conifers_tr_0": "train", "conifers_tr_0": "test"}}\n',
+        encoding="utf-8",
+        newline="\n",
+    )
+    with pytest.raises(ValueError, match="duplicate JSON key"):
+        load_split_lock(dup_lock)
+
+    for bad_ver in (0, -1, True, False, "1"):
+        with pytest.raises(ValidationError):
+            CorpusManifest.model_validate({"split_version": bad_ver, "families": []})
+        with pytest.raises(ValidationError):
+            SplitLock.model_validate({"split_version": bad_ver, "splits": {"fam_a": "train"}})

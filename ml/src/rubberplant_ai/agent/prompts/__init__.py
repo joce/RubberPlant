@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from ...bridge.discovery import find_repo_root
@@ -90,6 +91,12 @@ class Exemplar:
     source: str
 
 
+def compute_prompt_pack_hash(system_prompt: str) -> str:
+    """Compute a deterministic SHA-256 hex digest of the normalized system prompt."""
+    normalized = system_prompt.replace("\r\n", "\n").replace("\r", "\n")
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
 @dataclass(frozen=True, slots=True)
 class PromptPack:
     """Loaded Language Digest + 8 curated `examples/` exemplars."""
@@ -100,6 +107,10 @@ class PromptPack:
     digest_tokens: int
     exemplars_tokens: int
     total_tokens: int
+    sha256: str = field(init=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "sha256", compute_prompt_pack_hash(self.system_prompt))
 
 
 def load_prompt_pack(repo_root: Path | None = None) -> PromptPack:
@@ -237,12 +248,16 @@ def build_critique_user_prompt(
         )
     else:
         parts.append(
-            "Vision is unavailable for this model; evaluate proportions, counts, and dead rules "
-            "from the telemetry above."
+            "Vision is unavailable for this model; evaluate proportions, counts, and rule "
+            "coverage from the telemetry above."
         )
     parts.append(
-        "Verify botanical plausibility, 3D spread, absence of dead rules (`count == 0`), and "
-        "fidelity to the instruction.\n"
+        "Verify botanical plausibility, 3D spread, and fidelity to the instruction.\n"
+        "Note on unexercised productions (`count == 0`): this is informational coverage "
+        "telemetry for this run — dormant `?P`/`?H` boundary rules, future-stage rules, or "
+        "unvisited stochastic branches can legitimately have `count == 0` in one run. "
+        "Only fix genuinely unreachable or mistyped rules; do NOT strip valid conditional "
+        "behavior just to eliminate `count == 0`.\n"
         "- If satisfied, emit no code block and end with `<ACCEPT/>` alone on the final line.\n"
         "- Otherwise, return brief reasoning followed by a single fenced ```rp block with the "
         "complete improved `.rp` file."
@@ -259,6 +274,7 @@ __all__ = [
     "build_edit_user_prompt",
     "build_generate_user_prompt",
     "build_repair_user_prompt",
+    "compute_prompt_pack_hash",
     "estimate_tokens",
     "load_prompt_pack",
     "strip_rp_comments",

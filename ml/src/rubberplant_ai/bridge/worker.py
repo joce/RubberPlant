@@ -375,7 +375,7 @@ class _JsonBatchWorker:
         self.default_budget = default_budget
         self.cwd = cwd
 
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._handle_box = _HandleBox()
         self._closed = False
         self._finalizer = weakref.finalize(self, _cleanup_handle_box, self._handle_box)
@@ -1031,34 +1031,34 @@ class ViewerWorker(_JsonBatchWorker):
         load_timeout_s: float | None,
         render_fn: Callable[[], BatchResponse],
     ) -> tuple[BatchResponse, BatchResponse | None]:
+        load_args_tuple = tuple(load_args)
         with self._lock:
-            can_retry = not self._has_config_state and "--keep-camera" not in load_args
-
-        restarts = 0
-        while True:
-            try:
-                load_resp = self.load(
-                    file=file,
-                    source=source,
-                    base_dir=base_dir,
-                    args=load_args,
-                    budget=budget,
-                    timeout_s=load_timeout_s,
-                    _max_restarts=0,
-                )
-                if not load_resp.ok:
-                    return load_resp, None
-                render_resp = render_fn()
-                return load_resp, render_resp
-            except WorkerCrashedError as exc:
-                if not can_retry or restarts >= self.max_restarts:
-                    raise WorkerCrashedError(
-                        exc.base_message,
-                        returncode=exc.returncode,
-                        stderr_tail=exc.stderr_tail,
-                        restarts=restarts,
-                    ) from exc
-                restarts += 1
+            can_retry = not self._has_config_state and "--keep-camera" not in load_args_tuple
+            restarts = 0
+            while True:
+                try:
+                    load_resp = self.load(
+                        file=file,
+                        source=source,
+                        base_dir=base_dir,
+                        args=load_args_tuple,
+                        budget=budget,
+                        timeout_s=load_timeout_s,
+                        _max_restarts=0,
+                    )
+                    if not load_resp.ok:
+                        return load_resp, None
+                    render_resp = render_fn()
+                    return load_resp, render_resp
+                except WorkerCrashedError as exc:
+                    if not can_retry or restarts >= self.max_restarts:
+                        raise WorkerCrashedError(
+                            exc.base_message,
+                            returncode=exc.returncode,
+                            stderr_tail=exc.stderr_tail,
+                            restarts=restarts,
+                        ) from exc
+                    restarts += 1
 
     def load_and_contact_sheet(
         self,

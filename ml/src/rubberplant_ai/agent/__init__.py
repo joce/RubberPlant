@@ -9,11 +9,12 @@ from .prompts import (
     MAX_PROMPT_PACK_TOKENS,
     Exemplar,
     PromptPack,
+    compute_prompt_pack_hash,
     estimate_tokens,
     load_prompt_pack,
     strip_rp_comments,
 )
-from .stats_summary import find_dead_rules, format_stats_summary
+from .stats_summary import find_dead_rules, find_unexercised_rules, format_stats_summary
 from .trace import (
     AgentResult,
     FinalStatus,
@@ -48,9 +49,11 @@ __all__ = [
     "VerificationResult",
     "VerificationStatus",
     "append_trajectory_jsonl",
+    "compute_prompt_pack_hash",
     "estimate_tokens",
     "extract_response",
     "find_dead_rules",
+    "find_unexercised_rules",
     "format_stats_summary",
     "load_prompt_pack",
     "sanitize_task_id",
