@@ -1,0 +1,54 @@
+(* Frozen benchmark starter: deterministic tiered pine (no fn, no GC cones). *)
+settings {
+  derivations = 10;
+  tropism = (0, -1, 0);
+  elasticity = 0.06;
+  width_scale = 1;
+}
+
+let tier_h = 0.78;
+let trunk_w = 0.34;
+let branch_pitch = 72.0;
+let branch_step = 0.74;
+let needle_s = 0.24;
+
+axiom:
+  '(2)
+  !(trunk_w) F(tier_h * 1.4)
+  !(trunk_w * 0.92) F(tier_h * 1.2)
+  PineLeader(0, 6);
+
+PineLeader(k, n) :
+  when k < n ->
+    '(2) !(trunk_w * (0.85 - 0.62 * (k / n))) F(tier_h)
+    [ /(60 * k)       &(branch_pitch) $ PineWhirl(branch_step * (1.0 - 0.58 * (k / n)), trunk_w * 0.34 * (1.0 - 0.42 * (k / n)), 2) ]
+    [ /(60 * k + 120) &(branch_pitch) $ PineWhirl(branch_step * (1.0 - 0.58 * (k / n)), trunk_w * 0.34 * (1.0 - 0.42 * (k / n)), 2) ]
+    [ /(60 * k + 240) &(branch_pitch) $ PineWhirl(branch_step * (1.0 - 0.58 * (k / n)), trunk_w * 0.34 * (1.0 - 0.42 * (k / n)), 2) ]
+    PineLeader(k + 1, n)
+  else ->
+    '(2) !(trunk_w * 0.14) F(tier_h * 0.7)
+    NeedleTuft(needle_s);
+
+PineWhirl(l, w, d) :
+  when d > 0 ->
+    '(2) !(w) F(l)
+    [ +(36) $ PineSubTwig(l * 0.55, w * 0.65) ]
+    [ -(36) $ PineSubTwig(l * 0.55, w * 0.65) ]
+    ^(6)
+    PineWhirl(l * 0.80, max(0.02, w * 0.74), d - 1)
+  else ->
+    '(2) !(w) F(l * 0.6)
+    NeedleTuft(needle_s * 1.05);
+
+PineSubTwig(l, w) ->
+  '(2) !(max(0.016, w)) F(l)
+  [ +(28) NeedleTuft(needle_s * 0.9) ]
+  [ -(28) NeedleTuft(needle_s * 0.9) ]
+  NeedleTuft(needle_s);
+
+NeedleTuft(s) as
+  '(1)
+  [ +(30)  { . +(18) f(s * 0.5) -(36) f(s * 0.5) -(144) f(s * 0.5) -(36) f(s * 0.5) } ]
+  [ -(30)  { . +(18) f(s * 0.5) -(36) f(s * 0.5) -(144) f(s * 0.5) -(36) f(s * 0.5) } ]
+  [ &(24)  { . +(18) f(s * 0.52) -(36) f(s * 0.52) -(144) f(s * 0.52) -(36) f(s * 0.52) } ]
+  { . +(18) f(s * 0.54) -(36) f(s * 0.54) -(144) f(s * 0.54) -(36) f(s * 0.54) };

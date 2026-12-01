@@ -42,8 +42,10 @@ RubberPlant/
 │       └── <family_id>.rp                # 66 flat, pure, idiomatic .rp grammar families
 ├── benchmarks/
 │   └── v1/                               # Frozen evaluation suite shared across BP.4 and BP.5
-│       ├── tasks.json                    # 45 graded tasks (15 param edit, 15 struct edit, 15 gen)
-│       ├── fixtures/                     # Any benchmark-only starter .rp files
+│       ├── tasks.json                    # 45 frozen tasks (15 param edit, 15 struct edit, 15 gen)
+│       ├── smoke.json                    # 9 separate dev tasks (val-split + dev_fixtures/)
+│       ├── fixtures/                     # Benchmark-only starter .rp files for tasks.json
+│       ├── dev_fixtures/                 # Separate dev starter .rp files for smoke.json
 │       ├── rubric.md                     # 3-axis 1-5 visual grading rubric
 │       └── baselines/                    # Committed compact JSON/MD baseline summary scores
 └── ml/                                   # Isolated uv Python project (Python >= 3.12)
@@ -213,57 +215,64 @@ Turn 1 (Draft)
 
 ### 5.1 Task Composition & Zero-Leakage Rule
 
-- **45 frozen tasks (`benchmarks/v1/tasks.json`, `"category"` enum: `"param_edit" | "struct_edit" | "generation"`):**
-  - **15 parameter edits (`param_edit`):** e.g., wider crown at matching height, steeper droop / stronger gravity tropism, denser whorls, thicker/more tapered trunk, altered divergence/branching angles.
-  - **15 structural edits (`struct_edit`):** e.g., convert deterministic branching to stochastic `weight`, add secondary lateral twigs, switch polygon leaves to `ContourCup` swept organs, add `?P` ground/crown pruning, add `as` seasonal coloring.
-  - **15 from-scratch generations (`generation`):** e.g., columnar cypress, flat-topped acacia, flowering azalea shrub, arching sword fern, fibrous grass tussock, bonsai cascade below `y = 0`, palm crown (distinct from the 8 prompt exemplars; executed with `base_dir = "examples"` so `.s` includes match prompt conventions).
-- **Built-in `smoke` subset (9 tasks):** Tagged `"subsets": ["full", "smoke"]` (3 parameter edits, 3 structural edits, 3 from-scratch) for fast iteration (< \$1 on Gemini 4) before launching a full 45-task run.
-- **Strict BP.5 zero-leakage rule:** Every edit task's starter `.rp` comes **exclusively** from `corpus/` **`test`-split** families or dedicated benchmark-only fixtures under `benchmarks/v1/fixtures/`—never from `train`-split families and never from the 8 `examples/` prompt exemplars.
+- **45 frozen tasks (`benchmarks/v1/tasks.json`, `"suite": "full"`, `"category"` enum: `"param_edit" | "struct_edit" | "generation"`):**
+  - **15 parameter edits (`param_edit`):** e.g., wider/narrower crown at matching height, steeper droop / stronger gravity tropism, denser whorls/fronds, thicker trunk, deeper roots.
+  - **15 structural edits (`struct_edit`):** e.g., convert deterministic branching to stochastic `weight`, add secondary lateral twigs, switch polygon leaves to `ContourCup` swept organs, add `?P` ground/crown pruning, add `fn` helpers or `as` rules.
+  - **15 from-scratch generations (`generation`):** e.g., flat-topped acacia, sword fern, cascade bonsai below `y = 0`, fan palm crown, flowering azalea, bamboo stand, saguaro cactus, tulip bouquet, taproot system, `?P` clipped dome topiary, orchid raceme, baobab, fruiting trellis vine, windswept coastal pine, stochastic winter birch (distinct from the 8 prompt exemplars; executed with `base_dir = "examples"` so `.s` includes match prompt conventions).
+- **Separate 9-task dev suite (`benchmarks/v1/smoke.json`, `"suite": "smoke"`):** 3 `param_edit`, 3 `struct_edit`, 3 `generation` drawn strictly from `corpus/` **`val`-split** families or `benchmarks/v1/dev_fixtures/`, kept completely separate from `tasks.json` so dev/prompt tuning never contaminates final evaluation (< \$1 on Gemini 4).
+- **Strict BP.5 zero-leakage rule:** Every `tasks.json` edit starter comes **exclusively** from `corpus/` **`test`-split** families or dedicated fixtures under `benchmarks/v1/fixtures/`—never from `train`-split families, never from `val`-split families, never overlapping `smoke.json`, and never from the 8 `examples/` prompt exemplars. Automated by `uv run --project ml rp-ai bench-validate`.
 
 ### 5.2 Task & Assertion Schema (`benchmarks/v1/tasks.json`)
 
 ```json
 {
   "version": 1,
+  "suite": "full",
   "tasks": [
     {
-      "id": "param_wider_crown_01",
+      "id": "param_oak_wider_crown",
       "category": "param_edit",
-      "subsets": ["full", "smoke"],
-      "starter_path": "benchmarks/v1/fixtures/oak_starter.rp",
+      "starter_path": "benchmarks/v1/fixtures/bench_oak_starter.rp",
       "base_dir": "benchmarks/v1/fixtures",
-      "instruction": "Make the crown at least 35% wider while keeping overall height within 15% of the original.",
+      "instruction": "Widen the oak tree's crown by at least 35% (increasing visible lateral canopy breadth, not merely thin protruding tips) while keeping overall height within 20% of the starter.",
       "seed": 0,
       "assertions": [
         { "kind": "stats_ratio_vs_starter", "metric": "geometry.crown_width", "min_ratio": 1.35 },
-        { "kind": "stats_ratio_vs_starter", "metric": "geometry.height", "min_ratio": 0.85, "max_ratio": 1.15 }
+        { "kind": "silhouette_width_ratio_vs_starter", "min_ratio": 1.25, "bands": [[0.30, 0.85]] },
+        { "kind": "edit_preservation", "role": "preservation", "height_ratio": [0.80, 1.20], "trunk_order0_length_ratio": [0.75, 1.25] }
       ]
     }
   ]
 }
 ```
 
-Supported deterministic assertion primitives:
-- `stats_range`: absolute bounds on any numeric `stats` field or array length (`geometry.height`, `geometry.aspect_ratio`, `geometry.bbox.min[1]`, `geometry.gc_count`, `geometry.polygon_count`, `geometry.surface_count`, `geometry.segment_count`, `geometry.branch_order.length` where `.length` on a JSON array evaluates `len(...)`).
-- `stats_ratio_vs_starter` / `stats_delta_vs_starter`: relative or signed deltas against the starter `.rp`'s baseline `stats` (for edit tasks).
-- `multi_seed_distinct`: verifies stochastic runs (`seed=0` vs `seed=1` vs `seed=2`) compile cleanly and produce distinct `stats` geometry (`segment_count`, `total_segment_length`, or `center_of_mass`).
-- `source_contains_token`: uses a nesting-aware `(* ... *)` comment stripper and skips `include "..."` string literals to verify requested language constructs actually appear (e.g., `?P`, `?H`, `StartGC`, `weight`, `as`, `fn`).
+Supported hardened deterministic assertion primitives (`ml/src/rubberplant_ai/bench/`):
+- `stats_range` / `stats_ratio_vs_starter` / `stats_delta_vs_starter`: bounds and relative/signed starter deltas on any numeric `stats` path (including `.length`, `geometry.total_primitives`, `geometry.foliage_primitives`, `geometry.lean_magnitude`).
+- `silhouette_width_ratio_vs_starter` / `silhouette_band_ratio`: renders starter and candidate silhouettes via `rubberplant-viewer` at a **shared fixed camera** (derived from starter framing, never re-fitting independently to zero-width `!(0)` spikes) and compares visible foreground width across canopy height bands (`p90 - p10` horizontal spread).
+- `branch_order_growth`: verifies non-empty segment counts, segment lengths, and 3D lateral spread at new higher branching orders while requiring starter orders to retain their length (closing `[ [ ... ] ]` wrapper-bracket cheats).
+- `edit_preservation` (`role: "preservation"`): verifies XZ origin anchoring and preserves starter height, crown width, trunk length, and organ/primitive counts so unrelated replacement plants fail.
+- `query_boundary_response`: metamorphic behavioral test injecting `f(0)` vs `f(-shift)` / `f(+shift)` (for `?P` ground pruning) or lateral `+(90) f(shift) -(90)` (for `?P` crown pruning) at `axiom:` to confirm growth actually responds to the spatial boundary.
+- `multi_seed_distinct`: runs across 6 fixed seeds (`0..5`), checks same-seed determinism, requires $\ge 2$ distinct outcomes (allowing valid 2-way stochastic grammars), and enforces meaningful geometric + visual silhouette deltas (blocking tiny random decorations).
+- `source_contains_token`: uses a nesting-aware `(* ... *)` comment and string-literal stripper plus executed-rule/active-call analysis (`require_used = true`) to verify requested constructs (`?P`, `fn`, `weight`, `as`, `StartGC`, `ContourCup`, `ContourCircle`) are genuinely exercised.
 
-### 5.3 Metrics, Cost & Visual Grading Rubric
+### 5.3 Metrics, Manifests, Cost & Visual Grading Rubric
 
-- **Automated metrics (computed deterministically over final turn):**
-  - `compile@1` and `compile@3` (`check` exit 0)
-  - `zero_warning` (`RP03xx` warning count == 0)
+- **Stage-aware automated metrics (`summary.json`, `results.jsonl`, `run_manifest.json`):**
+  - `compile@1` and `compile@3` (computed from per-turn `check_ok`, distinct from `stats_ok` and `render_ok`)
+  - `zero_warning` (`RP03xx` warning count == 0 on final verified turn)
   - `budget_pass` (`stats` succeeds within `200k`/`100k` and emits $\ge 1$ primitive with finite, non-zero bbox extent)
-  - `dead_rule_free` (every production rule in `stats.derivation.rule_firings` has `count > 0`)
-  - `constraint_pass_all` (fraction of tasks passing all assertions) and `constraint_pass_mean`
+  - `render_pass` (`render_ok` non-blank silhouette on final verified turn)
+  - `constraint_pass_all` (fraction of tasks passing all assertions when `final_ok` is true) and `constraint_pass_mean`
+  - `informational.unexercised_rules_free_rate` & `avg_unexercised_rules` (`count == 0` in `rule_firings`, recorded as informational telemetry rather than auto-failing valid dormant conditional rules)
   - `avg_turns`, `total_input_tokens`, `total_output_tokens`, `wall_time_s`, `estimated_usd`
-- **Visual rubric (`benchmarks/v1/rubric.md`):**
+  - Every run writes `run_manifest.json` capturing git SHA/dirty state, benchmark & prompt-pack SHA-256 hashes, model profile & generation settings, engine binary specs/seeds/budgets, and viewer render settings.
+- **CLI & HTML visual rubric (`benchmarks/v1/rubric.md`):**
+  - `uv run --project ml rp-ai bench --suite <smoke|full> --model <spec>` executes the benchmark holding exclusive `(CliWorker, ViewerWorker)` ownership per task and writes `run_manifest.json`, `results.jsonl`, `trajectories.jsonl`, `summary.json`, and `gallery.html`.
   - Each 2×2 contact sheet is scored 1–5 on three axes:
     1. **Botanical plausibility** (natural branching, taper, proportions, absence of floating disconnected parts or exploded spikes),
     2. **Instruction / edit fidelity** (visually matches the prompt or requested delta vs. starter contact sheet),
     3. **3D fullness & organ cleanliness** (convincing 3D spread across Front/Side/Iso/Top tiles, clean leaves/flowers/fruits).
-  - `uv run rp-ai bench-gallery <run_dir>` generates a standalone static HTML gallery (starter vs. final 2×2 contact sheets, `stats` deltas, assertion badges, and 1–5 rating inputs exporting `human_scores.json`) for fast ~10-minute human review.
+  - `uv run --project ml rp-ai bench-gallery <run_dir>` regenerates the standalone static HTML gallery (starter vs. final 2×2 contact sheets, `stats` deltas, assertion badges, and 1–5 rating inputs exporting `human_scores.json`) for fast ~10-minute human review.
   - Optional `vlm_judge` mode scores the same 3 axes using a designated judge profile (strictly stored in separate `vlm_judge` fields and calibrated against human scores on a 15-task subset, never conflated with human ratings).
 - **Estimated BP.4 baseline cost:** ~105 calls across 45 tasks (~0.5–0.7M input tokens, ~0.15–0.30M output tokens): ~\$3–\$6 with `gemini-4-neon`, ~\$2–\$3.50 with `gemini-4-hydrogen` (or Free tier), and ~\$0.40–\$0.60 with `gemini-3.5-flash-lite` (well within < \$10 per full run).
 

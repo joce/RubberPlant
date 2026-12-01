@@ -1,0 +1,927 @@
+{
+  "version": 1,
+  "suite": "full",
+  "description": "Frozen 45-task BP.4/BP.5 evaluation benchmark (15 param_edit, 15 struct_edit, 15 generation). Zero train/val/exemplar leakage.",
+  "tasks": [
+    {
+      "id": "param_fir_wider_crown",
+      "category": "param_edit",
+      "starter_path": "corpus/archetypes/conifer_pyramidal_fir.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Widen the pyramidal fir's crown by at least 35% (increasing visible lateral canopy breadth across the whorl tiers, not merely adding thin tips) while keeping overall tree height within 15% of the starter.",
+      "seed": 0,
+      "tags": ["test", "conifers", "crown_width", "silhouette"],
+      "assertions": [
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.crown_width", "min_ratio": 1.35 },
+        { "kind": "silhouette_width_ratio_vs_starter", "min_ratio": 1.25, "bands": [[0.25, 0.55], [0.55, 0.85]] },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.85, 1.15],
+          "min_y_delta": [-0.20, 0.20],
+          "gc_count_ratio": [0.65, 1.80],
+          "segment_count_ratio": [0.65, 1.80],
+          "trunk_order0_length_ratio": [0.80, 1.25]
+        }
+      ]
+    },
+    {
+      "id": "param_fir_narrower_spire",
+      "category": "param_edit",
+      "starter_path": "corpus/archetypes/conifer_pyramidal_fir.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Make the pyramidal fir significantly narrower and more columnar (reducing crown width and visible canopy silhouette width by at least 25%) while keeping height within 85% to 125% of the starter.",
+      "seed": 0,
+      "tags": ["test", "conifers", "narrow", "silhouette"],
+      "assertions": [
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.crown_width", "max_ratio": 0.72 },
+        { "kind": "silhouette_width_ratio_vs_starter", "max_ratio": 0.78, "bands": [[0.25, 0.55], [0.55, 0.85]] },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.85, 1.25],
+          "min_y_delta": [-0.20, 0.20],
+          "gc_count_ratio": [0.60, 1.80],
+          "segment_count_ratio": [0.60, 1.80],
+          "trunk_order0_length_ratio": [0.80, 1.25]
+        }
+      ]
+    },
+    {
+      "id": "param_apple_wider_vase",
+      "category": "param_edit",
+      "starter_path": "corpus/archetypes/broadleaf_orchard_apple.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Open up the orchard apple tree into a noticeably wider vase canopy (at least 30% wider in both crown width and visible upper-canopy silhouette) while preserving the trunk, leaf clusters, and hanging apples.",
+      "seed": 0,
+      "tags": ["test", "broadleaf", "crown_width", "silhouette"],
+      "assertions": [
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.crown_width", "min_ratio": 1.30 },
+        { "kind": "silhouette_width_ratio_vs_starter", "min_ratio": 1.22, "bands": [[0.35, 0.88]] },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.75, 1.30],
+          "min_y_delta": [-0.20, 0.20],
+          "gc_count_ratio": [0.60, 1.80],
+          "segment_count_ratio": [0.60, 1.80],
+          "trunk_order0_length_ratio": [0.75, 1.35]
+        }
+      ]
+    },
+    {
+      "id": "param_apple_thick_trunk",
+      "category": "param_edit",
+      "starter_path": "corpus/archetypes/broadleaf_orchard_apple.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Give the orchard apple tree a stout mature trunk at least 40% thicker (`width_max` >= 1.4x starter) while keeping its overall height and crown width within 20% of the starter.",
+      "seed": 0,
+      "tags": ["test", "broadleaf", "width"],
+      "assertions": [
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.width_max", "min_ratio": 1.40, "max_ratio": 2.60 },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.80, 1.20],
+          "crown_width_ratio": [0.80, 1.25],
+          "min_y_delta": [-0.20, 0.20],
+          "gc_count_ratio": [0.70, 1.60],
+          "segment_count_ratio": [0.70, 1.60]
+        }
+      ]
+    },
+    {
+      "id": "param_wisteria_longer_racemes",
+      "category": "param_edit",
+      "starter_path": "corpus/archetypes/weeping_pergola_wisteria.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Enlarge the wisteria pergola arbor (making it at least 20% taller and 25% wider) and lengthen the pendulous raceme cascades so total segment length increases by at least 12% while keeping the posts grounded at `y = 0`.",
+      "seed": 0,
+      "tags": ["test", "weeping", "pergola"],
+      "assertions": [
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.height", "min_ratio": 1.20, "max_ratio": 1.85 },
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.crown_width", "min_ratio": 1.25, "max_ratio": 1.90 },
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.total_segment_length", "min_ratio": 1.12 },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "min_y_delta": [-0.15, 0.15],
+          "gc_count_ratio": [0.70, 2.20],
+          "polygon_count_ratio": [0.70, 2.20]
+        }
+      ]
+    },
+    {
+      "id": "param_azalea_compact_mound",
+      "category": "param_edit",
+      "starter_path": "corpus/archetypes/shrub_flowering_azalea.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Prune the flowering azalea into a tighter, low dwarf cushion shrub (reducing both height and crown width by at least 20%, keeping `aspect_ratio <= 0.70`) while preserving its dense foliage and 5-petal blooms.",
+      "seed": 0,
+      "tags": ["test", "shrubs", "compact"],
+      "assertions": [
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.height", "max_ratio": 0.80 },
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.crown_width", "max_ratio": 0.80 },
+        { "kind": "silhouette_width_ratio_vs_starter", "max_ratio": 0.85, "bands": [[0.20, 0.85]] },
+        { "kind": "stats_range", "metric": "geometry.aspect_ratio", "min": 0.25, "max": 0.70 },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "min_y_delta": [-0.15, 0.15],
+          "gc_count_ratio": [0.55, 1.50],
+          "segment_count_ratio": [0.55, 1.50]
+        }
+      ]
+    },
+    {
+      "id": "param_banana_tall_broad",
+      "category": "param_edit",
+      "starter_path": "corpus/archetypes/palm_banana_clump.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Grow the banana clump into a giant tropical specimen at least 25% taller and 25% wider across its broad arching paddle leaves while keeping the multi-stem clump grounded at `y = 0`.",
+      "seed": 0,
+      "tags": ["test", "palms", "scale"],
+      "assertions": [
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.height", "min_ratio": 1.25, "max_ratio": 2.00 },
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.crown_width", "min_ratio": 1.25, "max_ratio": 2.00 },
+        { "kind": "silhouette_width_ratio_vs_starter", "min_ratio": 1.15, "bands": [[0.35, 0.90]] },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "min_y_delta": [-0.20, 0.20],
+          "gc_count_ratio": [0.75, 2.00],
+          "segment_count_ratio": [0.75, 2.20]
+        }
+      ]
+    },
+    {
+      "id": "param_hartstongue_dense_rosette",
+      "category": "param_edit",
+      "starter_path": "corpus/archetypes/fern_hartstongue_rosette.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Make the hart's-tongue fern rosette noticeably fuller and broader by increasing the frond count (`gc_count` >= 1.40x starter) and lengthening/widening the wavy strap blades (`crown_width` >= 1.15x starter).",
+      "seed": 0,
+      "tags": ["test", "ferns", "density"],
+      "assertions": [
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.gc_count", "min_ratio": 1.40 },
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.crown_width", "min_ratio": 1.15, "max_ratio": 1.90 },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.75, 1.50],
+          "min_y_delta": [-0.15, 0.15],
+          "polygon_count_ratio": [0.75, 2.20]
+        }
+      ]
+    },
+    {
+      "id": "param_papyrus_tall_fireworks",
+      "category": "param_edit",
+      "starter_path": "corpus/archetypes/grass_papyrus_umbel.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Raise the papyrus clump height by at least 25% and broaden the fireworks umbel rays by at least 25% in crown width while keeping the triangular culms and involucre bracts intact.",
+      "seed": 0,
+      "tags": ["test", "grasses", "height", "crown_width"],
+      "assertions": [
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.height", "min_ratio": 1.25, "max_ratio": 2.00 },
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.crown_width", "min_ratio": 1.25, "max_ratio": 2.00 },
+        { "kind": "silhouette_width_ratio_vs_starter", "min_ratio": 1.20, "bands": [[0.60, 0.95]] },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "min_y_delta": [-0.15, 0.15],
+          "gc_count_ratio": [0.75, 2.20],
+          "segment_count_ratio": [0.75, 2.50]
+        }
+      ]
+    },
+    {
+      "id": "param_umbel_wide_denser",
+      "category": "param_edit",
+      "starter_path": "corpus/archetypes/flower_compound_umbel.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Broaden the compound umbel flower heads (`crown_width` and visible upper-canopy silhouette width >= 1.20x starter) and increase floret/umbel density so `polygon_count` increases by at least 35%.",
+      "seed": 0,
+      "tags": ["test", "flowers", "silhouette", "density"],
+      "assertions": [
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.crown_width", "min_ratio": 1.20 },
+        { "kind": "silhouette_width_ratio_vs_starter", "min_ratio": 1.15, "bands": [[0.45, 0.95]] },
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.polygon_count", "min_ratio": 1.35 },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.80, 1.35],
+          "min_y_delta": [-0.15, 0.15],
+          "trunk_order0_length_ratio": [0.70, 1.40]
+        }
+      ]
+    },
+    {
+      "id": "param_gourd_sprawl_big_fruit",
+      "category": "param_edit",
+      "starter_path": "corpus/archetypes/fruit_trailing_gourd.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Make the trailing squash vine sprawl at least 25% wider across the ground and enlarge its ribbed gourds (`width_max` >= 1.30x starter) while keeping its `?P`/`?H` ground-hugging growth habit.",
+      "seed": 0,
+      "tags": ["test", "fruiting_herbs", "width", "sprawl"],
+      "assertions": [
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.crown_width", "min_ratio": 1.25, "max_ratio": 2.10 },
+        { "kind": "silhouette_width_ratio_vs_starter", "min_ratio": 1.18, "bands": [[0.10, 0.85]] },
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.width_max", "min_ratio": 1.30, "max_ratio": 2.40 },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "min_y_delta": [-0.35, 0.25],
+          "gc_count_ratio": [0.75, 1.60],
+          "segment_count_ratio": [0.75, 1.60]
+        }
+      ]
+    },
+    {
+      "id": "param_mangrove_deeper_roots",
+      "category": "param_edit",
+      "starter_path": "corpus/archetypes/root_aerial_prop.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Extend the mangrove's submerged feeder roots at least 0.50 units deeper below `y = 0` (`bbox.min[1] <= -2.15`) while preserving the elevated stilt-root arch and leafy crown.",
+      "seed": 0,
+      "tags": ["test", "roots", "depth"],
+      "assertions": [
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "max": -2.15 },
+        { "kind": "stats_delta_vs_starter", "metric": "geometry.bbox.min[1]", "max_delta": -0.50 },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "crown_width_ratio": [0.80, 1.65],
+          "gc_count_ratio": [0.75, 1.60],
+          "trunk_order0_length_ratio": [0.80, 1.25]
+        }
+      ]
+    },
+    {
+      "id": "param_olive_thick_broad",
+      "category": "param_edit",
+      "starter_path": "corpus/archetypes/desert_gnarled_olive.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Age the gnarled olive tree with a noticeably thicker twisted trunk (`width_max` >= 1.30x starter) and a wider spreading canopy (`crown_width` >= 1.25x starter) while preserving its crooked limbs and olive fruits.",
+      "seed": 0,
+      "tags": ["test", "bonsai_desert", "width", "crown_width"],
+      "assertions": [
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.width_max", "min_ratio": 1.30, "max_ratio": 2.40 },
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.crown_width", "min_ratio": 1.25, "max_ratio": 2.00 },
+        { "kind": "silhouette_width_ratio_vs_starter", "min_ratio": 1.15, "bands": [[0.35, 0.90]] },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.80, 1.40],
+          "min_y_delta": [-0.20, 0.20],
+          "gc_count_ratio": [0.65, 1.80]
+        }
+      ]
+    },
+    {
+      "id": "param_oak_wider_crown",
+      "category": "param_edit",
+      "starter_path": "benchmarks/v1/fixtures/bench_oak_starter.rp",
+      "base_dir": "benchmarks/v1/fixtures",
+      "instruction": "Widen the oak tree's crown by at least 35% (increasing visible lateral canopy breadth, not merely thin protruding tips) while keeping overall height within 20% of the starter.",
+      "seed": 0,
+      "tags": ["fixture", "broadleaf", "crown_width", "silhouette"],
+      "assertions": [
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.crown_width", "min_ratio": 1.35 },
+        { "kind": "silhouette_width_ratio_vs_starter", "min_ratio": 1.25, "bands": [[0.30, 0.85]] },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.80, 1.20],
+          "min_y_delta": [-0.20, 0.20],
+          "polygon_count_ratio": [0.70, 2.20],
+          "trunk_order0_length_ratio": [0.75, 1.25]
+        }
+      ]
+    },
+    {
+      "id": "param_pine_steeper_droop",
+      "category": "param_edit",
+      "starter_path": "benchmarks/v1/fixtures/bench_pine_starter.rp",
+      "base_dir": "benchmarks/v1/fixtures",
+      "instruction": "Give the pine branches a steeper downward droop by increasing `branch_pitch` and gravity `elasticity` so the canopy's center of mass (`center_of_mass[1]`) drops by at least 0.15 units while keeping overall tree height and trunk length within 15% of the starter.",
+      "seed": 0,
+      "tags": ["fixture", "conifers", "tropism"],
+      "assertions": [
+        { "kind": "stats_delta_vs_starter", "metric": "geometry.center_of_mass[1]", "max_delta": -0.15 },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.85, 1.15],
+          "crown_width_ratio": [0.75, 1.35],
+          "min_y_delta": [-0.20, 0.20],
+          "polygon_count_ratio": [0.75, 1.50],
+          "trunk_order0_length_ratio": [0.85, 1.15]
+        }
+      ]
+    },
+    {
+      "id": "struct_fir_stochastic",
+      "category": "struct_edit",
+      "starter_path": "corpus/archetypes/conifer_pyramidal_fir.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Convert the deterministic pyramidal fir into a stochastic grammar using `weight` alternatives (for instance varying whorl branch counts, lengths, or bough angles across random seeds) while preserving its conical profile and cones.",
+      "seed": 0,
+      "tags": ["test", "conifers", "stochastic", "weight"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "weight", "require_used": true },
+        { "kind": "multi_seed_distinct", "seeds": [0, 1, 2, 3, 4, 5], "min_distinct": 2, "min_relative_delta": 0.025, "min_silhouette_diff": 0.05 },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.70, 1.40],
+          "crown_width_ratio": [0.65, 1.50],
+          "gc_count_ratio": [0.45, 2.20],
+          "trunk_order0_length_ratio": [0.70, 1.35]
+        }
+      ]
+    },
+    {
+      "id": "struct_apple_stochastic",
+      "category": "struct_edit",
+      "starter_path": "corpus/archetypes/broadleaf_orchard_apple.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Make the orchard apple tree's limb and sub-branch development stochastic using `weight` alternatives so different random seeds yield organic crown variation while preserving its vase shape, leaves, and apples.",
+      "seed": 0,
+      "tags": ["test", "broadleaf", "stochastic", "weight"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "weight", "require_used": true },
+        { "kind": "multi_seed_distinct", "seeds": [0, 1, 2, 3, 4, 5], "min_distinct": 2, "min_relative_delta": 0.025, "min_silhouette_diff": 0.05 },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.70, 1.40],
+          "crown_width_ratio": [0.65, 1.50],
+          "gc_count_ratio": [0.40, 2.50],
+          "trunk_order0_length_ratio": [0.70, 1.35]
+        }
+      ]
+    },
+    {
+      "id": "struct_umbel_poly_to_cup_gc",
+      "category": "struct_edit",
+      "starter_path": "corpus/archetypes/flower_compound_umbel.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Replace the flat polygon petals and/or pinnule leaflets in the compound umbel with 3D generalized-cylinder `StartGC` + `ContourCup` organs (`polygon_count == 0`, `gc_count >= 500`) while keeping the compound umbel stem and branching tiers.",
+      "seed": 0,
+      "tags": ["test", "flowers", "gc", "contour_cup"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "StartGC", "require_used": true },
+        { "kind": "source_contains_token", "token": "ContourCup", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.polygon_count", "max": 0 },
+        { "kind": "stats_range", "metric": "geometry.gc_count", "min": 500 },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.75, 1.35],
+          "crown_width_ratio": [0.70, 1.50],
+          "trunk_order0_length_ratio": [0.75, 1.35]
+        }
+      ]
+    },
+    {
+      "id": "struct_papyrus_add_subrays",
+      "category": "struct_edit",
+      "starter_path": "corpus/archetypes/grass_papyrus_umbel.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Upgrade the papyrus umbel rays by adding an extra level of delicate branching spikelet sub-rays along the arching `RaySeg` rays (populating a higher `branch_order` > 3 with real segments) while preserving the triangular culms and involucre bracts.",
+      "seed": 0,
+      "tags": ["test", "grasses", "branch_order"],
+      "assertions": [
+        {
+          "kind": "branch_order_growth",
+          "min_new_orders": 1,
+          "min_existing_order_length_ratio": 0.45,
+          "min_higher_segments": 40,
+          "min_higher_length_frac": 0.05,
+          "min_added_segments": 40,
+          "min_total_length_ratio": 1.05,
+          "min_crown_width_ratio": 0.90
+        },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.80, 1.35],
+          "crown_width_ratio": [0.85, 1.60],
+          "gc_count_ratio": [0.75, 1.60]
+        }
+      ]
+    },
+    {
+      "id": "struct_fir_crown_prune_qp",
+      "category": "struct_edit",
+      "starter_path": "corpus/archetypes/conifer_pyramidal_fir.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Add environmental `?P(x, y, z)` spatial crown-envelope pruning around the origin (`x^2 + z^2` vs conical/ellipsoidal radius) so boughs extending outside the tree's world-space envelope terminate cleanly, while keeping the centered fir's size close to the starter.",
+      "seed": 0,
+      "tags": ["test", "conifers", "query_p", "crown_prune"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "?P", "require_used": true },
+        {
+          "kind": "query_boundary_response",
+          "mode": "crown_prune",
+          "min_drop_frac": 0.12
+        },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.75, 1.25],
+          "crown_width_ratio": [0.65, 1.25],
+          "segment_count_ratio": [0.45, 1.40],
+          "trunk_order0_length_ratio": [0.75, 1.25]
+        }
+      ]
+    },
+    {
+      "id": "struct_apple_add_fn_taper",
+      "category": "struct_edit",
+      "starter_path": "corpus/archetypes/broadleaf_orchard_apple.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Refactor the orchard apple tree to use at least one `fn` helper function (using `lerp` or `smoothstep` to shape limb taper or leaf/apple sizing) while preserving the tree's proportions and organ counts.",
+      "seed": 0,
+      "tags": ["test", "broadleaf", "fn"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "fn", "require_used": true },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.80, 1.25],
+          "crown_width_ratio": [0.80, 1.30],
+          "gc_count_ratio": [0.75, 1.40],
+          "segment_count_ratio": [0.75, 1.40],
+          "trunk_order0_length_ratio": [0.80, 1.25]
+        }
+      ]
+    },
+    {
+      "id": "struct_banana_add_stochastic",
+      "category": "struct_edit",
+      "starter_path": "corpus/archetypes/palm_banana_clump.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Introduce stochastic `weight` variation into the banana clump (varying leaf count, droop, or stem orientation/height across seeds) while keeping the pseudostems, broad `ContourCup` leaves, and inflorescence heart intact.",
+      "seed": 0,
+      "tags": ["test", "palms", "stochastic", "weight"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "weight", "require_used": true },
+        { "kind": "multi_seed_distinct", "seeds": [0, 1, 2, 3, 4, 5], "min_distinct": 2, "min_relative_delta": 0.025, "min_silhouette_diff": 0.05 },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.70, 1.40],
+          "crown_width_ratio": [0.70, 1.45],
+          "gc_count_ratio": [0.60, 1.80]
+        }
+      ]
+    },
+    {
+      "id": "struct_hartstongue_add_as_seasonal",
+      "category": "struct_edit",
+      "starter_path": "corpus/archetypes/fern_hartstongue_rosette.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Refactor the hart's-tongue rosette using an `as` homomorphism rule for the undulating strap fronds or rhizome scales (for instance adding age/seasonal color or tip styling via `as`), while preserving the overall rosette dimensions and frond count.",
+      "seed": 0,
+      "tags": ["test", "ferns", "as"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "as", "require_used": true },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.75, 1.35],
+          "crown_width_ratio": [0.75, 1.35],
+          "gc_count_ratio": [0.75, 1.50],
+          "min_y_delta": [-0.20, 0.20]
+        }
+      ]
+    },
+    {
+      "id": "struct_mangrove_add_stochastic_roots",
+      "category": "struct_edit",
+      "starter_path": "corpus/archetypes/root_aerial_prop.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Make the mangrove's prop roots and submerged feeder roots stochastic using `weight` alternatives (preserving the `?P` `y <= 0` transition into feeder roots and the elevated leafy crown).",
+      "seed": 0,
+      "tags": ["test", "roots", "stochastic", "weight", "query_p"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "weight", "require_used": true },
+        { "kind": "source_contains_token", "token": "?P", "require_used": true },
+        { "kind": "multi_seed_distinct", "seeds": [0, 1, 2, 3, 4, 5], "min_distinct": 2, "min_relative_delta": 0.025, "min_silhouette_diff": 0.05 },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.70, 1.40],
+          "crown_width_ratio": [0.65, 1.60],
+          "min_y_abs": [-4.0, -0.5],
+          "gc_count_ratio": [0.55, 2.00]
+        }
+      ]
+    },
+    {
+      "id": "struct_oak_add_secondary_twigs",
+      "category": "struct_edit",
+      "starter_path": "benchmarks/v1/fixtures/bench_oak_starter.rp",
+      "base_dir": "benchmarks/v1/fixtures",
+      "instruction": "Add a finer hierarchical tier of secondary lateral twigs branching from the oak's main boughs (populating a new higher `branch_order` with real segments and lateral spread, placing leaf rosettes on the twigs) while preserving the trunk and primary boughs.",
+      "seed": 0,
+      "tags": ["fixture", "broadleaf", "branch_order"],
+      "assertions": [
+        {
+          "kind": "branch_order_growth",
+          "min_new_orders": 1,
+          "min_existing_order_length_ratio": 0.50,
+          "min_higher_segments": 14,
+          "min_higher_length_frac": 0.15,
+          "min_added_segments": 14,
+          "min_total_length_ratio": 1.15,
+          "min_crown_width_ratio": 0.90
+        },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.80, 1.45],
+          "crown_width_ratio": [0.90, 1.85],
+          "polygon_count_ratio": [0.75, 5.00],
+          "trunk_order0_length_ratio": [0.75, 1.30]
+        }
+      ]
+    },
+    {
+      "id": "struct_oak_poly_to_contourcup",
+      "category": "struct_edit",
+      "starter_path": "benchmarks/v1/fixtures/bench_oak_starter.rp",
+      "base_dir": "benchmarks/v1/fixtures",
+      "instruction": "Replace all flat `{ . }` polygon leaves on the oak with cupped 3D generalized-cylinder `StartGC` + `ContourCup` leaves (`polygon_count == 0`, `gc_count >= 40`) while keeping the oak trunk and bough scaffold intact.",
+      "seed": 0,
+      "tags": ["fixture", "broadleaf", "gc", "contour_cup"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "StartGC", "require_used": true },
+        { "kind": "source_contains_token", "token": "ContourCup", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.polygon_count", "max": 0 },
+        { "kind": "stats_range", "metric": "geometry.gc_count", "min": 40 },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.80, 1.35],
+          "crown_width_ratio": [0.80, 1.45],
+          "segment_count_ratio": [0.70, 2.00],
+          "trunk_order0_length_ratio": [0.80, 1.25]
+        }
+      ]
+    },
+    {
+      "id": "struct_willow_ground_prune_qp",
+      "category": "struct_edit",
+      "starter_path": "benchmarks/v1/fixtures/bench_weeping_willow_starter.rp",
+      "base_dir": "benchmarks/v1/fixtures",
+      "instruction": "The starter weeping willow curtains plunge well below `y = 0`. Add environmental `?P` position queries so drooping tassels stop growing downward near ground clearance (`bbox.min[1]` in `[-0.25, 0.40]`) without lifting the trunk or stripping the curtains.",
+      "seed": 0,
+      "tags": ["fixture", "weeping", "query_p", "ground_prune"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "?P", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.40 },
+        {
+          "kind": "query_boundary_response",
+          "mode": "ground_prune",
+          "shift_down": 1.0,
+          "shift_up": 2.0,
+          "min_drop_frac": 0.10,
+          "require_upward_growth": true,
+          "min_growth_frac": 0.05
+        },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "crown_width_ratio": [0.70, 1.40],
+          "segment_count_ratio": [0.40, 1.45],
+          "polygon_count_ratio": [0.35, 1.50],
+          "trunk_order0_length_ratio": [0.80, 1.25]
+        }
+      ]
+    },
+    {
+      "id": "struct_shrub_stochastic_as_berries",
+      "category": "struct_edit",
+      "starter_path": "benchmarks/v1/fixtures/bench_shrub_starter.rp",
+      "base_dir": "benchmarks/v1/fixtures",
+      "instruction": "Upgrade the woody shrub by making branch growth stochastic (`weight` alternatives), moving leaf foliage into `as` interpretation rules, and adding pinched `!(0)` `ContourCircle` generalized-cylinder berries (`gc_count >= 12`).",
+      "seed": 0,
+      "tags": ["fixture", "shrubs", "stochastic", "as", "gc"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "weight", "require_used": true },
+        { "kind": "source_contains_token", "token": "as", "require_used": true },
+        { "kind": "source_contains_token", "token": "ContourCircle", "require_used": true },
+        { "kind": "source_contains_token", "token": "StartGC", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.gc_count", "min": 12 },
+        { "kind": "multi_seed_distinct", "seeds": [0, 1, 2, 3, 4, 5], "min_distinct": 2, "min_relative_delta": 0.025, "min_silhouette_diff": 0.05 },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.70, 1.60],
+          "crown_width_ratio": [0.70, 1.65],
+          "segment_count_ratio": [0.50, 2.50]
+        }
+      ]
+    },
+    {
+      "id": "struct_pine_add_fn_cones",
+      "category": "struct_edit",
+      "starter_path": "benchmarks/v1/fixtures/bench_pine_starter.rp",
+      "base_dir": "benchmarks/v1/fixtures",
+      "instruction": "Add an `fn` profile/placement helper and swept pinched `!(0)` `ContourCircle` generalized-cylinder pine cones (`gc_count >= 8`) onto the upper pine boughs while preserving the tiered pine trunk and needle tufts.",
+      "seed": 0,
+      "tags": ["fixture", "conifers", "fn", "gc"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "fn", "require_used": true },
+        { "kind": "source_contains_token", "token": "StartGC", "require_used": true },
+        { "kind": "source_contains_token", "token": "ContourCircle", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.gc_count", "min": 8 },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.80, 1.25],
+          "crown_width_ratio": [0.80, 1.35],
+          "polygon_count_ratio": [0.70, 1.60],
+          "trunk_order0_length_ratio": [0.80, 1.25]
+        }
+      ]
+    },
+    {
+      "id": "struct_vine_box_prune_qp",
+      "category": "struct_edit",
+      "starter_path": "benchmarks/v1/fixtures/bench_vine_arbor_starter.rp",
+      "base_dir": "benchmarks/v1/fixtures",
+      "instruction": "Add environmental `?P(x, y, z)` bounding-box/cylinder pruning to the vigorous climbing vine so shoots extending outside a horizontal radius or box around the origin (`|x| > 2.4` or `|z| > 2.4`) are clipped (`crown_width <= 5.6`), while keeping rich branching near the center.",
+      "seed": 0,
+      "tags": ["fixture", "weeping", "query_p", "crown_prune"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "?P", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.crown_width", "min": 2.4, "max": 5.6 },
+        {
+          "kind": "query_boundary_response",
+          "mode": "crown_prune",
+          "shift_lateral": 2.6,
+          "min_drop_frac": 0.15
+        },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.65, 1.40],
+          "segment_count_ratio": [0.35, 1.30]
+        }
+      ]
+    },
+    {
+      "id": "gen_flattop_acacia",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a savanna flat-topped umbrella acacia tree (`crown_width >= height`, `aspect_ratio` in `[0.40, 1.10]`, `height >= 4.0`) with a woody trunk rising into spreading boughs (`>= 3` branching orders) and a wide flat-topped upper foliage canopy.",
+      "seed": 0,
+      "tags": ["generation", "broadleaf", "silhouette"],
+      "assertions": [
+        { "kind": "stats_range", "metric": "geometry.height", "min": 4.0 },
+        { "kind": "stats_range", "metric": "geometry.aspect_ratio", "min": 0.40, "max": 1.10 },
+        { "kind": "stats_range", "metric": "geometry.foliage_primitives", "min": 30 },
+        { "kind": "branch_order_growth", "min_populated_orders": 3, "require_order0_populated": true, "min_lateral_ratio": 0.25 },
+        { "kind": "silhouette_band_ratio", "upper_band": [0.65, 0.95], "lower_band": [0.15, 0.45], "min_ratio": 1.50 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.25 }
+      ]
+    },
+    {
+      "id": "gen_sword_fern_gc",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a lush arching sword fern rosette with at least 10 radial pinnate fronds built from generalized-cylinder `StartGC` + `ContourV` or `ContourCup` pinnae (`gc_count >= 60`, `aspect_ratio <= 0.90`, `crown_width >= 2.0`).",
+      "seed": 0,
+      "tags": ["generation", "ferns", "gc"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "StartGC", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.gc_count", "min": 60 },
+        { "kind": "stats_range", "metric": "geometry.crown_width", "min": 2.0 },
+        { "kind": "stats_range", "metric": "geometry.aspect_ratio", "min": 0.15, "max": 0.90 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.25 }
+      ]
+    },
+    {
+      "id": "gen_cascade_bonsai",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a dramatic cascade bonsai tree rooted near `(0, 0, 0)` whose sinuous main trunk sweeps outward and plunges well below the pot rim (`bbox.min[1] <= -1.2`), with layered foliage pads along the cascading boughs (`foliage_primitives >= 20`).",
+      "seed": 0,
+      "tags": ["generation", "bonsai_desert", "cascade"],
+      "assertions": [
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "max": -1.2 },
+        { "kind": "stats_range", "metric": "geometry.bbox.max[1]", "min": 0.4 },
+        { "kind": "stats_range", "metric": "geometry.crown_width", "min": 1.8 },
+        { "kind": "stats_range", "metric": "geometry.foliage_primitives", "min": 20 },
+        { "kind": "branch_order_growth", "min_populated_orders": 2, "require_order0_populated": true, "min_lateral_ratio": 0.12 }
+      ]
+    },
+    {
+      "id": "gen_fan_palm_crown",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a tall single-trunk fan palm (`height >= 5.0`) topped by a 3D crown of radiating segmented palmate fan fronds (`foliage_primitives >= 40`, with an upper-crown fan spread noticeably wider than the bare trunk below).",
+      "seed": 0,
+      "tags": ["generation", "palms", "silhouette"],
+      "assertions": [
+        { "kind": "stats_range", "metric": "geometry.height", "min": 5.0 },
+        { "kind": "stats_range", "metric": "geometry.foliage_primitives", "min": 40 },
+        { "kind": "silhouette_band_ratio", "upper_band": [0.65, 0.98], "lower_band": [0.10, 0.45], "min_ratio": 1.60 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.25 }
+      ]
+    },
+    {
+      "id": "gen_flowering_azalea_bush",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a low, rounded flowering azalea shrub (`aspect_ratio <= 1.0`, `height` in `[0.8, 3.5]`) with multi-order woody stems (`>= 2` orders), dense foliage, and 5-petal flowers (`foliage_primitives >= 80`).",
+      "seed": 0,
+      "tags": ["generation", "shrubs", "flowers"],
+      "assertions": [
+        { "kind": "stats_range", "metric": "geometry.height", "min": 0.8, "max": 3.5 },
+        { "kind": "stats_range", "metric": "geometry.aspect_ratio", "min": 0.25, "max": 1.0 },
+        { "kind": "stats_range", "metric": "geometry.foliage_primitives", "min": 80 },
+        { "kind": "branch_order_growth", "min_populated_orders": 2, "require_order0_populated": true, "min_lateral_ratio": 0.25 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.20, "max": 0.20 }
+      ]
+    },
+    {
+      "id": "gen_bamboo_grove",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a multi-culm bamboo stand (`height >= 5.0`, `aspect_ratio >= 1.4`) featuring jointed segmented culms, whorled side twigs at nodes, and narrow lanceolate leaves (`segment_count >= 100`, `foliage_primitives >= 60`).",
+      "seed": 0,
+      "tags": ["generation", "grasses", "bamboo"],
+      "assertions": [
+        { "kind": "stats_range", "metric": "geometry.height", "min": 5.0 },
+        { "kind": "stats_range", "metric": "geometry.aspect_ratio", "min": 1.4 },
+        { "kind": "stats_range", "metric": "geometry.segment_count", "min": 100 },
+        { "kind": "stats_range", "metric": "geometry.foliage_primitives", "min": 60 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.20, "max": 0.20 }
+      ]
+    },
+    {
+      "id": "gen_saguaro_cactus",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a tall ribbed or thick columnar saguaro cactus (`height >= 4.0`, `aspect_ratio >= 1.5`) built with `StartGC` and `ContourCircle` generalized cylinders (`gc_count >= 3`, `width_max >= 0.35`) featuring a main trunk and upward-curving side arms.",
+      "seed": 0,
+      "tags": ["generation", "bonsai_desert", "gc"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "StartGC", "require_used": true },
+        { "kind": "source_contains_token", "token": "ContourCircle", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.height", "min": 4.0 },
+        { "kind": "stats_range", "metric": "geometry.aspect_ratio", "min": 1.5 },
+        { "kind": "stats_range", "metric": "geometry.gc_count", "min": 3 },
+        { "kind": "stats_range", "metric": "geometry.width_max", "min": 0.35 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.25 }
+      ]
+    },
+    {
+      "id": "gen_tulip_bouquet",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a cluster of at least 5 upright tulip stems with basal clasping leaves and cupped 6-petal blossoms built from `StartGC` + `ContourCup` generalized cylinders (`gc_count >= 30`, `segment_count >= 15`).",
+      "seed": 0,
+      "tags": ["generation", "flowers", "gc", "contour_cup"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "StartGC", "require_used": true },
+        { "kind": "source_contains_token", "token": "ContourCup", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.gc_count", "min": 30 },
+        { "kind": "stats_range", "metric": "geometry.segment_count", "min": 15 },
+        { "kind": "stats_range", "metric": "geometry.height", "min": 1.2 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.20, "max": 0.20 }
+      ]
+    },
+    {
+      "id": "gen_taproot_system",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a subterranean plant root system with a thick central taproot plunging straight down below `y = 0` (`bbox.min[1] <= -2.5`, `bbox.max[1] <= 0.6`), tapering with depth and emitting spreading lateral rootlets across `>= 3` branching orders (`segment_count >= 80`).",
+      "seed": 0,
+      "tags": ["generation", "roots"],
+      "assertions": [
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "max": -2.5 },
+        { "kind": "stats_range", "metric": "geometry.bbox.max[1]", "max": 0.6 },
+        { "kind": "stats_range", "metric": "geometry.segment_count", "min": 80 },
+        { "kind": "branch_order_growth", "min_populated_orders": 3, "require_order0_populated": true, "min_lateral_ratio": 0.15 }
+      ]
+    },
+    {
+      "id": "gen_clipped_dome_topiary",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a dense, neatly clipped hemispherical garden topiary shrub sculpted with environmental `?P(x, y, z)` boundary pruning (`segment_count >= 100`, `foliage_primitives >= 80`, `aspect_ratio` in `[0.45, 1.25]`) that genuinely responds when shifted laterally.",
+      "seed": 0,
+      "tags": ["generation", "shrubs", "query_p"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "?P", "require_used": true },
+        { "kind": "query_boundary_response", "mode": "crown_prune", "min_drop_frac": 0.15 },
+        { "kind": "stats_range", "metric": "geometry.segment_count", "min": 100 },
+        { "kind": "stats_range", "metric": "geometry.foliage_primitives", "min": 80 },
+        { "kind": "stats_range", "metric": "geometry.aspect_ratio", "min": 0.45, "max": 1.25 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.20, "max": 0.20 }
+      ]
+    },
+    {
+      "id": "gen_orchid_raceme",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create an arching orchid flowering stem rising from basal leaves and bearing an alternating raceme of blooms built with `surfaces/petal.s` or `ContourCup` organs and an `fn` helper (`foliage_primitives >= 20`, `height >= 1.5`).",
+      "seed": 0,
+      "tags": ["generation", "flowers", "fn"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "fn", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.height", "min": 1.5 },
+        { "kind": "stats_range", "metric": "geometry.segment_count", "min": 12 },
+        { "kind": "stats_range", "metric": "geometry.foliage_primitives", "min": 20 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.20, "max": 0.20 }
+      ]
+    },
+    {
+      "id": "gen_baobab_tree",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create an iconic bottle-trunked African baobab tree (`height >= 5.0`, `width_max >= 0.9`) using `StartGC` + `ContourCircle` and an `fn` trunk-profile helper for the massive swollen bole, topped by compact gnarled crown limbs (`>= 2` branching orders) and foliage.",
+      "seed": 0,
+      "tags": ["generation", "bonsai_desert", "gc", "fn"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "StartGC", "require_used": true },
+        { "kind": "source_contains_token", "token": "ContourCircle", "require_used": true },
+        { "kind": "source_contains_token", "token": "fn", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.height", "min": 5.0 },
+        { "kind": "stats_range", "metric": "geometry.width_max", "min": 0.9 },
+        { "kind": "stats_range", "metric": "geometry.foliage_primitives", "min": 20 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.25 }
+      ]
+    },
+    {
+      "id": "gen_fruiting_vine_trellis",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a climbing woody grapevine on a vertical trellis (`height >= 2.5`, `crown_width >= 2.0`) featuring broad leaves (`foliage_primitives >= 30`) and hanging clusters of pinched `!(0)` `ContourCircle` berries (`gc_count >= 25`).",
+      "seed": 0,
+      "tags": ["generation", "fruiting_herbs", "gc"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "StartGC", "require_used": true },
+        { "kind": "source_contains_token", "token": "ContourCircle", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.height", "min": 2.5 },
+        { "kind": "stats_range", "metric": "geometry.crown_width", "min": 2.0 },
+        { "kind": "stats_range", "metric": "geometry.gc_count", "min": 25 },
+        { "kind": "stats_range", "metric": "geometry.foliage_primitives", "min": 30 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.25 }
+      ]
+    },
+    {
+      "id": "gen_windswept_coastal_pine",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a wind-sculpted coastal pine leaned strongly to one side via lateral `tropism` (`lean_magnitude >= 0.18`, `height >= 3.5`), with gnarled asymmetric boughs (`>= 3` branching orders) and clustered needle foliage (`foliage_primitives >= 40`).",
+      "seed": 0,
+      "tags": ["generation", "conifers", "tropism", "lean"],
+      "assertions": [
+        { "kind": "stats_range", "metric": "geometry.height", "min": 3.5 },
+        { "kind": "stats_range", "metric": "geometry.lean_magnitude", "min": 0.18 },
+        { "kind": "stats_range", "metric": "geometry.foliage_primitives", "min": 40 },
+        { "kind": "branch_order_growth", "min_populated_orders": 3, "require_order0_populated": true, "min_lateral_ratio": 0.15 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.25 }
+      ]
+    },
+    {
+      "id": "gen_stochastic_winter_birch",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a bare winter silver birch tree using stochastic `weight` alternatives (`height >= 5.0`, `polygon_count == 0`, `>= 4` branching orders, `segment_count >= 120`) with a graceful pale-barked trunk and fine drooping leafless twigs.",
+      "seed": 0,
+      "tags": ["generation", "broadleaf", "stochastic", "winter"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "weight", "require_used": true },
+        { "kind": "multi_seed_distinct", "seeds": [0, 1, 2, 3, 4, 5], "min_distinct": 2, "min_relative_delta": 0.025, "min_silhouette_diff": 0.05 },
+        { "kind": "stats_range", "metric": "geometry.height", "min": 5.0 },
+        { "kind": "stats_range", "metric": "geometry.polygon_count", "max": 0 },
+        { "kind": "stats_range", "metric": "geometry.segment_count", "min": 120 },
+        { "kind": "branch_order_growth", "min_populated_orders": 4, "require_order0_populated": true, "min_lateral_ratio": 0.15 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.25 }
+      ]
+    }
+  ]
+}

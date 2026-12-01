@@ -1,0 +1,43 @@
+(* Dev fixture: deterministic 2-order oak scaffold (orders 0, 1, 2 only). *)
+settings {
+  derivations = 6;
+  width_scale = 1;
+}
+
+let trunk_step = 1.15;
+let trunk_w = 0.44;
+let limb_angle = 44.0;
+let limb_len = 0.92;
+let leaf_s = 0.34;
+
+axiom:
+  '(2)
+  !(trunk_w) F(trunk_step)
+  !(trunk_w * 0.86) F(trunk_step * 0.92)
+  DevOakCrown(trunk_w * 0.68);
+
+DevOakCrown(w) ->
+  [ /(0)   &(limb_angle)     $ DevOakBough(limb_len, w, 3) ]
+  [ /(120) &(limb_angle + 4) $ DevOakBough(limb_len * 0.95, w, 3) ]
+  [ /(240) &(limb_angle - 3) $ DevOakBough(limb_len * 0.98, w, 3) ]
+  !(w * 0.82) F(trunk_step * 0.72)
+  [ /(60)  &(limb_angle - 6) $ DevOakBough(limb_len * 0.82, w * 0.80, 2) ]
+  [ /(180) &(limb_angle - 4) $ DevOakBough(limb_len * 0.84, w * 0.80, 2) ]
+  [ /(300) &(limb_angle - 5) $ DevOakBough(limb_len * 0.80, w * 0.80, 2) ];
+
+DevOakBough(l, w, k) :
+  when k > 0 ->
+    '(2) !(w) F(l)
+    [ +(32) DevLeafCluster(leaf_s) ]
+    [ -(32) DevLeafCluster(leaf_s) ]
+    ^(6) /(28)
+    DevOakBough(l * 0.78, max(0.03, w * 0.74), k - 1)
+  else ->
+    '(2) !(w) F(l * 0.65)
+    DevLeafCluster(leaf_s);
+
+DevLeafCluster(s) as
+  '(1)
+  [ +(36) { . +(24) f(s * 0.44) -(48) f(s * 0.44) -(132) f(s * 0.44) -(48) f(s * 0.44) } ]
+  [ -(36) { . +(24) f(s * 0.44) -(48) f(s * 0.44) -(132) f(s * 0.44) -(48) f(s * 0.44) } ]
+  { . +(24) f(s * 0.50) -(48) f(s * 0.50) -(132) f(s * 0.50) -(48) f(s * 0.50) };

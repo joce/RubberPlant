@@ -1,0 +1,40 @@
+(* Frozen benchmark starter: vigorous lateral climbing vine (wide spread, no ?P). *)
+settings {
+  derivations = 11;
+  tropism = (0, 0.25, 0);
+  elasticity = 0.04;
+  width_scale = 1;
+}
+
+let runner_step = 0.58;
+let runner_w = 0.085;
+let side_angle = 44.0;
+let leaf_s = 0.36;
+
+axiom:
+  '(2) !(runner_w * 1.3) F(0.35)
+  [ /(0)   &(66) $ VineRunner(runner_step, runner_w, 7, 1) ]
+  [ /(90)  &(68) $ VineRunner(runner_step, runner_w, 7, -1) ]
+  [ /(180) &(66) $ VineRunner(runner_step, runner_w, 7, 1) ]
+  [ /(270) &(68) $ VineRunner(runner_step, runner_w, 7, -1) ];
+
+VineRunner(l, w, k, dir) :
+  when k > 0 ->
+    '(2) !(w) +(10 * dir) F(l)
+    [ +(side_angle * dir) $ LateralShoot(l * 0.72, w * 0.65, 3) ]
+    [ -(side_angle * dir) $ VineLeaf(leaf_s) ]
+    VineRunner(l * 0.96, max(0.02, w * 0.88), k - 1, -dir)
+  else ->
+    '(2) !(w) F(l * 0.7) VineLeaf(leaf_s);
+
+LateralShoot(l, w, m) :
+  when m > 0 ->
+    '(1) !(w) F(l)
+    [ +(36) VineLeaf(leaf_s * 0.9) ]
+    [ -(36) VineLeaf(leaf_s * 0.9) ]
+    LateralShoot(l * 0.82, max(0.014, w * 0.80), m - 1)
+  else ->
+    '(1) !(0.014) F(l * 0.7) VineLeaf(leaf_s * 0.85);
+
+VineLeaf(s) as
+  '(1) { . +(28) f(s * 0.45) -(56) f(s * 0.48) -(124) f(s * 0.48) -(56) f(s * 0.45) };
