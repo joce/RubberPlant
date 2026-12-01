@@ -1,0 +1,1578 @@
+{
+  "schema_version": 1,
+  "baseline_id": "gemini-3.5-flash-lite",
+  "run_manifest": {
+    "created_at_utc": "2026-12-01T04:44:11.783350+00:00",
+    "git": {
+      "sha": "a2116d5fb2246abc80827b5acdea2f5efa02877a",
+      "branch": "joce/bp4-baselines"
+    },
+    "benchmark": {
+      "suite": "full",
+      "version": 1,
+      "task_count": 45,
+      "sha256": "ebc996be2b710709de2781eb4a8dd098897ed248d2677c7ce6e05d58d2c4070f"
+    },
+    "prompt_pack": {
+      "sha256": "e25ad2e8cae5ca852a9a1c002969b7b54f17b4570e965cc833b3b761dbabfd00",
+      "total_tokens": 3522,
+      "digest_tokens": 1558,
+      "exemplars_tokens": 1963,
+      "exemplars": [
+        "fig2-6a.rp",
+        "fig2-8a.rp",
+        "stochastic.rp",
+        "fig3-5-capsella.rp",
+        "fig4-4-sunflower.rp",
+        "organ-berry-cluster.rp",
+        "query-crown-tree.rp",
+        "query-weeping-tree.rp"
+      ]
+    },
+    "model": {
+      "provider": "gemini",
+      "provider_alias": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "base_url": "https://generativelanguage.googleapis.com/v1beta",
+      "supports_vision": true,
+      "is_local": false
+    },
+    "generation": {
+      "temperature": 0.2,
+      "max_tokens": 16384,
+      "thinking_level": null,
+      "model_seed": null,
+      "attach_starter_image": true
+    },
+    "engine": {
+      "default_seed": 0,
+      "budget": {
+        "max_modules": 200000,
+        "max_primitives": 100000
+      }
+    },
+    "render": {
+      "contact_sheet_size": 768,
+      "assertion_silhouette_size": 384,
+      "assertion_camera_margin": 2.2,
+      "multi_seed_silhouette_size": 256
+    }
+  },
+  "wall_time_total_s": 71.312,
+  "overall": {
+    "task_count": 45,
+    "compile@1": 0.8,
+    "compile@3": 0.8889,
+    "zero_warning": 0.8444,
+    "budget_pass": 0.8889,
+    "render_pass": 0.8444,
+    "constraint_pass_all": 0.4,
+    "constraint_pass_mean": 0.7094,
+    "informational": {
+      "unexercised_rules_free_rate": 0.9,
+      "avg_unexercised_rules": 0.125
+    },
+    "avg_turns": 2.289,
+    "total_input_tokens": 1161413,
+    "total_output_tokens": 99317,
+    "total_cached_tokens": 471257,
+    "wall_time_s": 279.187,
+    "estimated_usd": 0.469477
+  },
+  "by_category": {
+    "param_edit": {
+      "task_count": 15,
+      "compile@1": 1.0,
+      "compile@3": 1.0,
+      "zero_warning": 1.0,
+      "budget_pass": 1.0,
+      "render_pass": 1.0,
+      "constraint_pass_all": 0.6667,
+      "constraint_pass_mean": 0.9144,
+      "informational": {
+        "unexercised_rules_free_rate": 0.9333,
+        "avg_unexercised_rules": 0.067
+      },
+      "avg_turns": 2.0,
+      "total_input_tokens": 376231,
+      "total_output_tokens": 29343,
+      "total_cached_tokens": 128591,
+      "wall_time_s": 89.859,
+      "estimated_usd": 0.151507
+    },
+    "struct_edit": {
+      "task_count": 15,
+      "compile@1": 0.6,
+      "compile@3": 0.6667,
+      "zero_warning": 0.6667,
+      "budget_pass": 0.6667,
+      "render_pass": 0.6667,
+      "constraint_pass_all": 0.4,
+      "constraint_pass_mean": 0.5722,
+      "informational": {
+        "unexercised_rules_free_rate": 0.9,
+        "avg_unexercised_rules": 0.1
+      },
+      "avg_turns": 2.4,
+      "total_input_tokens": 457545,
+      "total_output_tokens": 45228,
+      "total_cached_tokens": 200011,
+      "wall_time_s": 112.25,
+      "estimated_usd": 0.196331
+    },
+    "generation": {
+      "task_count": 15,
+      "compile@1": 0.8,
+      "compile@3": 1.0,
+      "zero_warning": 0.8667,
+      "budget_pass": 1.0,
+      "render_pass": 0.8667,
+      "constraint_pass_all": 0.1333,
+      "constraint_pass_mean": 0.6414,
+      "informational": {
+        "unexercised_rules_free_rate": 0.8667,
+        "avg_unexercised_rules": 0.2
+      },
+      "avg_turns": 2.467,
+      "total_input_tokens": 327637,
+      "total_output_tokens": 24746,
+      "total_cached_tokens": 142655,
+      "wall_time_s": 77.078,
+      "estimated_usd": 0.121639
+    }
+  },
+  "human_scores_file": null,
+  "tasks": [
+    {
+      "task_id": "param_fir_wider_crown",
+      "category": "param_edit",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": true,
+      "constraint_pass_rate": 1.0,
+      "passed_assertions": 3,
+      "total_assertions": 3,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 24137,
+      "output_tokens": 1518,
+      "cached_tokens": 8163,
+      "estimated_usd": 0.00883209,
+      "wall_time_s": 5.719,
+      "failed_assertions": [],
+      "diagnostics": []
+    },
+    {
+      "task_id": "param_fir_narrower_spire",
+      "category": "param_edit",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": true,
+      "constraint_pass_rate": 1.0,
+      "passed_assertions": 3,
+      "total_assertions": 3,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 24159,
+      "output_tokens": 1552,
+      "cached_tokens": 8163,
+      "estimated_usd": 0.00892369,
+      "wall_time_s": 5.453,
+      "failed_assertions": [],
+      "diagnostics": []
+    },
+    {
+      "task_id": "param_apple_wider_vase",
+      "category": "param_edit",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": true,
+      "constraint_pass_rate": 1.0,
+      "passed_assertions": 3,
+      "total_assertions": 3,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 25574,
+      "output_tokens": 1876,
+      "cached_tokens": 8165,
+      "estimated_usd": 0.010157649999999999,
+      "wall_time_s": 6.406,
+      "failed_assertions": [],
+      "diagnostics": []
+    },
+    {
+      "task_id": "param_apple_thick_trunk",
+      "category": "param_edit",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": true,
+      "constraint_pass_rate": 1.0,
+      "passed_assertions": 2,
+      "total_assertions": 2,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 25542,
+      "output_tokens": 1858,
+      "cached_tokens": 8165,
+      "estimated_usd": 0.010103049999999999,
+      "wall_time_s": 6.266,
+      "failed_assertions": [],
+      "diagnostics": []
+    },
+    {
+      "task_id": "param_wisteria_longer_racemes",
+      "category": "param_edit",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": true,
+      "constraint_pass_rate": 1.0,
+      "passed_assertions": 4,
+      "total_assertions": 4,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 25876,
+      "output_tokens": 1885,
+      "cached_tokens": 8166,
+      "estimated_usd": 0.01027048,
+      "wall_time_s": 5.703,
+      "failed_assertions": [],
+      "diagnostics": []
+    },
+    {
+      "task_id": "param_azalea_compact_mound",
+      "category": "param_edit",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.8,
+      "passed_assertions": 4,
+      "total_assertions": 5,
+      "unexercised_rules_count": 1,
+      "turns_count": 2,
+      "input_tokens": 27709,
+      "output_tokens": 2376,
+      "cached_tokens": 10210,
+      "estimated_usd": 0.011496,
+      "wall_time_s": 6.75,
+      "failed_assertions": [
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "summary": "min_y delta=-0.158 outside [-0.15, 0.15]; segment_count ratio=0.065 outside [0.55, 1.5]; gc_count ratio=0.134 outside [0.55, 1.5]"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "task_id": "param_banana_tall_broad",
+      "category": "param_edit",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": true,
+      "constraint_pass_rate": 1.0,
+      "passed_assertions": 4,
+      "total_assertions": 4,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 25926,
+      "output_tokens": 1983,
+      "cached_tokens": 8165,
+      "estimated_usd": 0.01053075,
+      "wall_time_s": 5.953,
+      "failed_assertions": [],
+      "diagnostics": []
+    },
+    {
+      "task_id": "param_hartstongue_dense_rosette",
+      "category": "param_edit",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.6666666666666666,
+      "passed_assertions": 2,
+      "total_assertions": 3,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 24292,
+      "output_tokens": 1542,
+      "cached_tokens": 8163,
+      "estimated_usd": 0.00893859,
+      "wall_time_s": 4.907,
+      "failed_assertions": [
+        {
+          "kind": "stats_ratio_vs_starter",
+          "role": "target",
+          "summary": "geometry.crown_width ratio=1.130 (11.1 -> 12.6)"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "task_id": "param_papyrus_tall_fireworks",
+      "category": "param_edit",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.75,
+      "passed_assertions": 3,
+      "total_assertions": 4,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 22585,
+      "output_tokens": 1140,
+      "cached_tokens": 8161,
+      "estimated_usd": 0.00742203,
+      "wall_time_s": 4.375,
+      "failed_assertions": [
+        {
+          "kind": "stats_ratio_vs_starter",
+          "role": "target",
+          "summary": "geometry.crown_width ratio=1.249 (4.16 -> 5.2)"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "task_id": "param_umbel_wide_denser",
+      "category": "param_edit",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.75,
+      "passed_assertions": 3,
+      "total_assertions": 4,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 24884,
+      "output_tokens": 1697,
+      "cached_tokens": 8165,
+      "estimated_usd": 0.00950315,
+      "wall_time_s": 5.468,
+      "failed_assertions": [
+        {
+          "kind": "stats_ratio_vs_starter",
+          "role": "target",
+          "summary": "geometry.crown_width ratio=1.088 (2.24 -> 2.43)"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "task_id": "param_gourd_sprawl_big_fruit",
+      "category": "param_edit",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.75,
+      "passed_assertions": 3,
+      "total_assertions": 4,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 25533,
+      "output_tokens": 1853,
+      "cached_tokens": 8165,
+      "estimated_usd": 0.010087849999999999,
+      "wall_time_s": 5.469,
+      "failed_assertions": [
+        {
+          "kind": "stats_ratio_vs_starter",
+          "role": "target",
+          "summary": "geometry.width_max ratio=1.283 (0.856 -> 1.1)"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "task_id": "param_mangrove_deeper_roots",
+      "category": "param_edit",
+      "final_status": "refined",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": true,
+      "constraint_pass_rate": 1.0,
+      "passed_assertions": 3,
+      "total_assertions": 3,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 26765,
+      "output_tokens": 4315,
+      "cached_tokens": 10209,
+      "estimated_usd": 0.01606057,
+      "wall_time_s": 9.75,
+      "failed_assertions": [],
+      "diagnostics": []
+    },
+    {
+      "task_id": "param_olive_thick_broad",
+      "category": "param_edit",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": true,
+      "constraint_pass_rate": 1.0,
+      "passed_assertions": 4,
+      "total_assertions": 4,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 28462,
+      "output_tokens": 2651,
+      "cached_tokens": 10210,
+      "estimated_usd": 0.0124094,
+      "wall_time_s": 7.812,
+      "failed_assertions": [],
+      "diagnostics": []
+    },
+    {
+      "task_id": "param_oak_wider_crown",
+      "category": "param_edit",
+      "final_status": "refined",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": true,
+      "constraint_pass_rate": 1.0,
+      "passed_assertions": 3,
+      "total_assertions": 3,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 22179,
+      "output_tokens": 1999,
+      "cached_tokens": 8160,
+      "estimated_usd": 0.009448,
+      "wall_time_s": 5.86,
+      "failed_assertions": [],
+      "diagnostics": []
+    },
+    {
+      "task_id": "param_pine_steeper_droop",
+      "category": "param_edit",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": true,
+      "constraint_pass_rate": 1.0,
+      "passed_assertions": 2,
+      "total_assertions": 2,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 22608,
+      "output_tokens": 1098,
+      "cached_tokens": 8161,
+      "estimated_usd": 0.007323929999999999,
+      "wall_time_s": 3.968,
+      "failed_assertions": [],
+      "diagnostics": []
+    },
+    {
+      "task_id": "struct_fir_stochastic",
+      "category": "struct_edit",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.6666666666666666,
+      "passed_assertions": 2,
+      "total_assertions": 3,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 24465,
+      "output_tokens": 1682,
+      "cached_tokens": 8163,
+      "estimated_usd": 0.00934049,
+      "wall_time_s": 5.907,
+      "failed_assertions": [
+        {
+          "kind": "multi_seed_distinct",
+          "role": "target",
+          "summary": "visual silhouette delta=0.0450 < 0.0500; stochastic delta too small (stats_rel=0.0133 < 0.025, sil_diff=0.0450 < 0.15)"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "task_id": "struct_apple_stochastic",
+      "category": "struct_edit",
+      "final_status": "failed",
+      "final_ok": false,
+      "compile_at_1": false,
+      "compile_at_3": false,
+      "zero_warning": false,
+      "budget_pass": false,
+      "render_pass": false,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.0,
+      "passed_assertions": 0,
+      "total_assertions": 3,
+      "unexercised_rules_count": null,
+      "turns_count": 3,
+      "input_tokens": 44128,
+      "output_tokens": 6991,
+      "cached_tokens": 22459,
+      "estimated_usd": 0.024651970000000002,
+      "wall_time_s": 14.875,
+      "failed_assertions": [
+        {
+          "kind": "source_contains_token",
+          "role": "target",
+          "summary": "not evaluated: <inline>(31,5): error RP0019: missing module string; the empty string is written `empty`"
+        },
+        {
+          "kind": "multi_seed_distinct",
+          "role": "target",
+          "summary": "not evaluated: <inline>(31,5): error RP0019: missing module string; the empty string is written `empty`"
+        },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "summary": "not evaluated: <inline>(31,5): error RP0019: missing module string; the empty string is written `empty`"
+        }
+      ],
+      "diagnostics": [
+        "<inline>(31,5): error RP0019: missing module string; the empty string is written `empty`"
+      ]
+    },
+    {
+      "task_id": "struct_umbel_poly_to_cup_gc",
+      "category": "struct_edit",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": true,
+      "constraint_pass_rate": 1.0,
+      "passed_assertions": 5,
+      "total_assertions": 5,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 24870,
+      "output_tokens": 1680,
+      "cached_tokens": 8164,
+      "estimated_usd": 0.009456720000000002,
+      "wall_time_s": 5.359,
+      "failed_assertions": [],
+      "diagnostics": []
+    },
+    {
+      "task_id": "struct_papyrus_add_subrays",
+      "category": "struct_edit",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": true,
+      "constraint_pass_rate": 1.0,
+      "passed_assertions": 2,
+      "total_assertions": 2,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 23017,
+      "output_tokens": 1311,
+      "cached_tokens": 8162,
+      "estimated_usd": 0.007978859999999999,
+      "wall_time_s": 4.719,
+      "failed_assertions": [],
+      "diagnostics": []
+    },
+    {
+      "task_id": "struct_fir_crown_prune_qp",
+      "category": "struct_edit",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.6666666666666666,
+      "passed_assertions": 2,
+      "total_assertions": 3,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 24783,
+      "output_tokens": 1773,
+      "cached_tokens": 8164,
+      "estimated_usd": 0.009663119999999999,
+      "wall_time_s": 4.796,
+      "failed_assertions": [
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "summary": "trunk_order0_length ratio=0.210 outside [0.75, 1.25]"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "task_id": "struct_apple_add_fn_taper",
+      "category": "struct_edit",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": true,
+      "constraint_pass_rate": 1.0,
+      "passed_assertions": 2,
+      "total_assertions": 2,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 25799,
+      "output_tokens": 1949,
+      "cached_tokens": 8166,
+      "estimated_usd": 0.010407379999999999,
+      "wall_time_s": 5.156,
+      "failed_assertions": [],
+      "diagnostics": []
+    },
+    {
+      "task_id": "struct_banana_add_stochastic",
+      "category": "struct_edit",
+      "final_status": "failed",
+      "final_ok": false,
+      "compile_at_1": false,
+      "compile_at_3": false,
+      "zero_warning": false,
+      "budget_pass": false,
+      "render_pass": false,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.0,
+      "passed_assertions": 0,
+      "total_assertions": 3,
+      "unexercised_rules_count": null,
+      "turns_count": 3,
+      "input_tokens": 43641,
+      "output_tokens": 6459,
+      "cached_tokens": 22459,
+      "estimated_usd": 0.023175869999999998,
+      "wall_time_s": 12.969,
+      "failed_assertions": [
+        {
+          "kind": "source_contains_token",
+          "role": "target",
+          "summary": "not evaluated: <inline>(70,8): error RP0001: unexpected `:`; expected `->` or `as`"
+        },
+        {
+          "kind": "multi_seed_distinct",
+          "role": "target",
+          "summary": "not evaluated: <inline>(70,8): error RP0001: unexpected `:`; expected `->` or `as`"
+        },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "summary": "not evaluated: <inline>(70,8): error RP0001: unexpected `:`; expected `->` or `as`"
+        }
+      ],
+      "diagnostics": [
+        "<inline>(70,8): error RP0001: unexpected `:`; expected `->` or `as`"
+      ]
+    },
+    {
+      "task_id": "struct_hartstongue_add_as_seasonal",
+      "category": "struct_edit",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": false,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": true,
+      "constraint_pass_rate": 1.0,
+      "passed_assertions": 2,
+      "total_assertions": 2,
+      "unexercised_rules_count": 0,
+      "turns_count": 3,
+      "input_tokens": 40285,
+      "output_tokens": 3027,
+      "cached_tokens": 20409,
+      "estimated_usd": 0.01414257,
+      "wall_time_s": 7.875,
+      "failed_assertions": [],
+      "diagnostics": []
+    },
+    {
+      "task_id": "struct_mangrove_add_stochastic_roots",
+      "category": "struct_edit",
+      "final_status": "failed",
+      "final_ok": false,
+      "compile_at_1": false,
+      "compile_at_3": false,
+      "zero_warning": false,
+      "budget_pass": false,
+      "render_pass": false,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.0,
+      "passed_assertions": 0,
+      "total_assertions": 4,
+      "unexercised_rules_count": null,
+      "turns_count": 3,
+      "input_tokens": 46778,
+      "output_tokens": 7780,
+      "cached_tokens": 24505,
+      "estimated_usd": 0.02686705,
+      "wall_time_s": 14.875,
+      "failed_assertions": [
+        {
+          "kind": "source_contains_token",
+          "role": "target",
+          "summary": "not evaluated: <inline>(81,5): error RP0019: missing module string; the empty string is written `empty`"
+        },
+        {
+          "kind": "source_contains_token",
+          "role": "target",
+          "summary": "not evaluated: <inline>(81,5): error RP0019: missing module string; the empty string is written `empty`"
+        },
+        {
+          "kind": "multi_seed_distinct",
+          "role": "target",
+          "summary": "not evaluated: <inline>(81,5): error RP0019: missing module string; the empty string is written `empty`"
+        },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "summary": "not evaluated: <inline>(81,5): error RP0019: missing module string; the empty string is written `empty`"
+        }
+      ],
+      "diagnostics": [
+        "<inline>(81,5): error RP0019: missing module string; the empty string is written `empty`"
+      ]
+    },
+    {
+      "task_id": "struct_oak_add_secondary_twigs",
+      "category": "struct_edit",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": true,
+      "constraint_pass_rate": 1.0,
+      "passed_assertions": 2,
+      "total_assertions": 2,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 22778,
+      "output_tokens": 1275,
+      "cached_tokens": 8162,
+      "estimated_usd": 0.00781716,
+      "wall_time_s": 4.453,
+      "failed_assertions": [],
+      "diagnostics": []
+    },
+    {
+      "task_id": "struct_oak_poly_to_contourcup",
+      "category": "struct_edit",
+      "final_status": "refined",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": true,
+      "constraint_pass_rate": 1.0,
+      "passed_assertions": 5,
+      "total_assertions": 5,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 22044,
+      "output_tokens": 1865,
+      "cached_tokens": 8159,
+      "estimated_usd": 0.00907277,
+      "wall_time_s": 5.157,
+      "failed_assertions": [],
+      "diagnostics": []
+    },
+    {
+      "task_id": "struct_willow_ground_prune_qp",
+      "category": "struct_edit",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.75,
+      "passed_assertions": 3,
+      "total_assertions": 4,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 21814,
+      "output_tokens": 945,
+      "cached_tokens": 8160,
+      "estimated_usd": 0.0067035,
+      "wall_time_s": 3.875,
+      "failed_assertions": [
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "geometry.bbox.min[1]=-0.7432"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "task_id": "struct_shrub_stochastic_as_berries",
+      "category": "struct_edit",
+      "final_status": "failed",
+      "final_ok": false,
+      "compile_at_1": false,
+      "compile_at_3": false,
+      "zero_warning": false,
+      "budget_pass": false,
+      "render_pass": false,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.0,
+      "passed_assertions": 0,
+      "total_assertions": 7,
+      "unexercised_rules_count": null,
+      "turns_count": 3,
+      "input_tokens": 35422,
+      "output_tokens": 3556,
+      "cached_tokens": 18359,
+      "estimated_usd": 0.01455967,
+      "wall_time_s": 8.641,
+      "failed_assertions": [
+        {
+          "kind": "source_contains_token",
+          "role": "target",
+          "summary": "not evaluated: <inline>(37,5): error RP0002: missing `;`? unexpected `:`"
+        },
+        {
+          "kind": "source_contains_token",
+          "role": "target",
+          "summary": "not evaluated: <inline>(37,5): error RP0002: missing `;`? unexpected `:`"
+        },
+        {
+          "kind": "source_contains_token",
+          "role": "target",
+          "summary": "not evaluated: <inline>(37,5): error RP0002: missing `;`? unexpected `:`"
+        },
+        {
+          "kind": "source_contains_token",
+          "role": "target",
+          "summary": "not evaluated: <inline>(37,5): error RP0002: missing `;`? unexpected `:`"
+        },
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "not evaluated: <inline>(37,5): error RP0002: missing `;`? unexpected `:`"
+        },
+        {
+          "kind": "multi_seed_distinct",
+          "role": "target",
+          "summary": "not evaluated: <inline>(37,5): error RP0002: missing `;`? unexpected `:`"
+        },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "summary": "not evaluated: <inline>(37,5): error RP0002: missing `;`? unexpected `:`"
+        }
+      ],
+      "diagnostics": [
+        "<inline>(37,5): error RP0002: missing `;`? unexpected `:`"
+      ]
+    },
+    {
+      "task_id": "struct_pine_add_fn_cones",
+      "category": "struct_edit",
+      "final_status": "failed",
+      "final_ok": false,
+      "compile_at_1": false,
+      "compile_at_3": false,
+      "zero_warning": false,
+      "budget_pass": false,
+      "render_pass": false,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.0,
+      "passed_assertions": 0,
+      "total_assertions": 5,
+      "unexercised_rules_count": null,
+      "turns_count": 3,
+      "input_tokens": 36190,
+      "output_tokens": 3991,
+      "cached_tokens": 18360,
+      "estimated_usd": 0.0158773,
+      "wall_time_s": 9.687,
+      "failed_assertions": [
+        {
+          "kind": "source_contains_token",
+          "role": "target",
+          "summary": "not evaluated: <inline>(48,9): error RP0001: unexpected `>`; expected `]` to close the `[` at line 48, column 5"
+        },
+        {
+          "kind": "source_contains_token",
+          "role": "target",
+          "summary": "not evaluated: <inline>(48,9): error RP0001: unexpected `>`; expected `]` to close the `[` at line 48, column 5"
+        },
+        {
+          "kind": "source_contains_token",
+          "role": "target",
+          "summary": "not evaluated: <inline>(48,9): error RP0001: unexpected `>`; expected `]` to close the `[` at line 48, column 5"
+        },
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "not evaluated: <inline>(48,9): error RP0001: unexpected `>`; expected `]` to close the `[` at line 48, column 5"
+        },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "summary": "not evaluated: <inline>(48,9): error RP0001: unexpected `>`; expected `]` to close the `[` at line 48, column 5"
+        }
+      ],
+      "diagnostics": [
+        "<inline>(48,9): error RP0001: unexpected `>`; expected `]` to close the `[` at line 48, column 5"
+      ]
+    },
+    {
+      "task_id": "struct_vine_box_prune_qp",
+      "category": "struct_edit",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.5,
+      "passed_assertions": 2,
+      "total_assertions": 4,
+      "unexercised_rules_count": 1,
+      "turns_count": 2,
+      "input_tokens": 21531,
+      "output_tokens": 944,
+      "cached_tokens": 8160,
+      "estimated_usd": 0.0066161,
+      "wall_time_s": 3.906,
+      "failed_assertions": [
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "geometry.crown_width=6.243"
+        },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "summary": "segment_count ratio=0.200 outside [0.35, 1.3]"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "task_id": "gen_flattop_acacia",
+      "category": "generation",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.6666666666666666,
+      "passed_assertions": 4,
+      "total_assertions": 6,
+      "unexercised_rules_count": 0,
+      "turns_count": 3,
+      "input_tokens": 30396,
+      "output_tokens": 2598,
+      "cached_tokens": 14274,
+      "estimated_usd": 0.011759819999999999,
+      "wall_time_s": 7.516,
+      "failed_assertions": [
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "geometry.aspect_ratio=1.282"
+        },
+        {
+          "kind": "silhouette_band_ratio",
+          "role": "target",
+          "summary": "silhouette upper/lower band ratio=1.122"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "task_id": "gen_sword_fern_gc",
+      "category": "generation",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.8,
+      "passed_assertions": 4,
+      "total_assertions": 5,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 16876,
+      "output_tokens": 763,
+      "cached_tokens": 6115,
+      "estimated_usd": 0.00531925,
+      "wall_time_s": 3.0,
+      "failed_assertions": [
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "geometry.bbox.min[1]=-5.762"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "task_id": "gen_cascade_bonsai",
+      "category": "generation",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": true,
+      "constraint_pass_rate": 1.0,
+      "passed_assertions": 5,
+      "total_assertions": 5,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 17206,
+      "output_tokens": 949,
+      "cached_tokens": 6115,
+      "estimated_usd": 0.00588325,
+      "wall_time_s": 3.484,
+      "failed_assertions": [],
+      "diagnostics": []
+    },
+    {
+      "task_id": "gen_fan_palm_crown",
+      "category": "generation",
+      "final_status": "refined",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.5,
+      "passed_assertions": 2,
+      "total_assertions": 4,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 16225,
+      "output_tokens": 901,
+      "cached_tokens": 6112,
+      "estimated_usd": 0.005469760000000001,
+      "wall_time_s": 3.375,
+      "failed_assertions": [
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "geometry.foliage_primitives=13"
+        },
+        {
+          "kind": "silhouette_band_ratio",
+          "role": "target",
+          "summary": "silhouette upper/lower band ratio=1.290"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "task_id": "gen_flowering_azalea_bush",
+      "category": "generation",
+      "final_status": "refined",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.6,
+      "passed_assertions": 3,
+      "total_assertions": 5,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 17373,
+      "output_tokens": 2009,
+      "cached_tokens": 6116,
+      "estimated_usd": 0.00858308,
+      "wall_time_s": 6.062,
+      "failed_assertions": [
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "geometry.height=4.046"
+        },
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "geometry.bbox.min[1]=-0.6131"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "task_id": "gen_bamboo_grove",
+      "category": "generation",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.8,
+      "passed_assertions": 4,
+      "total_assertions": 5,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 16813,
+      "output_tokens": 750,
+      "cached_tokens": 6114,
+      "estimated_usd": 0.00526812,
+      "wall_time_s": 3.454,
+      "failed_assertions": [
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "geometry.aspect_ratio=1.222"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "task_id": "gen_saguaro_cactus",
+      "category": "generation",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": false,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": true,
+      "constraint_pass_rate": 1.0,
+      "passed_assertions": 7,
+      "total_assertions": 7,
+      "unexercised_rules_count": 0,
+      "turns_count": 3,
+      "input_tokens": 25920,
+      "output_tokens": 1202,
+      "cached_tokens": 10185,
+      "estimated_usd": 0.00803105,
+      "wall_time_s": 4.469,
+      "failed_assertions": [],
+      "diagnostics": []
+    },
+    {
+      "task_id": "gen_tulip_bouquet",
+      "category": "generation",
+      "final_status": "failed",
+      "final_ok": false,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": false,
+      "budget_pass": true,
+      "render_pass": false,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.0,
+      "passed_assertions": 0,
+      "total_assertions": 6,
+      "unexercised_rules_count": 0,
+      "turns_count": 3,
+      "input_tokens": 29068,
+      "output_tokens": 2633,
+      "cached_tokens": 14268,
+      "estimated_usd": 0.01145054,
+      "wall_time_s": 7.312,
+      "failed_assertions": [
+        {
+          "kind": "source_contains_token",
+          "role": "target",
+          "summary": "not evaluated: <inline>: warning RP0305: unclosed `StartGC` inside `[...]`; generalized cylinder dropped"
+        },
+        {
+          "kind": "source_contains_token",
+          "role": "target",
+          "summary": "not evaluated: <inline>: warning RP0305: unclosed `StartGC` inside `[...]`; generalized cylinder dropped"
+        },
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "not evaluated: <inline>: warning RP0305: unclosed `StartGC` inside `[...]`; generalized cylinder dropped"
+        },
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "not evaluated: <inline>: warning RP0305: unclosed `StartGC` inside `[...]`; generalized cylinder dropped"
+        },
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "not evaluated: <inline>: warning RP0305: unclosed `StartGC` inside `[...]`; generalized cylinder dropped"
+        },
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "not evaluated: <inline>: warning RP0305: unclosed `StartGC` inside `[...]`; generalized cylinder dropped"
+        }
+      ],
+      "diagnostics": [
+        "<inline>: warning RP0305: unclosed `StartGC` inside `[...]`; generalized cylinder dropped"
+      ]
+    },
+    {
+      "task_id": "gen_taproot_system",
+      "category": "generation",
+      "final_status": "repaired",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.25,
+      "passed_assertions": 1,
+      "total_assertions": 4,
+      "unexercised_rules_count": 0,
+      "turns_count": 3,
+      "input_tokens": 24860,
+      "output_tokens": 2124,
+      "cached_tokens": 12220,
+      "estimated_usd": 0.0094686,
+      "wall_time_s": 6.203,
+      "failed_assertions": [
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "geometry.bbox.min[1]=0"
+        },
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "geometry.bbox.max[1]=6.5"
+        },
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "geometry.segment_count=0"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "task_id": "gen_clipped_dome_topiary",
+      "category": "generation",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.8333333333333334,
+      "passed_assertions": 5,
+      "total_assertions": 6,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 17819,
+      "output_tokens": 1255,
+      "cached_tokens": 6116,
+      "estimated_usd": 0.00683188,
+      "wall_time_s": 4.11,
+      "failed_assertions": [
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "geometry.foliage_primitives=0"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "task_id": "gen_orchid_raceme",
+      "category": "generation",
+      "final_status": "refined",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.8,
+      "passed_assertions": 4,
+      "total_assertions": 5,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 16921,
+      "output_tokens": 1644,
+      "cached_tokens": 6114,
+      "estimated_usd": 0.00753552,
+      "wall_time_s": 4.953,
+      "failed_assertions": [
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "geometry.bbox.min[1]=-0.7727"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "task_id": "gen_baobab_tree",
+      "category": "generation",
+      "final_status": "refined",
+      "final_ok": true,
+      "compile_at_1": false,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.8571428571428571,
+      "passed_assertions": 6,
+      "total_assertions": 7,
+      "unexercised_rules_count": 1,
+      "turns_count": 3,
+      "input_tokens": 27863,
+      "output_tokens": 2704,
+      "cached_tokens": 14266,
+      "estimated_usd": 0.01126708,
+      "wall_time_s": 7.641,
+      "failed_assertions": [
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "geometry.foliage_primitives=1"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "task_id": "gen_fruiting_vine_trellis",
+      "category": "generation",
+      "final_status": "failed",
+      "final_ok": false,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": false,
+      "budget_pass": true,
+      "render_pass": false,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.0,
+      "passed_assertions": 0,
+      "total_assertions": 7,
+      "unexercised_rules_count": 0,
+      "turns_count": 3,
+      "input_tokens": 26017,
+      "output_tokens": 2649,
+      "cached_tokens": 14262,
+      "estimated_usd": 0.01057686,
+      "wall_time_s": 6.609,
+      "failed_assertions": [
+        {
+          "kind": "source_contains_token",
+          "role": "target",
+          "summary": "not evaluated: <inline>: warning RP0305: unclosed `StartGC` inside `[...]`; generalized cylinder dropped"
+        },
+        {
+          "kind": "source_contains_token",
+          "role": "target",
+          "summary": "not evaluated: <inline>: warning RP0305: unclosed `StartGC` inside `[...]`; generalized cylinder dropped"
+        },
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "not evaluated: <inline>: warning RP0305: unclosed `StartGC` inside `[...]`; generalized cylinder dropped"
+        },
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "not evaluated: <inline>: warning RP0305: unclosed `StartGC` inside `[...]`; generalized cylinder dropped"
+        },
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "not evaluated: <inline>: warning RP0305: unclosed `StartGC` inside `[...]`; generalized cylinder dropped"
+        },
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "not evaluated: <inline>: warning RP0305: unclosed `StartGC` inside `[...]`; generalized cylinder dropped"
+        },
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "not evaluated: <inline>: warning RP0305: unclosed `StartGC` inside `[...]`; generalized cylinder dropped"
+        }
+      ],
+      "diagnostics": [
+        "<inline>: warning RP0305: unclosed `StartGC` inside `[...]`; generalized cylinder dropped"
+      ]
+    },
+    {
+      "task_id": "gen_windswept_coastal_pine",
+      "category": "generation",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.8,
+      "passed_assertions": 4,
+      "total_assertions": 5,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "input_tokens": 17319,
+      "output_tokens": 997,
+      "cached_tokens": 6115,
+      "estimated_usd": 0.00603715,
+      "wall_time_s": 3.625,
+      "failed_assertions": [
+        {
+          "kind": "stats_range",
+          "role": "target",
+          "summary": "geometry.lean_magnitude=0.1442"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "task_id": "gen_stochastic_winter_birch",
+      "category": "generation",
+      "final_status": "accepted",
+      "final_ok": true,
+      "compile_at_1": false,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.7142857142857143,
+      "passed_assertions": 5,
+      "total_assertions": 7,
+      "unexercised_rules_count": 2,
+      "turns_count": 3,
+      "input_tokens": 26961,
+      "output_tokens": 1568,
+      "cached_tokens": 14263,
+      "estimated_usd": 0.00815729,
+      "wall_time_s": 5.265,
+      "failed_assertions": [
+        {
+          "kind": "source_contains_token",
+          "role": "target",
+          "summary": "no active production rule has >= 2 `weight` alternatives"
+        },
+        {
+          "kind": "multi_seed_distinct",
+          "role": "target",
+          "summary": "distinct outcomes across 6 seeds=1 < 2; visual silhouette delta=0.0000 < 0.0500; stochastic delta too small (stats_rel=0.0000 < 0.025, sil_diff=0.0000 < 0.15)"
+        }
+      ],
+      "diagnostics": []
+    }
+  ]
+}
