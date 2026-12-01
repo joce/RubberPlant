@@ -14,6 +14,8 @@ _LET_DEF_RE = re.compile(r"^let\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$", re.DOTA
 _MOD_HEADER_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)\s*(?:\(([^)]*)\))?")
 _QUERY_CALL_RE = re.compile(r"(\?[PH])\s*\(([^()]*)\)")
 _WEIGHT_CLAUSE_RE = re.compile(r"\bweight\b")
+_WHEN_CLAUSE_RE = re.compile(r"\bwhen\b")
+_ELSE_CLAUSE_RE = re.compile(r"\belse\b")
 
 
 def strip_comments_and_strings(source: str) -> str:
@@ -391,6 +393,57 @@ def _is_rule_fired(
     return (rule.predecessor, rule.arity) in by_sig
 
 
+def _surviving_idents(
+    parsed: ParsedRpSource,
+    fired_rules: list[ParsedRule],
+    derived_idents: set[str],
+    stats: Mapping[str, Any] | None,
+) -> set[str]:
+    """Conservatively approximate which module identifiers survive into the final derived string."""
+    deriv = stats.get("derivation") if isinstance(stats, Mapping) else None
+    steps = deriv.get("steps") if isinstance(deriv, Mapping) else None
+    if not isinstance(steps, int) or isinstance(steps, bool) or steps < 0:
+        return set(derived_idents)
+
+    rules_by_pred: dict[str, list[ParsedRule]] = {}
+    for rule in parsed.production_rules:
+        rules_by_pred.setdefault(rule.predecessor, []).append(rule)
+    fired_set = set(fired_rules)
+
+    uncond_consumed: dict[str, list[ParsedRule]] = {}
+    for pred, pred_rules in rules_by_pred.items():
+        if not all(not r.left_context and not r.right_context for r in pred_rules):
+            continue
+        if len({r.arity for r in pred_rules}) != 1:
+            continue
+        pred_fired = [r for r in pred_rules if r in fired_set]
+        if any(
+            not _WHEN_CLAUSE_RE.search(r.body) or _ELSE_CLAUSE_RE.search(r.body)
+            for r in pred_fired
+        ):
+            uncond_consumed[pred] = pred_fired
+
+    curr: set[str] = set(_IDENT_RE.findall(parsed.axiom_body or ""))
+    fired_by_pred: dict[str, list[ParsedRule]] = {}
+    for r in fired_rules:
+        fired_by_pred.setdefault(r.predecessor, []).append(r)
+
+    for _ in range(min(steps, 256)):
+        nxt: set[str] = set()
+        for sym in curr:
+            if sym in uncond_consumed:
+                for r in uncond_consumed[sym]:
+                    nxt.update(_IDENT_RE.findall(r.body))
+            else:
+                nxt.add(sym)
+                for r in fired_by_pred.get(sym, ()):
+                    nxt.update(_IDENT_RE.findall(r.body))
+        if nxt == curr:
+            break
+        curr = nxt
+    return curr
+
+
 def _active_contexts(
     parsed: ParsedRpSource, stats: Mapping[str, Any] | None
 ) -> tuple[list[ParsedRule], list[ParsedAsRule], set[str], str]:
@@ -415,9 +468,11 @@ def _active_contexts(
     for chunk in emitted_chunks:
         derived_idents.update(_IDENT_RE.findall(chunk))
 
-    # `as` homomorphism rules execute in a single parallel pass over derived symbols.
+    surviving_idents = _surviving_idents(parsed, fired_rules, derived_idents, stats)
+
+    # `as` homomorphism rules execute in a single parallel pass over surviving derived symbols.
     active_as: list[ParsedAsRule] = [
-        ar for ar in parsed.as_rules if ar.predecessor in derived_idents
+        ar for ar in parsed.as_rules if ar.predecessor in surviving_idents
     ]
     active_idents = set(derived_idents)
     for ar in active_as:

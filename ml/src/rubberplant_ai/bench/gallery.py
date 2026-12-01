@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import html
 import json
 import math
@@ -128,10 +129,9 @@ def generate_bench_gallery(
         json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {}
     )
     summary = json.loads(summary_path.read_text(encoding="utf-8")) if summary_path.is_file() else {}
+    results_raw = results_path.read_text(encoding="utf-8")
     tasks: list[dict[str, Any]] = [
-        json.loads(line)
-        for line in results_path.read_text(encoding="utf-8").splitlines()
-        if line.strip()
+        json.loads(line) for line in results_raw.splitlines() if line.strip()
     ]
 
     bench_meta = manifest.get("benchmark", {})
@@ -145,9 +145,18 @@ def generate_bench_gallery(
     git_sha = str(git_meta.get("sha") or "n/a")[:12]
     pack_sha = str(prompt_meta.get("sha256") or "n/a")[:12]
     created_at = str(manifest.get("created_at_utc") or "")
-    storage_key = (
-        f"rp_bench_scores_{suite_name}_{model_name}_{str(bench_meta.get('sha256') or '')[:8]}"
+    run_identity = "|".join(
+        [
+            created_at,
+            str(bench_meta.get("sha256") or ""),
+            pack_sha,
+            json.dumps(manifest.get("generation") or {}, sort_keys=True),
+            resolved_dir.name,
+            hashlib.sha256(results_raw.encode("utf-8")).hexdigest()[:16],
+        ]
     )
+    run_digest = hashlib.sha256(run_identity.encode("utf-8")).hexdigest()[:12]
+    storage_key = f"rp_bench_scores_{suite_name}_{model_name}_{run_digest}"
 
     # Summary breakdown rows
     sum_rows: list[str] = []

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -247,6 +248,19 @@ def test_source_analysis_strips_comments_strings_and_detects_unused_tokens() -> 
     ok_aslctx, _ = check_token_usage(as_lctx_qp, "?P", stats=None, require_used=True)
     assert ok_aslctx
 
+    # Consumed symbol with dormant `as` rule must FAIL when stats show it does not survive
+    consumed_as = "settings { derivations = 1; }\naxiom: A;\nA -> !(0.1) F(1);\nA as !(0.2) F(2);\n"
+    consumed_stats = {
+        "derivation": {
+            "steps": 1,
+            "rule_firings": [{"line": 3, "predecessor": "A", "arity": 0, "count": 1}],
+        }
+    }
+    ok_consumed_as, _ = check_token_usage(
+        consumed_as, "as", stats=consumed_stats, require_used=True
+    )
+    assert not ok_consumed_as
+
     injected = inject_axiom_prefix("(* axiom: fake *)\naxiom: F(1);\n", "f(2.0)")
     assert "(* axiom: fake *)\naxiom: f(2.0) F(1);" in injected
 
@@ -329,6 +343,37 @@ def test_gallery_escapes_untrusted_html_and_embeds_images(tmp_path: Path) -> Non
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html_text
     assert "data:image/png;base64," in html_text
     assert "human_scores.json" in html_text
+
+    # Separate runs with identical suite/model/benchmark hash must get distinct storage keys
+    run_dir2 = tmp_path / "run2"
+    run_dir2.mkdir()
+    (run_dir2 / "run_manifest.json").write_text(
+        json.dumps(
+            {
+                "created_at_utc": "2026-12-01T00:00:00Z",
+                "benchmark": {"suite": "smoke", "sha256": "abc"},
+                "model": {"model": "</script><img src=x onerror=alert(1)>", "provider": "mock"},
+                "git": {"sha": "deadbeef"},
+                "prompt_pack": {"sha256": "cafebabe"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    (run_dir2 / "summary.json").write_text(
+        json.dumps({"suite": "smoke", "overall": {"task_count": 1}, "by_category": {}}),
+        encoding="utf-8",
+    )
+    (run_dir2 / "results.jsonl").write_text(
+        (run_dir / "results.jsonl").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    html2 = generate_bench_gallery(run_dir2, embed_images=False).read_text(encoding="utf-8")
+    m1 = re.search(r'<script id="bench-meta" type="application/json">(.*?)</script>', html_text)
+    m2 = re.search(r'<script id="bench-meta" type="application/json">(.*?)</script>', html2)
+    assert m1 is not None and m2 is not None
+    meta1 = json.loads(m1.group(1))
+    meta2 = json.loads(m2.group(1))
+    assert meta1["storage_key"] != meta2["storage_key"]
 
 
 # ---------------------------------------------------------------------------
