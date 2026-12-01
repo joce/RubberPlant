@@ -5,7 +5,9 @@ from __future__ import annotations
 import base64
 import sys
 import textwrap
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -421,3 +423,178 @@ def test_viewer_atomic_load_and_render_does_not_drop_prior_config(tmp_path: Path
             viewer.load_and_snapshot(source="axiom: F;", inline_png=True)
     # Must NOT have respawned and silently dropped size(128)
     assert count_file.read_text() == "1"
+
+
+def test_viewer_atomic_load_and_render_prevents_concurrent_interleaving(tmp_path: Path) -> None:
+    cmd = _write_mock_script(
+        tmp_path,
+        """
+        import base64, json, sys
+        loaded = ""
+        for raw in sys.stdin.buffer:
+            req = json.loads(raw.decode("utf-8"))
+            cmd_name = req["cmd"]
+            if cmd_name == "quit":
+                sys.stdout.buffer.write(b'{"exit":0,"stdout":"","stderr":""}\\n')
+                sys.stdout.buffer.flush()
+                break
+            if cmd_name == "load":
+                loaded = req.get("source", "")
+                resp = {"exit": 0, "stdout": loaded, "stderr": ""}
+            elif cmd_name in {"silhouette", "contact-sheet", "snapshot"}:
+                png = base64.b64encode(f"PNG:{loaded}".encode("utf-8")).decode("ascii")
+                resp = {"exit": 0, "stdout": loaded, "stderr": "", "png_base64": png}
+            else:
+                resp = {"exit": 1, "stdout": "", "stderr": f"unknown cmd: {cmd_name}"}
+            sys.stdout.buffer.write((json.dumps(resp) + "\\n").encode("utf-8"))
+            sys.stdout.buffer.flush()
+        """,
+    )
+
+    # 1. Deterministic interleaving check: Thread B triggers right after Thread A enters
+    # silhouette (between load and render). Thread B must block until Thread A completes.
+    with ViewerWorker(cmd, append_batch_args=False) as viewer:
+        orig_silhouette = viewer.silhouette
+        a_ready = threading.Event()
+        a_lock = threading.Lock()
+        hook_active = True
+
+        def _delayed_silhouette(*args: object, **kwargs: object) -> BatchResponse:
+            if hook_active and threading.current_thread().name == "thread-a":
+                a_ready.set()
+                time.sleep(0.08)
+            return orig_silhouette(*args, **kwargs)  # type: ignore[arg-type]
+
+        viewer.silhouette = _delayed_silhouette  # type: ignore[method-assign]
+
+        results: dict[str, tuple[BatchResponse, BatchResponse | None]] = {}
+
+        def _run_a() -> None:
+            with a_lock:
+                results["a"] = viewer.load_and_silhouette(source="MODEL_A")
+
+        def _run_b() -> None:
+            assert a_ready.wait(timeout=2.0)
+            results["b"] = viewer.load_and_silhouette(source="MODEL_B")
+
+        t_a = threading.Thread(target=_run_a, name="thread-a")
+        t_b = threading.Thread(target=_run_b, name="thread-b")
+        t_a.start()
+        t_b.start()
+        t_a.join(timeout=5.0)
+        t_b.join(timeout=5.0)
+        assert not t_a.is_alive() and not t_b.is_alive()
+
+        load_a, render_a = results["a"]
+        load_b, render_b = results["b"]
+        assert load_a.ok and load_a.stdout == "MODEL_A"
+        assert render_a is not None and render_a.ok
+        assert render_a.stdout == "MODEL_A"
+        assert render_a.png_bytes == b"PNG:MODEL_A"
+        assert load_b.ok and load_b.stdout == "MODEL_B"
+        assert render_b is not None and render_b.ok
+        assert render_b.stdout == "MODEL_B"
+        assert render_b.png_bytes == b"PNG:MODEL_B"
+
+        # 2. Direct viewer.load() from Thread B must also block until Thread A finishes rendering.
+        a_ready.clear()
+        direct_load_res: list[BatchResponse] = []
+
+        def _run_a2() -> None:
+            results["a2"] = viewer.load_and_silhouette(source="MODEL_A2")
+
+        def _run_b_direct_load() -> None:
+            assert a_ready.wait(timeout=2.0)
+            direct_load_res.append(viewer.load(source="MODEL_B2"))
+
+        t_a2 = threading.Thread(target=_run_a2, name="thread-a")
+        t_b2 = threading.Thread(target=_run_b_direct_load, name="thread-b")
+        t_a2.start()
+        t_b2.start()
+        t_a2.join(timeout=5.0)
+        t_b2.join(timeout=5.0)
+        assert not t_a2.is_alive() and not t_b2.is_alive()
+
+        load_a2, render_a2 = results["a2"]
+        assert load_a2.stdout == "MODEL_A2"
+        assert render_a2 is not None and render_a2.png_bytes == b"PNG:MODEL_A2"
+        assert len(direct_load_res) == 1 and direct_load_res[0].stdout == "MODEL_B2"
+
+        # 3. Multi-threaded stress burst across all three load_and_* variants
+        hook_active = False
+        viewer.silhouette = orig_silhouette  # type: ignore[method-assign]
+
+        def _worker_task(idx: int) -> tuple[str, BatchResponse, BatchResponse | None]:
+            tag = f"M_{idx}"
+            mod = idx % 3
+            if mod == 0:
+                l_r, r_r = viewer.load_and_silhouette(source=tag)
+            elif mod == 1:
+                l_r, r_r = viewer.load_and_contact_sheet(source=tag, inline_png=True)
+            else:
+                l_r, r_r = viewer.load_and_snapshot(source=tag, inline_png=True)
+            return tag, l_r, r_r
+
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            for tag, l_r, r_r in ex.map(_worker_task, range(24)):
+                assert l_r.ok and l_r.stdout == tag
+                assert r_r is not None and r_r.ok
+                assert r_r.stdout == tag
+                assert r_r.png_bytes == f"PNG:{tag}".encode()
+
+
+def test_viewer_atomic_load_and_render_crash_retry_under_concurrency_no_deadlock(
+    tmp_path: Path,
+) -> None:
+    spawn_file = tmp_path / "spawns.txt"
+    cmd = _write_mock_script(
+        tmp_path,
+        f"""
+        import base64, json, pathlib, sys
+        p = pathlib.Path({str(spawn_file)!r})
+        n = int(p.read_text()) if p.exists() else 0
+        n += 1
+        p.write_text(str(n))
+        loaded = ""
+        for raw in sys.stdin.buffer:
+            req = json.loads(raw.decode("utf-8"))
+            cmd_name = req["cmd"]
+            if cmd_name == "quit":
+                sys.stdout.buffer.write(b'{{"exit":0,"stdout":"","stderr":""}}\\n')
+                sys.stdout.buffer.flush()
+                break
+            if cmd_name == "load":
+                loaded = req.get("source", "")
+                resp = {{"exit": 0, "stdout": loaded, "stderr": ""}}
+            elif cmd_name == "silhouette":
+                if n == 1:
+                    sys.stderr.buffer.write(b"first spawn render crash\\n")
+                    sys.stderr.buffer.flush()
+                    sys.exit(9)
+                png = base64.b64encode(f"PNG:{{loaded}}".encode("utf-8")).decode("ascii")
+                resp = {{"exit": 0, "stdout": loaded, "stderr": "", "png_base64": png}}
+            else:
+                resp = {{"exit": 1, "stdout": "", "stderr": "unexpected"}}
+            sys.stdout.buffer.write((json.dumps(resp) + "\\n").encode("utf-8"))
+            sys.stdout.buffer.flush()
+        """,
+    )
+
+    with ViewerWorker(cmd, max_restarts=1, append_batch_args=False) as viewer:
+        barrier = threading.Barrier(2)
+
+        def _call(tag: str) -> tuple[BatchResponse, BatchResponse | None]:
+            barrier.wait(timeout=2.0)
+            return viewer.load_and_silhouette(source=tag)
+
+        with ThreadPoolExecutor(max_workers=2) as ex:
+            fut_a = ex.submit(_call, "MODEL_A")
+            fut_b = ex.submit(_call, "MODEL_B")
+            load_a, sil_a = fut_a.result(timeout=5.0)
+            load_b, sil_b = fut_b.result(timeout=5.0)
+
+        assert load_a.ok and load_a.stdout == "MODEL_A"
+        assert sil_a is not None and sil_a.ok and sil_a.png_bytes == b"PNG:MODEL_A"
+        assert load_b.ok and load_b.stdout == "MODEL_B"
+        assert sil_b is not None and sil_b.ok and sil_b.png_bytes == b"PNG:MODEL_B"
+        assert spawn_file.read_text() == "2"

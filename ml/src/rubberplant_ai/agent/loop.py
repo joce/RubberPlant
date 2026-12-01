@@ -254,6 +254,9 @@ class AgentRunner:
             foreground_pixels=verif.foreground_pixels if verif is not None else None,
             usage=completion.usage,
             latency_ms=completion.latency_ms,
+            check_ok=verif.check_ok if verif is not None else False,
+            stats_ok=verif.stats_ok if verif is not None else False,
+            render_ok=verif.render_ok if verif is not None else False,
         )
         return record, extract, verif
 
@@ -553,6 +556,14 @@ class AgentRunner:
             total_usage=total_usage,
             total_latency_ms=total_latency_ms,
             estimated_usd=estimated_usd,
+            engine_seed=self._config.seed,
+            model_seed=self._config.model_seed,
+            temperature=self._config.temperature,
+            max_tokens=self._config.max_tokens,
+            thinking_level=self._config.thinking_level,
+            budget=self._config.budget,
+            contact_sheet_size=self._config.contact_sheet_size,
+            prompt_pack_hash=self._pack.sha256,
         )
         if trace_jsonl is not None:
             append_trajectory_jsonl(trace_jsonl, result)

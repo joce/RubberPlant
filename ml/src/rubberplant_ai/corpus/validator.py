@@ -22,7 +22,13 @@ from .let_params import (
     scan_prelude,
 )
 from .probes import generate_box_probes
-from .schema import CorpusManifest, FamilyEntry, load_manifest
+from .schema import (
+    CorpusManifest,
+    FamilyEntry,
+    load_manifest,
+    load_split_lock,
+    split_lock_filename,
+)
 
 CORPUS_BUDGET = ExecutionBudget(max_modules=200_000, max_primitives=100_000)
 MIN_DEFAULT_PRIMITIVES = 50
@@ -404,6 +410,7 @@ def validate_corpus(
     manifest_path: Path,
     *,
     corpus_dir: Path | None = None,
+    split_lock_path: Path | None = None,
     fragment: bool = False,
     allow_partial: bool = False,
     category: str | None = None,
@@ -466,6 +473,24 @@ def validate_corpus(
 
     global_errors: list[str] = []
     has_filter = category is not None or bool(family_ids)
+
+    if not fragment or split_lock_path is not None:
+        lock_path = (
+            Path(split_lock_path).resolve()
+            if split_lock_path is not None
+            else (eff_corpus_dir / split_lock_filename(manifest.split_version))
+        )
+        if not lock_path.is_file():
+            global_errors.append(
+                f"missing split lockfile for split_version={manifest.split_version}: {lock_path}"
+            )
+        else:
+            try:
+                lock = load_split_lock(lock_path)
+            except (OSError, ValueError) as exc:
+                global_errors.append(f"split lockfile error ({lock_path.name}): {exc}")
+            else:
+                global_errors.extend(manifest.check_split_lock(lock, fragment=fragment))
 
     if not fragment and not has_filter:
         global_errors.extend(manifest.check_stratification(fragment=False))

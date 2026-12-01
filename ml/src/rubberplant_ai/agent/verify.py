@@ -41,6 +41,15 @@ class VerificationResult:
     stats: dict[str, Any] | None = None
     contact_sheet_png: bytes | None = None
     foreground_pixels: int | None = None
+    check_ok: bool = False
+    stats_ok: bool = False
+    render_ok: bool = False
+
+    def __post_init__(self) -> None:
+        if self.ok:
+            object.__setattr__(self, "check_ok", True)
+            object.__setattr__(self, "stats_ok", True)
+            object.__setattr__(self, "render_ok", True)
 
 
 class VerificationBackend(Protocol):
@@ -141,191 +150,223 @@ class BatchVerificationBackend:
         budget: ExecutionBudget = DEFAULT_BUDGET,
         contact_sheet_size: int = 768,
     ) -> VerificationResult:
+        all_warnings: list[str] = []
+        check_ok = False
+        stats_ok = False
+        render_ok = False
+        stats: dict[str, Any] | None = None
+        contact_sheet_png: bytes | None = None
+
         try:
-            return self._verify_inner(
+            # 1. Static check (syntax, semantics, surface existence, RP0301/RP0307 warnings)
+            check_resp = self._cli.check(source=source, base_dir=base_dir)
+            all_warnings.extend(_extract_warnings(check_resp.stderr))
+            if not check_resp.ok:
+                diags = _dedup_preserve_order(
+                    _split_diag_lines(check_resp.stderr) or ["rubberplant check failed"]
+                )
+                return VerificationResult(
+                    ok=False,
+                    status="compile_error",
+                    warnings=_dedup_preserve_order(all_warnings),
+                    diagnostics=diags,
+                    check_ok=False,
+                    stats_ok=False,
+                    render_ok=False,
+                )
+            check_ok = True
+
+            # 2. Bounded stats (derivation, turtle warnings RP0302..RP0306, geometry extent)
+            stats_resp = self._cli.stats(
                 source=source,
                 base_dir=base_dir,
-                seed=seed,
+                args=["--seed", str(seed)],
                 budget=budget,
-                contact_sheet_size=contact_sheet_size,
             )
-        except BridgeError as exc:
-            return VerificationResult(
-                ok=False,
-                status="bridge_error",
-                diagnostics=(str(exc),),
-            )
+            all_warnings.extend(_extract_warnings(stats_resp.stderr))
+            if not stats_resp.ok:
+                diags = _dedup_preserve_order(
+                    _split_diag_lines(stats_resp.stderr) or ["rubberplant stats failed"]
+                )
+                status: VerificationStatus = (
+                    "budget_exceeded" if _is_budget_error(stats_resp.stderr) else "runtime_error"
+                )
+                return VerificationResult(
+                    ok=False,
+                    status=status,
+                    warnings=_dedup_preserve_order(all_warnings),
+                    diagnostics=diags,
+                    check_ok=True,
+                    stats_ok=False,
+                    render_ok=False,
+                )
 
-    def _verify_inner(
-        self,
-        *,
-        source: str,
-        base_dir: Path | None,
-        seed: int,
-        budget: ExecutionBudget,
-        contact_sheet_size: int,
-    ) -> VerificationResult:
-        all_warnings: list[str] = []
+            stats = stats_resp.json_stdout()
+            empty_err = _check_non_empty_geometry(stats)
+            stats_ok = empty_err is None
+            dedup_warnings = _dedup_preserve_order(all_warnings)
+            if dedup_warnings:
+                return VerificationResult(
+                    ok=False,
+                    status="warning",
+                    warnings=dedup_warnings,
+                    diagnostics=dedup_warnings,
+                    stats=stats,
+                    check_ok=True,
+                    stats_ok=stats_ok,
+                    render_ok=False,
+                )
 
-        # 1. Static check (syntax, semantics, surface existence, RP0301/RP0307 warnings)
-        check_resp = self._cli.check(source=source, base_dir=base_dir)
-        all_warnings.extend(_extract_warnings(check_resp.stderr))
-        if not check_resp.ok:
-            diags = _dedup_preserve_order(
-                _split_diag_lines(check_resp.stderr) or ["rubberplant check failed"]
-            )
-            return VerificationResult(
-                ok=False,
-                status="compile_error",
-                warnings=_dedup_preserve_order(all_warnings),
-                diagnostics=diags,
-            )
+            if empty_err is not None:
+                return VerificationResult(
+                    ok=False,
+                    status="empty_geometry",
+                    warnings=(),
+                    diagnostics=(empty_err,),
+                    stats=stats,
+                    check_ok=True,
+                    stats_ok=False,
+                    render_ok=False,
+                )
 
-        # 2. Bounded stats (derivation, turtle warnings RP0302..RP0306, geometry extent)
-        stats_resp = self._cli.stats(
-            source=source,
-            base_dir=base_dir,
-            args=["--seed", str(seed)],
-            budget=budget,
-        )
-        all_warnings.extend(_extract_warnings(stats_resp.stderr))
-        if not stats_resp.ok:
-            diags = _dedup_preserve_order(
-                _split_diag_lines(stats_resp.stderr) or ["rubberplant stats failed"]
-            )
-            status: VerificationStatus = (
-                "budget_exceeded" if _is_budget_error(stats_resp.stderr) else "runtime_error"
-            )
-            return VerificationResult(
-                ok=False,
-                status=status,
-                warnings=_dedup_preserve_order(all_warnings),
-                diagnostics=diags,
-            )
-
-        stats = stats_resp.json_stdout()
-        dedup_warnings = _dedup_preserve_order(all_warnings)
-        if dedup_warnings:
-            return VerificationResult(
-                ok=False,
-                status="warning",
-                warnings=dedup_warnings,
-                diagnostics=dedup_warnings,
-                stats=stats,
-            )
-
-        empty_err = _check_non_empty_geometry(stats)
-        if empty_err is not None:
-            return VerificationResult(
-                ok=False,
-                status="empty_geometry",
-                warnings=(),
-                diagnostics=(empty_err,),
-                stats=stats,
-            )
-
-        # 3. Viewer load + 768x768 2x2 contact sheet
-        load_resp, sheet_resp = self._viewer.load_and_contact_sheet(
-            source=source,
-            base_dir=base_dir,
-            load_args=["--seed", str(seed)],
-            budget=budget,
-            inline_png=True,
-            size=contact_sheet_size,
-            stats=False,
-        )
-        load_warnings = _extract_warnings(load_resp.stderr)
-        if not load_resp.ok:
-            diags = _dedup_preserve_order(
-                _split_diag_lines(load_resp.stderr) or ["rubberplant-viewer load failed"]
-            )
-            load_status: VerificationStatus = (
-                "budget_exceeded" if _is_budget_error(load_resp.stderr) else "viewer_error"
-            )
-            return VerificationResult(
-                ok=False,
-                status=load_status,
-                warnings=_dedup_preserve_order(load_warnings),
-                diagnostics=diags,
-                stats=stats,
-            )
-        if load_warnings:
-            dedup_load_warnings = _dedup_preserve_order(load_warnings)
-            return VerificationResult(
-                ok=False,
-                status="warning",
-                warnings=dedup_load_warnings,
-                diagnostics=dedup_load_warnings,
-                stats=stats,
-            )
-        if sheet_resp is None or not sheet_resp.ok or not sheet_resp.png_bytes:
-            err_lines = (
-                _split_diag_lines(sheet_resp.stderr)
-                if sheet_resp is not None and sheet_resp.stderr
-                else ["rubberplant-viewer contact-sheet failed"]
-            )
-            return VerificationResult(
-                ok=False,
-                status="viewer_error",
-                diagnostics=_dedup_preserve_order(err_lines),
-                stats=stats,
-            )
-
-        # 4. Non-background-pixel check via silhouette (immune to grid/labels/crosshair chrome)
-        sil_size = max(128, contact_sheet_size // 2)
-        fg_pixels = 0
-        for cam in _SILHOUETTE_CAMERAS:
-            sil_resp = self._viewer.silhouette(
+            # 3. Viewer load + 768x768 2x2 contact sheet
+            load_resp, sheet_resp = self._viewer.load_and_contact_sheet(
+                source=source,
+                base_dir=base_dir,
+                load_args=["--seed", str(seed)],
+                budget=budget,
                 inline_png=True,
-                size=sil_size,
-                camera=cam,
+                size=contact_sheet_size,
+                stats=False,
             )
-            if not sil_resp.ok or not sil_resp.png_bytes:
-                err_lines = _split_diag_lines(sil_resp.stderr) or [
-                    "rubberplant-viewer silhouette check failed"
-                ]
+            load_warnings = _extract_warnings(load_resp.stderr)
+            if not load_resp.ok:
+                diags = _dedup_preserve_order(
+                    _split_diag_lines(load_resp.stderr) or ["rubberplant-viewer load failed"]
+                )
+                load_status: VerificationStatus = (
+                    "budget_exceeded" if _is_budget_error(load_resp.stderr) else "viewer_error"
+                )
+                return VerificationResult(
+                    ok=False,
+                    status=load_status,
+                    warnings=_dedup_preserve_order(load_warnings),
+                    diagnostics=diags,
+                    stats=stats,
+                    check_ok=True,
+                    stats_ok=True,
+                    render_ok=False,
+                )
+            if load_warnings:
+                dedup_load_warnings = _dedup_preserve_order(load_warnings)
+                return VerificationResult(
+                    ok=False,
+                    status="warning",
+                    warnings=dedup_load_warnings,
+                    diagnostics=dedup_load_warnings,
+                    stats=stats,
+                    check_ok=True,
+                    stats_ok=True,
+                    render_ok=False,
+                )
+            if sheet_resp is None or not sheet_resp.ok or not sheet_resp.png_bytes:
+                err_lines = (
+                    _split_diag_lines(sheet_resp.stderr)
+                    if sheet_resp is not None and sheet_resp.stderr
+                    else ["rubberplant-viewer contact-sheet failed"]
+                )
                 return VerificationResult(
                     ok=False,
                     status="viewer_error",
                     diagnostics=_dedup_preserve_order(err_lines),
                     stats=stats,
-                    contact_sheet_png=sheet_resp.png_bytes,
+                    check_ok=True,
+                    stats_ok=True,
+                    render_ok=False,
                 )
-            try:
-                fg_pixels = _count_foreground_pixels(sil_resp.png_bytes)
-            except (OSError, UnidentifiedImageError, ValueError) as exc:
+
+            contact_sheet_png = sheet_resp.png_bytes
+
+            # 4. Non-background-pixel check via silhouette (immune to grid/labels/crosshair chrome)
+            sil_size = max(128, contact_sheet_size // 2)
+            fg_pixels = 0
+            for cam in _SILHOUETTE_CAMERAS:
+                sil_resp = self._viewer.silhouette(
+                    inline_png=True,
+                    size=sil_size,
+                    camera=cam,
+                )
+                if not sil_resp.ok or not sil_resp.png_bytes:
+                    err_lines = _split_diag_lines(sil_resp.stderr) or [
+                        "rubberplant-viewer silhouette check failed"
+                    ]
+                    return VerificationResult(
+                        ok=False,
+                        status="viewer_error",
+                        diagnostics=_dedup_preserve_order(err_lines),
+                        stats=stats,
+                        contact_sheet_png=contact_sheet_png,
+                        check_ok=True,
+                        stats_ok=True,
+                        render_ok=False,
+                    )
+                try:
+                    fg_pixels = _count_foreground_pixels(sil_resp.png_bytes)
+                except (OSError, UnidentifiedImageError, ValueError) as exc:
+                    return VerificationResult(
+                        ok=False,
+                        status="viewer_error",
+                        diagnostics=(f"invalid silhouette PNG from viewer: {exc}",),
+                        stats=stats,
+                        contact_sheet_png=contact_sheet_png,
+                        check_ok=True,
+                        stats_ok=True,
+                        render_ok=False,
+                    )
+                if fg_pixels > 0:
+                    break
+
+            if fg_pixels <= 0:
                 return VerificationResult(
                     ok=False,
-                    status="viewer_error",
-                    diagnostics=(f"invalid silhouette PNG from viewer: {exc}",),
+                    status="blank_render",
+                    diagnostics=(
+                        "rendered mesh produced 0 non-background foreground pixels "
+                        "(e.g. non-GC zero-width !(0) F segments)",
+                    ),
                     stats=stats,
-                    contact_sheet_png=sheet_resp.png_bytes,
+                    contact_sheet_png=contact_sheet_png,
+                    foreground_pixels=0,
+                    check_ok=True,
+                    stats_ok=True,
+                    render_ok=False,
                 )
-            if fg_pixels > 0:
-                break
 
-        if fg_pixels <= 0:
+            render_ok = True
+            return VerificationResult(
+                ok=True,
+                status="ok",
+                warnings=(),
+                diagnostics=(),
+                stats=stats,
+                contact_sheet_png=contact_sheet_png,
+                foreground_pixels=fg_pixels,
+                check_ok=True,
+                stats_ok=True,
+                render_ok=True,
+            )
+        except BridgeError as exc:
             return VerificationResult(
                 ok=False,
-                status="blank_render",
-                diagnostics=(
-                    "rendered mesh produced 0 non-background foreground pixels "
-                    "(e.g. non-GC zero-width !(0) F segments)",
-                ),
+                status="bridge_error",
+                warnings=_dedup_preserve_order(all_warnings),
+                diagnostics=(str(exc),),
                 stats=stats,
-                contact_sheet_png=sheet_resp.png_bytes,
-                foreground_pixels=0,
+                contact_sheet_png=contact_sheet_png,
+                check_ok=check_ok,
+                stats_ok=stats_ok,
+                render_ok=render_ok,
             )
-
-        return VerificationResult(
-            ok=True,
-            status="ok",
-            warnings=(),
-            diagnostics=(),
-            stats=stats,
-            contact_sheet_png=sheet_resp.png_bytes,
-            foreground_pixels=fg_pixels,
-        )
 
 
 __all__ = [

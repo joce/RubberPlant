@@ -28,7 +28,7 @@ A `.rp` file has a **prelude** first, then **rules**. Newlines are ordinary whit
 ## 3. Expressions & Built-ins (64-bit floats, non-zero = true)
 - Math: `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2(y, x)`, `sqrt`, `exp`, `log`, `abs`, `floor`, `ceil`, `round`, `min(a, b)`, `max(a, b)`.
 - Interpolation (`RP0209` on invalid bounds): `clamp(x, lo, hi)` (`lo <= hi`), `lerp(a, b, t)`, `smoothstep(edge0, edge1, x)` (`edge0 < edge1`, finite).
-- Budgets: stay well below `200,000` modules and `100,000` primitives, avoid dead rules (`count == 0`), and keep geometry finite and non-empty.
+- Budgets: stay well below `200,000` modules and `100,000` primitives, avoid unreachable or mistyped rules, and keep geometry finite and non-empty.
 
 ## 4. 3D Turtle, Colors, Polygons, GCs, Surfaces & Queries
 - **Frame (`+Y` up):** Start `P=(0,0,0)`, `H=(0,1,0)`, `L=(-1,0,0)`, `U=(0,0,1)`.

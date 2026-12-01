@@ -54,6 +54,7 @@ def test_live_batch_verification_catches_errors_warnings_budgets_and_blank_rende
             contact_sheet_size=768,
         )
         assert not r_err.ok and r_err.status == "compile_error"
+        assert (r_err.check_ok, r_err.stats_ok, r_err.render_ok) == (False, False, False)
 
         # 2. RP0301 unreachable rule warning -> warning
         r_warn_compile = backend.verify(
@@ -65,6 +66,11 @@ def test_live_batch_verification_catches_errors_warnings_budgets_and_blank_rende
         )
         assert not r_warn_compile.ok and r_warn_compile.status == "warning"
         assert any("RP0301" in w for w in r_warn_compile.warnings)
+        assert (r_warn_compile.check_ok, r_warn_compile.stats_ok, r_warn_compile.render_ok) == (
+            True,
+            True,
+            False,
+        )
 
         # 3. RP0305 unbalanced GC turtle warning -> warning
         r_warn_gc = backend.verify(
@@ -76,6 +82,11 @@ def test_live_batch_verification_catches_errors_warnings_budgets_and_blank_rende
         )
         assert not r_warn_gc.ok and r_warn_gc.status == "warning"
         assert any("RP0305" in w for w in r_warn_gc.warnings)
+        assert (r_warn_gc.check_ok, r_warn_gc.stats_ok, r_warn_gc.render_ok) == (
+            True,
+            False,
+            False,
+        )
 
         # 4. RP0206 module budget overrun -> budget_exceeded
         r_budget = backend.verify(
@@ -86,6 +97,7 @@ def test_live_batch_verification_catches_errors_warnings_budgets_and_blank_rende
             contact_sheet_size=768,
         )
         assert not r_budget.ok and r_budget.status == "budget_exceeded"
+        assert (r_budget.check_ok, r_budget.stats_ok, r_budget.render_ok) == (True, False, False)
 
         # 5. Empty geometry -> empty_geometry
         r_empty = backend.verify(
@@ -96,6 +108,7 @@ def test_live_batch_verification_catches_errors_warnings_budgets_and_blank_rende
             contact_sheet_size=768,
         )
         assert not r_empty.ok and r_empty.status == "empty_geometry"
+        assert (r_empty.check_ok, r_empty.stats_ok, r_empty.render_ok) == (True, False, False)
 
         # 6. Zero-width non-GC !(0) F(1) -> caught by silhouette blank_render check
         r_blank = backend.verify(
@@ -107,6 +120,7 @@ def test_live_batch_verification_catches_errors_warnings_budgets_and_blank_rende
         )
         assert not r_blank.ok and r_blank.status == "blank_render"
         assert r_blank.foreground_pixels == 0
+        assert (r_blank.check_ok, r_blank.stats_ok, r_blank.render_ok) == (True, True, False)
 
         # 7. Clean 3D model -> ok with 768x768 PNG & foreground pixels > 0
         r_ok = backend.verify(
@@ -119,6 +133,7 @@ def test_live_batch_verification_catches_errors_warnings_budgets_and_blank_rende
         assert r_ok.ok and r_ok.status == "ok"
         assert r_ok.contact_sheet_png is not None
         assert r_ok.foreground_pixels is not None and r_ok.foreground_pixels > 0
+        assert (r_ok.check_ok, r_ok.stats_ok, r_ok.render_ok) == (True, True, True)
 
 
 def test_live_agent_generate_repair_and_edit_with_mock_client(tmp_path: Path) -> None:

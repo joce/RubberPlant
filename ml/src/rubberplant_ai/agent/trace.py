@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
+from ..bridge import ExecutionBudget
 from ..clients import ImagePart, Message, TextPart, Usage
 from .extractor import ExtractKind, TurnKind
 
@@ -69,6 +70,15 @@ def _usage_to_dict(usage: Usage) -> dict[str, int]:
     }
 
 
+def _budget_to_dict(budget: ExecutionBudget | None) -> dict[str, int | str | None] | None:
+    if budget is None:
+        return None
+    return {
+        "max_modules": budget.max_modules,
+        "max_primitives": budget.max_primitives,
+    }
+
+
 @dataclass(frozen=True, slots=True)
 class TurnRecord:
     """Recorded telemetry and artifacts for a single LLM call in the 3-turn loop."""
@@ -89,6 +99,9 @@ class TurnRecord:
     foreground_pixels: int | None
     usage: Usage
     latency_ms: float
+    check_ok: bool = False
+    stats_ok: bool = False
+    render_ok: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -101,6 +114,9 @@ class TurnRecord:
             "extracted_rp": self.extracted_rp,
             "extract_error": self.extract_error,
             "verification_status": self.verification_status,
+            "check_ok": self.check_ok,
+            "stats_ok": self.stats_ok,
+            "render_ok": self.render_ok,
             "warnings": list(self.warnings),
             "diagnostics": list(self.diagnostics),
             "stats": self.stats,
@@ -134,6 +150,14 @@ class AgentResult:
     total_usage: Usage = field(default_factory=Usage)
     total_latency_ms: float = 0.0
     estimated_usd: float | None = None
+    engine_seed: int | None = None
+    model_seed: int | None = None
+    temperature: float | None = None
+    max_tokens: int | None = None
+    thinking_level: str | None = None
+    budget: ExecutionBudget | None = None
+    contact_sheet_size: int | None = None
+    prompt_pack_hash: str | None = None
 
     def selected_rp(self, *, best_valid: bool = False) -> str | None:
         """Return `final_rp` by default, or fallback to `best_valid_rp` when opt-in."""
@@ -162,6 +186,14 @@ class AgentResult:
             "total_usage": _usage_to_dict(self.total_usage),
             "total_latency_ms": self.total_latency_ms,
             "estimated_usd": self.estimated_usd,
+            "engine_seed": self.engine_seed,
+            "model_seed": self.model_seed,
+            "temperature": self.temperature,
+            "max_tokens": self.max_tokens,
+            "thinking_level": self.thinking_level,
+            "budget": _budget_to_dict(self.budget),
+            "contact_sheet_size": self.contact_sheet_size,
+            "prompt_pack_hash": self.prompt_pack_hash,
         }
 
 

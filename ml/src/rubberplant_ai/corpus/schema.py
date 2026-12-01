@@ -57,10 +57,41 @@ ParamScale = Literal["linear", "log"]
 
 FAMILY_ID_RE = re.compile(r"^[a-z][a-z0-9_]{2,63}$")
 _TAG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,47}$")
+_SPLIT_LOCK_FILENAME_RE = re.compile(r"^splits\.v([1-9][0-9]*)\.lock\.json$")
 
 
 def _reject_nonfinite_json_constant(constant: str) -> Any:
     raise ValueError(f"JSON non-finite numeric constant is forbidden: {constant!r}")
+
+
+def _reject_duplicate_json_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key, val in pairs:
+        if key in out:
+            raise ValueError(f"duplicate JSON key {key!r}")
+        out[key] = val
+    return out
+
+
+def _load_strict_json(path: Path) -> Any:
+    raw_text = path.read_text(encoding="utf-8")
+    return json.loads(
+        raw_text,
+        parse_constant=_reject_nonfinite_json_constant,
+        object_pairs_hook=_reject_duplicate_json_keys,
+    )
+
+
+def _validate_split_version(value: Any) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValueError(f"split_version must be an integer >= 1, got {value!r}")
+    return value
+
+
+def split_lock_filename(split_version: int) -> str:
+    """Return canonical split lockfile name (`splits.v<N>.lock.json`) for `split_version`."""
+    ver = _validate_split_version(split_version)
+    return f"splits.v{ver}.lock.json"
 
 
 def _validate_finite_number(value: Any, *, field_name: str) -> float:
@@ -256,13 +287,64 @@ class FamilyEntry(BaseModel):
         return self
 
 
-class CorpusManifest(BaseModel):
-    """Root schema for `corpus/manifest.json` (`split_version = 1`)."""
+class SplitLock(BaseModel):
+    """Authoritative `family_id -> split` lockfile schema (`corpus/splits.v<N>.lock.json`)."""
 
     model_config = ConfigDict(extra="forbid")
 
-    split_version: Literal[1]
+    split_version: int
+    splits: dict[str, SplitName]
+
+    @field_validator("split_version", mode="before")
+    @classmethod
+    def _check_split_version(cls, value: Any) -> int:
+        return _validate_split_version(value)
+
+    @field_validator("splits")
+    @classmethod
+    def _check_splits(cls, splits: dict[str, SplitName]) -> dict[str, SplitName]:
+        if not splits:
+            raise ValueError("splits mapping must be non-empty")
+        for fid in splits:
+            if FAMILY_ID_RE.fullmatch(fid) is None:
+                raise ValueError(
+                    f"invalid family_id {fid!r} in splits lockfile: expected lowercase snake_case "
+                    f"matching {FAMILY_ID_RE.pattern}"
+                )
+        return splits
+
+    @classmethod
+    def from_manifest(cls, manifest: CorpusManifest) -> SplitLock:
+        """Build a canonical `SplitLock` snapshot from a `CorpusManifest`."""
+        return cls(
+            split_version=manifest.split_version,
+            splits={
+                fam.family_id: fam.split
+                for fam in sorted(manifest.families, key=lambda f: f.family_id)
+            },
+        )
+
+    def to_json_text(self) -> str:
+        """Serialize the lockfile deterministically with LF line endings."""
+        payload = {
+            "split_version": self.split_version,
+            "splits": dict(sorted(self.splits.items())),
+        }
+        return json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
+
+
+class CorpusManifest(BaseModel):
+    """Root schema for `corpus/manifest.json` (`split_version >= 1`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    split_version: int
     families: list[FamilyEntry] = Field(default_factory=list)
+
+    @field_validator("split_version", mode="before")
+    @classmethod
+    def _check_split_version(cls, value: Any) -> int:
+        return _validate_split_version(value)
 
     @model_validator(mode="after")
     def _check_unique_family_ids(self) -> CorpusManifest:
@@ -279,7 +361,7 @@ class CorpusManifest(BaseModel):
         fragment: bool = False,
         allow_partial: bool = False,
     ) -> list[str]:
-        """Verify stratified `4 train / 1 val / 1 test` counts per category."""
+        """Verify stratified `>=4 train / 1 val / 1 test` counts per category."""
         errors: list[str] = []
         if not self.families:
             return ["manifest contains 0 families"]
@@ -293,18 +375,23 @@ class CorpusManifest(BaseModel):
                 if cat not in by_cat:
                     errors.append(f"missing category {cat!r}")
             expected_total = len(CATEGORIES) * sum(EXPECTED_PER_CATEGORY_SPLITS.values())
-            if len(self.families) != expected_total:
+            if len(self.families) < expected_total:
                 errors.append(
-                    f"expected {expected_total} total families, got {len(self.families)}"
+                    f"expected at least {expected_total} total families, got {len(self.families)}"
                 )
 
         for cat, counts in sorted(by_cat.items()):
             for split, target in EXPECTED_PER_CATEGORY_SPLITS.items():
                 actual = counts.get(split, 0)
                 if allow_partial:
-                    if actual > target:
+                    if split != "train" and actual > target:
                         errors.append(
                             f"category {cat!r} split {split!r} exceeds {target}: got {actual}"
+                        )
+                elif split == "train":
+                    if actual < target:
+                        errors.append(
+                            f"category {cat!r} split {split!r} expected >= {target}, got {actual}"
                         )
                 elif actual != target:
                     errors.append(
@@ -313,12 +400,60 @@ class CorpusManifest(BaseModel):
 
         return errors
 
+    def check_split_lock(self, lock: SplitLock, *, fragment: bool = False) -> list[str]:
+        """Verify existing family splits match `lock` and only `train` additions occur."""
+        if self.split_version != lock.split_version:
+            return [
+                f"manifest split_version={self.split_version} does not match lockfile "
+                f"split_version={lock.split_version}; expected "
+                f"{split_lock_filename(self.split_version)!r}"
+            ]
+
+        errors: list[str] = []
+        manifest_splits = {fam.family_id: fam.split for fam in self.families}
+
+        for fid, locked_split in sorted(lock.splits.items()):
+            if fid not in manifest_splits:
+                if not fragment:
+                    errors.append(
+                        f"locked family {fid!r} (split={locked_split!r}) is missing from manifest"
+                    )
+            elif manifest_splits[fid] != locked_split:
+                errors.append(
+                    f"split immutability violation for {fid!r}: locked as {locked_split!r}, "
+                    f"got {manifest_splits[fid]!r} (bump split_version and commit a new lockfile "
+                    "if intentional)"
+                )
+
+        for fid, actual_split in sorted(manifest_splits.items()):
+            if fid not in lock.splits and actual_split != "train":
+                errors.append(
+                    f"new unlocked family {fid!r} has split={actual_split!r}; only 'train' "
+                    f"additions are permitted under locked split_version={lock.split_version}"
+                )
+
+        return errors
+
 
 def load_manifest(path: Path) -> CorpusManifest:
     """Load and validate a `CorpusManifest` JSON file, rejecting non-finite constants."""
-    raw_text = path.read_text(encoding="utf-8")
-    payload = json.loads(raw_text, parse_constant=_reject_nonfinite_json_constant)
+    payload = _load_strict_json(path)
     return CorpusManifest.model_validate(payload)
+
+
+def load_split_lock(path: Path) -> SplitLock:
+    """Load and validate a `SplitLock` JSON file and verify its versioned filename."""
+    payload = _load_strict_json(path)
+    lock = SplitLock.model_validate(payload)
+    match = _SPLIT_LOCK_FILENAME_RE.fullmatch(path.name)
+    if match is not None:
+        expected_ver = int(match.group(1))
+        if lock.split_version != expected_ver:
+            raise ValueError(
+                f"split lockfile {path.name!r} declares split_version={lock.split_version}, "
+                f"expected {expected_ver}"
+            )
+    return lock
 
 
 __all__ = [
@@ -333,7 +468,10 @@ __all__ = [
     "MIN_TUNABLE_PARAMS",
     "ParamScale",
     "SPLITS",
+    "SplitLock",
     "SplitName",
     "TunableParamSpec",
     "load_manifest",
+    "load_split_lock",
+    "split_lock_filename",
 ]
