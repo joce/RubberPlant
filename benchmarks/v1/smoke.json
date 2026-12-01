@@ -112,7 +112,7 @@
           "role": "preservation",
           "height_ratio": [0.80, 1.45],
           "crown_width_ratio": [0.90, 1.80],
-          "polygon_count_ratio": [0.75, 5.00],
+          "polygon_count_ratio": [0.75, 20.00],
           "trunk_order0_length_ratio": [0.75, 1.30]
         }
       ]

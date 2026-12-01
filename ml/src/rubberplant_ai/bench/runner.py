@@ -8,6 +8,7 @@ import math
 import queue
 import shutil
 import subprocess
+import threading
 import time
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -160,6 +161,43 @@ class TaskRunResult:
                 "final_rp": self.final_rp,
                 "diagnostics": list(self.diagnostics),
             }
+        )
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> TaskRunResult:
+        return cls(
+            task_id=str(data["task_id"]),
+            category=data["category"],
+            instruction=str(data["instruction"]),
+            starter_path=data.get("starter_path"),
+            seed=int(data["seed"]),
+            final_status=str(data["final_status"]),
+            final_ok=bool(data["final_ok"]),
+            compile_at_1=bool(data["compile_at_1"]),
+            compile_at_3=bool(data["compile_at_3"]),
+            zero_warning=bool(data["zero_warning"]),
+            budget_pass=bool(data["budget_pass"]),
+            render_pass=bool(data["render_pass"]),
+            constraint_pass_all=bool(data["constraint_pass_all"]),
+            constraint_pass_rate=float(data["constraint_pass_rate"]),
+            unexercised_rules_count=data.get("unexercised_rules_count"),
+            assertions=tuple(
+                AssertionOutcome.from_dict(a) for a in (data.get("assertions") or ())
+            ),
+            turns_count=int(data.get("turns_count") or 0),
+            input_tokens=int(data.get("input_tokens") or 0),
+            output_tokens=int(data.get("output_tokens") or 0),
+            cached_tokens=int(data.get("cached_tokens") or 0),
+            estimated_usd=(
+                None if data.get("estimated_usd") is None else float(data["estimated_usd"])
+            ),
+            wall_time_s=float(data.get("wall_time_s") or 0.0),
+            starter_png_rel=data.get("starter_png_rel"),
+            final_png_rel=data.get("final_png_rel"),
+            starter_stats=data.get("starter_stats"),
+            final_stats=data.get("final_stats"),
+            final_rp=data.get("final_rp"),
+            diagnostics=tuple(str(d) for d in (data.get("diagnostics") or ())),
         )
 
 
@@ -475,6 +513,8 @@ def run_benchmark(
     cli_binary: str | Path | None = None,
     viewer_binary: str | Path | None = None,
     repo_root: Path | None = None,
+    resume: bool = False,
+    on_task_done: Callable[[int, int, TaskRunResult], None] | None = None,
 ) -> BenchmarkRunReport:
     """Execute a benchmark suite with exclusive `(CliWorker, ViewerWorker)` ownership."""
     if not 1 <= workers <= 4:
@@ -581,13 +621,98 @@ def run_benchmark(
                 },
             }
         )
+        if resume and manifest_json.is_file():
+            try:
+                prev_manifest = json.loads(manifest_json.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                raise ValueError(
+                    f"cannot resume: unreadable existing {manifest_json}: {exc}"
+                ) from exc
+            checks = (
+                (
+                    "benchmark.sha256",
+                    (prev_manifest.get("benchmark") or {}).get("sha256"),
+                    manifest_payload["benchmark"]["sha256"],
+                ),
+                (
+                    "prompt_pack.sha256",
+                    (prev_manifest.get("prompt_pack") or {}).get("sha256"),
+                    manifest_payload["prompt_pack"]["sha256"],
+                ),
+                (
+                    "model.provider",
+                    (prev_manifest.get("model") or {}).get("provider"),
+                    manifest_payload["model"]["provider"],
+                ),
+                (
+                    "model.model",
+                    (prev_manifest.get("model") or {}).get("model"),
+                    manifest_payload["model"]["model"],
+                ),
+                ("generation", prev_manifest.get("generation"), manifest_payload["generation"]),
+                (
+                    "engine.default_seed",
+                    (prev_manifest.get("engine") or {}).get("default_seed"),
+                    manifest_payload["engine"]["default_seed"],
+                ),
+                (
+                    "engine.budget",
+                    (prev_manifest.get("engine") or {}).get("budget"),
+                    manifest_payload["engine"]["budget"],
+                ),
+            )
+            mismatches = [
+                f"{field} ({old!r} != {new!r})" for field, old, new in checks if old != new
+            ]
+            if mismatches:
+                raise ValueError(
+                    "cannot resume incompatible run directory: " + "; ".join(mismatches)
+                )
+
         manifest_json.write_text(
             json.dumps(manifest_payload, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
             encoding="utf-8",
             newline="\n",
         )
 
-        eff_workers = min(workers, len(selected))
+        results_by_id: dict[str, TaskRunResult] = {}
+        selected_by_id = {t.id: t for t in selected}
+        if resume and results_jsonl.is_file():
+            for raw_line in results_jsonl.read_text(
+                encoding="utf-8", errors="replace"
+            ).splitlines():
+                line = raw_line.strip()
+                if not line:
+                    continue
+                try:
+                    parsed_row = json.loads(line)
+                    loaded = TaskRunResult.from_dict(parsed_row)
+                except (ValueError, KeyError, TypeError):
+                    continue
+                task_def = selected_by_id.get(loaded.task_id)
+                if (
+                    task_def is not None
+                    and loaded.category == task_def.category
+                    and loaded.seed == task_def.seed
+                ):
+                    results_by_id[loaded.task_id] = loaded
+
+        with results_jsonl.open("w", encoding="utf-8", newline="\n") as fh:
+            for t in selected:
+                prev = results_by_id.get(t.id)
+                if prev is not None:
+                    fh.write(
+                        json.dumps(
+                            prev.to_dict(),
+                            ensure_ascii=False,
+                            separators=(",", ":"),
+                            allow_nan=False,
+                        )
+                        + "\n"
+                    )
+
+        pending = [t for t in selected if t.id not in results_by_id]
+        eff_workers = min(workers, len(pending)) if pending else 0
         slot_queue: queue.Queue[tuple[CliWorker, ViewerWorker, ModelClient]] = queue.Queue()
         for idx in range(eff_workers):
             c_worker = stack.enter_context(
@@ -605,10 +730,15 @@ def run_benchmark(
                     stack.callback(c_close)
             slot_queue.put((c_worker, v_worker, c_client))
 
+        done_lock = threading.Lock()
+        done_count = len(results_by_id)
+        total_tasks = len(selected)
+
         def _run_slot(task: BenchmarkTask) -> TaskRunResult:
+            nonlocal done_count
             c_w, v_w, c_cl = slot_queue.get()
             try:
-                return _evaluate_one_task(
+                res = _evaluate_one_task(
                     task,
                     client=c_cl,
                     cli=c_w,
@@ -621,13 +751,31 @@ def run_benchmark(
                 )
             finally:
                 slot_queue.put((c_w, v_w, c_cl))
+            line = json.dumps(
+                res.to_dict(),
+                ensure_ascii=False,
+                separators=(",", ":"),
+                allow_nan=False,
+            )
+            with done_lock:
+                with results_jsonl.open("a", encoding="utf-8", newline="\n") as fh:
+                    fh.write(line + "\n")
+                results_by_id[res.task_id] = res
+                done_count += 1
+                if on_task_done is not None:
+                    on_task_done(done_count, total_tasks, res)
+            return res
 
         if eff_workers == 1:
-            results = [_run_slot(t) for t in selected]
-        else:
+            for t in pending:
+                _run_slot(t)
+        elif eff_workers > 1:
             with ThreadPoolExecutor(max_workers=eff_workers, thread_name_prefix="rp-bench") as ex:
-                futs = [ex.submit(_run_slot, t) for t in selected]
-                results = [f.result() for f in futs]
+                futs = [ex.submit(_run_slot, t) for t in pending]
+                for f in futs:
+                    f.result()
+
+        results = [results_by_id[t.id] for t in selected]
 
     with results_jsonl.open("w", encoding="utf-8", newline="\n") as fh:
         for res in results:

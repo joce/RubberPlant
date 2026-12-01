@@ -35,6 +35,17 @@ def test_parse_model_spec_and_pricing() -> None:
     assert p_gem.provider == "gemini"
     assert p_gem.model == "gemini-4-neon"
     assert p_gem.is_local is False
+    assert p_gem.pricing == Pricing(3.00, 15.00, 0.15)
+
+    p_hydro = parse_model_spec("gemini:gemini-4-hydrogen-001")
+    assert p_hydro.pricing == Pricing(1.50, 7.50, 0.075)
+
+    p_lite = parse_model_spec("gemini:gemini-3.5-flash-lite")
+    assert p_lite.pricing == Pricing(0.30, 2.50, 0.03)
+
+    override_pricing = Pricing(1.0, 2.0)
+    p_override = parse_model_spec("gemini:gemini-4-neon", pricing=override_pricing)
+    assert p_override.pricing == override_pricing
 
     p_ollama = parse_model_spec("ollama:qwen3.5:4b")
     assert p_ollama.provider == "openai_compat"

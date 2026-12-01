@@ -958,6 +958,102 @@ def test_end_to_end_bench_runner_manifest_stage_metrics_and_gallery(tmp_path: Pa
     assert "unexercised=1 (info)" in gallery_html
     assert "human_scores.json" in gallery_html
 
+    # Verify resume=True skips tasks already present in results.jsonl
+    calls_on_resume = 0
+
+    def _fail_if_called(call: Any) -> str:
+        nonlocal calls_on_resume
+        calls_on_resume += 1
+        return "```rp\naxiom: F;\n```"
+
+    resumed = run_benchmark(
+        suite_path=suite_path,
+        client_factory=lambda: MockModelClient(
+            responder=_fail_if_called,
+            profile=ModelProfile(
+                provider="mock",
+                provider_alias="mock",
+                model="mock-no-vision",
+                supports_vision=False,
+            ),
+        ),
+        run_dir=run_dir,
+        agent_config=AgentConfig(temperature=0.1, max_tokens=2048),
+        workers=1,
+        resume=True,
+        repo_root=repo_root,
+    )
+    assert calls_on_resume == 0
+    assert resumed.overall["task_count"] == 3
+    assert resumed.overall["constraint_pass_all"] == report.overall["constraint_pass_all"]
+
+    # Incompatible config/model on resume=True must raise without clobbering run_manifest.json
+    with pytest.raises(ValueError, match="cannot resume incompatible run directory"):
+        run_benchmark(
+            suite_path=suite_path,
+            client_factory=lambda: MockModelClient(
+                responder=_fail_if_called,
+                profile=ModelProfile(
+                    provider="mock",
+                    provider_alias="mock",
+                    model="different-model",
+                    supports_vision=False,
+                ),
+            ),
+            run_dir=run_dir,
+            agent_config=AgentConfig(temperature=0.1, max_tokens=2048),
+            workers=1,
+            resume=True,
+            repo_root=repo_root,
+        )
+    assert (
+        json.loads((run_dir / "run_manifest.json").read_text(encoding="utf-8"))["model"]["model"]
+        == "mock-no-vision"
+    )
+
+    # Partial resume: keep first line + inject corrupt trailing line, resume only remaining 2 tasks
+    kept_first_line = (run_dir / "results.jsonl").read_text(encoding="utf-8").splitlines()[0]
+    (run_dir / "results.jsonl").write_text(
+        kept_first_line + "\n{truncated_corrupt_json\n",
+        encoding="utf-8",
+    )
+    resumed_calls = 0
+
+    def _resume_responder(call: Any) -> str:
+        nonlocal resumed_calls
+        resumed_calls += 1
+        return _responder(call)
+
+    partial_resumed = run_benchmark(
+        suite_path=suite_path,
+        client_factory=lambda: MockModelClient(
+            responder=_resume_responder,
+            profile=ModelProfile(
+                provider="mock",
+                provider_alias="mock",
+                model="mock-no-vision",
+                supports_vision=False,
+            ),
+        ),
+        run_dir=run_dir,
+        agent_config=AgentConfig(temperature=0.1, max_tokens=2048),
+        workers=2,
+        resume=True,
+        repo_root=repo_root,
+    )
+    assert resumed_calls == 6
+    resumed_rows = [
+        json.loads(line)
+        for line in (run_dir / "results.jsonl").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert [r["task_id"] for r in resumed_rows] == [
+        "smoke_param_larch_wider",
+        "smoke_struct_oak_add_twigs",
+        "smoke_gen_cypress",
+    ]
+    assert partial_resumed.overall["constraint_pass_all"] == report.overall["constraint_pass_all"]
+
     # End-to-end `rp-ai bench` CLI invocation with `--model mock:cli-smoke`
     cli_run_dir = tmp_path / "cli_bench_run"
     proc_bench = subprocess.run(
