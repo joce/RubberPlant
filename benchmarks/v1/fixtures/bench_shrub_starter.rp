@@ -1,0 +1,49 @@
+(* Frozen benchmark starter: deterministic woody shrub (no weight, no GC, no as). *)
+settings {
+  derivations = 6;
+  width_scale = 1;
+}
+
+let cane_step = 0.46;
+let cane_w = 0.095;
+let spread_deg = 42.0;
+let fork_deg = 28.0;
+let leaf_s = 0.24;
+
+axiom:
+  '(2) !(cane_w * 1.4) F(0.14)
+  [ /(0)   &(spread_deg)      $ ShrubCane(cane_step, cane_w, 3) ]
+  [ /(60)  &(spread_deg + 5)  $ ShrubCane(cane_step * 0.94, cane_w, 3) ]
+  [ /(120) &(spread_deg - 4)  $ ShrubCane(cane_step * 1.02, cane_w, 3) ]
+  [ /(180) &(spread_deg + 3)  $ ShrubCane(cane_step * 0.96, cane_w, 3) ]
+  [ /(240) &(spread_deg - 3)  $ ShrubCane(cane_step, cane_w, 3) ]
+  [ /(300) &(spread_deg + 4)  $ ShrubCane(cane_step * 0.95, cane_w, 3) ]
+  [ /(30)  &(spread_deg * 0.55) $ ShrubCane(cane_step * 0.88, cane_w * 0.85, 3) ]
+  [ /(150) &(spread_deg * 0.55) $ ShrubCane(cane_step * 0.88, cane_w * 0.85, 3) ]
+  [ /(270) &(spread_deg * 0.55) $ ShrubCane(cane_step * 0.88, cane_w * 0.85, 3) ];
+
+ShrubCane(l, w, k) :
+  when k > 0 ->
+    '(2) !(w) F(l)
+    [ +(fork_deg) /(42) ShrubTwig(l * 0.78, w * 0.70, k - 1) ]
+    [ -(fork_deg) /(-42) ShrubTwig(l * 0.76, w * 0.70, k - 1) ]
+    ^(6) ShrubCane(l * 0.82, max(0.016, w * 0.74), k - 1)
+  else ->
+    '(2) !(w) F(l * 0.65)
+    ShrubFoliage(leaf_s);
+
+ShrubTwig(l, w, k) :
+  when k > 0 ->
+    '(2) !(w) F(l)
+    [ +(30) ShrubFoliage(leaf_s * 0.92) ]
+    [ -(30) ShrubFoliage(leaf_s * 0.92) ]
+    ShrubTwig(l * 0.76, max(0.012, w * 0.72), k - 1)
+  else ->
+    '(2) !(w) F(l * 0.6)
+    ShrubFoliage(leaf_s);
+
+ShrubFoliage(s) ->
+  '(1)
+  [ +(36) { . +(22) f(s * 0.45) -(44) f(s * 0.45) -(136) f(s * 0.45) -(44) f(s * 0.45) } ]
+  [ -(36) { . +(22) f(s * 0.45) -(44) f(s * 0.45) -(136) f(s * 0.45) -(44) f(s * 0.45) } ]
+  { . +(22) f(s * 0.50) -(44) f(s * 0.50) -(136) f(s * 0.50) -(44) f(s * 0.50) };

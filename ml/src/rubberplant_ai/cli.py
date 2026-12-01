@@ -8,10 +8,22 @@ import platform
 import subprocess
 import sys
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from .agent import AgentConfig, AgentResult, AgentRunner, BatchVerificationBackend
+from .agent import (
+    AgentConfig,
+    AgentResult,
+    AgentRunner,
+    BatchVerificationBackend,
+    sanitize_task_id,
+)
+from .bench import (
+    generate_bench_gallery,
+    run_benchmark,
+    validate_benchmark_suites,
+)
 from .bridge import (
     BridgeError,
     CliWorker,
@@ -22,7 +34,7 @@ from .bridge import (
     resolve_cli_binary,
     resolve_viewer_binary,
 )
-from .clients import create_client
+from .clients import ClientError, create_client
 from .corpus import (
     CATEGORIES,
     check_grammar_similarity,
@@ -96,9 +108,7 @@ def _cmd_bridge_check(args: argparse.Namespace) -> int:
             raise RuntimeError(f"CLI stats failed: {stats_resp.stderr}")
         stats_json = stats_resp.json_stdout()
 
-        budget_resp = cli.stats(
-            source="settings { derivations = 40; }\naxiom: F;\nF -> F F;\n"
-        )
+        budget_resp = cli.stats(source="settings { derivations = 40; }\naxiom: F;\nF -> F F;\n")
         if budget_resp.exit_code != 1 or "RP0206" not in budget_resp.stderr:
             raise RuntimeError(
                 f"expected RP0206 exit=1, got exit={budget_resp.exit_code} "
@@ -355,13 +365,9 @@ def _run_agent_cli(args: argparse.Namespace, *, mode: str) -> int:
         if mode == "edit":
             input_path = Path(args.input)
             starter_source = (
-                input_path.read_text(encoding="utf-8-sig")
-                .replace("\r\n", "\n")
-                .replace("\r", "\n")
+                input_path.read_text(encoding="utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
             )
-            base_dir = (
-                Path(args.base_dir) if args.base_dir else input_path.parent
-            ).resolve()
+            base_dir = (Path(args.base_dir) if args.base_dir else input_path.parent).resolve()
             task_id = args.task_id or input_path.stem
             result = runner.run_edit(
                 starter_source,
@@ -529,6 +535,136 @@ def _cmd_corpus_merge(args: argparse.Namespace) -> int:
                     f"jaccard={m.jaccard_3gram:.3f}, seq={m.sequence_ratio:.3f}"
                 )
     return 0
+
+
+def _cmd_bench(args: argparse.Namespace) -> int:
+    repo_root = find_repo_root()
+    if args.suite == "smoke":
+        suite_path = repo_root / "benchmarks" / "v1" / "smoke.json"
+    elif args.suite == "full":
+        suite_path = repo_root / "benchmarks" / "v1" / "tasks.json"
+    else:
+        suite_path = Path(args.suite)
+
+    if args.out_dir:
+        run_dir = Path(args.out_dir)
+    else:
+        stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
+        safe_model = sanitize_task_id(args.model)
+        run_dir = repo_root / "benchmarks" / "v1" / "runs" / f"{stamp}_{args.suite}_{safe_model}"
+
+    budget = ExecutionBudget(
+        max_modules=args.max_modules,
+        max_primitives=args.max_primitives,
+    )
+    config = AgentConfig(
+        temperature=args.temperature,
+        max_tokens=args.max_tokens,
+        seed=args.seed,
+        model_seed=args.model_seed,
+        thinking_level=args.thinking_level,
+        budget=budget,
+    )
+    supports_vision: bool | None = False if args.no_vision else None
+
+    def _make_client() -> Any:
+        return create_client(
+            args.model,
+            supports_vision=supports_vision,
+            mock_responses=args.mock_response,
+        )
+
+    try:
+        report = run_benchmark(
+            suite_path=suite_path,
+            client_factory=_make_client,
+            run_dir=run_dir,
+            agent_config=config,
+            category=args.category,
+            task_ids=args.task,
+            workers=args.workers,
+            cli_binary=args.cli,
+            viewer_binary=args.viewer,
+            repo_root=repo_root,
+        )
+        if not args.no_gallery:
+            generate_bench_gallery(Path(report.run_dir))
+    except (BridgeError, ClientError, OSError, RuntimeError, ValueError) as exc:
+        if args.json:
+            print(json.dumps({"ok": False, "error": str(exc)}, indent=2))
+        else:
+            print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        print(json.dumps(report.to_summary_dict(), indent=2))
+    else:
+        ov = report.overall
+        print(
+            f"bench ({report.suite}, {report.provider}:{report.model}): "
+            f"n={ov['task_count']} compile@1={ov['compile@1']:.3f} "
+            f"compile@3={ov['compile@3']:.3f} 0-warn={ov['zero_warning']:.3f} "
+            f"assert-all={ov['constraint_pass_all']:.3f} "
+            f"assert-mean={ov['constraint_pass_mean']:.3f} "
+            f"wall={report.wall_time_s:.2f}s"
+        )
+        for cat, grp in report.by_category.items():
+            print(
+                f"  {cat}: n={grp['task_count']} compile@1={grp['compile@1']:.3f} "
+                f"compile@3={grp['compile@3']:.3f} assert-all={grp['constraint_pass_all']:.3f} "
+                f"assert-mean={grp['constraint_pass_mean']:.3f}"
+            )
+        print(f"  run_dir: {report.run_dir}")
+    return 0
+
+
+def _cmd_bench_gallery(args: argparse.Namespace) -> int:
+    run_dir = Path(args.run_dir)
+    out_path = Path(args.output) if args.output else None
+    try:
+        gallery_path = generate_bench_gallery(
+            run_dir,
+            out_path=out_path,
+            embed_images=bool(args.embed_images),
+        )
+    except (OSError, ValueError) as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+    print(f"wrote {gallery_path}")
+    return 0
+
+
+def _cmd_bench_validate(args: argparse.Namespace) -> int:
+    repo_root = find_repo_root()
+    try:
+        report = validate_benchmark_suites(
+            repo_root,
+            smoke_path=Path(args.smoke) if args.smoke else None,
+            tasks_path=Path(args.tasks) if args.tasks else None,
+            check_renders=not bool(args.no_renders),
+            check_unchanged_starters_fail=not bool(args.skip_starter_fail_check),
+            cli_binary=args.cli,
+            viewer_binary=args.viewer,
+        )
+    except (BridgeError, OSError, RuntimeError, ValueError) as exc:
+        if args.json:
+            print(json.dumps({"ok": False, "errors": [str(exc)]}, indent=2))
+        else:
+            print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        for err in report.errors:
+            print(f"[ERROR] {err}", file=sys.stderr)
+        for warn in report.warnings:
+            print(f"[WARN] {warn}", file=sys.stderr)
+        print(
+            f"bench-validate: ok={report.ok} smoke={report.smoke_count} "
+            f"full={report.full_count} errors={len(report.errors)}"
+        )
+    return 0 if report.ok else 1
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -718,6 +854,107 @@ def build_parser() -> argparse.ArgumentParser:
         help="Similarity warning threshold (default: 0.72).",
     )
     p_cm.set_defaults(func=_cmd_corpus_merge)
+
+    p_b = sub.add_parser(
+        "bench",
+        help="Run the benchmark suite (smoke or full) and write run_manifest/summary/gallery.",
+    )
+    p_b.add_argument(
+        "--suite",
+        default="smoke",
+        help="Benchmark suite: 'smoke', 'full', or path to suite JSON (default: smoke).",
+    )
+    p_b.add_argument(
+        "--model",
+        default="gemini:gemini-4-neon",
+        help="Model spec `<provider>:<model>[@base_url]`.",
+    )
+    p_b.add_argument(
+        "--out-dir",
+        default=None,
+        help="Output run directory (default: benchmarks/v1/runs/<timestamp>_<suite>_<model>).",
+    )
+    p_b.add_argument(
+        "--category",
+        choices=("param_edit", "struct_edit", "generation"),
+        default=None,
+        help="Filter tasks to one category.",
+    )
+    p_b.add_argument(
+        "--task",
+        action="append",
+        default=None,
+        help="Filter to specific task_id(s) (repeatable).",
+    )
+    p_b.add_argument(
+        "--workers",
+        type=int,
+        default=2,
+        help="Number of exclusive (CliWorker, ViewerWorker) slots in 1..4 (default: 2).",
+    )
+    p_b.add_argument("--seed", type=int, default=0, help="Default engine seed (default: 0).")
+    p_b.add_argument("--model-seed", type=int, default=None, help="Optional LLM sampling seed.")
+    p_b.add_argument("--temperature", type=float, default=0.2, help="Sampling temperature.")
+    p_b.add_argument("--max-tokens", type=int, default=4096, help="Max output tokens.")
+    p_b.add_argument("--thinking-level", default=None, help="Optional thinking level.")
+    p_b.add_argument("--no-vision", action="store_true", help="Disable image attachments.")
+    p_b.add_argument("--no-gallery", action="store_true", help="Skip generating gallery.html.")
+    p_b.add_argument("--cli", default=None, help="Explicit rubberplant CLI binary path.")
+    p_b.add_argument("--viewer", default=None, help="Explicit rubberplant-viewer binary path.")
+    p_b.add_argument(
+        "--max-modules",
+        type=_parse_budget_limit,
+        default=200_000,
+        help="Engine --max-modules limit (default: 200000).",
+    )
+    p_b.add_argument(
+        "--max-primitives",
+        type=_parse_budget_limit,
+        default=100_000,
+        help="Engine --max-primitives limit (default: 100000).",
+    )
+    p_b.add_argument(
+        "--mock-response",
+        action="append",
+        default=None,
+        help="Scripted response for `mock:` provider testing (repeatable).",
+    )
+    p_b.add_argument("--json", action="store_true", help="Print machine-readable summary JSON.")
+    p_b.set_defaults(func=_cmd_bench)
+
+    p_bg = sub.add_parser(
+        "bench-gallery",
+        help="Generate standalone HTML visual grading gallery for a benchmark run directory.",
+    )
+    p_bg.add_argument("run_dir", help="Benchmark run directory containing results.jsonl.")
+    p_bg.add_argument("-o", "--output", default=None, help="Optional output HTML path.")
+    p_bg.add_argument(
+        "--embed-images",
+        action="store_true",
+        help="Embed contact-sheet PNGs as base64 data URIs inside the HTML file.",
+    )
+    p_bg.set_defaults(func=_cmd_bench_gallery)
+
+    p_bv = sub.add_parser(
+        "bench-validate",
+        help="Validate smoke.json + tasks.json zero-leakage and starter integrity.",
+    )
+    p_bv.add_argument("--smoke", default=None, help="Optional path to smoke.json.")
+    p_bv.add_argument("--tasks", default=None, help="Optional path to tasks.json.")
+    p_bv.add_argument(
+        "--no-renders",
+        action="store_true",
+        help="Skip viewer render checks (CLI check/stats only).",
+    )
+    p_bv.add_argument(
+        "--skip-starter-fail-check",
+        action="store_true",
+        help="Skip verifying that unchanged starters fail edit task assertions.",
+    )
+    p_bv.add_argument("--cli", default=None, help="Explicit rubberplant CLI binary path.")
+    p_bv.add_argument("--viewer", default=None, help="Explicit rubberplant-viewer binary path.")
+    p_bv.add_argument("--json", action="store_true", help="Print machine-readable JSON report.")
+    p_bv.set_defaults(func=_cmd_bench_validate)
 
     return parser
 

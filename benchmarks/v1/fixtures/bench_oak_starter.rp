@@ -1,0 +1,46 @@
+(* Frozen benchmark starter: deterministic broadleaf oak (orders 0, 1, 2, polygon leaves). *)
+settings {
+  derivations = 6;
+  width_scale = 1;
+}
+
+let trunk_step = 1.25;
+let trunk_w = 0.50;
+let scaffold_pitch = 46.0;
+let bough_step = 0.96;
+let bough_decay = 0.78;
+let leaf_size = 0.36;
+
+axiom:
+  '(2)
+  !(trunk_w) F(trunk_step)
+  !(trunk_w * 0.88) F(trunk_step * 0.95)
+  OakScaffold(trunk_w * 0.72);
+
+OakScaffold(w) ->
+  [ /(0)   &(scaffold_pitch)     $ OakMainLimb(bough_step, w, 3) ]
+  [ /(90)  &(scaffold_pitch + 3) $ OakMainLimb(bough_step * 0.96, w * 0.95, 3) ]
+  [ /(180) &(scaffold_pitch - 2) $ OakMainLimb(bough_step * 1.02, w, 3) ]
+  [ /(270) &(scaffold_pitch + 2) $ OakMainLimb(bough_step * 0.94, w * 0.95, 3) ]
+  !(w * 0.86) F(trunk_step * 0.82)
+  [ /(45)  &(scaffold_pitch - 8) $ OakMainLimb(bough_step * 0.84, w * 0.82, 2) ]
+  [ /(165) &(scaffold_pitch - 6) $ OakMainLimb(bough_step * 0.82, w * 0.80, 2) ]
+  [ /(285) &(scaffold_pitch - 7) $ OakMainLimb(bough_step * 0.85, w * 0.82, 2) ];
+
+OakMainLimb(l, w, k) :
+  when k > 0 ->
+    '(2) !(w) F(l)
+    [ /(90) +(34) OakLeafRosette(leaf_size) ]
+    [ /(90) -(34) OakLeafRosette(leaf_size) ]
+    ^(5) /(24)
+    OakMainLimb(l * bough_decay, max(0.032, w * 0.73), k - 1)
+  else ->
+    '(2) !(w) F(l * 0.65)
+    OakLeafRosette(leaf_size * 1.05);
+
+OakLeafRosette(s) as
+  '(1)
+  [ +(35) { . +(26) f(s * 0.42) -(52) f(s * 0.42) -(128) f(s * 0.42) -(52) f(s * 0.42) } ]
+  [ -(35) { . +(26) f(s * 0.42) -(52) f(s * 0.42) -(128) f(s * 0.42) -(52) f(s * 0.42) } ]
+  [ &(22) { . +(26) f(s * 0.46) -(52) f(s * 0.46) -(128) f(s * 0.46) -(52) f(s * 0.46) } ]
+  { . +(26) f(s * 0.48) -(52) f(s * 0.48) -(128) f(s * 0.48) -(52) f(s * 0.48) };

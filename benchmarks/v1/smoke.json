@@ -1,0 +1,206 @@
+{
+  "version": 1,
+  "suite": "smoke",
+  "description": "9 dev iteration tasks (3 param_edit, 3 struct_edit, 3 generation) drawn strictly from corpus val-split families and dev_fixtures/.",
+  "tasks": [
+    {
+      "id": "smoke_param_larch_wider",
+      "category": "param_edit",
+      "starter_path": "corpus/archetypes/conifer_drooping_larch.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Widen the larch crown by at least 30% (expanding visible horizontal limb spread across the canopy, not merely adding thin tips) while keeping overall height within 15% of the original.",
+      "seed": 0,
+      "tags": ["val", "conifers", "crown_width", "silhouette"],
+      "assertions": [
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.crown_width", "min_ratio": 1.30 },
+        { "kind": "silhouette_width_ratio_vs_starter", "min_ratio": 1.22, "bands": [[0.25, 0.55], [0.55, 0.85]] },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.85, 1.15],
+          "min_y_delta": [-0.25, 0.25],
+          "polygon_count_ratio": [0.50, 2.50],
+          "segment_count_ratio": [0.50, 2.50],
+          "trunk_order0_length_ratio": [0.75, 1.25]
+        }
+      ]
+    },
+    {
+      "id": "smoke_param_dragon_thick_tall",
+      "category": "param_edit",
+      "starter_path": "corpus/archetypes/palm_dragon_tree.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Make the dragon tree at least 20% taller and make its main trunk at least 35% thicker while preserving its umbrella crown structure and GC rosettes.",
+      "seed": 0,
+      "tags": ["val", "palms", "taper", "height"],
+      "assertions": [
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.height", "min_ratio": 1.20, "max_ratio": 1.85 },
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.width_max", "min_ratio": 1.35, "max_ratio": 2.50 },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "min_y_delta": [-0.25, 0.25],
+          "crown_width_ratio": [0.70, 1.65],
+          "gc_count_ratio": [0.70, 1.80],
+          "segment_count_ratio": [0.70, 1.80]
+        }
+      ]
+    },
+    {
+      "id": "smoke_param_lupine_taller_denser",
+      "category": "param_edit",
+      "starter_path": "corpus/archetypes/flower_lupine_spike.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Increase the lupine flower spike height by at least 25% and add more flower spikes or tiers so swept organ count (`gc_count`) rises by at least 35%, keeping the clump upright (`aspect_ratio >= 1.1`).",
+      "seed": 0,
+      "tags": ["val", "flowers", "organs", "height"],
+      "assertions": [
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.height", "min_ratio": 1.25, "max_ratio": 2.00 },
+        { "kind": "stats_ratio_vs_starter", "metric": "geometry.gc_count", "min_ratio": 1.35 },
+        { "kind": "stats_range", "metric": "geometry.aspect_ratio", "min": 1.10 },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "min_y_delta": [-0.20, 0.20],
+          "crown_width_ratio": [0.70, 1.80],
+          "width_max_ratio": [0.65, 1.80]
+        }
+      ]
+    },
+    {
+      "id": "smoke_struct_dragon_stochastic",
+      "category": "struct_edit",
+      "starter_path": "corpus/archetypes/palm_dragon_tree.rp",
+      "base_dir": "corpus/archetypes",
+      "instruction": "Convert the dragon tree's deterministic branching into a stochastic L-system using `weight` alternatives (varying fork split angles, segment lengths, or sub-fork counts across seeds) while preserving its overall height, crown width, and GC leaf rosettes.",
+      "seed": 0,
+      "tags": ["val", "palms", "stochastic", "weight"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "weight", "require_used": true },
+        { "kind": "multi_seed_distinct", "seeds": [0, 1, 2, 3, 4, 5], "min_distinct": 2, "min_relative_delta": 0.025, "min_silhouette_diff": 0.05 },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.70, 1.45],
+          "crown_width_ratio": [0.65, 1.55],
+          "gc_count_ratio": [0.45, 2.20],
+          "trunk_order0_length_ratio": [0.70, 1.40]
+        }
+      ]
+    },
+    {
+      "id": "smoke_struct_oak_add_twigs",
+      "category": "struct_edit",
+      "starter_path": "benchmarks/v1/dev_fixtures/dev_simple_oak.rp",
+      "base_dir": "benchmarks/v1/dev_fixtures",
+      "instruction": "Add an additional hierarchical tier of finer secondary lateral twigs branching off the existing oak boughs (populating a new higher `branch_order` with real segments and lateral spread, and moving leaf clusters onto the twigs) while preserving the trunk and main bough scaffold.",
+      "seed": 0,
+      "tags": ["dev_fixture", "broadleaf", "branch_order"],
+      "assertions": [
+        {
+          "kind": "branch_order_growth",
+          "min_new_orders": 1,
+          "min_existing_order_length_ratio": 0.50,
+          "min_higher_segments": 12,
+          "min_higher_length_frac": 0.15,
+          "min_added_segments": 12,
+          "min_total_length_ratio": 1.15,
+          "min_crown_width_ratio": 0.90
+        },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "height_ratio": [0.80, 1.45],
+          "crown_width_ratio": [0.90, 1.80],
+          "polygon_count_ratio": [0.75, 5.00],
+          "trunk_order0_length_ratio": [0.75, 1.30]
+        }
+      ]
+    },
+    {
+      "id": "smoke_struct_weeping_ground_prune",
+      "category": "struct_edit",
+      "starter_path": "benchmarks/v1/dev_fixtures/dev_weeping_canopy.rp",
+      "base_dir": "benchmarks/v1/dev_fixtures",
+      "instruction": "Notice the starter weeping curtains plunge well below ground (`y < 0`). Add environmental `?P` position queries so drooping curtains stop growing downward or terminate near ground level (`bbox.min[1]` in `[-0.25, 0.40]`) without simply shifting the trunk upward or deleting the curtains.",
+      "seed": 0,
+      "tags": ["dev_fixture", "weeping", "query_p"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "?P", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.40 },
+        {
+          "kind": "query_boundary_response",
+          "mode": "ground_prune",
+          "shift_down": 1.0,
+          "shift_up": 2.0,
+          "min_drop_frac": 0.10,
+          "require_upward_growth": true,
+          "min_growth_frac": 0.05
+        },
+        {
+          "kind": "edit_preservation",
+          "role": "preservation",
+          "crown_width_ratio": [0.70, 1.40],
+          "segment_count_ratio": [0.40, 1.50],
+          "polygon_count_ratio": [0.35, 1.60],
+          "trunk_order0_length_ratio": [0.75, 1.25]
+        }
+      ]
+    },
+    {
+      "id": "smoke_gen_cypress",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a tall, narrow, columnar Mediterranean cypress tree (`height >= 6.0`, `aspect_ratio >= 3.0`) with a woody trunk, short steep upturned ascending branches (`>= 2` branching orders), and dense dark-green foliage.",
+      "seed": 0,
+      "tags": ["generation", "conifers"],
+      "assertions": [
+        { "kind": "stats_range", "metric": "geometry.height", "min": 6.0 },
+        { "kind": "stats_range", "metric": "geometry.aspect_ratio", "min": 3.0 },
+        { "kind": "stats_range", "metric": "geometry.foliage_primitives", "min": 40 },
+        {
+          "kind": "branch_order_growth",
+          "min_populated_orders": 2,
+          "require_order0_populated": true,
+          "min_lateral_ratio": 0.08
+        },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.25 }
+      ]
+    },
+    {
+      "id": "smoke_gen_tussock_grass",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a stochastic ornamental tussock grass clump using `weight` alternatives, with many slender arching blades radiating outward in 3D (`segment_count >= 120`, `crown_width >= height`, `aspect_ratio <= 1.0`).",
+      "seed": 0,
+      "tags": ["generation", "grasses", "stochastic"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "weight", "require_used": true },
+        { "kind": "multi_seed_distinct", "seeds": [0, 1, 2, 3, 4, 5], "min_distinct": 2, "min_relative_delta": 0.025, "min_silhouette_diff": 0.05 },
+        { "kind": "stats_range", "metric": "geometry.segment_count", "min": 120 },
+        { "kind": "stats_range", "metric": "geometry.aspect_ratio", "min": 0.15, "max": 1.0 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.20, "max": 0.20 }
+      ]
+    },
+    {
+      "id": "smoke_gen_bell_flower_gc",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a flowering stem bearing nodding bell-shaped blossoms whose petals/bells are built with `StartGC` and `ContourCup` generalized cylinders and at least one `fn` profile helper (`gc_count >= 6`, `segment_count >= 15`).",
+      "seed": 0,
+      "tags": ["generation", "flowers", "gc", "fn"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "StartGC", "require_used": true },
+        { "kind": "source_contains_token", "token": "ContourCup", "require_used": true },
+        { "kind": "source_contains_token", "token": "fn", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.gc_count", "min": 6 },
+        { "kind": "stats_range", "metric": "geometry.segment_count", "min": 15 },
+        { "kind": "stats_range", "metric": "geometry.height", "min": 1.2 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.20, "max": 0.20 }
+      ]
+    }
+  ]
+}

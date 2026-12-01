@@ -1,0 +1,45 @@
+(* Frozen benchmark starter: gravity-drooping weeping willow without ?P ground pruning. *)
+settings {
+  derivations = 15;
+  tropism = (0, -1, 0);
+  elasticity = 0.30;
+  width_scale = 1;
+}
+
+let bole_h = 1.4;
+let bole_w = 0.42;
+let crown_pitch = 64.0;
+let shoot_step = 0.42;
+let blade_len = 0.28;
+
+axiom:
+  '(2)
+  !(bole_w) F(bole_h * 0.50)
+  !(bole_w * 0.86) F(bole_h * 0.50)
+  [ /(0)   &(crown_pitch)     $ WillowArm(0.80, bole_w * 0.48, 2) ]
+  [ /(72)  &(crown_pitch + 4) $ WillowArm(0.78, bole_w * 0.46, 2) ]
+  [ /(144) &(crown_pitch - 2) $ WillowArm(0.82, bole_w * 0.48, 2) ]
+  [ /(216) &(crown_pitch + 3) $ WillowArm(0.76, bole_w * 0.46, 2) ]
+  [ /(288) &(crown_pitch - 3) $ WillowArm(0.81, bole_w * 0.48, 2) ];
+
+WillowArm(l, w, d) :
+  when d > 0 ->
+    '(2) !(w) ^(4) F(l)
+    [ +(34) $ WillowTassel(shoot_step, w * 0.40, 10) ]
+    [ -(34) $ WillowTassel(shoot_step, w * 0.40, 10) ]
+    WillowArm(l * 0.78, w * 0.72, d - 1)
+  else ->
+    '(2) !(w) F(l * 0.65)
+    $ WillowTassel(shoot_step, w * 0.42, 11);
+
+WillowTassel(step_l, w, k) :
+  when k > 0 ->
+    '(2) !(max(0.012, w)) F(step_l)
+    [ +(38) WillowLeaf(blade_len) ]
+    [ -(38) WillowLeaf(blade_len) ]
+    WillowTassel(step_l * 0.98, w * 0.88, k - 1)
+  else ->
+    '(2) !(0.012) F(step_l * 0.8) WillowLeaf(blade_len * 0.9);
+
+WillowLeaf(s) as
+  '(1) { . +(14) f(s * 0.44) -(28) f(s * 0.52) -(152) f(s * 0.52) -(28) f(s * 0.44) };
