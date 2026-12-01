@@ -1011,6 +1011,45 @@ def test_end_to_end_bench_runner_manifest_stage_metrics_and_gallery(tmp_path: Pa
         == "mock-no-vision"
     )
 
+    # Incompatible supports_vision or narrower filter on resume=True must raise cleanly
+    with pytest.raises(ValueError, match="model.supports_vision"):
+        run_benchmark(
+            suite_path=suite_path,
+            client_factory=lambda: MockModelClient(
+                responder=_fail_if_called,
+                profile=ModelProfile(
+                    provider="mock",
+                    provider_alias="mock",
+                    model="mock-no-vision",
+                    supports_vision=True,
+                ),
+            ),
+            run_dir=run_dir,
+            agent_config=AgentConfig(temperature=0.1, max_tokens=2048),
+            workers=1,
+            resume=True,
+            repo_root=repo_root,
+        )
+    with pytest.raises(ValueError, match="filters.category"):
+        run_benchmark(
+            suite_path=suite_path,
+            client_factory=lambda: MockModelClient(
+                responder=_fail_if_called,
+                profile=ModelProfile(
+                    provider="mock",
+                    provider_alias="mock",
+                    model="mock-no-vision",
+                    supports_vision=False,
+                ),
+            ),
+            run_dir=run_dir,
+            agent_config=AgentConfig(temperature=0.1, max_tokens=2048),
+            category="param_edit",
+            workers=1,
+            resume=True,
+            repo_root=repo_root,
+        )
+
     # Partial resume: keep first line + inject corrupt trailing line, resume only remaining 2 tasks
     kept_first_line = (run_dir / "results.jsonl").read_text(encoding="utf-8").splitlines()[0]
     (run_dir / "results.jsonl").write_text(

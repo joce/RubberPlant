@@ -628,11 +628,19 @@ def run_benchmark(
                 raise ValueError(
                     f"cannot resume: unreadable existing {manifest_json}: {exc}"
                 ) from exc
+            prev_filters = prev_manifest.get("filters") or {}
+            prev_tids = prev_filters.get("task_ids")
+            cur_tids = manifest_payload["filters"]["task_ids"]
             checks = (
                 (
                     "benchmark.sha256",
                     (prev_manifest.get("benchmark") or {}).get("sha256"),
                     manifest_payload["benchmark"]["sha256"],
+                ),
+                (
+                    "benchmark.starter_hashes",
+                    (prev_manifest.get("benchmark") or {}).get("starter_hashes"),
+                    manifest_payload["benchmark"]["starter_hashes"],
                 ),
                 (
                     "prompt_pack.sha256",
@@ -649,6 +657,11 @@ def run_benchmark(
                     (prev_manifest.get("model") or {}).get("model"),
                     manifest_payload["model"]["model"],
                 ),
+                (
+                    "model.supports_vision",
+                    (prev_manifest.get("model") or {}).get("supports_vision"),
+                    manifest_payload["model"]["supports_vision"],
+                ),
                 ("generation", prev_manifest.get("generation"), manifest_payload["generation"]),
                 (
                     "engine.default_seed",
@@ -659,6 +672,17 @@ def run_benchmark(
                     "engine.budget",
                     (prev_manifest.get("engine") or {}).get("budget"),
                     manifest_payload["engine"]["budget"],
+                ),
+                ("render", prev_manifest.get("render"), manifest_payload["render"]),
+                (
+                    "filters.category",
+                    prev_filters.get("category"),
+                    manifest_payload["filters"]["category"],
+                ),
+                (
+                    "filters.task_ids",
+                    sorted(prev_tids) if isinstance(prev_tids, list) else prev_tids,
+                    sorted(cur_tids) if isinstance(cur_tids, list) else cur_tids,
                 ),
             )
             mismatches = [
