@@ -186,13 +186,18 @@ def generate_bench_gallery(
             "</tr>"
         )
 
+    total_tasks = len(tasks)
     cards_html: list[str] = []
-    for t in tasks:
+    jump_options_html: list[str] = []
+    for idx, t in enumerate(tasks, start=1):
         tid = str(t["task_id"])
         cat = str(t["category"])
         passed_all = bool(t.get("constraint_pass_all"))
         status_cls = "pass" if passed_all else "fail"
         tid_esc = html.escape(tid)
+        jump_options_html.append(
+            f'<option value="{tid_esc}" data-idx="{idx}">[{idx}/{total_tasks}] {tid_esc}</option>'
+        )
 
         def _pill(lbl: str, ok: bool, *, info: bool = False) -> str:
             cls = "pill-info" if info else ("pill-ok" if ok else "pill-fail")
@@ -222,19 +227,20 @@ def generate_bench_gallery(
         imgs_html: list[str] = []
         if starter_src_img:
             imgs_html.append(
-                '<div class="img-box"><div class="img-lbl">Starter (2x2)</div>'
-                f'<img src="{starter_src_img}" alt="{tid_esc} starter" loading="lazy"></div>'
+                '<div class="img-box"><div class="img-lbl">Starter (2x2) — click to zoom</div>'
+                f'<img class="zoomable" src="{starter_src_img}" alt="{tid_esc} starter"></div>'
             )
         if final_src_img:
             imgs_html.append(
-                '<div class="img-box"><div class="img-lbl">Final (2x2)</div>'
-                f'<img src="{final_src_img}" alt="{tid_esc} final" loading="lazy"></div>'
+                '<div class="img-box"><div class="img-lbl">Final (2x2) — click to zoom</div>'
+                f'<img class="zoomable" src="{final_src_img}" alt="{tid_esc} final"></div>'
             )
         else:
             imgs_html.append(
                 '<div class="img-box empty-img"><div class="img-lbl">Final (2x2)</div>'
                 '<div class="no-img">No valid render produced</div></div>'
             )
+        media_cls = "media-grid" if starter_src_img else "media-grid single"
 
         assert_items: list[str] = []
         for a in t.get("assertions", []):
@@ -252,8 +258,9 @@ def generate_bench_gallery(
         diag_block = f'<pre class="code-box err-box">{diag_text}</pre>' if diags else ""
         final_rp = t.get("final_rp") or ""
         rp_block = (
-            f"<details><summary>Final `.rp` ({len(final_rp.splitlines())} lines)</summary>"
-            f'<pre class="code-box">{html.escape(final_rp)}</pre></details>'
+            f'<details class="rp-details"><summary>Final <code>.rp</code> '
+            f"({len(final_rp.splitlines())} lines)</summary>"
+            f'<pre class="code-box rp-code">{html.escape(final_rp)}</pre></details>'
             if final_rp
             else ""
         )
@@ -269,8 +276,8 @@ def generate_bench_gallery(
             )
             + "</div></div>"
             for axis, label in (
-                ("botanical_plausibility", "1. Botanical Plausibility"),
-                ("instruction_fidelity", "2. Instruction / Edit Fidelity"),
+                ("botanical_plausibility", "1. Plausibility"),
+                ("instruction_fidelity", "2. Prompt / Edit Fidelity"),
                 ("fullness_and_organs", "3. 3D Fullness & Organs"),
             )
         )
@@ -279,19 +286,29 @@ def generate_bench_gallery(
         cards_html.append(
             f'<article class="task-card {status_cls}" data-task="{tid_esc}" '
             f'data-cat="{html.escape(cat)}" data-pass="{1 if passed_all else 0}">'
-            f'<header class="card-head"><div><h3>{tid_esc}</h3>'
-            f'<span class="cat-badge">{html.escape(cat)}</span> '
+            f'<header class="card-head">'
+            f'<div class="card-title"><span class="idx-badge">#{idx}/{total_tasks}</span>'
+            f"<h3>{tid_esc}</h3>"
+            f'<span class="cat-badge">{html.escape(cat)}</span>'
             f'<span class="status-badge">{html.escape(str(t.get("final_status", "")))}</span>'
+            f'<span class="scored-badge" data-scored-for="{tid_esc}"></span>'
             f'</div><div class="pills">{pills}</div></header>'
             f'<p class="instr">{html.escape(str(t.get("instruction", "")))}</p>'
-            f'<div class="media-grid">{"".join(imgs_html)}</div>'
-            f'<div class="details-grid"><div><h4>Assertions</h4>'
-            f'<ul class="assert-list">{asserts_join}</ul>{diag_block}</div>'
-            f"<div><h4>Morphology</h4>{delta_tbl}</div></div>"
-            f'<div class="rubric-box"><h4>Visual Rubric (1-5)</h4>{rubric_html}'
+            f'<div class="card-body">'
+            f'<div class="{media_cls}">{"".join(imgs_html)}</div>'
+            f'<aside class="side-panel">'
+            f'<section class="rubric-box">'
+            f'<div class="rubric-head"><h4>Visual Rubric (1-5)</h4>'
+            f'<span class="rubric-hint">3=passable · 4=corpus · 5=standout</span></div>'
+            f"{rubric_html}"
             f'<input type="text" class="rubric-note" data-task="{tid_esc}" '
-            f'placeholder="Optional reviewer note..."></div>'
-            f"{rp_block}</article>"
+            f'placeholder="Optional note (e.g. symmetric star, great taper)...">'
+            f"</section>"
+            f'<section class="panel-sec"><h4>Assertions ({len(assert_items)})</h4>'
+            f'<ul class="assert-list">{asserts_join}</ul>{diag_block}</section>'
+            f'<section class="panel-sec"><h4>Morphology</h4>{delta_tbl}</section>'
+            f"{rp_block}"
+            f"</aside></div></article>"
         )
 
     meta_blob = _safe_inline_json(
@@ -307,6 +324,7 @@ def generate_bench_gallery(
         }
     )
 
+    overall_assert = summary.get("overall", {}).get("constraint_pass_all", 0.0) * 100.0
     title_text = f"{html.escape(suite_name)} / {html.escape(model_name)}"
     model_chip = f"{html.escape(provider_name)}:{html.escape(model_name)}"
     doc = f"""<!doctype html>
@@ -316,157 +334,251 @@ def generate_bench_gallery(
 <title>RubberPlant Benchmark Gallery — {title_text}</title>
 <style>
 :root {{
-  --bg:#12161d; --card:#1b212c; --border:#2b3445;
+  --bg:#10141b; --card:#181e29; --panel:#131822; --border:#2a3344;
   --fg:#e8edf5; --muted:#9aa5b8; --ok:#2f9e66; --fail:#d64545; --info:#3b82f6;
 }}
 * {{ box-sizing:border-box; }}
 body {{
-  margin:0; padding:24px; background:var(--bg); color:var(--fg);
-  font-family:system-ui,-apple-system,sans-serif; line-height:1.45;
+  margin:0; padding:8px 14px 14px 14px; background:var(--bg); color:var(--fg);
+  font-family:system-ui,-apple-system,sans-serif; line-height:1.35;
 }}
-h1,h2,h3,h4 {{ margin:0 0 8px 0; }}
+h1,h2,h3,h4 {{ margin:0; }}
+.topbar {{
+  position:sticky; top:0; z-index:20; background:#141a24;
+  border:1px solid var(--border); border-radius:8px; padding:6px 10px;
+  margin-bottom:8px; display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+  font-size:12.5px;
+}}
+.brand {{ font-weight:700; color:#f8fafc; white-space:nowrap; }}
+.topbar select, .topbar button {{
+  background:#222a38; color:var(--fg); border:1px solid #39445a;
+  border-radius:5px; padding:4px 8px; cursor:pointer; font-size:12.5px;
+}}
+.topbar button:hover {{ background:#2c3648; }}
+.topbar button.primary {{ background:#2563eb; border-color:#3b82f6; font-weight:600; }}
+.topbar button.active-mode {{ background:#0f766e; border-color:#14b8a6; font-weight:600; }}
+.nav-grp, .filter-grp, .io-grp {{ display:flex; align-items:center; gap:5px; }}
+.nav-grp select {{ max-width:250px; }}
+.stats-live {{ margin-left:auto; font-size:12.5px; color:#cbd5e1; white-space:nowrap; }}
+.summary-drawer {{ position:relative; }}
+.summary-drawer summary {{
+  cursor:pointer; list-style:none; background:#1e2636; border:1px solid #364156;
+  border-radius:5px; padding:4px 8px; color:#cbd5e1; font-size:12px; user-select:none;
+}}
+.summary-drawer[open] .summary-pop {{
+  position:fixed; left:14px; right:14px; top:52px; z-index:30;
+  background:#151b26; border:1px solid #3c485e; border-radius:8px; padding:12px;
+  box-shadow:0 16px 40px rgba(0,0,0,0.65); max-height:75vh; overflow:auto;
+}}
 .meta-bar {{
-  display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 16px 0;
-  font-size:13px; color:var(--muted);
+  display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;
+  font-size:12px; color:var(--muted);
 }}
 .meta-chip {{
   background:var(--card); border:1px solid var(--border);
-  border-radius:6px; padding:4px 10px;
+  border-radius:5px; padding:3px 8px;
 }}
 .sum-tbl, .metrics-tbl {{
-  width:100%; border-collapse:collapse; font-size:13px;
-  margin-bottom:16px; background:var(--card);
+  width:100%; border-collapse:collapse; font-size:12px; background:var(--panel);
 }}
 .sum-tbl th, .sum-tbl td, .metrics-tbl th, .metrics-tbl td {{
-  border:1px solid var(--border); padding:6px 8px; text-align:left;
+  border:1px solid var(--border); padding:4px 7px; text-align:left;
+}}
+.metrics-tbl td:not(:first-child), .metrics-tbl th:not(:first-child) {{
+  text-align:right; font-variant-numeric:tabular-nums;
 }}
 .sum-tbl th, .metrics-tbl th {{ background:#222a38; color:#cbd5e1; }}
-.toolbar {{
-  position:sticky; top:0; z-index:10; background:#161b24;
-  border:1px solid var(--border); border-radius:8px; padding:10px 14px;
-  margin-bottom:18px; display:flex; flex-wrap:wrap; gap:10px; align-items:center;
-}}
-.toolbar select, .toolbar button {{
-  background:#222a38; color:var(--fg); border:1px solid #39445a;
-  border-radius:6px; padding:6px 10px; cursor:pointer; font-size:13px;
-}}
-.toolbar button.primary {{ background:#2563eb; border-color:#3b82f6; }}
-.stats-live {{ margin-left:auto; font-size:13px; color:#cbd5e1; }}
 .task-card {{
   background:var(--card); border:1px solid var(--border);
-  border-left:4px solid var(--ok); border-radius:8px; padding:14px; margin-bottom:18px;
+  border-left:4px solid var(--ok); border-radius:8px; padding:10px 12px; margin-bottom:12px;
 }}
 .task-card.fail {{ border-left-color:var(--fail); }}
 .card-head {{
   display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; align-items:center;
+  margin-bottom:6px;
+}}
+.card-title {{ display:flex; flex-wrap:wrap; align-items:center; gap:7px; }}
+.card-title h3 {{ font-size:16px; }}
+.idx-badge {{
+  font-size:11.5px; font-weight:700; color:#93c5fd; background:#1e293b;
+  border:1px solid #334155; border-radius:4px; padding:2px 6px;
 }}
 .cat-badge, .status-badge {{
-  font-size:11px; padding:2px 7px; border-radius:4px;
+  font-size:11px; padding:2px 6px; border-radius:4px;
   background:#2a3447; text-transform:uppercase;
 }}
-.pills {{ display:flex; flex-wrap:wrap; gap:5px; }}
-.pill {{ font-size:11px; padding:2px 7px; border-radius:999px; font-weight:600; }}
+.scored-badge {{ font-size:11px; color:#6ee7b7; font-weight:600; }}
+.pills {{ display:flex; flex-wrap:wrap; gap:4px; }}
+.pill {{ font-size:11px; padding:1.5px 6px; border-radius:999px; font-weight:600; }}
 .pill-ok {{ background:rgba(47,158,102,0.2); color:#6ee7b7; border:1px solid #2f9e66; }}
 .pill-fail {{ background:rgba(214,69,69,0.2); color:#fca5a5; border:1px solid #d64545; }}
 .pill-info {{ background:rgba(59,130,246,0.18); color:#93c5fd; border:1px solid #3b82f6; }}
-.instr {{ margin:10px 0; padding:8px 10px; background:#151a23; border-radius:6px; font-size:14px; }}
-.media-grid {{
-  display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));
-  gap:12px; margin-bottom:12px;
+.instr {{
+  margin:0 0 10px 0; padding:6px 10px; background:var(--panel);
+  border:1px solid #232b3b; border-radius:6px; font-size:13.5px; line-height:1.35;
 }}
-.img-box {{ background:#0e1218; border:1px solid var(--border); border-radius:6px; padding:8px; }}
-.img-lbl {{ font-size:12px; color:var(--muted); margin-bottom:6px; }}
-.img-box img {{ width:100%; height:auto; display:block; border-radius:4px; }}
+.card-body {{
+  display:grid; grid-template-columns:minmax(0, 1fr) 460px; gap:12px; align-items:start;
+}}
+.media-grid {{
+  display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:start;
+}}
+.media-grid.single {{ grid-template-columns:1fr; justify-items:center; }}
+.img-box {{
+  background:#0c1016; border:1px solid var(--border); border-radius:6px; padding:6px; width:100%;
+}}
+.media-grid.single .img-box {{ max-width:min(780px, 100%); }}
+.img-lbl {{ font-size:11.5px; color:var(--muted); margin-bottom:4px; text-align:center; }}
+.img-box img {{
+  display:block; width:100%; height:auto;
+  max-height:min(700px, calc(100vh - 190px));
+  object-fit:contain; margin:0 auto; border-radius:4px; cursor:zoom-in;
+}}
+.media-grid.single .img-box img {{
+  max-height:min(768px, calc(100vh - 190px)); width:auto; max-width:100%;
+}}
 .no-img {{ padding:48px 12px; text-align:center; color:#fca5a5; }}
-.details-grid {{ display:grid; grid-template-columns:1.2fr 1fr; gap:14px; margin-bottom:12px; }}
-@media (max-width: 900px) {{ .details-grid {{ grid-template-columns:1fr; }} }}
-.assert-list {{ list-style:none; padding:0; margin:0; font-size:13px; }}
-.assert-list li {{ margin-bottom:6px; }}
+.side-panel {{ display:flex; flex-direction:column; gap:8px; min-width:0; }}
+.rubric-box, .panel-sec {{
+  background:var(--panel); border:1px solid var(--border); border-radius:6px; padding:8px 10px;
+}}
+.rubric-head {{
+  display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px;
+}}
+.rubric-head h4, .panel-sec h4 {{ font-size:13px; color:#cbd5e1; margin-bottom:4px; }}
+.rubric-head h4 {{ margin-bottom:0; }}
+.rubric-hint {{ font-size:11px; color:var(--muted); }}
+.rubric-row {{
+  display:flex; align-items:center; justify-content:space-between; gap:8px; margin:4px 0;
+}}
+.axis-lbl {{ font-size:12.5px; }}
+.score-btns {{ display:flex; gap:5px; }}
+.score-btn {{
+  width:32px; height:26px; border:1px solid #3c485e; border-radius:5px;
+  background:#222a38; color:var(--fg); cursor:pointer; font-weight:600; font-size:12.5px;
+}}
+.score-btn:hover {{ background:#2c3648; }}
+.score-btn.active {{ background:#2563eb; border-color:#60a5fa; color:#fff; }}
+.rubric-note {{
+  width:100%; margin-top:4px; padding:4px 7px; background:#1b212c;
+  color:var(--fg); border:1px solid var(--border); border-radius:4px; font-size:12px;
+}}
+.assert-list {{
+  list-style:none; padding:0; margin:0; font-size:12px;
+  max-height:215px; overflow-y:auto;
+}}
+.assert-list li {{ margin-bottom:4px; }}
+.assert-list li:last-child {{ margin-bottom:0; }}
 .a-ok {{ color:#6ee7b7; font-weight:700; }}
 .a-fail {{ color:#fca5a5; font-weight:700; }}
 .role-tag {{
-  font-size:10px; padding:1px 5px; border-radius:3px;
-  text-transform:uppercase; margin:0 4px;
+  font-size:10px; padding:1px 4px; border-radius:3px;
+  text-transform:uppercase; margin:0 3px;
 }}
 .role-target {{ background:#1e3a8a; color:#bfdbfe; }}
 .role-preservation {{ background:#3f3f46; color:#e4e4e7; }}
-.rubric-box {{
-  background:#151a23; border:1px solid var(--border);
-  border-radius:6px; padding:10px; margin-bottom:10px;
-}}
-.rubric-row {{
-  display:flex; flex-wrap:wrap; align-items:center;
-  justify-content:space-between; gap:8px; margin:6px 0;
-}}
-.axis-lbl {{ font-size:13px; }}
-.score-btns {{ display:flex; gap:6px; }}
-.score-btn {{
-  width:30px; height:28px; border:1px solid #3c485e; border-radius:5px;
-  background:#222a38; color:var(--fg); cursor:pointer; font-weight:600;
-}}
-.score-btn.active {{ background:#2563eb; border-color:#60a5fa; color:#fff; }}
-.rubric-note {{
-  width:100%; margin-top:6px; padding:6px 8px; background:#1b212c;
-  color:var(--fg); border:1px solid var(--border); border-radius:5px; font-size:13px;
+.rp-details summary {{
+  cursor:pointer; font-size:12px; color:#93c5fd; padding:4px 8px;
+  background:var(--panel); border:1px solid var(--border); border-radius:5px;
 }}
 .code-box {{
   background:#0d1117; border:1px solid var(--border);
-  border-radius:6px; padding:10px; overflow-x:auto; font-size:12px;
+  border-radius:6px; padding:8px; overflow:auto; font-size:11.5px; margin:6px 0 0 0;
 }}
-.err-box {{ border-color:#d64545; color:#fca5a5; }}
+.rp-code {{ max-height:280px; }}
+.err-box {{ border-color:#d64545; color:#fca5a5; max-height:110px; }}
+.empty-state {{
+  padding:32px; text-align:center; background:var(--card); border:1px solid var(--border);
+  border-radius:8px; color:var(--muted);
+}}
+.lightbox {{
+  display:none; position:fixed; inset:0; z-index:100; background:rgba(0,0,0,0.88);
+  align-items:center; justify-content:center; padding:18px; cursor:zoom-out;
+}}
+.lightbox.open {{ display:flex; }}
+.lightbox img {{ max-width:96vw; max-height:94vh; border-radius:6px; border:1px solid #475569; }}
+@media (max-width: 1280px) {{
+  .card-body {{ grid-template-columns:1fr; }}
+  .img-box img, .media-grid.single .img-box img {{ max-height:none; }}
+}}
 </style>
 </head>
 <body>
-<h1>RubberPlant Benchmark Gallery</h1>
-<div class="meta-bar">
-  <span class="meta-chip">Suite: <strong>{html.escape(suite_name)}</strong></span>
-  <span class="meta-chip">Model: <strong>{model_chip}</strong></span>
-  <span class="meta-chip">Git: <code>{html.escape(git_sha)}</code></span>
-  <span class="meta-chip">Prompt Pack: <code>{html.escape(pack_sha)}</code></span>
-  <span class="meta-chip">Created: {html.escape(created_at)}</span>
-</div>
-
-<table class="sum-tbl">
-  <tr>
-    <th>Group</th><th>N</th><th>compile@1</th><th>compile@3</th><th>0-warn</th>
-    <th>budget</th><th>render</th><th>assert-all</th><th>assert-mean</th>
-    <th>unex-free (info)</th><th>avg turns</th><th>USD</th>
-  </tr>
-  {"".join(sum_rows)}
-</table>
-
-<div class="toolbar">
-  <label>Category:
-    <select id="catFilter">
-      <option value="all">All</option>
+<div class="topbar">
+  <span class="brand">{model_chip} ({html.escape(suite_name)})</span>
+  <details class="summary-drawer">
+    <summary>Summary ({overall_assert:.1f}% pass) ▾</summary>
+    <div class="summary-pop">
+      <div class="meta-bar">
+        <span class="meta-chip">Suite: <strong>{html.escape(suite_name)}</strong></span>
+        <span class="meta-chip">Model: <strong>{model_chip}</strong></span>
+        <span class="meta-chip">Git: <code>{html.escape(git_sha)}</code></span>
+        <span class="meta-chip">Prompt Pack: <code>{html.escape(pack_sha)}</code></span>
+        <span class="meta-chip">Created: {html.escape(created_at)}</span>
+      </div>
+      <table class="sum-tbl">
+        <tr>
+          <th>Group</th><th>N</th><th>compile@1</th><th>compile@3</th><th>0-warn</th>
+          <th>budget</th><th>render</th><th>assert-all</th><th>assert-mean</th>
+          <th>unex-free (info)</th><th>avg turns</th><th>USD</th>
+        </tr>
+        {"".join(sum_rows)}
+      </table>
+    </div>
+  </details>
+  <div class="nav-grp">
+    <button type="button" id="focusBtn" class="active-mode"
+            title="One card per screen">Focus</button>
+    <button type="button" id="scrollBtn" title="Show all cards stacked">All</button>
+    <button type="button" id="prevBtn" title="Previous task (Left Arrow)">◀ Prev</button>
+    <select id="taskJump" aria-label="Jump to task">{"".join(jump_options_html)}</select>
+    <button type="button" id="nextBtn" title="Next task (Right Arrow)">Next ▶</button>
+    <button type="button" id="nextUnscoredBtn">Next Unscored</button>
+  </div>
+  <div class="filter-grp">
+    <select id="catFilter" aria-label="Category filter">
+      <option value="all">All cats</option>
       <option value="param_edit">param_edit</option>
       <option value="struct_edit">struct_edit</option>
       <option value="generation">generation</option>
     </select>
-  </label>
-  <label>Status:
-    <select id="statusFilter">
-      <option value="all">All</option>
+    <select id="statusFilter" aria-label="Status filter">
+      <option value="all">All status</option>
       <option value="pass">Passed All</option>
       <option value="fail">Failed</option>
       <option value="unscored">Unscored</option>
     </select>
-  </label>
-  <button type="button" class="primary" id="exportBtn">Export human_scores.json</button>
-  <button type="button" id="importBtn">Import JSON</button>
-  <input type="file" id="importFile" accept=".json,application/json" style="display:none">
-  <span class="stats-live" id="liveStats">Scored: 0 / {len(tasks)}</span>
+  </div>
+  <span class="stats-live" id="liveStats">Scored: 0 / {total_tasks}</span>
+  <div class="io-grp">
+    <button type="button" class="primary" id="exportBtn">Export human_scores.json</button>
+    <button type="button" id="importBtn">Import JSON</button>
+    <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+  </div>
 </div>
 
 <main id="cardsRoot">
 {"".join(cards_html)}
+<div id="emptyState" class="empty-state" style="display:none">
+  No tasks match the active filter.
+</div>
 </main>
+
+<div id="lightbox" class="lightbox" aria-hidden="true">
+  <img id="lightboxImg" src="" alt="Zoomed contact sheet">
+</div>
 
 <script id="bench-meta" type="application/json">{meta_blob}</script>
 <script>
 (() => {{
   const meta = JSON.parse(document.getElementById("bench-meta").textContent);
   const storageKey = meta.storage_key;
+  const cards = Array.from(document.querySelectorAll(".task-card"));
+  const jumpSel = document.getElementById("taskJump");
+  const lightbox = document.getElementById("lightbox");
+  const lightboxImg = document.getElementById("lightboxImg");
+  let focusMode = true;
+  let activeTaskId = meta.task_ids[0] || null;
   let state = {{}};
   try {{
     state = JSON.parse(localStorage.getItem(storageKey) || "{{}}");
@@ -481,7 +593,22 @@ h1,h2,h3,h4 {{ margin:0 0 8px 0; }}
 
   function isScored(tid) {{
     const r = state[tid];
-    return r && r.botanical_plausibility && r.instruction_fidelity && r.fullness_and_organs;
+    return Boolean(
+      r && r.botanical_plausibility && r.instruction_fidelity && r.fullness_and_organs
+    );
+  }}
+
+  function cardMatchesFilter(card) {{
+    const cat = document.getElementById("catFilter").value;
+    const st = document.getElementById("statusFilter").value;
+    const cOk = (cat === "all" || card.dataset.cat === cat);
+    const passed = card.dataset.pass === "1";
+    const scored = isScored(card.dataset.task);
+    let sOk = true;
+    if (st === "pass") sOk = passed;
+    else if (st === "fail") sOk = !passed;
+    else if (st === "unscored") sOk = !scored;
+    return cOk && sOk;
   }}
 
   function updateStats() {{
@@ -497,9 +624,62 @@ h1,h2,h3,h4 {{ margin:0 0 8px 0; }}
     }}
     const avg = (k) => scored ? (sums[k] / scored).toFixed(2) : "-";
     document.getElementById("liveStats").textContent =
-      `Scored: ${{scored}} / ${{meta.task_ids.length}} | ` +
-      `Means: Plaus=${{avg("botanical_plausibility")}}, ` +
-      `Fid=${{avg("instruction_fidelity")}}, 3D=${{avg("fullness_and_organs")}}`;
+      `Scored: ${{scored}}/${{meta.task_ids.length}} | ` +
+      `Plaus=${{avg("botanical_plausibility")}} Fid=${{avg("instruction_fidelity")}} ` +
+      `3D=${{avg("fullness_and_organs")}}`;
+    document.querySelectorAll(".scored-badge").forEach(el => {{
+      const tid = el.dataset.scoredFor;
+      if (isScored(tid)) {{
+        const r = state[tid];
+        el.textContent = (
+          `★ ${{r.botanical_plausibility}}/` +
+          `${{r.instruction_fidelity}}/${{r.fullness_and_organs}}`
+        );
+      }} else {{
+        el.textContent = "";
+      }}
+    }});
+    Array.from(jumpSel.options).forEach(opt => {{
+      const tid = opt.value;
+      const idx = opt.dataset.idx;
+      const suffix = isScored(tid) ? " ★" : "";
+      opt.textContent = `[${{idx}}/${{meta.task_ids.length}}] ${{tid}}${{suffix}}`;
+    }});
+  }}
+
+  function renderCards({{ keepCurrent = false }} = {{}}) {{
+    const matching = cards.filter(cardMatchesFilter);
+    const matchingIds = matching.map(c => c.dataset.task);
+    document.getElementById("focusBtn").classList.toggle("active-mode", focusMode);
+    document.getElementById("scrollBtn").classList.toggle("active-mode", !focusMode);
+
+    if (focusMode) {{
+      if (!keepCurrent || !matchingIds.includes(activeTaskId)) {{
+        if (!matchingIds.includes(activeTaskId)) {{
+          activeTaskId = matchingIds[0] || null;
+        }}
+      }}
+      cards.forEach(card => {{
+        const show = (
+          card.dataset.task === activeTaskId
+          && (keepCurrent || matchingIds.includes(activeTaskId))
+        );
+        card.style.display = show ? "" : "none";
+      }});
+      document.getElementById("emptyState").style.display =
+        (activeTaskId === null) ? "" : "none";
+      if (activeTaskId) jumpSel.value = activeTaskId;
+      const pos = matchingIds.indexOf(activeTaskId);
+      document.getElementById("prevBtn").disabled = (pos <= 0);
+      document.getElementById("nextBtn").disabled = (pos < 0 || pos >= matchingIds.length - 1);
+    }} else {{
+      cards.forEach(card => {{
+        card.style.display = cardMatchesFilter(card) ? "" : "none";
+      }});
+      document.getElementById("emptyState").style.display = matching.length ? "none" : "";
+      document.getElementById("prevBtn").disabled = true;
+      document.getElementById("nextBtn").disabled = true;
+    }}
   }}
 
   function syncUI() {{
@@ -516,6 +696,19 @@ h1,h2,h3,h4 {{ margin:0 0 8px 0; }}
     updateStats();
   }}
 
+  function stepFocus(delta) {{
+    if (!focusMode) {{
+      focusMode = true;
+    }}
+    const matchingIds = cards.filter(cardMatchesFilter).map(c => c.dataset.task);
+    if (!matchingIds.length) return;
+    const cur = matchingIds.indexOf(activeTaskId);
+    const nxt = cur < 0 ? 0 : Math.max(0, Math.min(matchingIds.length - 1, cur + delta));
+    activeTaskId = matchingIds[nxt];
+    renderCards();
+    window.scrollTo(0, 0);
+  }}
+
   document.querySelectorAll(".score-btn").forEach(btn => {{
     btn.addEventListener("click", () => {{
       const row = btn.closest(".rubric-row");
@@ -524,7 +717,7 @@ h1,h2,h3,h4 {{ margin:0 0 8px 0; }}
       state[tid][axis] = Number(btn.dataset.val);
       saveState();
       syncUI();
-      applyFilters();
+      renderCards({{ keepCurrent: true }});
     }});
   }});
 
@@ -537,23 +730,68 @@ h1,h2,h3,h4 {{ margin:0 0 8px 0; }}
     }});
   }});
 
-  function applyFilters() {{
-    const cat = document.getElementById("catFilter").value;
-    const st = document.getElementById("statusFilter").value;
-    document.querySelectorAll(".task-card").forEach(card => {{
-      const cOk = (cat === "all" || card.dataset.cat === cat);
-      const passed = card.dataset.pass === "1";
-      const scored = isScored(card.dataset.task);
-      let sOk = true;
-      if (st === "pass") sOk = passed;
-      else if (st === "fail") sOk = !passed;
-      else if (st === "unscored") sOk = !scored;
-      card.style.display = (cOk && sOk) ? "" : "none";
-    }});
-  }}
+  document.getElementById("focusBtn").addEventListener("click", () => {{
+    focusMode = true;
+    renderCards();
+    window.scrollTo(0, 0);
+  }});
+  document.getElementById("scrollBtn").addEventListener("click", () => {{
+    focusMode = false;
+    renderCards();
+  }});
+  document.getElementById("prevBtn").addEventListener("click", () => stepFocus(-1));
+  document.getElementById("nextBtn").addEventListener("click", () => stepFocus(1));
+  document.getElementById("nextUnscoredBtn").addEventListener("click", () => {{
+    const allIds = meta.task_ids;
+    const startIdx = Math.max(0, allIds.indexOf(activeTaskId));
+    for (let offset = 1; offset <= allIds.length; offset++) {{
+      const cand = allIds[(startIdx + offset) % allIds.length];
+      if (!isScored(cand)) {{
+        focusMode = true;
+        activeTaskId = cand;
+        document.getElementById("catFilter").value = "all";
+        document.getElementById("statusFilter").value = "all";
+        renderCards();
+        window.scrollTo(0, 0);
+        return;
+      }}
+    }}
+  }});
+  jumpSel.addEventListener("change", () => {{
+    activeTaskId = jumpSel.value;
+    focusMode = true;
+    document.getElementById("catFilter").value = "all";
+    document.getElementById("statusFilter").value = "all";
+    renderCards();
+    window.scrollTo(0, 0);
+  }});
 
-  document.getElementById("catFilter").addEventListener("change", applyFilters);
-  document.getElementById("statusFilter").addEventListener("change", applyFilters);
+  document.getElementById("catFilter").addEventListener("change", () => renderCards());
+  document.getElementById("statusFilter").addEventListener("change", () => renderCards());
+
+  document.querySelectorAll("img.zoomable").forEach(img => {{
+    img.addEventListener("click", () => {{
+      lightboxImg.src = img.src;
+      lightbox.classList.add("open");
+      lightbox.setAttribute("aria-hidden", "false");
+    }});
+  }});
+  lightbox.addEventListener("click", () => {{
+    lightbox.classList.remove("open");
+    lightbox.setAttribute("aria-hidden", "true");
+  }});
+
+  document.addEventListener("keydown", (ev) => {{
+    if (ev.key === "Escape" && lightbox.classList.contains("open")) {{
+      lightbox.classList.remove("open");
+      lightbox.setAttribute("aria-hidden", "true");
+      return;
+    }}
+    const tag = (document.activeElement && document.activeElement.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (ev.key === "ArrowLeft") stepFocus(-1);
+    else if (ev.key === "ArrowRight") stepFocus(1);
+  }});
 
   document.getElementById("exportBtn").addEventListener("click", () => {{
     const payload = {{
@@ -591,11 +829,12 @@ h1,h2,h3,h4 {{ margin:0 0 8px 0; }}
       state = parsed.scores && typeof parsed.scores === "object" ? parsed.scores : parsed;
       saveState();
       syncUI();
-      applyFilters();
+      renderCards();
     }}).catch(err => alert("Failed to import JSON: " + err));
   }});
 
   syncUI();
+  renderCards();
 }})();
 </script>
 </body>
