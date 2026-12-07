@@ -31,6 +31,12 @@ from rubberplant_ai.clients import (
 
 
 def test_parse_model_spec_and_pricing() -> None:
+    p_carbon = parse_model_spec("gemini:gemini-4-carbon")
+    assert p_carbon.provider == "gemini"
+    assert p_carbon.model == "gemini-4-carbon"
+    assert p_carbon.is_local is False
+    assert p_carbon.pricing == Pricing(4.00, 20.00, 0.20)
+
     p_gem = parse_model_spec("gemini:gemini-4-neon")
     assert p_gem.provider == "gemini"
     assert p_gem.model == "gemini-4-neon"

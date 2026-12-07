@@ -86,6 +86,12 @@ def _default_pricing(provider: str, model: str) -> Pricing | None:
     if provider != "gemini":
         return None
     norm = model.strip().lower()
+    if norm == "gemini-4-carbon" or norm.startswith("gemini-4-carbon-"):
+        return Pricing(
+            input_per_million_usd=4.00,
+            output_per_million_usd=20.00,
+            cached_input_per_million_usd=0.20,
+        )
     if norm == "gemini-4-neon" or norm.startswith("gemini-4-neon-"):
         return Pricing(
             input_per_million_usd=3.00,
