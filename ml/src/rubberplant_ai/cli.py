@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import platform
 import subprocess
 import sys
@@ -192,6 +193,16 @@ def _parse_budget_limit(raw: str) -> int | str:
         ) from exc
     if val < 1:
         raise argparse.ArgumentTypeError(f"expected >= 1 or 'unlimited', got {val}")
+    return val
+
+
+def _parse_positive_timeout(raw: str) -> float:
+    try:
+        val = float(raw)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"expected positive number, got {raw!r}") from exc
+    if not math.isfinite(val) or val <= 0.0:
+        raise argparse.ArgumentTypeError(f"expected finite timeout > 0, got {raw!r}")
     return val
 
 
@@ -571,7 +582,7 @@ def _cmd_bench(args: argparse.Namespace) -> int:
         max_retries=5,
         base_delay_s=2.0,
         max_delay_s=60.0,
-        timeout_s=180.0,
+        timeout_s=args.timeout,
     )
 
     def _make_client() -> Any:
@@ -924,6 +935,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--resume",
         action="store_true",
         help="Resume an interrupted --out-dir run, skipping tasks already in results.jsonl.",
+    )
+    p_b.add_argument(
+        "--timeout",
+        type=_parse_positive_timeout,
+        default=180.0,
+        help="Per-request HTTP timeout in seconds (default: 180.0).",
     )
     p_b.add_argument("--cli", default=None, help="Explicit rubberplant CLI binary path.")
     p_b.add_argument("--viewer", default=None, help="Explicit rubberplant-viewer binary path.")

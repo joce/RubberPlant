@@ -32,12 +32,17 @@ class RetryConfig:
     def __post_init__(self) -> None:
         if self.max_retries < 0:
             raise ValueError(f"max_retries must be >= 0, got {self.max_retries}")
-        if self.base_delay_s < 0 or self.max_delay_s < 0:
-            raise ValueError("retry delays must be >= 0")
-        if not 0.0 <= self.jitter_ratio <= 1.0:
+        if (
+            not math.isfinite(self.base_delay_s)
+            or not math.isfinite(self.max_delay_s)
+            or self.base_delay_s < 0
+            or self.max_delay_s < 0
+        ):
+            raise ValueError("retry delays must be finite and >= 0")
+        if not math.isfinite(self.jitter_ratio) or not 0.0 <= self.jitter_ratio <= 1.0:
             raise ValueError(f"jitter_ratio must be in [0, 1], got {self.jitter_ratio}")
-        if self.timeout_s <= 0:
-            raise ValueError(f"timeout_s must be > 0, got {self.timeout_s}")
+        if not math.isfinite(self.timeout_s) or self.timeout_s <= 0:
+            raise ValueError(f"timeout_s must be finite and > 0, got {self.timeout_s}")
 
 
 def parse_retry_after(

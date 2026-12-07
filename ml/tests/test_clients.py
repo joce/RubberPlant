@@ -383,3 +383,22 @@ def test_mock_model_client_playback_and_errors() -> None:
 
     with pytest.raises(ClientResponseError):
         mock.complete([Message.text("user", "three")])
+
+
+def test_retry_config_finiteness_and_bench_timeout_arg() -> None:
+    from rubberplant_ai.cli import build_parser
+
+    for bad_timeout in (0.0, -5.0, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="timeout_s"):
+            RetryConfig(timeout_s=bad_timeout)
+    with pytest.raises(ValueError, match="retry delays"):
+        RetryConfig(base_delay_s=float("nan"))
+    with pytest.raises(ValueError, match="jitter_ratio"):
+        RetryConfig(jitter_ratio=float("nan"))
+
+    parser = build_parser()
+    assert parser.parse_args(["bench"]).timeout == 180.0
+    assert parser.parse_args(["bench", "--timeout", "600"]).timeout == 600.0
+    for invalid in ("0", "-10", "nan", "inf", "abc"):
+        with pytest.raises(SystemExit):
+            parser.parse_args(["bench", "--timeout", invalid])
