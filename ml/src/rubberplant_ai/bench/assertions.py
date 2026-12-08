@@ -64,6 +64,18 @@ class AssertionOutcome:
             "details": _json_safe(self.details),
         }
 
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> AssertionOutcome:
+        return cls(
+            kind=str(data["kind"]),
+            role=data["role"],
+            passed=bool(data["passed"]),
+            summary=str(data["summary"]),
+            measured=data.get("measured"),
+            expected=data.get("expected"),
+            details=dict(data.get("details") or {}),
+        )
+
 
 def _json_safe(value: Any) -> Any:
     if isinstance(value, float):

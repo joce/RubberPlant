@@ -1,0 +1,274 @@
+{
+  "schema_version": 1,
+  "exported_at_utc": "2026-12-08T02:43:22.858Z",
+  "suite": "full",
+  "model": "gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "git_sha": "a2116d5fb2246abc80827b5acdea2f5efa02877a",
+  "prompt_pack_sha256": "e25ad2e8cae5ca852a9a1c002969b7b54f17b4570e965cc833b3b761dbabfd00",
+  "benchmark_sha256": "ebc996be2b710709de2781eb4a8dd098897ed248d2677c7ce6e05d58d2c4070f",
+  "scores": {
+    "param_fir_wider_crown": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 2,
+      "notes": "cones look like plums. needles look like bread leaves."
+    },
+    "param_fir_narrower_spire": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 2,
+      "notes": "cones look like plums. needles look like bread leaves."
+    },
+    "param_apple_wider_vase": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3,
+      "notes": "too regular when seen from the top."
+    },
+    "param_apple_thick_trunk": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3,
+      "notes": "too regular when seen from the top."
+    },
+    "param_wisteria_longer_racemes": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3,
+      "notes": "floating racemes (initial condition)"
+    },
+    "param_azalea_compact_mound": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 2,
+      "notes": "flowers disappeared "
+    },
+    "param_banana_tall_broad": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "notes": "Good looks!"
+    },
+    "param_hartstongue_dense_rosette": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "notes": "realistic"
+    },
+    "param_papyrus_tall_fireworks": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "notes": "great look"
+    },
+    "param_umbel_wide_denser": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "notes": "Realistic"
+    },
+    "param_gourd_sprawl_big_fruit": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 3,
+      "notes": "gourds to not appear to have grown"
+    },
+    "param_mangrove_deeper_roots": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 4,
+      "notes": "Too regular spread of major roots from above"
+    },
+    "param_olive_thick_broad": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "notes": "olives too small/occluded to inspect"
+    },
+    "param_oak_wider_crown": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 1,
+      "notes": "overall terrible looking tree"
+    },
+    "param_pine_steeper_droop": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3,
+      "notes": "Top view reveals a much too regular branching. needles look like leaves."
+    },
+    "struct_fir_stochastic": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 2,
+      "notes": "needles look like leaves. cones look like plums. Too regular seen from above."
+    },
+    "struct_apple_stochastic": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1
+    },
+    "struct_umbel_poly_to_cup_gc": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 3,
+      "notes": "Resulting flowers too small"
+    },
+    "struct_papyrus_add_subrays": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4
+    },
+    "struct_fir_crown_prune_qp": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 2,
+      "notes": "needles look like braod leaves. cones look like plums"
+    },
+    "struct_apple_add_fn_taper": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3,
+      "notes": "too regular when seen from the top."
+    },
+    "struct_banana_add_stochastic": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1
+    },
+    "struct_hartstongue_add_as_seasonal": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "notes": "barely any yellowing apparent."
+    },
+    "struct_mangrove_add_stochastic_roots": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1
+    },
+    "struct_oak_add_secondary_twigs": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 1,
+      "notes": "terrible looking tree."
+    },
+    "struct_oak_poly_to_contourcup": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 1,
+      "notes": "terrible looking tree"
+    },
+    "struct_willow_ground_prune_qp": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 3,
+      "notes": "looks like a perfect star from above. branches continue below y=0"
+    },
+    "struct_shrub_stochastic_as_berries": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1
+    },
+    "struct_pine_add_fn_cones": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1
+    },
+    "struct_vine_box_prune_qp": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 2,
+      "notes": "Looks like a dead vine."
+    },
+    "gen_flattop_acacia": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 3,
+      "notes": "Doesn't look anything like an acacia"
+    },
+    "gen_sword_fern_gc": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 1,
+      "notes": "Not sure what I am looking at"
+    },
+    "gen_cascade_bonsai": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "notes": "Doesn't look like a tree, bonzai or otherwise. Prompt about trunk going below rim not respected."
+    },
+    "gen_fan_palm_crown": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 2,
+      "notes": "Doesn't look like a plant or a tree at all."
+    },
+    "gen_flowering_azalea_bush": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 3,
+      "notes": "The size of the flowers is simply too large"
+    },
+    "gen_bamboo_grove": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 2,
+      "notes": "This is not bamboo. Perios. Also, growth only in a single plane."
+    },
+    "gen_saguaro_cactus": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "notes": "Utter failure"
+    },
+    "gen_tulip_bouquet": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1
+    },
+    "gen_taproot_system": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "notes": "This is not a root system"
+    },
+    "gen_clipped_dome_topiary": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 1,
+      "notes": "Completely lacking leaves.  Not a sculpted shrub. Missed the prompt entirely."
+    },
+    "gen_orchid_raceme": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 2,
+      "notes": "Maybe it's the color, but this not look like what was asked."
+    },
+    "gen_baobab_tree": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "notes": "Lacking branches, leaves. Doesn't look like anything"
+    },
+    "gen_fruiting_vine_trellis": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1
+    },
+    "gen_windswept_coastal_pine": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 2,
+      "notes": "Doesn't look like a pine. Leaves, no needles. Doesn't respect the wind-sweapt environment."
+    },
+    "gen_stochastic_winter_birch": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 2,
+      "notes": "Doesn't look like a birch. Doesn't respect the prompt."
+    }
+  }
+}

@@ -31,10 +31,27 @@ from rubberplant_ai.clients import (
 
 
 def test_parse_model_spec_and_pricing() -> None:
+    p_carbon = parse_model_spec("gemini:gemini-4-carbon")
+    assert p_carbon.provider == "gemini"
+    assert p_carbon.model == "gemini-4-carbon"
+    assert p_carbon.is_local is False
+    assert p_carbon.pricing == Pricing(4.00, 20.00, 0.20)
+
     p_gem = parse_model_spec("gemini:gemini-4-neon")
     assert p_gem.provider == "gemini"
     assert p_gem.model == "gemini-4-neon"
     assert p_gem.is_local is False
+    assert p_gem.pricing == Pricing(3.00, 15.00, 0.15)
+
+    p_hydro = parse_model_spec("gemini:gemini-4-hydrogen-001")
+    assert p_hydro.pricing == Pricing(1.50, 7.50, 0.075)
+
+    p_lite = parse_model_spec("gemini:gemini-3.5-flash-lite")
+    assert p_lite.pricing == Pricing(0.30, 2.50, 0.03)
+
+    override_pricing = Pricing(1.0, 2.0)
+    p_override = parse_model_spec("gemini:gemini-4-neon", pricing=override_pricing)
+    assert p_override.pricing == override_pricing
 
     p_ollama = parse_model_spec("ollama:qwen3.5:4b")
     assert p_ollama.provider == "openai_compat"
@@ -366,3 +383,22 @@ def test_mock_model_client_playback_and_errors() -> None:
 
     with pytest.raises(ClientResponseError):
         mock.complete([Message.text("user", "three")])
+
+
+def test_retry_config_finiteness_and_bench_timeout_arg() -> None:
+    from rubberplant_ai.cli import build_parser
+
+    for bad_timeout in (0.0, -5.0, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="timeout_s"):
+            RetryConfig(timeout_s=bad_timeout)
+    with pytest.raises(ValueError, match="retry delays"):
+        RetryConfig(base_delay_s=float("nan"))
+    with pytest.raises(ValueError, match="jitter_ratio"):
+        RetryConfig(jitter_ratio=float("nan"))
+
+    parser = build_parser()
+    assert parser.parse_args(["bench"]).timeout == 180.0
+    assert parser.parse_args(["bench", "--timeout", "600"]).timeout == 600.0
+    for invalid in ("0", "-10", "nan", "inf", "abc"):
+        with pytest.raises(SystemExit):
+            parser.parse_args(["bench", "--timeout", invalid])

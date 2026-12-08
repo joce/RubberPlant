@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import platform
 import subprocess
 import sys
@@ -34,7 +35,7 @@ from .bridge import (
     resolve_cli_binary,
     resolve_viewer_binary,
 )
-from .clients import ClientError, create_client
+from .clients import ClientError, RetryConfig, create_client
 from .corpus import (
     CATEGORIES,
     check_grammar_similarity,
@@ -192,6 +193,16 @@ def _parse_budget_limit(raw: str) -> int | str:
         ) from exc
     if val < 1:
         raise argparse.ArgumentTypeError(f"expected >= 1 or 'unlimited', got {val}")
+    return val
+
+
+def _parse_positive_timeout(raw: str) -> float:
+    try:
+        val = float(raw)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"expected positive number, got {raw!r}") from exc
+    if not math.isfinite(val) or val <= 0.0:
+        raise argparse.ArgumentTypeError(f"expected finite timeout > 0, got {raw!r}")
     return val
 
 
@@ -567,11 +578,30 @@ def _cmd_bench(args: argparse.Namespace) -> int:
     )
     supports_vision: bool | None = False if args.no_vision else None
 
+    retry_cfg = RetryConfig(
+        max_retries=5,
+        base_delay_s=2.0,
+        max_delay_s=60.0,
+        timeout_s=args.timeout,
+    )
+
     def _make_client() -> Any:
         return create_client(
             args.model,
             supports_vision=supports_vision,
+            retry=retry_cfg,
             mock_responses=args.mock_response,
+        )
+
+    def _log_progress(idx: int, total: int, res: Any) -> None:
+        passed = sum(1 for a in res.assertions if a.passed)
+        total_a = len(res.assertions)
+        usd = f"${res.estimated_usd:.4f}" if res.estimated_usd is not None else "n/a"
+        print(
+            f"[{idx}/{total}] {res.task_id} ({res.category}) status={res.final_status} "
+            f"assert={passed}/{total_a} cost={usd} time={res.wall_time_s:.1f}s",
+            file=sys.stderr,
+            flush=True,
         )
 
     try:
@@ -586,6 +616,8 @@ def _cmd_bench(args: argparse.Namespace) -> int:
             cli_binary=args.cli,
             viewer_binary=args.viewer,
             repo_root=repo_root,
+            resume=bool(args.resume),
+            on_task_done=_log_progress,
         )
         if not args.no_gallery:
             generate_bench_gallery(Path(report.run_dir))
@@ -899,6 +931,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_b.add_argument("--thinking-level", default=None, help="Optional thinking level.")
     p_b.add_argument("--no-vision", action="store_true", help="Disable image attachments.")
     p_b.add_argument("--no-gallery", action="store_true", help="Skip generating gallery.html.")
+    p_b.add_argument(
+        "--resume",
+        action="store_true",
+        help="Resume an interrupted --out-dir run, skipping tasks already in results.jsonl.",
+    )
+    p_b.add_argument(
+        "--timeout",
+        type=_parse_positive_timeout,
+        default=180.0,
+        help="Per-request HTTP timeout in seconds (default: 180.0).",
+    )
     p_b.add_argument("--cli", default=None, help="Explicit rubberplant CLI binary path.")
     p_b.add_argument("--viewer", default=None, help="Explicit rubberplant-viewer binary path.")
     p_b.add_argument(

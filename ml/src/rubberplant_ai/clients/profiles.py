@@ -82,6 +82,37 @@ def _is_local_url(url: str | None) -> bool:
     return host is not None and host.lower() in _LOCAL_HOSTS
 
 
+def _default_pricing(provider: str, model: str) -> Pricing | None:
+    if provider != "gemini":
+        return None
+    norm = model.strip().lower()
+    if norm == "gemini-4-carbon" or norm.startswith("gemini-4-carbon-"):
+        return Pricing(
+            input_per_million_usd=4.00,
+            output_per_million_usd=20.00,
+            cached_input_per_million_usd=0.20,
+        )
+    if norm == "gemini-4-neon" or norm.startswith("gemini-4-neon-"):
+        return Pricing(
+            input_per_million_usd=3.00,
+            output_per_million_usd=15.00,
+            cached_input_per_million_usd=0.15,
+        )
+    if norm == "gemini-4-hydrogen" or norm.startswith("gemini-4-hydrogen-"):
+        return Pricing(
+            input_per_million_usd=1.50,
+            output_per_million_usd=7.50,
+            cached_input_per_million_usd=0.075,
+        )
+    if norm == "gemini-3.5-flash-lite" or norm.startswith("gemini-3.5-flash-lite-"):
+        return Pricing(
+            input_per_million_usd=0.30,
+            output_per_million_usd=2.50,
+            cached_input_per_million_usd=0.03,
+        )
+    return None
+
+
 def parse_model_spec(
     spec: str,
     *,
@@ -126,6 +157,7 @@ def parse_model_spec(
 
     is_local = defaults.is_local or _is_local_url(base_url)
     vision = True if supports_vision is None else supports_vision
+    resolved_pricing = _default_pricing(defaults.provider, model) if pricing is None else pricing
 
     return ModelProfile(
         provider=defaults.provider,
@@ -133,6 +165,6 @@ def parse_model_spec(
         model=model,
         base_url=base_url,
         supports_vision=vision,
-        pricing=pricing,
+        pricing=resolved_pricing,
         is_local=is_local,
     )
