@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -124,6 +125,7 @@ class AgentRunner:
         base_dir: Path | None = None,
         artifacts_dir: Path | None = None,
         trace_jsonl: Path | None = None,
+        reference_images: Sequence[ImagePart] = (),
     ) -> AgentResult:
         """Edit an existing `.rp` L-system in at most 3 LLM calls."""
         run_id = uuid.uuid4().hex[:12]
@@ -173,6 +175,20 @@ class AgentRunner:
         if attach_img and starter_verif.contact_sheet_png is not None:
             parts.append(ImagePart(starter_verif.contact_sheet_png, "image/png"))
             turn1_image_paths.append(starter_png_path)
+        if self._client.profile.supports_vision and reference_images:
+            for idx, ref_img in enumerate(reference_images):
+                ref_path: str | None = None
+                if artifacts_dir is not None:
+                    saved_ref = save_png_artifact(
+                        artifacts_dir,
+                        task_id,
+                        f"reference_{idx}.png",
+                        ref_img.data,
+                        run_id=run_id,
+                    )
+                    ref_path = str(saved_ref)
+                parts.append(ref_img)
+                turn1_image_paths.append(ref_path)
 
         return self._run_loop(
             task_id=task_id,

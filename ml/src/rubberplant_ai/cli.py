@@ -26,6 +26,7 @@ from .bench import (
     validate_benchmark_suites,
 )
 from .bridge import (
+    CMAES_BUDGET,
     BridgeError,
     CliWorker,
     ExecutionBudget,
@@ -36,9 +37,17 @@ from .bridge import (
     resolve_viewer_binary,
 )
 from .clients import ClientError, RetryConfig, create_client
+from .cmaes import (
+    BinarizeConfig,
+    CmaesConfig,
+    LossWeights,
+    fit_image,
+    run_cmaes_eval,
+)
 from .corpus import (
     CATEGORIES,
     check_grammar_similarity,
+    load_manifest,
     merge_fragments,
     render_corpus_review,
     validate_corpus,
@@ -699,6 +708,234 @@ def _cmd_bench_validate(args: argparse.Namespace) -> int:
     return 0 if report.ok else 1
 
 
+def _parse_loss_weights(raw: str) -> LossWeights:
+    try:
+        return LossWeights.parse(raw)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+
+
+def _cmd_fit(args: argparse.Namespace) -> int:
+    repo_root = find_repo_root()
+    manifest_path = (
+        Path(args.manifest) if args.manifest else (repo_root / "corpus" / "manifest.json")
+    )
+    corpus_dir = Path(args.corpus_dir) if args.corpus_dir else manifest_path.resolve().parent
+    target_path = Path(args.target)
+    out_dir = Path(args.out_dir) if args.out_dir else None
+
+    try:
+        manifest = load_manifest(manifest_path)
+        bin_cfg = BinarizeConfig(
+            mode=args.binarize_mode,
+            alpha_threshold=args.alpha_threshold,
+            luminance_threshold=args.luminance_threshold,
+            invert=args.invert,
+            min_speckle_area=args.min_speckle_area,
+            max_hole_area=args.max_hole_area,
+        )
+        cma_cfg = CmaesConfig(
+            sigma0=args.sigma0,
+            generations=args.generations,
+            popsize=args.popsize,
+            cma_seed=args.cma_seed,
+            workers=args.workers,
+            budget=CMAES_BUDGET,
+            loss_weights=args.weights,
+        )
+
+        client: Any = None
+        if args.family is None or args.adapt:
+            supports_vision: bool | None = False if args.no_vision else None
+            retry_cfg = RetryConfig(
+                max_retries=4,
+                base_delay_s=2.0,
+                max_delay_s=60.0,
+                timeout_s=args.timeout,
+            )
+            client = create_client(
+                args.model,
+                supports_vision=supports_vision,
+                retry=retry_cfg,
+                mock_responses=args.mock_response,
+            )
+
+        result = fit_image(
+            target_image=target_path,
+            manifest=manifest,
+            corpus_dir=corpus_dir,
+            target_label=target_path.stem,
+            family_id=args.family,
+            client=client,
+            top_k=args.top_k,
+            adapt=bool(args.adapt),
+            adapt_instruction_hint=args.adapt_hint,
+            thumbnail_sheets=[Path(p) for p in (args.thumbnail_sheet or ())],
+            binarize_config=bin_cfg,
+            raw_mask=bool(args.raw_mask),
+            optimize_azimuth=bool(args.optimize_azimuth),
+            azimuth_deg=args.azimuth,
+            elevation_deg=args.elevation,
+            cmaes_config=cma_cfg,
+            engine_seed_override=args.seed,
+            thinking_level=args.thinking_level,
+            validate_stochastic=not bool(args.no_validate_stochastic),
+            out_dir=out_dir,
+            cli_binary=args.cli,
+            viewer_binary=args.viewer,
+            repo_root=repo_root,
+        )
+    except (BridgeError, ClientError, KeyError, OSError, RuntimeError, ValueError) as exc:
+        if args.json:
+            print(json.dumps({"ok": False, "error": str(exc)}, indent=2))
+        else:
+            print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+
+    if args.output:
+        rp_out = Path(args.output)
+        rp_out.parent.mkdir(parents=True, exist_ok=True)
+        rp_text = result.winning_fit.best_source.replace("\r\n", "\n").replace("\r", "\n")
+        if not rp_text.endswith("\n"):
+            rp_text += "\n"
+        rp_out.write_text(rp_text, encoding="utf-8", newline="\n")
+
+    if args.json:
+        print(json.dumps(result.to_dict(include_source=not bool(args.output)), indent=2))
+    else:
+        wf = result.winning_fit
+        print(
+            f"fit ({result.mode}): family={result.selected_family_id} "
+            f"loss={wf.initial_breakdown.total:.4f}->{wf.best_loss:.4f} "
+            f"iou={wf.initial_breakdown.canonical_iou:.3f}->{wf.best_breakdown.canonical_iou:.3f} "
+            f"dt={wf.best_breakdown.dt:.4f} az={wf.best_azimuth_deg:.1f}deg "
+            f"evals={wf.total_evals} time={result.elapsed_s:.2f}s"
+        )
+        if result.multi_seed is not None:
+            ms = result.multi_seed
+            print(
+                f"  multi-seed ({len(ms.seeds)}): "
+                f"iou={ms.canonical_iou_mean:.3f}+/-{ms.canonical_iou_std:.3f} "
+                f"dt={ms.dt_mean:.4f}+/-{ms.dt_std:.4f}"
+            )
+        if result.fitted_rp_path:
+            print(f"  fitted_rp: {result.fitted_rp_path}")
+        if result.comparison_png_path:
+            print(f"  comparison: {result.comparison_png_path}")
+    return 0
+
+
+def _cmd_cmaes_eval(args: argparse.Namespace) -> int:
+    repo_root = find_repo_root()
+    manifest_path = (
+        Path(args.manifest) if args.manifest else (repo_root / "corpus" / "manifest.json")
+    )
+    corpus_dir = Path(args.corpus_dir) if args.corpus_dir else manifest_path.resolve().parent
+
+    if args.out_dir:
+        run_dir = Path(args.out_dir)
+    else:
+        stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
+        tag = args.regime if args.regime == "real" else f"{args.regime}_{args.split}"
+        run_dir = repo_root / "ml" / "runs" / f"{stamp}_cmaes_{tag}"
+
+    try:
+        bin_cfg = BinarizeConfig(
+            mode=args.binarize_mode,
+            invert=args.invert,
+        )
+        cma_cfg = CmaesConfig(
+            sigma0=args.sigma0,
+            generations=args.generations,
+            popsize=args.popsize,
+            cma_seed=args.cma_seed,
+            workers=args.workers,
+            budget=CMAES_BUDGET,
+            loss_weights=args.weights,
+        )
+
+        client: Any = None
+        needs_client = args.regime == "C" or (
+            args.regime == "real" and (not args.family or bool(args.adapt))
+        )
+        if needs_client:
+            retry_cfg = RetryConfig(
+                max_retries=4,
+                base_delay_s=2.0,
+                max_delay_s=60.0,
+                timeout_s=args.timeout,
+            )
+            client = create_client(
+                args.model,
+                retry=retry_cfg,
+                mock_responses=args.mock_response,
+            )
+
+        def _log_item(idx: int, total: int, it: Any) -> None:
+            unseen = (
+                f" unseen_iou={it.unseen_views.mean_canonical_iou:.3f}"
+                if it.unseen_views is not None
+                else ""
+            )
+            err = f" ERROR={it.error}" if it.error else ""
+            print(
+                f"[{idx}/{total}] {it.item_id} -> {it.selected_family_id} "
+                f"loss={it.initial_loss:.4f}->{it.best_loss:.4f} "
+                f"iou={it.initial_iou:.3f}->{it.canonical_iou:.3f} "
+                f"dt={it.dt:.4f}{unseen}{err} ({it.elapsed_s:.1f}s)",
+                file=sys.stderr,
+                flush=True,
+            )
+
+        report = run_cmaes_eval(
+            regime=args.regime,
+            run_dir=run_dir,
+            manifest_path=manifest_path,
+            corpus_dir=corpus_dir,
+            split=args.split,
+            family_ids=args.family,
+            targets_per_family=args.targets_per_family,
+            real_dir=Path(args.real_dir) if args.real_dir else None,
+            client=client,
+            top_k=args.top_k,
+            adapt=bool(args.adapt),
+            thumbnail_sheets=[Path(p) for p in (args.thumbnail_sheet or ())],
+            binarize_config=bin_cfg,
+            cmaes_config=cma_cfg,
+            eval_seed=args.eval_seed,
+            eval_unseen_views_flag=not bool(args.no_unseen_views),
+            validate_stochastic=not bool(args.no_validate_stochastic),
+            thinking_level=args.thinking_level,
+            on_item_done=_log_item,
+            cli_binary=args.cli,
+            viewer_binary=args.viewer,
+            repo_root=repo_root,
+        )
+    except (BridgeError, ClientError, KeyError, OSError, RuntimeError, ValueError) as exc:
+        if args.json:
+            print(json.dumps({"ok": False, "error": str(exc)}, indent=2))
+        else:
+            print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        s = report.summary
+        print(
+            f"cmaes-eval (regime={s['regime']}, split={s['split']}, "
+            f"n={s['succeeded']}/{s['item_count']}): "
+            f"loss={s['mean_initial_loss']}->{s['mean_best_loss']} "
+            f"iou={s['mean_initial_iou']}->{s['mean_canonical_iou']} "
+            f"dt={s['mean_dt']} unseen_iou={s['mean_unseen_3d_iou']} "
+            f"wall={report.elapsed_s:.2f}s"
+        )
+        print(f"  run_dir: {report.run_dir}")
+        if report.gallery_html:
+            print(f"  gallery: {report.gallery_html}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="rp-ai",
@@ -998,6 +1235,226 @@ def build_parser() -> argparse.ArgumentParser:
     p_bv.add_argument("--viewer", default=None, help="Explicit rubberplant-viewer binary path.")
     p_bv.add_argument("--json", action="store_true", help="Print machine-readable JSON report.")
     p_bv.set_defaults(func=_cmd_bench_validate)
+
+    p_fit = sub.add_parser(
+        "fit",
+        help="Fit a target plant image or silhouette via VLM selector + parallel pycma CMA-ES.",
+    )
+    p_fit.add_argument("target", help="Path to target plant image or silhouette PNG.")
+    p_fit.add_argument(
+        "--family",
+        default=None,
+        help="Oracle corpus family_id (omit to use Stage 1 VLM catalog selection).",
+    )
+    p_fit.add_argument(
+        "--model",
+        default="gemini:gemini-4-neon",
+        help="VLM spec `<provider>:<model>[@base_url]` (default: gemini:gemini-4-neon).",
+    )
+    p_fit.add_argument(
+        "--top-k",
+        type=int,
+        default=1,
+        help="Number of top VLM candidate families to fit (default: 1; e.g. 1 or 3).",
+    )
+    p_fit.add_argument(
+        "--adapt",
+        action="store_true",
+        help="Enable Stage 2 out-of-catalog adaptation via the 4A agent loop before CMA-ES.",
+    )
+    p_fit.add_argument("--adapt-hint", default=None, help="Optional text hint for Stage 2 adapt.")
+    p_fit.add_argument(
+        "--thumbnail-sheet",
+        action="append",
+        default=None,
+        help="Optional catalog thumbnail PNG path attached to VLM selection (repeatable).",
+    )
+    p_fit.add_argument("--manifest", default=None, help="Path to corpus/manifest.json.")
+    p_fit.add_argument("--corpus-dir", default=None, help="Base corpus directory.")
+    p_fit.add_argument(
+        "--binarize-mode",
+        choices=("auto", "alpha", "otsu", "threshold"),
+        default="auto",
+        help="Binarization mode for input image (default: auto).",
+    )
+    p_fit.add_argument(
+        "--raw-mask",
+        action="store_true",
+        help="Skip binarizer and decode input PNG directly as a `{0, 255}` silhouette.",
+    )
+    p_fit.add_argument(
+        "--invert",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Force or disable foreground inversion during binarization.",
+    )
+    p_fit.add_argument("--alpha-threshold", type=int, default=128, help="Alpha threshold (0..255).")
+    p_fit.add_argument(
+        "--luminance-threshold",
+        type=int,
+        default=128,
+        help="Fixed luminance threshold for --binarize-mode threshold (0..255).",
+    )
+    p_fit.add_argument("--min-speckle-area", type=int, default=8, help="Speckle removal area (px).")
+    p_fit.add_argument(
+        "--max-hole-area",
+        type=int,
+        default=16,
+        help="Max interior pinhole area to fill (0=off, -1=all holes; default: 16).",
+    )
+    p_fit.add_argument(
+        "--optimize-azimuth",
+        action="store_true",
+        help="Jointly optimize periodic camera azimuth alongside `let` parameters.",
+    )
+    p_fit.add_argument("--azimuth", type=float, default=None, help="Initial/fixed azimuth (deg).")
+    p_fit.add_argument("--elevation", type=float, default=None, help="Fixed elevation (deg).")
+    p_fit.add_argument(
+        "--generations", type=int, default=50, help="CMA-ES generations (default: 50)."
+    )
+    p_fit.add_argument("--popsize", type=int, default=None, help="Optional CMA-ES population size.")
+    p_fit.add_argument("--sigma0", type=float, default=0.22, help="Initial CMA-ES sigma0 (0.22).")
+    p_fit.add_argument("--cma-seed", type=int, default=42, help="Pinned pycma RNG seed (42).")
+    p_fit.add_argument(
+        "--seed", type=int, default=None, help="Optional RubberPlant --seed override."
+    )
+    p_fit.add_argument(
+        "--weights",
+        type=_parse_loss_weights,
+        default=LossWeights(),
+        help="Composite loss weights `iou,dt,prop` (default: 0.50,0.35,0.15).",
+    )
+    p_fit.add_argument("--workers", type=int, default=4, help="ViewerWorkerPool size 1..8 (4).")
+    p_fit.add_argument(
+        "--no-validate-stochastic",
+        action="store_true",
+        help="Skip 5-seed validation for stochastic families.",
+    )
+    p_fit.add_argument("--out-dir", default=None, help="Directory for fitted.rp & comparison.png.")
+    p_fit.add_argument("-o", "--output", default=None, help="Optional explicit output `.rp` path.")
+    p_fit.add_argument("--thinking-level", default=None, help="Optional VLM thinking level.")
+    p_fit.add_argument(
+        "--timeout",
+        type=_parse_positive_timeout,
+        default=180.0,
+        help="Per-request HTTP timeout in seconds (default: 180.0).",
+    )
+    p_fit.add_argument("--no-vision", action="store_true", help="Disable VLM image attachments.")
+    p_fit.add_argument("--cli", default=None, help="Explicit rubberplant CLI binary path.")
+    p_fit.add_argument("--viewer", default=None, help="Explicit rubberplant-viewer binary path.")
+    p_fit.add_argument(
+        "--mock-response",
+        action="append",
+        default=None,
+        help="Scripted response for `mock:` provider testing (repeatable).",
+    )
+    p_fit.add_argument("--json", action="store_true", help="Print machine-readable JSON result.")
+    p_fit.set_defaults(func=_cmd_fit)
+
+    p_ce = sub.add_parser(
+        "cmaes-eval",
+        help="Evaluate hybrid VLM + CMA-ES fitter on val/test synthetic regimes or real images.",
+    )
+    p_ce.add_argument(
+        "--regime",
+        choices=("A", "B", "C", "real"),
+        default="A",
+        help="Evaluation regime: A (oracle front), B (oracle unknown az), C (VLM+CMA-ES), real.",
+    )
+    p_ce.add_argument(
+        "--split",
+        choices=("val", "test"),
+        default="val",
+        help="Corpus split for synthetic regimes A/B/C (default: val).",
+    )
+    p_ce.add_argument(
+        "--family",
+        action="append",
+        default=None,
+        help="Filter to specific family_id(s) (repeatable).",
+    )
+    p_ce.add_argument(
+        "--targets-per-family",
+        type=int,
+        default=1,
+        help="Synthetic ground-truth targets per family (default: 1).",
+    )
+    p_ce.add_argument(
+        "--real-dir",
+        default=None,
+        help="Directory of real plant images for --regime real.",
+    )
+    p_ce.add_argument(
+        "--model",
+        default="gemini:gemini-4-neon",
+        help="VLM spec for --regime C or real (default: gemini:gemini-4-neon).",
+    )
+    p_ce.add_argument("--top-k", type=int, default=3, help="Top-K VLM candidates (default: 3).")
+    p_ce.add_argument(
+        "--adapt",
+        action="store_true",
+        help="Enable Stage 2 adapt mode during --regime real.",
+    )
+    p_ce.add_argument(
+        "--thumbnail-sheet",
+        action="append",
+        default=None,
+        help="Optional catalog thumbnail PNG path attached to VLM selection (repeatable).",
+    )
+    p_ce.add_argument("--manifest", default=None, help="Path to corpus/manifest.json.")
+    p_ce.add_argument("--corpus-dir", default=None, help="Base corpus directory.")
+    p_ce.add_argument(
+        "--binarize-mode",
+        choices=("auto", "alpha", "otsu", "threshold"),
+        default="auto",
+        help="Binarization mode for --regime real (default: auto).",
+    )
+    p_ce.add_argument(
+        "--invert",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Force or disable foreground inversion for --regime real.",
+    )
+    p_ce.add_argument("--generations", type=int, default=50, help="CMA-ES generations (50).")
+    p_ce.add_argument("--popsize", type=int, default=None, help="Optional CMA-ES population size.")
+    p_ce.add_argument("--sigma0", type=float, default=0.22, help="Initial CMA-ES sigma0 (0.22).")
+    p_ce.add_argument("--cma-seed", type=int, default=42, help="Pinned pycma RNG seed (42).")
+    p_ce.add_argument("--eval-seed", type=int, default=1337, help="Synthetic target RNG seed.")
+    p_ce.add_argument(
+        "--weights",
+        type=_parse_loss_weights,
+        default=LossWeights(),
+        help="Composite loss weights `iou,dt,prop` (default: 0.50,0.35,0.15).",
+    )
+    p_ce.add_argument("--workers", type=int, default=4, help="ViewerWorkerPool size 1..8 (4).")
+    p_ce.add_argument("--out-dir", default=None, help="Output directory for eval artifacts.")
+    p_ce.add_argument(
+        "--no-unseen-views",
+        action="store_true",
+        help="Skip held-out unseen-view 3D evaluation.",
+    )
+    p_ce.add_argument(
+        "--no-validate-stochastic",
+        action="store_true",
+        help="Skip 5-seed validation for stochastic families.",
+    )
+    p_ce.add_argument("--thinking-level", default=None, help="Optional VLM thinking level.")
+    p_ce.add_argument(
+        "--timeout",
+        type=_parse_positive_timeout,
+        default=180.0,
+        help="Per-request HTTP timeout in seconds (default: 180.0).",
+    )
+    p_ce.add_argument("--cli", default=None, help="Explicit rubberplant CLI binary path.")
+    p_ce.add_argument("--viewer", default=None, help="Explicit rubberplant-viewer binary path.")
+    p_ce.add_argument(
+        "--mock-response",
+        action="append",
+        default=None,
+        help="Scripted response for `mock:` provider testing (repeatable).",
+    )
+    p_ce.add_argument("--json", action="store_true", help="Print machine-readable summary JSON.")
+    p_ce.set_defaults(func=_cmd_cmaes_eval)
 
     return parser
 
