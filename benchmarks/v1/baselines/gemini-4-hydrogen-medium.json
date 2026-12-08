@@ -141,7 +141,39 @@
       "estimated_usd": 1.314214
     }
   },
-  "human_scores_file": null,
+  "human_scores_file": "gemini-4-hydrogen-medium.human_scores.json",
+  "human_visual": {
+    "overall": {
+      "task_count": 45,
+      "botanical_plausibility": 3.2,
+      "instruction_fidelity": 4.0667,
+      "fullness_and_organs": 3.1333,
+      "composite": 3.4667
+    },
+    "by_category": {
+      "param_edit": {
+        "task_count": 15,
+        "botanical_plausibility": 3.2,
+        "instruction_fidelity": 4.2667,
+        "fullness_and_organs": 3.3333,
+        "composite": 3.6
+      },
+      "struct_edit": {
+        "task_count": 15,
+        "botanical_plausibility": 3.2,
+        "instruction_fidelity": 3.9333,
+        "fullness_and_organs": 2.8667,
+        "composite": 3.3333
+      },
+      "generation": {
+        "task_count": 15,
+        "botanical_plausibility": 3.2,
+        "instruction_fidelity": 4.0,
+        "fullness_and_organs": 3.2,
+        "composite": 3.4667
+      }
+    }
+  },
   "tasks": [
     {
       "task_id": "param_fir_wider_crown",

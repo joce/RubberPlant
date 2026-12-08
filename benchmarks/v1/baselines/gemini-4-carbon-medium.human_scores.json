@@ -1,0 +1,255 @@
+{
+  "schema_version": 1,
+  "exported_at_utc": "2026-12-08T02:52:40.432Z",
+  "suite": "full",
+  "model": "gemini-4-carbon",
+  "provider": "gemini",
+  "git_sha": "74056a4cbaa4dda96e6cc17bf63a2ed9e83fd4df",
+  "prompt_pack_sha256": "e25ad2e8cae5ca852a9a1c002969b7b54f17b4570e965cc833b3b761dbabfd00",
+  "benchmark_sha256": "ebc996be2b710709de2781eb4a8dd098897ed248d2677c7ce6e05d58d2c4070f",
+  "scores": {
+    "param_fir_wider_crown": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 5,
+      "fullness_and_organs": 2,
+      "notes": "cones look like plums. needles look like bread leaves."
+    },
+    "param_fir_narrower_spire": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 2,
+      "notes": "too columnar for a fir. cones look like plums. needles look like bread leaves."
+    },
+    "param_apple_wider_vase": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3,
+      "notes": "too regular when seen from the top."
+    },
+    "param_apple_thick_trunk": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3
+    },
+    "param_wisteria_longer_racemes": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3,
+      "notes": "floating racemes (initial condition)"
+    },
+    "param_azalea_compact_mound": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 5,
+      "fullness_and_organs": 4
+    },
+    "param_banana_tall_broad": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4
+    },
+    "param_hartstongue_dense_rosette": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4
+    },
+    "param_papyrus_tall_fireworks": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4
+    },
+    "param_umbel_wide_denser": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3
+    },
+    "param_gourd_sprawl_big_fruit": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 5,
+      "fullness_and_organs": 4
+    },
+    "param_mangrove_deeper_roots": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 5,
+      "fullness_and_organs": 4
+    },
+    "param_olive_thick_broad": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 5,
+      "fullness_and_organs": 4
+    },
+    "param_oak_wider_crown": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 5,
+      "fullness_and_organs": 3
+    },
+    "param_pine_steeper_droop": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 5,
+      "fullness_and_organs": 3
+    },
+    "struct_fir_stochastic": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 5,
+      "fullness_and_organs": 2
+    },
+    "struct_apple_stochastic": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3
+    },
+    "struct_umbel_poly_to_cup_gc": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4
+    },
+    "struct_papyrus_add_subrays": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 5,
+      "fullness_and_organs": 4
+    },
+    "struct_fir_crown_prune_qp": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 5,
+      "fullness_and_organs": 2
+    },
+    "struct_apple_add_fn_taper": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3
+    },
+    "struct_banana_add_stochastic": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4
+    },
+    "struct_hartstongue_add_as_seasonal": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 4,
+      "notes": "Expected yellowed tips, got full yellow leaves"
+    },
+    "struct_mangrove_add_stochastic_roots": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4
+    },
+    "struct_oak_add_secondary_twigs": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3
+    },
+    "struct_oak_poly_to_contourcup": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 2
+    },
+    "struct_willow_ground_prune_qp": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3
+    },
+    "struct_shrub_stochastic_as_berries": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3
+    },
+    "struct_pine_add_fn_cones": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3
+    },
+    "struct_vine_box_prune_qp": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3,
+      "notes": "Too square. Not beleivable"
+    },
+    "gen_flattop_acacia": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3
+    },
+    "gen_sword_fern_gc": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 5,
+      "fullness_and_organs": 4,
+      "notes": "Nice and full"
+    },
+    "gen_cascade_bonsai": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 5,
+      "fullness_and_organs": 5,
+      "notes": "Great shape"
+    },
+    "gen_fan_palm_crown": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 5,
+      "fullness_and_organs": 5,
+      "notes": "Stunning"
+    },
+    "gen_flowering_azalea_bush": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "notes": "lacking fullness when seen from the top"
+    },
+    "gen_bamboo_grove": {
+      "botanical_plausibility": 5,
+      "instruction_fidelity": 5,
+      "fullness_and_organs": 5,
+      "notes": "Stunning"
+    },
+    "gen_saguaro_cactus": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 5,
+      "fullness_and_organs": 4,
+      "notes": "Gool looks. Needles, blowers, ridges are great."
+    },
+    "gen_tulip_bouquet": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "notes": "closed flowers are not super credible. Foiliage is good."
+    },
+    "gen_taproot_system": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 5,
+      "fullness_and_organs": 5,
+      "notes": "beleivable"
+    },
+    "gen_clipped_dome_topiary": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 5,
+      "fullness_and_organs": 5,
+      "notes": "Nice and full"
+    },
+    "gen_orchid_raceme": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 5,
+      "fullness_and_organs": 4,
+      "notes": "nice enough flowers when looked from the right angle"
+    },
+    "gen_baobab_tree": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 5,
+      "fullness_and_organs": 3,
+      "notes": "Trunk is not beleivable"
+    },
+    "gen_fruiting_vine_trellis": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 5,
+      "fullness_and_organs": 3,
+      "notes": "The vines are detached the treillis. Very rigis structure. Leaves not beleivable."
+    },
+    "gen_windswept_coastal_pine": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 5,
+      "fullness_and_organs": 4
+    },
+    "gen_stochastic_winter_birch": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 5,
+      "fullness_and_organs": 4
+    }
+  }
+}

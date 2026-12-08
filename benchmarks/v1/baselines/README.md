@@ -1,6 +1,6 @@
 # BP.4 Zero-Training Baselines (`benchmarks/v1/`)
 
-Committed compact summary JSONs for the frozen 45-task benchmark suite ([`../tasks.json`](../tasks.json), SHA-256 `ebc996be2b710709de2781eb4a8dd098897ed248d2677c7ce6e05d58d2c4070f`) using prompt pack SHA-256 `e25ad2e8cae5ca852a9a1c002969b7b54f17b4570e965cc833b3b761dbabfd00`. Full detailed analysis lives in [`docs/bp4-baseline-report.md`](../../../docs/bp4-baseline-report.md).
+Committed compact summary JSONs and 3-axis 1–5 human visual grades for the frozen 45-task benchmark suite ([`../tasks.json`](../tasks.json), SHA-256 `ebc996be2b710709de2781eb4a8dd098897ed248d2677c7ce6e05d58d2c4070f`) using prompt pack SHA-256 `e25ad2e8cae5ca852a9a1c002969b7b54f17b4570e965cc833b3b761dbabfd00`. Full detailed analysis lives in [`docs/bp4-baseline-report.md`](../../../docs/bp4-baseline-report.md).
 
 ## Overall Summary (`n = 45`)
 
@@ -21,13 +21,22 @@ Committed compact summary JSONs for the frozen 45-task benchmark suite ([`../tas
 | `struct_edit` | 0.867 (13/15) | **1.000** (15/15) | **1.000** (15/15) | 0.400 (6/15) |
 | `generation` | **0.933** (14/15) | **0.933** (14/15) | 0.867 (13/15) | 0.133 (2/15) |
 
+## Human Visual Grading Summary (`n = 45`, 1–5 Scale)
+
+| Model | Plausibility | Fidelity | Fullness | Composite | `param_edit` | `struct_edit` | `generation` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `gemini:gemini-4-carbon` | **3.422** | **4.467** | **3.533** | **3.807** | **3.689** | **3.489** | **4.244** |
+| `gemini:gemini-4-neon` | 3.356 | 4.200 | 3.400 | 3.652 | 3.533 | 3.400 | 4.022 |
+| `gemini:gemini-4-hydrogen` | 3.200 | 4.067 | 3.133 | 3.467 | 3.600 | 3.333 | 3.467 |
+| `gemini:gemini-3.5-flash-lite` | 2.378 | 2.667 | 2.222 | 2.422 | 3.378 | 2.289 | 1.600 |
+
 ## Files
 
-- [`gemini-4-carbon-medium.json`](gemini-4-carbon-medium.json) — Reasoning-heavy Gemini 4 baseline (`thinking_level="medium"`, `max_tokens=32768`, resumed with `--timeout 600`)
-- [`gemini-4-neon-medium.json`](gemini-4-neon-medium.json) — Frontier baseline (`thinking_level="medium"`, `max_tokens=32768`)
-- [`gemini-4-hydrogen-medium.json`](gemini-4-hydrogen-medium.json) — Mid-tier agentic baseline (`thinking_level="medium"`, `max_tokens=32768`)
-- [`gemini-3.5-flash-lite.json`](gemini-3.5-flash-lite.json) — Low-latency lightweight baseline (`max_tokens=16384`)
+- [`gemini-4-carbon-medium.json`](gemini-4-carbon-medium.json) / [`gemini-4-carbon-medium.human_scores.json`](gemini-4-carbon-medium.human_scores.json) — Reasoning-heavy Gemini 4 baseline (`thinking_level="medium"`, `max_tokens=32768`, resumed with `--timeout 600`)
+- [`gemini-4-neon-medium.json`](gemini-4-neon-medium.json) / [`gemini-4-neon-medium.human_scores.json`](gemini-4-neon-medium.human_scores.json) — Frontier baseline (`thinking_level="medium"`, `max_tokens=32768`)
+- [`gemini-4-hydrogen-medium.json`](gemini-4-hydrogen-medium.json) / [`gemini-4-hydrogen-medium.human_scores.json`](gemini-4-hydrogen-medium.human_scores.json) — Mid-tier agentic baseline (`thinking_level="medium"`, `max_tokens=32768`)
+- [`gemini-3.5-flash-lite.json`](gemini-3.5-flash-lite.json) / [`gemini-3.5-flash-lite.human_scores.json`](gemini-3.5-flash-lite.human_scores.json) — Low-latency lightweight baseline (`max_tokens=16384`)
 
-## Adding Human Visual Grades
+## Human Visual Grades
 
-Local standalone galleries (`--embed-images`) are generated under gitignored `benchmarks/v1/runs/*/gallery.html`. After completing the 3-axis 1–5 pass ([`../rubric.md`](../rubric.md)) in a browser and clicking **Export `human_scores.json`**, place the exported files (or their aggregated axis means) alongside these baselines when recording human scores.
+All 4 full baselines (180/180 outputs across 45 tasks) have completed the blind 3-axis 1–5 visual grading pass per [`../rubric.md`](../rubric.md). Normalized scores (`*.human_scores.json`) and category aggregates (`human_visual`) are committed alongside the automated summaries above, with full cross-analysis in [`docs/bp4-baseline-report.md`](../../../docs/bp4-baseline-report.md#5-human-visual-grading-results-n--45--4--180-15-rubric).

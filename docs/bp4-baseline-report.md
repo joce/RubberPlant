@@ -1,6 +1,6 @@
 # BP.4 Zero-Training Baseline Report (`benchmarks/v1/`)
 
-Evaluates unfine-tuned multimodal LLMs (`gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-3.5-flash-lite`) with the 3-turn agentic editor/generator loop (`ml/src/rubberplant_ai/agent/`) on the frozen 45-task benchmark (`benchmarks/v1/tasks.json`), establishing the quantitative and visual baselines for **BP.5**.
+Evaluates unfine-tuned multimodal LLMs (`gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen`, `gemini-3.5-flash-lite`) with the 3-turn agentic editor/generator loop (`ml/src/rubberplant_ai/agent/`) on the frozen 45-task benchmark (`benchmarks/v1/tasks.json`), combining automated geometric assertions with a full 180-specimen human visual grading pass ([`benchmarks/v1/rubric.md`](../benchmarks/v1/rubric.md)) to establish the quantitative and visual baselines for **BP.5**.
 
 ---
 
@@ -59,7 +59,7 @@ Evaluates unfine-tuned multimodal LLMs (`gemini-4-carbon`, `gemini-4-neon`, `gem
 | `generation` | `gemini-4-hydrogen` (`medium`) | 0.9333 | 1.000 | 1.000 | 1.000 | 0.8667 (13/15) | 0.9733 | 2.267 | \$1.3142 |
 | `generation` | `gemini-3.5-flash-lite` | 0.8000 | 1.000 | 0.8667 | 0.8667 | 0.1333 (2/15) | 0.6414 | 2.467 | \$0.1216 |
 
-**Headline takeaway:** All three Gemini 4 models clear `100%` `compile@3` and `0-warn`, with `gemini-4-neon` (`95.6%`) and `gemini-4-hydrogen` (`93.3%`) sweeping `struct_edit` (`15/15`) at \$3.34–\$8.63 per 45 tasks. Interestingly, `gemini-4-carbon` (`86.7%`, \$16.15) ties `neon` at the top on **`generation` (`14/15`, including being the sole model to pass `gen_orchid_raceme`)**, yet scores lower on `param_edit` (`12/15`) and `struct_edit` (`13/15`) solely because it aggressively over-edits/densifies starter scaffolds past `edit_preservation` caps. Meanwhile, `gemini-3.5-flash-lite`—at roughly the compute/latency budget (`71s`, \$0.47) targeted in **BP.5**—drops sharply on **`struct_edit` (`40.0%` `assert-all`, `66.7%` `compile@3`)** and **`generation` (`13.3%` `assert-all`)**.
+**Headline takeaway:** All three Gemini 4 models clear `100%` `compile@3` and `0-warn`, with `gemini-4-neon` (`95.6%`) and `gemini-4-hydrogen` (`93.3%`) sweeping `struct_edit` (`15/15`) at \$3.34–\$8.63 per 45 tasks, while `gemini-4-carbon` (`86.7%`, \$16.15) ties `neon` on `generation` (`14/15`, sole solver of `gen_orchid_raceme`) and drops edits solely on `edit_preservation` over-editing. Crucially, the **blind human visual pass ([Section 5](#5-human-visual-grading-results-n--45--4--180-15-rubric)) reverses the Gemini 4 ranking**: `gemini-4-carbon` leads visually overall (`3.807` composite, `4.244` on `generation`), ahead of `gemini-4-neon` (`3.652`), `gemini-4-hydrogen` (`3.467`), and `gemini-3.5-flash-lite` (`2.422`, which drops sharply on `struct_edit` [`40.0%` `assert-all`] and `generation` [`13.3%` `assert-all`, `1.600` visual composite]).
 
 ---
 
@@ -172,16 +172,130 @@ Turn-level `diagnostics` codes on `gemini-3.5-flash-lite` show exactly which Rub
 
 ---
 
-## 5. Human Visual Grading Galleries (`rubric.md`, Pending)
+## 5. Human Visual Grading Results (`n = 45 × 4 = 180`, 1–5 Rubric)
 
-Embedded standalone galleries (self-contained `.html` with `starter.png` + `final.png` contact sheets, morphology delta tables, assertion badges, and 3-axis 1–5 rating controls exporting `human_scores.json` per [`benchmarks/v1/rubric.md`](../benchmarks/v1/rubric.md)) are generated under gitignored `benchmarks/v1/runs/`:
+Every output across all 4 full baselines (`45 × 4 = 180` specimens) was graded 1–5 on `botanical_plausibility`, `instruction_fidelity`, and `fullness_and_organs` per [`benchmarks/v1/rubric.md`](../benchmarks/v1/rubric.md) (`142` written task notes across the 4 exports). Normalized score files are committed alongside the baseline summaries under [`benchmarks/v1/baselines/`](../benchmarks/v1/baselines/README.md).
 
-| Run | Tasks | Gallery Path (Local, Gitignored) | Human Pass Status |
+### 5.1 Overall & Per-Category Visual Scores
+
+| Model | Plausibility | Fidelity | Fullness | Composite | Head-to-Head vs Next (`W–T–L`) |
+|---|---:|---:|---:|---:|---|
+| `gemini-4-carbon` (`medium`) | **3.4222** | **4.4667** | **3.5333** | **3.8074** | `18–21–6` vs `neon`; `24–17–4` vs `hydrogen`; `35–7–3` vs `flash-lite` |
+| `gemini-4-neon` (`medium`) | 3.3556 | 4.2000 | 3.4000 | 3.6519 | `17–26–2` vs `hydrogen`; `31–13–1` vs `flash-lite` |
+| `gemini-4-hydrogen` (`medium`) | 3.2000 | 4.0667 | 3.1333 | 3.4667 | `31–14–0` vs `flash-lite` |
+| `gemini-3.5-flash-lite` | 2.3778 | 2.6667 | 2.2222 | 2.4222 | — |
+
+| Category (`n = 15`) | Model | Plausibility | Fidelity | Fullness | Composite |
+|---|---|---:|---:|---:|---:|
+| `param_edit` | `gemini-4-carbon` (`medium`) | **3.2667** | **4.4667** | **3.3333** | **3.6889** |
+| `param_edit` | `gemini-4-neon` (`medium`) | 3.2000 | 4.1333 | 3.2667 | 3.5333 |
+| `param_edit` | `gemini-4-hydrogen` (`medium`) | 3.2000 | 4.2667 | **3.3333** | 3.6000 |
+| `param_edit` | `gemini-3.5-flash-lite` | **3.2667** | 3.8000 | 3.0667 | 3.3778 |
+| `struct_edit` | `gemini-4-carbon` (`medium`) | 3.2000 | **4.1333** | **3.1333** | **3.4889** |
+| `struct_edit` | `gemini-4-neon` (`medium`) | **3.2667** | 3.9333 | 3.0000 | 3.4000 |
+| `struct_edit` | `gemini-4-hydrogen` (`medium`) | 3.2000 | 3.9333 | 2.8667 | 3.3333 |
+| `struct_edit` | `gemini-3.5-flash-lite` | 2.3333 | 2.5333 | 2.0000 | 2.2889 |
+| `generation` | `gemini-4-carbon` (`medium`) | **3.8000** | **4.8000** | **4.1333** | **4.2444** |
+| `generation` | `gemini-4-neon` (`medium`) | 3.6000 | 4.5333 | 3.9333 | 4.0222 |
+| `generation` | `gemini-4-hydrogen` (`medium`) | 3.2000 | 4.0000 | 3.2000 | 3.4667 |
+| `generation` | `gemini-3.5-flash-lite` | 1.5333 | 1.6667 | 1.6000 | 1.6000 |
+
+**Visual ranking insight:** `gemini-4-carbon` sweeps **first place on Composite and Fidelity in all three categories**, peaking on `generation` at **`3.800 / 4.800 / 4.133` (`4.244` composite, with 12/15 tasks at `5` fidelity and 0 below `4`; across all 45 tasks only 1 task scored below `4` fidelity)**—and even earning the only `5/5/5` of the entire evaluation (`gen_bamboo_grove`, *"Stunning"*). `gemini-4-neon` leads `struct_edit` plausibility (`3.267`) and trails Carbon narrowly on `generation` (`4.022`), while `gemini-4-hydrogen` stays competitive on edits (`3.600` / `3.333`) before lagging on open-ended `generation` (`3.467`). `gemini-3.5-flash-lite` matches Gemini 4 plausibility on `param_edit` (`3.267`, where the starter preserves plant anatomy) before collapsing on `generation` (`1.600` composite).
+
+### 5.2 Automated Assertions vs. Human Visual Judgment
+
+| Model | Automated Pass (`assert-all`) | Automated Fail (`assert-all=False`) |
+|---|---|---|
+| `gemini-4-carbon` (`medium`) | `n = 39`: `3.4359 / 4.4359 / 3.5641` (**`3.8120`**) | `n = 6`: `3.3333 / 4.6667 / 3.3333` (**`3.7778`**) |
+| `gemini-4-neon` (`medium`) | `n = 43`: `3.3721 / 4.1860 / 3.4186` (**`3.6589`**) | `n = 2`: `3.0000 / 4.5000 / 3.0000` (**`3.5000`**) |
+| `gemini-4-hydrogen` (`medium`) | `n = 42`: `3.2143 / 4.0714 / 3.1667` (**`3.4841`**) | `n = 3`: `3.0000 / 4.0000 / 2.6667` (**`3.2222`**) |
+| `gemini-3.5-flash-lite` | `n = 18`: `2.7778 / 3.5000 / 2.6111` (**`2.9630`**) | `n = 27`: `2.1111 / 2.1111 / 1.9630` (**`2.0617`**) |
+
+Comparing automated `constraint_pass_all` against human visual ratings exposes two complementary gaps in quantitative-only evaluation:
+
+- **Evaluator false negatives on frontier models (assertion fails that look good visually):**
+  - On `gemini-4-carbon`, the 6 tasks failing automated `edit_preservation` or `branch_order_growth` averaged **`4.667` fidelity / `3.778` composite**—actually *higher* fidelity than its 39 passing tasks (`4.436`):
+    - `gen_cascade_bonsai` (`FAIL` on bare-`F` order-0 segment count) scored **`4/5/5`** (*"Great shape"*).
+    - `param_gourd_sprawl_big_fruit` (`FAIL` on `segment_count` cap) scored **`4/5/4`**—the highest visual score across all 4 models.
+    - `param_oak_wider_crown` (`FAIL` on `polygon_count` cap `18.384x`) scored **`3/5/3`**, outscoring `neon` (`2/4/2`), `hydrogen` (`2/4/2`), and passing `flash-lite` (`2/4/1`, *"overall terrible looking tree"*).
+    - `param_fir_wider_crown` (`FAIL` on `segment_count` cap) tied `neon`/`hydrogen` at **`3/5/2`**.
+  - On `gemini-4-neon`, `gen_orchid_raceme` (`FAIL` on bare-`F` segment count `0`) scored **`4/5/4`** (*"great looking flowers"*); on `gemini-4-hydrogen`, `gen_sword_fern_gc` (`FAIL` on `bbox.min[1] = -0.2735` vs `-0.25`) scored **`4/4/3`** (*"Good looking and quite plausible"*).
+- **Evaluator false positives on `gemini-3.5-flash-lite` (all assertions pass, specimen fails visually):**
+  - `gen_cascade_bonsai`: passed `5/5` automated assertions yet scored **`1/1/1`** (*"Doesn't look like a tree, bonzai or otherwise. Prompt about trunk going below rim not respected."*).
+  - `gen_saguaro_cactus`: passed `7/7` automated assertions yet scored **`1/1/1`** (*"Utter failure"*).
+  - `param_oak_wider_crown`: widened the crown (`crown_width` `1.616x`, passing `3/3` assertions) while leaving the weak starter's sparse topology untouched (`2/4/1`, *"overall terrible looking tree"*).
+
+### 5.3 Paired 45-Task Visual Score Matrix (`Plausibility/Fidelity/Fullness`)
+
+Each cell shows `<plausibility>/<fidelity>/<fullness>` alongside the automated result (`PASS`, `FAIL`, or `ERR`).
+
+| # | Task ID | Category | `gemini-4-carbon` (`med`) | `gemini-4-neon` (`med`) | `gemini-4-hydrogen` (`med`) | `gemini-3.5-flash-lite` |
+|---:|---|---|---|---|---|---|
+| 1 | `param_fir_wider_crown` | `param_edit` | `3/5/2 (FAIL)` | `3/5/2 (PASS)` | `3/5/2 (PASS)` | `3/4/2 (PASS)` |
+| 2 | `param_fir_narrower_spire` | `param_edit` | `3/4/2 (PASS)` | `3/5/2 (PASS)` | `3/5/2 (PASS)` | `3/4/2 (PASS)` |
+| 3 | `param_apple_wider_vase` | `param_edit` | `3/4/3 (PASS)` | `3/4/3 (PASS)` | `3/4/3 (PASS)` | `3/4/3 (PASS)` |
+| 4 | `param_apple_thick_trunk` | `param_edit` | `3/4/3 (PASS)` | `3/4/3 (PASS)` | `3/4/3 (PASS)` | `3/4/3 (PASS)` |
+| 5 | `param_wisteria_longer_racemes` | `param_edit` | `2/4/3 (PASS)` | `2/4/3 (PASS)` | `2/4/3 (PASS)` | `2/4/3 (PASS)` |
+| 6 | `param_azalea_compact_mound` | `param_edit` | `4/5/4 (PASS)` | `4/5/4 (PASS)` | `4/4/4 (PASS)` | `4/3/2 (FAIL)` |
+| 7 | `param_banana_tall_broad` | `param_edit` | `3/4/4 (PASS)` | `4/4/4 (PASS)` | `4/4/4 (PASS)` | `4/4/4 (PASS)` |
+| 8 | `param_hartstongue_dense_rosette` | `param_edit` | `4/4/4 (PASS)` | `4/4/4 (PASS)` | `4/4/4 (PASS)` | `4/4/4 (FAIL)` |
+| 9 | `param_papyrus_tall_fireworks` | `param_edit` | `4/4/4 (PASS)` | `4/4/4 (PASS)` | `4/4/4 (PASS)` | `4/4/4 (FAIL)` |
+| 10 | `param_umbel_wide_denser` | `param_edit` | `4/4/3 (PASS)` | `4/4/4 (PASS)` | `4/4/4 (PASS)` | `4/4/4 (FAIL)` |
+| 11 | `param_gourd_sprawl_big_fruit` | `param_edit` | `4/5/4 (FAIL)` | `3/3/3 (PASS)` | `3/5/4 (PASS)` | `4/3/3 (FAIL)` |
+| 12 | `param_mangrove_deeper_roots` | `param_edit` | `3/5/4 (PASS)` | `3/4/4 (PASS)` | `3/5/4 (PASS)` | `3/3/4 (PASS)` |
+| 13 | `param_olive_thick_broad` | `param_edit` | `3/5/4 (PASS)` | `3/4/4 (PASS)` | `3/4/4 (PASS)` | `3/4/4 (PASS)` |
+| 14 | `param_oak_wider_crown` | `param_edit` | `3/5/3 (FAIL)` | `2/4/2 (FAIL)` | `2/4/2 (FAIL)` | `2/4/1 (PASS)` |
+| 15 | `param_pine_steeper_droop` | `param_edit` | `3/5/3 (PASS)` | `3/4/3 (PASS)` | `3/4/3 (PASS)` | `3/4/3 (PASS)` |
+| 16 | `struct_fir_stochastic` | `struct_edit` | `3/5/2 (PASS)` | `4/4/2 (PASS)` | `4/4/2 (PASS)` | `3/3/2 (FAIL)` |
+| 17 | `struct_apple_stochastic` | `struct_edit` | `3/4/3 (PASS)` | `3/4/3 (PASS)` | `3/4/3 (PASS)` | `1/1/1 (ERR)` |
+| 18 | `struct_umbel_poly_to_cup_gc` | `struct_edit` | `4/4/4 (PASS)` | `4/4/4 (PASS)` | `4/4/4 (PASS)` | `4/3/3 (PASS)` |
+| 19 | `struct_papyrus_add_subrays` | `struct_edit` | `4/5/4 (PASS)` | `4/4/4 (PASS)` | `4/4/4 (PASS)` | `4/4/4 (PASS)` |
+| 20 | `struct_fir_crown_prune_qp` | `struct_edit` | `3/5/2 (PASS)` | `3/4/2 (PASS)` | `3/4/2 (PASS)` | `3/4/2 (FAIL)` |
+| 21 | `struct_apple_add_fn_taper` | `struct_edit` | `3/4/3 (PASS)` | `4/4/3 (PASS)` | `3/4/3 (PASS)` | `3/4/3 (PASS)` |
+| 22 | `struct_banana_add_stochastic` | `struct_edit` | `4/4/4 (PASS)` | `4/4/4 (PASS)` | `4/4/4 (PASS)` | `1/1/1 (ERR)` |
+| 23 | `struct_hartstongue_add_as_seasonal` | `struct_edit` | `4/3/4 (PASS)` | `4/4/4 (PASS)` | `4/4/4 (PASS)` | `4/4/4 (PASS)` |
+| 24 | `struct_mangrove_add_stochastic_roots` | `struct_edit` | `3/4/4 (PASS)` | `3/4/4 (PASS)` | `3/4/4 (PASS)` | `1/1/1 (ERR)` |
+| 25 | `struct_oak_add_secondary_twigs` | `struct_edit` | `3/4/3 (PASS)` | `2/4/2 (PASS)` | `2/4/1 (PASS)` | `2/3/1 (PASS)` |
+| 26 | `struct_oak_poly_to_contourcup` | `struct_edit` | `2/4/2 (PASS)` | `2/4/1 (PASS)` | `2/4/1 (PASS)` | `2/4/1 (PASS)` |
+| 27 | `struct_willow_ground_prune_qp` | `struct_edit` | `3/4/3 (PASS)` | `3/4/3 (PASS)` | `3/4/3 (PASS)` | `3/2/3 (FAIL)` |
+| 28 | `struct_shrub_stochastic_as_berries` | `struct_edit` | `3/4/3 (FAIL)` | `3/4/3 (PASS)` | `3/4/3 (PASS)` | `1/1/1 (ERR)` |
+| 29 | `struct_pine_add_fn_cones` | `struct_edit` | `3/4/3 (PASS)` | `3/4/3 (PASS)` | `3/4/3 (PASS)` | `1/1/1 (ERR)` |
+| 30 | `struct_vine_box_prune_qp` | `struct_edit` | `3/4/3 (FAIL)` | `3/3/3 (PASS)` | `3/3/2 (PASS)` | `2/2/2 (FAIL)` |
+| 31 | `gen_flattop_acacia` | `generation` | `3/4/3 (PASS)` | `4/4/4 (PASS)` | `3/3/3 (PASS)` | `3/2/3 (FAIL)` |
+| 32 | `gen_sword_fern_gc` | `generation` | `4/5/4 (PASS)` | `4/4/4 (PASS)` | `4/4/3 (FAIL)` | `1/2/1 (FAIL)` |
+| 33 | `gen_cascade_bonsai` | `generation` | `4/5/5 (FAIL)` | `4/5/4 (PASS)` | `4/5/3 (PASS)` | `1/1/1 (PASS)` |
+| 34 | `gen_fan_palm_crown` | `generation` | `4/5/5 (PASS)` | `4/5/4 (PASS)` | `4/5/4 (PASS)` | `2/2/2 (FAIL)` |
+| 35 | `gen_flowering_azalea_bush` | `generation` | `4/4/4 (PASS)` | `4/4/4 (PASS)` | `3/4/4 (PASS)` | `2/3/3 (FAIL)` |
+| 36 | `gen_bamboo_grove` | `generation` | `5/5/5 (PASS)` | `4/5/4 (PASS)` | `3/4/3 (PASS)` | `2/2/2 (FAIL)` |
+| 37 | `gen_saguaro_cactus` | `generation` | `4/5/4 (PASS)` | `3/4/3 (PASS)` | `3/3/3 (PASS)` | `1/1/1 (PASS)` |
+| 38 | `gen_tulip_bouquet` | `generation` | `3/4/4 (PASS)` | `3/4/4 (PASS)` | `3/4/3 (PASS)` | `1/1/1 (ERR)` |
+| 39 | `gen_taproot_system` | `generation` | `4/5/5 (PASS)` | `4/5/4 (PASS)` | `3/4/3 (PASS)` | `1/1/1 (FAIL)` |
+| 40 | `gen_clipped_dome_topiary` | `generation` | `4/5/5 (PASS)` | `3/5/4 (PASS)` | `3/4/4 (PASS)` | `2/2/1 (FAIL)` |
+| 41 | `gen_orchid_raceme` | `generation` | `4/5/4 (PASS)` | `4/5/4 (FAIL)` | `3/4/3 (FAIL)` | `1/2/2 (FAIL)` |
+| 42 | `gen_baobab_tree` | `generation` | `3/5/3 (PASS)` | `3/4/4 (PASS)` | `3/4/3 (PASS)` | `1/1/1 (FAIL)` |
+| 43 | `gen_fruiting_vine_trellis` | `generation` | `3/5/3 (PASS)` | `3/4/4 (PASS)` | `2/3/2 (PASS)` | `1/1/1 (ERR)` |
+| 44 | `gen_windswept_coastal_pine` | `generation` | `4/5/4 (PASS)` | `3/5/4 (PASS)` | `3/4/3 (PASS)` | `2/2/2 (FAIL)` |
+| 45 | `gen_stochastic_winter_birch` | `generation` | `4/5/4 (PASS)` | `4/5/4 (PASS)` | `4/5/4 (PASS)` | `2/2/2 (FAIL)` |
+
+### 5.4 Qualitative Findings & Implications for `corpus/`, `BP.5`, and `v2`
+
+1. **Starter corpus ceiling on `param_edit` & `struct_edit` (`3.200–3.267` plausibility ceiling):**
+   - While `gemini-4-carbon` and `gemini-4-neon` reach `3.600–3.800` plausibility on from-scratch `generation` (`gemini-4-hydrogen` remains at `3.200`), all three Gemini 4 models plateau around `3.20–3.27` on edits because specific benchmark starters (`corpus/archetypes/` test families and `benchmarks/v1/fixtures/`) carry visible artifacts noted across every model:
+     - **Perfect symmetry in `TOP` view:** `conifer_pyramidal_fir` / `bench_pine_starter.rp` (`"super symmetric 6-branched star from above"`), `broadleaf_orchard_apple` (`"too regular when seen from the top"`, even after stochasticity edits), `bench_weeping_willow_starter.rp` (`"looks like a perfect star from above"`), and `root_aerial_prop` (`"Too regular spread of major roots from above"`).
+     - **Organ & attachment flaws:** broad leaf-like polygons instead of needle clusters on fir/pine (`"needles look like bread leaves"` / `"needles look like leaves"`), oversized purple/plum-like fir cones, floating racemes in `weeping_pergola_wisteria` (`"floating racemes (initial condition)"`), sparse/flat oak foliage in `bench_oak_starter.rp` (`"overall terrible looking tree"`, `2/4/1`–`2/4/2` on edits), and occluded/thin trunk proportions on `desert_gnarled_olive`.
+   - *Action:* Leave frozen `benchmarks/v1/tasks.json` starters unchanged so benchmark continuity stays exact, and use these findings to prioritize `corpus/` quality improvements before generating the `BP.5` synthetic fine-tuning dataset (e.g., phyllotactic jitter on whorls, needle fascicles instead of broad leaves on conifers, attached racemes, fuller oak foliage clusters).
+2. **Remaining frontier `generation` visual gaps:**
+   - Even at `4.244` composite, notes flag fine anatomical details that `BP.5` exemplars and reward shaping should encourage: longitudinal cactus ribs (`gen_saguaro_cactus` captured by Carbon's `StartGC` ridges, missed by Neon/Hydrogen), natural baobab bottle-trunk & crown branch placement (`gen_baobab_tree`, scored `3` plausibility across all three), vine attachment to trellis geometry (`gen_fruiting_vine_trellis` detached on Carbon/Hydrogen vs well-tracked on Neon), and realistic organ scale/density (tulip bloom curvature, azalea flower counts/size, boxwood-like square pruning restraint on `struct_vine_box_prune_qp`).
+3. **Evaluator `v2` & VLM-judge calibration:**
+   - Future benchmark revisions (`v2`) should count swept `StartGC` axial chains in `segment_count` / `branch_order_growth` (eliminating false negatives like `gen_cascade_bonsai` and `gen_orchid_raceme`) and revisit tight `edit_preservation` upper bounds where richer branching yields clearly superior specimens.
+   - Any automated VLM visual judge introduced before **BP.5** must be calibrated against these 180 ground-truth human scores rather than treated as unvalidated ground truth.
+
+### 5.5 Local Galleries & Committed Human Score Files
+
+| Run | Tasks Graded | Committed Scores JSON | Local Gallery Path (Gitignored) |
 |---|---:|---|---|
-| `gemini-4-carbon` (`medium`) | 45 | `benchmarks/v1/runs/full_gemini-4-carbon_medium/gallery.html` | Pending 1–5 grading pass |
-| `gemini-4-neon` (`medium`) | 45 | `benchmarks/v1/runs/full_gemini-4-neon_medium/gallery.html` | Pending 1–5 grading pass |
-| `gemini-4-hydrogen` (`medium`) | 45 | `benchmarks/v1/runs/full_gemini-4-hydrogen_medium/gallery.html` | Pending 1–5 grading pass |
-| `gemini-3.5-flash-lite` | 45 | `benchmarks/v1/runs/full_gemini-3.5-flash-lite/gallery.html` | Pending 1–5 grading pass |
-| `smoke` (`gemini-4-hydrogen`) | 9 | `benchmarks/v1/runs/smoke_gemini-4-hydrogen/gallery.html` | Dev calibration run |
-
-To record human scores after grading in a browser, export `human_scores.json` from each gallery and summarize alongside `benchmarks/v1/baselines/*.json`.
+| `gemini-4-carbon` (`medium`) | 45/45 | [`gemini-4-carbon-medium.human_scores.json`](../benchmarks/v1/baselines/gemini-4-carbon-medium.human_scores.json) | `benchmarks/v1/runs/full_gemini-4-carbon_medium/gallery.html` |
+| `gemini-4-neon` (`medium`) | 45/45 | [`gemini-4-neon-medium.human_scores.json`](../benchmarks/v1/baselines/gemini-4-neon-medium.human_scores.json) | `benchmarks/v1/runs/full_gemini-4-neon_medium/gallery.html` |
+| `gemini-4-hydrogen` (`medium`) | 45/45 | [`gemini-4-hydrogen-medium.human_scores.json`](../benchmarks/v1/baselines/gemini-4-hydrogen-medium.human_scores.json) | `benchmarks/v1/runs/full_gemini-4-hydrogen_medium/gallery.html` |
+| `gemini-3.5-flash-lite` | 45/45 | [`gemini-3.5-flash-lite.human_scores.json`](../benchmarks/v1/baselines/gemini-3.5-flash-lite.human_scores.json) | `benchmarks/v1/runs/full_gemini-3.5-flash-lite/gallery.html` |
+| `smoke` (`gemini-4-hydrogen`) | Dev | — | `benchmarks/v1/runs/smoke_gemini-4-hydrogen/gallery.html` |

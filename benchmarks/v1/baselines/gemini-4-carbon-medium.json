@@ -141,7 +141,39 @@
       "estimated_usd": 9.55302
     }
   },
-  "human_scores_file": null,
+  "human_scores_file": "gemini-4-carbon-medium.human_scores.json",
+  "human_visual": {
+    "overall": {
+      "task_count": 45,
+      "botanical_plausibility": 3.4222,
+      "instruction_fidelity": 4.4667,
+      "fullness_and_organs": 3.5333,
+      "composite": 3.8074
+    },
+    "by_category": {
+      "param_edit": {
+        "task_count": 15,
+        "botanical_plausibility": 3.2667,
+        "instruction_fidelity": 4.4667,
+        "fullness_and_organs": 3.3333,
+        "composite": 3.6889
+      },
+      "struct_edit": {
+        "task_count": 15,
+        "botanical_plausibility": 3.2,
+        "instruction_fidelity": 4.1333,
+        "fullness_and_organs": 3.1333,
+        "composite": 3.4889
+      },
+      "generation": {
+        "task_count": 15,
+        "botanical_plausibility": 3.8,
+        "instruction_fidelity": 4.8,
+        "fullness_and_organs": 4.1333,
+        "composite": 4.2444
+      }
+    }
+  },
   "tasks": [
     {
       "task_id": "param_fir_wider_crown",
