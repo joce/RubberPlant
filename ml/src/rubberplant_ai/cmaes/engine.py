@@ -306,12 +306,13 @@ def _eval_candidate_on_worker(
     config: CmaesConfig,
 ) -> tuple[LossBreakdown, dict[str, float], float, str]:
     u_bounded = space.bounded_slice(u_vec)
+    penalty_base = config.loss_weights.death_penalty_base(size=target.size)
     params, az_deg = space.decode(u_vec)
     try:
         cand_source = rewrite_let_values(base_source, params)
     except (KeyError, ValueError):
         return (
-            death_penalty(u_bounded, reason="rewrite_error"),
+            death_penalty(u_bounded, base=penalty_base, reason="rewrite_error"),
             params,
             az_deg,
             base_source,
@@ -333,7 +334,7 @@ def _eval_candidate_on_worker(
         )
     except WorkerTimeoutError:
         return (
-            death_penalty(u_bounded, reason="timeout"),
+            death_penalty(u_bounded, base=penalty_base, reason="timeout"),
             params,
             az_deg,
             cand_source,
@@ -341,7 +342,11 @@ def _eval_candidate_on_worker(
 
     if not load_resp.ok:
         return (
-            death_penalty(u_bounded, reason=_classify_load_failure(load_resp.stderr)),
+            death_penalty(
+                u_bounded,
+                base=penalty_base,
+                reason=_classify_load_failure(load_resp.stderr),
+            ),
             params,
             az_deg,
             cand_source,
@@ -349,7 +354,7 @@ def _eval_candidate_on_worker(
 
     if sil_resp is None or not sil_resp.ok or sil_resp.png_bytes is None:
         return (
-            death_penalty(u_bounded, reason="render_failed"),
+            death_penalty(u_bounded, base=penalty_base, reason="render_failed"),
             params,
             az_deg,
             cand_source,
@@ -359,7 +364,7 @@ def _eval_candidate_on_worker(
         raw_mask = decode_silhouette_png(sil_resp.png_bytes)
     except Exception:
         return (
-            death_penalty(u_bounded, reason="png_decode_failed"),
+            death_penalty(u_bounded, base=penalty_base, reason="png_decode_failed"),
             params,
             az_deg,
             cand_source,
@@ -448,6 +453,7 @@ def fit_family(
         generations_run = 0
         stop_reason: dict[str, Any] = {}
 
+        penalty_base = cfg.loss_weights.death_penalty_base(size=target.size)
         for gen in range(1, cfg.generations + 1):
             candidates = [list(map(float, x)) for x in es.ask()]
             eval_results = active_pool.map(
@@ -470,14 +476,18 @@ def fit_family(
             ):
                 fit_val = bd.total
                 if not math.isfinite(fit_val):
-                    bd = death_penalty(space.bounded_slice(cand_u), reason="nonfinite_guard")
+                    bd = death_penalty(
+                        space.bounded_slice(cand_u),
+                        base=penalty_base,
+                        reason="nonfinite_guard",
+                    )
                     fit_val = bd.total
                 fitnesses.append(fit_val)
                 total_evals += 1
                 if bd.is_penalty:
                     penalty_evals += 1
                     gen_penalties += 1
-                if bd.total < best_bd.total:
+                if (bd.is_penalty, bd.total) < (best_bd.is_penalty, best_bd.total):
                     best_bd = bd
                     best_u = tuple(cand_u)
                     best_params = params
@@ -563,6 +573,7 @@ def _eval_one_validation_seed(
     config: CmaesConfig,
 ) -> SeedValidationItem:
     cam = _camera_spec(azimuth_deg, elevation_deg)
+    penalty_base = config.loss_weights.death_penalty_base(size=target.size)
     try:
         load_resp, sil_resp = worker.load_and_silhouette(
             source=source,
@@ -577,20 +588,28 @@ def _eval_one_validation_seed(
             render_timeout_s=config.silhouette_timeout_s,
         )
     except WorkerTimeoutError:
-        return SeedValidationItem(seed=seed, breakdown=death_penalty(reason="timeout"))
+        return SeedValidationItem(
+            seed=seed, breakdown=death_penalty(base=penalty_base, reason="timeout")
+        )
 
     if not load_resp.ok:
         return SeedValidationItem(
             seed=seed,
-            breakdown=death_penalty(reason=_classify_load_failure(load_resp.stderr)),
+            breakdown=death_penalty(
+                base=penalty_base, reason=_classify_load_failure(load_resp.stderr)
+            ),
         )
     if sil_resp is None or not sil_resp.ok or sil_resp.png_bytes is None:
-        return SeedValidationItem(seed=seed, breakdown=death_penalty(reason="render_failed"))
+        return SeedValidationItem(
+            seed=seed, breakdown=death_penalty(base=penalty_base, reason="render_failed")
+        )
 
     try:
         raw_mask = decode_silhouette_png(sil_resp.png_bytes)
     except (OSError, ValueError):
-        return SeedValidationItem(seed=seed, breakdown=death_penalty(reason="png_decode_failed"))
+        return SeedValidationItem(
+            seed=seed, breakdown=death_penalty(base=penalty_base, reason="png_decode_failed")
+        )
     bd = compute_loss(
         target,
         raw_mask,
@@ -824,13 +843,14 @@ def evaluate_unseen_views(
             gt_renders, fit_renders = _run_on_exclusive_worker(owned_worker)
 
     scored: list[UnseenViewScore] = []
+    penalty_base = cfg.loss_weights.death_penalty_base(size=cfg.silhouette_size)
     for name, _, _ in views:
         gt_cam, gt_png, gt_err = gt_renders[name]
         fit_cam, fit_png, fit_err = fit_renders[name]
         if gt_png is None:
-            bd = death_penalty(reason=f"gt_{gt_err or 'render_failed'}")
+            bd = death_penalty(base=penalty_base, reason=f"gt_{gt_err or 'render_failed'}")
         elif fit_png is None:
-            bd = death_penalty(reason=f"fitted_{fit_err or 'render_failed'}")
+            bd = death_penalty(base=penalty_base, reason=f"fitted_{fit_err or 'render_failed'}")
         else:
             try:
                 gt_target = PreparedTarget.from_png(gt_png, size=cfg.silhouette_size)
@@ -842,7 +862,7 @@ def evaluate_unseen_views(
                     min_fg_pixels=cfg.min_fg_pixels,
                 )
             except (OSError, ValueError) as exc:
-                bd = death_penalty(reason=f"view_eval_error({exc})")
+                bd = death_penalty(base=penalty_base, reason=f"view_eval_error({exc})")
         scored.append(
             UnseenViewScore(
                 name=name,

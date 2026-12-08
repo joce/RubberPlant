@@ -20,6 +20,7 @@ CANVAS_DIAGONAL = CANVAS_SIZE * math.sqrt(2.0)
 _SOFT_IOU_EPS = 1e-8
 _NONFINITE_VIOLATION = 100.0
 _MAX_VIOLATION = 1e6
+_MAX_WEIGHT_SUM = 1e6
 
 MS_IOU_SCALES: tuple[tuple[int, float], ...] = (
     (256, 0.45),
@@ -42,8 +43,18 @@ class LossWeights:
                 raise ValueError(f"loss weight {name!r} must be a number, got {type(val).__name__}")
             if not math.isfinite(val) or val < 0.0:
                 raise ValueError(f"loss weight {name!r} must be finite and >= 0, got {val!r}")
-        if self.iou + self.dt + self.prop <= 0.0:
+        total_w = self.iou + self.dt + self.prop
+        if total_w <= 0.0:
             raise ValueError("at least one loss weight must be > 0")
+        if not math.isfinite(total_w) or total_w > _MAX_WEIGHT_SUM:
+            raise ValueError(f"sum of loss weights must be <= {_MAX_WEIGHT_SUM:g}, got {total_w!r}")
+
+    def death_penalty_base(self, *, size: int = CANVAS_SIZE) -> float:
+        """Finite death-penalty floor guaranteed strictly above any valid loss for these weights."""
+        max_prop = 2.0 * math.log(max(2, int(size))) + 1.0 + math.sqrt(2.0)
+        max_valid = self.iou + self.dt + self.prop * max_prop
+        # Keep exact DEATH_PENALTY_BASE (10.0) for standard weights while scaling up for large ones.
+        return max(DEATH_PENALTY_BASE, math.ceil(max_valid + 1.0))
 
     def to_dict(self) -> dict[str, float]:
         return {"iou": self.iou, "dt": self.dt, "prop": self.prop}
@@ -320,11 +331,13 @@ def compute_loss(
 ) -> LossBreakdown:
     """Compute composite silhouette loss between `target` and raw `candidate_mask`."""
     w = LossWeights() if weights is None else weights
+    penalty_base = w.death_penalty_base(size=target.size)
     norm_cand = normalize_binary_mask(candidate_mask)
     raw_fg = int(np.count_nonzero(norm_cand))
     if raw_fg < min_fg_pixels:
         return death_penalty(
             u_bounded,
+            base=penalty_base,
             reason=f"tiny_foreground({raw_fg}<{min_fg_pixels})",
             raw_fg_pixels=raw_fg,
         )
@@ -334,6 +347,7 @@ def compute_loss(
     if not np.any(cand_bool):
         return death_penalty(
             u_bounded,
+            base=penalty_base,
             reason="empty_canonical_foreground",
             raw_fg_pixels=raw_fg,
         )
@@ -378,7 +392,12 @@ def compute_loss(
 
     total = w.iou * l_ms_iou + w.dt * l_dt + w.prop * l_prop
     if not math.isfinite(total):
-        return death_penalty(u_bounded, reason="nonfinite_loss", raw_fg_pixels=raw_fg)
+        return death_penalty(
+            u_bounded,
+            base=penalty_base,
+            reason="nonfinite_loss",
+            raw_fg_pixels=raw_fg,
+        )
 
     return LossBreakdown(
         total=float(total),

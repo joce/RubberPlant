@@ -400,3 +400,18 @@ def test_adversarial_numeric_edge_cases_in_round_azimuth_and_config() -> None:
         rgb = np.asarray(im.convert("RGB"))
     assert int(rgb.mean()) >= 200
 
+    # Death penalty scales above any valid loss for large custom weights, while default stays 10.0
+    assert LossWeights().death_penalty_base() == DEATH_PENALTY_BASE
+    big_w = LossWeights(iou=50.0, dt=35.0, prop=15.0)
+    mask_a = _draw_asymmetric_tree_mask(256)
+    mask_b = _draw_tall_conifer_mask(256)
+    valid_bd = compute_mask_pair_loss(mask_a, mask_b, weights=big_w)
+    tiny = np.zeros((256, 256), dtype=np.uint8)
+    tiny[0, 0] = 255
+    pen_bd = compute_loss(PreparedTarget.from_mask(mask_a), tiny, weights=big_w)
+    assert not valid_bd.is_penalty and pen_bd.is_penalty
+    assert valid_bd.total < pen_bd.total
+    with pytest.raises(ValueError, match="sum of loss weights"):
+        LossWeights(iou=1e7, dt=0.0, prop=0.0)
+
+

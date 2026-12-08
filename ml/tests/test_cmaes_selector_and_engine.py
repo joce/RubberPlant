@@ -529,3 +529,30 @@ def test_adversarial_selector_json_adapt_failure_timeout_reload_and_cli_errors(
         out = json.loads(capsys.readouterr().out)
         assert out["ok"] is False and out["error"]
 
+    # 5. fit_image rejects penalty-only fits instead of writing a failed fitted.rp
+    from rubberplant_ai.cmaes import fit_image
+
+    class _AlwaysPenaltyWorker:
+        def load_and_silhouette(self, **_: Any) -> tuple[BatchResponse, BatchResponse | None]:
+            return BatchResponse(exit_code=1, stdout="", stderr="RP0206: budget exceeded"), None
+
+    class _AlwaysPenaltyPool(_FakePool):
+        def __init__(self) -> None:
+            self.workers = [_AlwaysPenaltyWorker()]  # type: ignore[list-item]
+            self._rr = 0
+
+    fail_out = tmp_path / "penalty_only_out"
+    with pytest.raises(RuntimeError, match="death-penalty"):
+        fit_image(
+            target_image=_png_of_rect(80, 140),
+            manifest=manifest,
+            corpus_dir=corpus_dir,
+            family_id="conifer_pyramidal_fir",
+            raw_mask=True,
+            cmaes_config=CmaesConfig(generations=1, popsize=4, workers=1),
+            out_dir=fail_out,
+            pool=_AlwaysPenaltyPool(),  # type: ignore[arg-type]
+        )
+    assert not (fail_out / "fitted.rp").exists()
+
+

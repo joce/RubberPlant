@@ -572,7 +572,17 @@ def fit_image(
                 )
                 candidate_fits.append(fit_res)
 
-        best_fit = min(candidate_fits, key=lambda r: r.best_loss)
+        valid_fits = [r for r in candidate_fits if not r.best_breakdown.is_penalty]
+        if not valid_fits:
+            reasons = ", ".join(
+                f"{r.family_id}:{r.best_breakdown.penalty_reason or 'penalty'}"
+                for r in candidate_fits
+            )
+            raise RuntimeError(
+                f"all {len(candidate_fits)} candidate family fit(s) produced only "
+                f"death-penalty evaluations ({reasons})"
+            )
+        best_fit = min(valid_fits, key=lambda r: r.best_loss)
         if not adapt:
             win_fam = by_id[best_fit.family_id]
             winning_stochastic = win_fam.stochastic
