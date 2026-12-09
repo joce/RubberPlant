@@ -375,13 +375,15 @@ def select_families(
     thumbnail_sheets: Sequence[bytes | Path] = (),
     aspect_ratios: Mapping[str, float] | None = None,
     temperature: float = 0.1,
-    max_tokens: int = 1024,
+    max_tokens: int = 4096,
     seed: int | None = None,
     thinking_level: str | None = None,
 ) -> VlmSelectionResult:
     """Run Stage 1 VLM catalog selection returning top-`K` ranked families + warm-starts."""
-    if top_k < 1:
-        raise ValueError(f"top_k must be >= 1, got {top_k}")
+    if isinstance(top_k, bool) or not isinstance(top_k, int) or top_k < 1:
+        raise ValueError(f"top_k must be >= 1, got {top_k!r}")
+    if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens < 1:
+        raise ValueError(f"max_tokens must be >= 1, got {max_tokens!r}")
     catalog_text = build_catalog_summary(manifest, aspect_ratios=aspect_ratios)
     user_text = (
         f"Inspect the target plant image and select the top {top_k} closest matching "
@@ -406,6 +408,13 @@ def select_families(
         seed=seed,
         thinking_level=thinking_level,
     )
+    if not completion.text.strip():
+        raise SelectionParseError(
+            "empty VLM selection response "
+            f"(finish_reason={completion.finish_reason}, "
+            f"output_tokens={completion.usage.output_tokens}; "
+            "if using a thinking model, increase max_tokens or lower thinking_level)"
+        )
     candidates, out_of_catalog, warnings = parse_selection_response(
         completion.text,
         manifest,
