@@ -155,9 +155,27 @@ def test_select_families_with_mock_client_and_thumbnails() -> None:
     assert sel.candidates[0].warm_start == {"crown_width": 0.85}
     assert sel.estimated_usd is not None and sel.estimated_usd >= 0.0
     assert len(client.calls) == 1
+    assert client.calls[0].max_tokens == 4096
     user_parts = client.calls[0].messages[1].parts
     img_parts = [p for p in user_parts if isinstance(p, ImagePart)]
     assert len(img_parts) == 2
+
+    # Empty response from a thinking model hitting MAX_TOKENS surfaces a clear diagnostic
+    from rubberplant_ai.clients import CompletionResult, Usage
+
+    trunc_client = MockModelClient(
+        [
+            CompletionResult(
+                text="",
+                usage=Usage(input_tokens=5000, output_tokens=1024),
+                latency_ms=100.0,
+                model="gemini-4-neon",
+                finish_reason="MAX_TOKENS",
+            )
+        ]
+    )
+    with pytest.raises(SelectionParseError, match="MAX_TOKENS"):
+        select_families(trunc_client, target_png, manifest, top_k=1)
 
 
 class _FakeVerifier:
