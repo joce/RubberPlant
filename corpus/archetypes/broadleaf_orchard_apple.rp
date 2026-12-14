@@ -1,74 +1,206 @@
-(* Low-crotched open-center vase orchard apple tree with fruiting spurs,
-   cupped ContourCup leaf canopy, and hanging pinched !(0) red '(4) apples. *)
-let trunk_h    = 1.05;
-let trunk_w    = 0.42;
-let vase_angle = 48;
-let limb_len   = 0.88;
-let sub_angle  = 36;
-let leaf_scale = 0.42;
-let apple_rad  = 0.15;
-let spur_len   = 0.22;
+(* Hero Gnarled Orchard Apple Tree (Malus domestica — broadleaf_orchard_apple upgrade) v4:
+   Low stout leaning root-flared smooth-GC trunk splitting into 7 wide asymmetrical
+   gnarled smooth-GC scaffold boughs (ZERO stepped cylinder ledges!), lively upright
+   water-sprouts + drooping weighted fruiting branches, ~2,900 botanically sculpted
+   18-vertex finely-serrated plump oval Malus domestica leaves with slender petioles
+   (100% flat & warp-free!), and abundant natural-scale hanging red '(4) pinched apples
+   — cleanly above y = 0 and passing 150k/80k CMA-ES budget deterministically across seeds. *)
+
+let trunk_h      = 1.12;
+let trunk_w      = 0.48;
+let bough_spread = 44.0;
+let limb_len     = 1.18;
+let gnarl        = 17.0;
+let droop        = 0.032;
+let sprout_len   = 0.62;
+let leaf_size    = 0.295;
+let apple_rad    = 0.088;
 
 settings {
   derivations = 9;
   width_scale = 1;
-  tropism = (0, 0.18, 0);
-  elasticity = 0.03;
 }
 
 axiom:
   '(2)
-  !(trunk_w) F(trunk_h * 0.55)
-  !(trunk_w * 0.88) F(trunk_h * 0.45)
-  [ /(0)   &(vase_angle)     VaseLimb(limb_len, trunk_w * 0.54, 3) ]
-  [ /(72)  &(vase_angle + 4) VaseLimb(limb_len * 0.94, trunk_w * 0.52, 3) ]
-  [ /(144) &(vase_angle - 2) VaseLimb(limb_len * 0.98, trunk_w * 0.54, 3) ]
-  [ /(216) &(vase_angle + 2) VaseLimb(limb_len * 0.95, trunk_w * 0.52, 3) ]
-  [ /(288) &(vase_angle - 3) VaseLimb(limb_len, trunk_w * 0.54, 3) ];
+  !(trunk_w * 1.36)
+  ContourSides(12) StartGC
+    F(trunk_h * 0.24) +(4.2) &(2.6)
+    !(trunk_w * 0.96) F(trunk_h * 0.22) -(2.8) &(1.8)
+    !(trunk_w * 0.88) F(trunk_h * 0.16)
+  EndGC
+  [ /(10)  &(bough_spread + 12) AppleBough(limb_len * 1.16, trunk_w * 0.46, 3,  1) ]
+  !(trunk_w * 0.88)
+  ContourSides(12) StartGC
+    F(trunk_h * 0.11) +(3.2)
+    !(trunk_w * 0.83) F(trunk_h * 0.11)
+  EndGC
+  [ /(190) &(bough_spread + 12) AppleBough(limb_len * 1.18, trunk_w * 0.47, 3, -1) ]
+  [ /(82)  &(bough_spread + 4)  AppleBough(limb_len * 1.08, trunk_w * 0.43, 3,  1) ]
+  [ /(264) &(bough_spread + 6)  AppleBough(limb_len * 1.10, trunk_w * 0.44, 3, -1) ]
+  !(trunk_w * 0.83)
+  ContourSides(10) StartGC
+    F(trunk_h * 0.09) -(2.0)
+    !(trunk_w * 0.80) F(trunk_h * 0.09)
+  EndGC
+  [ /(328) &(bough_spread + 4)    AppleBough(limb_len * 1.08, trunk_w * 0.42, 3,  1) ]
+  [ /(142) &(bough_spread * 0.56) AppleBough(limb_len * 1.04, trunk_w * 0.40, 3, -1) ]
+  [ /(35)  &(bough_spread * 0.38) AppleBough(limb_len * 1.02, trunk_w * 0.38, 3,  1) ];
 
-VaseLimb(l, w, d) :
-  when d > 0 ->
-    '(2) !(w) F(l)
-    [ +(sub_angle)     $ VaseSub(l * 0.78, w * 0.72, d - 1) ]
-    [ -(sub_angle)     $ VaseSub(l * 0.78, w * 0.72, d - 1) ]
-    [ /(90) +(28)      Spur(spur_len) ]
-    ^(8) /(16)
-    VaseLimb(l * 0.82, w * 0.74, d - 1)
+(* Contorted crooked smooth-GC orchard scaffold limbs with upright water-sprouts + fruiting limbs *)
+AppleBough(l, w, d, sgn) :
+  when d == 3 && sgn > 0 ->
+    '(2)
+    !(w)
+    ContourSides(8) StartGC
+      F(l * 0.35) +(gnarl * sgn * 0.85) ^(gnarl * 0.64)
+      !(w * 0.86) F(l * 0.35) -(gnarl * sgn * 0.90) &(gnarl * 0.22 + droop * 60)
+      !(w * 0.68) F(l * 0.30)
+    EndGC
+    [ $ ^(68) +(12 * sgn) WaterSprout(sprout_len * 1.06, max(0.020, w * 0.24), sgn) ]
+    [ /(42 * sgn)  &(18 + droop * 60) $ AppleBough(l * 0.82, w * 0.68, 2, -sgn) ]
+    [ /(-58 * sgn) &(22 + droop * 60) $ AppleBough(l * 0.78, w * 0.66, 2,  sgn) ]
+    [ /(148 * sgn) ^(20)              $ FruitSpur(0.14, -sgn) ]
+  when d == 3 ->
+    '(2)
+    !(w)
+    ContourSides(8) StartGC
+      F(l * 0.34) -(gnarl * sgn * 0.85) &(gnarl * 0.18 + droop * 60)
+      !(w * 0.86) F(l * 0.36) +(gnarl * sgn * 0.80) ^(gnarl * 0.64)
+      !(w * 0.68) F(l * 0.30)
+    EndGC
+    [ $ ^(64) -(14 * sgn) WaterSprout(sprout_len * 1.02, max(0.020, w * 0.24), -sgn) ]
+    [ /(52 * sgn)  &(20 + droop * 60) $ AppleBough(l * 0.82, w * 0.68, 2,  sgn) ]
+    [ /(-48 * sgn) &(22 + droop * 60) $ AppleBough(l * 0.78, w * 0.66, 2, -sgn) ]
+    [ /(150 * sgn) ^(20)              $ FruitSpur(0.14, sgn) ]
+  when d == 2 && sgn > 0 ->
+    '(2)
+    !(w)
+    ContourSides(6) StartGC
+      F(l * 0.48) +(gnarl * sgn * 0.88) ^(gnarl * 0.42)
+      !(w * 0.68) F(l * 0.52) -(gnarl * sgn * 0.72) &(gnarl * 0.16 + droop * 60)
+    EndGC
+    [ $ ^(68) +(15 * sgn) WaterSprout(sprout_len * 0.96, max(0.017, w * 0.28), -sgn) ]
+    [ $ +(36 * sgn) FruitSpur(0.12, 1) ]
+    [ /(44 * sgn)  &(18 + droop * 60) $ AppleBough(l * 0.78, w * 0.68, 1, -sgn) ]
+    [ /(-56 * sgn) &(22 + droop * 60) $ AppleBough(l * 0.74, w * 0.66, 1,  sgn) ]
+    [ $ -(30 * sgn) FruitSpur(0.12, -1) ]
+  when d == 2 ->
+    '(2)
+    !(w)
+    ContourSides(6) StartGC
+      F(l * 0.46) -(gnarl * sgn * 0.84) ^(gnarl * 0.44)
+      !(w * 0.68) F(l * 0.54) +(gnarl * sgn * 0.76) &(gnarl * 0.18 + droop * 60)
+    EndGC
+    [ $ ^(66) -(16 * sgn) WaterSprout(sprout_len * 0.94, max(0.017, w * 0.28), sgn) ]
+    [ $ -(34 * sgn) FruitSpur(0.12, -1) ]
+    [ /(54 * sgn)  &(20 + droop * 60) $ AppleBough(l * 0.76, w * 0.68, 1,  sgn) ]
+    [ /(-46 * sgn) &(24 + droop * 60) $ AppleBough(l * 0.72, w * 0.66, 1, -sgn) ]
+    [ $ +(28 * sgn) FruitSpur(0.12, 1) ]
+  when d == 1 && sgn > 0 ->
+    '(2)
+    !(w)
+    ContourSides(6) StartGC
+      F(l * 0.48) +(gnarl * sgn * 0.68) ^(10)
+      !(max(0.016, w * 0.68)) F(l * 0.52) &(4 + droop * 60)
+    EndGC
+    [ $ ^(64) +(14 * sgn) WaterSprout(sprout_len * 0.88, max(0.014, w * 0.36), sgn) ]
+    [ $ +(42 * sgn) FruitSpur(0.11, 1) ]
+    [ /(38 * sgn)  &(12 + droop * 60) $ DroopTwig(l * 0.72, max(0.013, w * 0.58), -sgn) ]
+    [ /(-48 * sgn) &(16 + droop * 60) $ DroopTwig(l * 0.68, max(0.013, w * 0.56),  sgn) ]
+    DroopTwig(l * 0.74, max(0.013, w * 0.58), sgn)
   else ->
-    '(2) !(w) F(l * 0.65)
-    [ +(26) AppleLeaves(leaf_scale) ]
-    [ -(26) AppleLeaves(leaf_scale) ]
-    Spur(spur_len);
+    '(2)
+    !(w)
+    ContourSides(6) StartGC
+      F(l * 0.46) -(gnarl * sgn * 0.66) ^(9)
+      !(max(0.016, w * 0.68)) F(l * 0.54) &(6 + droop * 60)
+    EndGC
+    [ $ ^(60) -(16 * sgn) WaterSprout(sprout_len * 0.85, max(0.014, w * 0.36), -sgn) ]
+    [ $ -(40 * sgn) FruitSpur(0.11, -1) ]
+    [ /(46 * sgn)  &(14 + droop * 60) $ DroopTwig(l * 0.70, max(0.013, w * 0.56),  sgn) ]
+    [ /(-42 * sgn) &(18 + droop * 60) $ DroopTwig(l * 0.66, max(0.013, w * 0.54), -sgn) ]
+    DroopTwig(l * 0.72, max(0.013, w * 0.56), -sgn);
 
-VaseSub(l, w, d) :
-  when d > 0 ->
-    '(2) !(w) F(l)
-    [ +(32) Spur(spur_len) ]
-    [ -(32) AppleLeaves(leaf_scale) ]
-    VaseSub(l * 0.78, w * 0.74, d - 1)
+(* Lively vertical water-sprout shoots reaching skyward off horizontal scaffold limbs (4 sprigs = 12 oval leaves) *)
+WaterSprout(l, w, sgn) :
+  when sgn > 0 ->
+    '(2) !(w) F(l * 0.44) +(8 * sgn)
+    [ +(44) AppleSprig(leaf_size * 0.96,  1) ]
+    [ -(44) AppleSprig(leaf_size * 0.94, -1) ]
+    !(max(0.009, w * 0.66)) F(l * 0.48) -(6 * sgn)
+    [ /(82) +(38) AppleSprig(leaf_size * 0.98, 1) ]
+    !(max(0.007, w * 0.50)) F(l * 0.36) +(5 * sgn)
+    AppleSprig(leaf_size * 0.92, sgn)
   else ->
-    '(2) !(w) F(l * 0.60)
-    [ +(28) AppleLeaves(leaf_scale) ]
-    [ -(28) AppleLeaves(leaf_scale) ]
-    Spur(spur_len);
+    '(2) !(w) F(l * 0.46) -(9 * sgn)
+    [ /(55) +(44) AppleSprig(leaf_size * 0.94, -1) ]
+    [ /(-55) -(42) AppleSprig(leaf_size * 0.96, 1) ]
+    !(max(0.009, w * 0.66)) F(l * 0.46) +(7 * sgn)
+    [ /(115) -(38) AppleSprig(leaf_size * 0.96, 1) ]
+    !(max(0.007, w * 0.48)) F(l * 0.36)
+    AppleSprig(leaf_size * 0.90, -sgn);
 
-Spur(sl) ->
-  '(2) !(0.05) F(sl)
-  [ AppleLeaves(leaf_scale) ]
-  $ &(90) '(1) !(0.025) F(0.14) Apple(apple_rad);
+(* Outer arching/drooping fruiting twigs loaded with hanging red apples & plump oval apple leaves *)
+DroopTwig(l, w, sgn) :
+  when sgn > 0 ->
+    '(2) !(w) &(6 + droop * 90) F(l * 0.48) +(12 * sgn)
+    [ +(46) AppleSprig(leaf_size * 1.00,  1) ]
+    [ -(44) AppleSprig(leaf_size * 0.98, -1) ]
+    [ FruitSpur(0.10, sgn) ]
+    !(max(0.008, w * 0.65)) &(8 + droop * 90) F(l * 0.48) -(10 * sgn)
+    [ /(75) +(40) AppleSprig(leaf_size * 1.04, 1) ]
+    [ FruitSpur(0.09, -sgn) ]
+    AppleSprig(leaf_size * 0.98, sgn)
+  else ->
+    '(2) !(w) &(8 + droop * 90) F(l * 0.46) -(14 * sgn)
+    [ /(55) +(44) AppleSprig(leaf_size * 0.98, -1) ]
+    [ /(-55) -(44) AppleSprig(leaf_size * 1.00, 1) ]
+    [ FruitSpur(0.10, -sgn) ]
+    !(max(0.008, w * 0.65)) &(10 + droop * 90) F(l * 0.50) +(10 * sgn)
+    [ /(110) -(40) AppleSprig(leaf_size * 1.02, 1) ]
+    [ FruitSpur(0.09, sgn) ]
+    AppleSprig(leaf_size * 0.96, -sgn);
 
-AppleLeaves(ls) as
-  [ +(38) /(20)  '(2) !(max(0.008, ls * 0.03)) F(ls * 0.10) '(1) ContourSides(6) ContourCup(0.30) !(ls * 0.04) StartGC &(5) !(ls * 0.34) F(ls * 0.24) &(8) !(ls * 0.46) F(ls * 0.32) &(10) !(ls * 0.28) F(ls * 0.22) &(12) !(0) F(ls * 0.10) EndGC ]
-  [ -(38) /(-20) '(2) !(max(0.008, ls * 0.03)) F(ls * 0.10) '(1) ContourSides(6) ContourCup(0.30) !(ls * 0.04) StartGC &(5) !(ls * 0.34) F(ls * 0.24) &(8) !(ls * 0.46) F(ls * 0.32) &(10) !(ls * 0.28) F(ls * 0.22) &(12) !(0) F(ls * 0.10) EndGC ]
-  [ /(90) +(30)  '(2) !(max(0.008, ls * 0.03)) F(ls * 0.09) '(1) ContourSides(6) ContourCup(0.30) !(ls * 0.04) StartGC &(5) !(ls * 0.32) F(ls * 0.22) &(8) !(ls * 0.43) F(ls * 0.30) &(10) !(ls * 0.26) F(ls * 0.20) &(12) !(0) F(ls * 0.09) EndGC ]
-  [ /(90) -(30)  '(2) !(max(0.008, ls * 0.03)) F(ls * 0.09) '(1) ContourSides(6) ContourCup(0.30) !(ls * 0.04) StartGC &(5) !(ls * 0.32) F(ls * 0.22) &(8) !(ls * 0.43) F(ls * 0.30) &(10) !(ls * 0.26) F(ls * 0.20) &(12) !(0) F(ls * 0.09) EndGC ]
-                 '(2) !(max(0.008, ls * 0.03)) F(ls * 0.10) '(1) ContourSides(6) ContourCup(0.30) !(ls * 0.04) StartGC &(5) !(ls * 0.34) F(ls * 0.24) &(8) !(ls * 0.46) F(ls * 0.32) &(10) !(ls * 0.28) F(ls * 0.22) &(12) !(0) F(ls * 0.10) EndGC;
+(* Short woody fruiting spur bearing 2 hanging apples + rosette of 5 finely-serrated apple leaves *)
+FruitSpur(sl, sgn) :
+  when sgn > 0 ->
+    '(2) !(0.017) F(sl)
+    [ +(44) AppleSprig(leaf_size * 0.92,  1) ]
+    [ -(52) ^(12) AppleLeaf(leaf_size * 0.96) ]
+    [ /(65) +(28) ^(16) AppleLeaf(leaf_size * 0.94) ]
+    [ $ &(88) +(12 * sgn) '(2) !(0.008) F(0.08) AppleFruit(apple_rad) ]
+    [ $ &(84) -(24 * sgn) '(2) !(0.008) F(0.09) AppleFruit(apple_rad * 0.92) ]
+  else ->
+    '(2) !(0.017) F(sl)
+    [ -(44) AppleSprig(leaf_size * 0.92, -1) ]
+    [ +(52) ^(12) AppleLeaf(leaf_size * 0.96) ]
+    [ /(-65) -(28) ^(16) AppleLeaf(leaf_size * 0.94) ]
+    [ $ &(90) +(10 * sgn) '(2) !(0.008) F(0.085) AppleFruit(apple_rad * 1.04) ]
+    [ $ &(82) -(20 * sgn) '(2) !(0.008) F(0.09)  AppleFruit(apple_rad * 0.94) ];
 
-Apple(r) as
-  '(4) ContourSides(12) ContourCircle !(0) StartGC
-  !(r * 1.40) F(r * 0.25)
-  !(r * 1.98) F(r * 0.45)
-  !(r * 2.02) F(r * 0.48)
-  !(r * 1.56) F(r * 0.36)
-  !(0)        F(r * 0.20)
+(* Alternate leafy apple twig shoot bearing 3 plump finely-serrated Malus domestica leaves *)
+AppleSprig(s, dir) ->
+  '(2) !(0.007) F(s * 0.36)
+  [ /(26 * dir)  +(54) &(14) AppleLeaf(s * 0.96) ]
+  +(10 * dir) '(2) F(s * 0.32)
+  [ /(-42 * dir) -(50) &(14) AppleLeaf(s * 1.00) ]
+  -(8 * dir) '(2) F(s * 0.24)
+  /(34 * dir) &(8) AppleLeaf(s * 1.04);
+
+(* 18-vertex botanically accurate Malus domestica (Apple Tree) leaf with slender green petiole:
+   plump broadly oval/elliptic-ovate blade, fine delicate crenate-serrate margins, and crisp
+   short acute-acuminate apex — 100% ear-clipped, flat, symmetric, and warp-free! *)
+AppleLeaf(s) as
+  '(1) F(s * 0.22)
+  { . +(57.1) f(s * 0.202) -(18.6) f(s * 0.217) -(110.0) f(s * 0.032) +(94.8) f(s * 0.228) -(97.3) f(s * 0.036) +(68.3) f(s * 0.201) -(84.3) f(s * 0.040) +(56.7) f(s * 0.191) -(7.7) f(s * 0.252) -(98.1) f(s * 0.252) -(7.7) f(s * 0.191) +(56.7) f(s * 0.040) -(84.3) f(s * 0.201) +(68.3) f(s * 0.036) -(97.3) f(s * 0.228) +(94.8) f(s * 0.032) -(110.0) f(s * 0.217) };
+
+(* Crisp proportional red apple suspended via pinched closed StartGC circle sweep *)
+AppleFruit(r) as
+  '(4) ContourSides(8) ContourCircle !(0) StartGC
+  !(r * 1.38) F(r * 0.24)
+  !(r * 1.96) F(r * 0.44)
+  !(r * 2.00) F(r * 0.46)
+  !(r * 1.54) F(r * 0.34)
+  !(0)        F(r * 0.18)
   EndGC;

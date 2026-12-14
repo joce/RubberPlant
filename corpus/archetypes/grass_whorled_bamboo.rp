@@ -1,67 +1,154 @@
-(* Segmented bamboo grove with swollen node rings, upper nodal branch whorls, and slender ContourV lance leaf fans. *)
-let culm_count = 4;
-let culm_nodes = 9;
-let internode_len = 0.62;
-let culm_radius = 0.068;
-let culm_lean = 1.8;
-let branch_angle = 38;
-let leaf_scale = 0.82;
+(* Hero Timber / Moso Bamboo (Phyllostachys edulis) — v2.
+   Serene architectural grove of 7 balanced outward-graceful hollow green culms
+   with crisp refined double-ridged nodal rings, bare stately lower canes,
+   alternating unequal paired upper nodal branches, and airy drooping sprays
+   of slender 7:1 lanceolate bamboo leaves. *)
 
-fn node_taper(k, total) = 1.0 - 0.52 * clamp(k / max(1, total), 0, 1);
+let culm_count = 7;
+let culm_nodes = 11;
+let internode_len = 0.78;
+let culm_radius = 0.115;
+let culm_lean = 1.5;
+let branch_angle = 38.0;
+let leaf_scale = 0.92;
 
 settings {
-  derivations = 28;
+  derivations = 58;
+  elasticity = 0;
   width_scale = 1;
 }
 
-axiom: Grove;
+fn frac(v) = v - floor(v);
 
-Grove -> CulmRing(0);
+fn node_taper(k, total) =
+  1.0 - 0.56 * smoothstep(0.0, 1.0, clamp(k / max(1, total), 0, 1));
 
-CulmRing(k) :
-  when k < culm_count ->
-    [ /(90 * k + 18)
-      &(90) f(0.16 + 0.10 * (k / max(1, culm_count - 1))) ^(90)
-      &(2.5 + 2.5 * (k / max(1, culm_count - 1)))
-      Culm(0, culm_nodes, internode_len * (0.86 + 0.16 * sin(180 * (k + 0.5) / max(1, culm_count))), culm_radius * (0.88 + 0.16 * (1 - k / max(1, culm_count)))) ]
-    CulmRing(k + 1)
+(* Natural Phyllostachys internode profile: short near ground, longest mid-culm, tapering near tip *)
+fn internode_env(k, total) =
+  lerp(0.62, 1.08, smoothstep(0.0, 0.35, clamp(k / max(1, total), 0, 1)))
+  * lerp(1.00, 0.66, smoothstep(0.55, 1.0, clamp(k / max(1, total), 0, 1)));
+
+axiom:
+  BambooGrove;
+
+BambooGrove ->
+  CulmRing(0, max(3, round(culm_count)));
+
+(* Balanced spaced rhizome grove: culms lean subtly outward around the grove center *)
+CulmRing(k, n) :
+  when k < n ->
+    [ /(137.508 * k + 22 * sin(67 * k))
+      &(90) f(0.24 + 0.98 * sqrt((k + 0.30) / max(1, n))) ^(90)
+      /(24 * sin(83 * k))
+      (* Grounded root collar at y = 0 *)
+      '(2) ContourSides(10) ContourCircle !(max(0.05, culm_radius * 1.12)) StartGC F(0.04) EndGC
+      &(0.9 + 2.4 * ((k + 0.3) / max(1, n)))
+      CulmStart(
+        max(6, round(culm_nodes * (0.78 + 0.26 * frac(k * 0.61803 + 0.27)))),
+        internode_len * (0.86 + 0.24 * frac(k * 0.37 + 0.41)),
+        culm_radius * (0.74 + 0.34 * frac(k * 0.53 + 0.31)),
+        culm_lean * (0.68 + 0.56 * frac(k * 0.29 + 0.11)),
+        k
+      ) ]
+    CulmRing(k + 1, n)
   else -> empty;
 
-Culm(n, total, seg_len, base_r) :
-  when n < floor(total * 0.42) ->
-    '(1) !(max(0.01, base_r * node_taper(n, total))) &(culm_lean) F(seg_len)
-    '(2) !(max(0.012, base_r * node_taper(n, total) * 1.24)) F(0.055)
-    Culm(n + 1, total, seg_len * 0.98, base_r)
+CulmStart(total, base_len, base_r, lean, idx) ->
+  '(1) ContourSides(12) ContourCircle !(max(0.025, base_r * 1.04)) StartGC
+  CulmNode(0, total, base_len, base_r, lean, idx);
+
+(* Segmented hollow bamboo culm with refined double-ridge nodal rings and alternating unequal branch pairs *)
+CulmNode(n, total, base_len, base_r, lean, idx) :
+  when n < floor(total * 0.44) ->
+    '(1) &(lean * (0.52 + 0.62 * n / max(1, total)))
+    !(max(0.020, base_r * node_taper(n, total)))
+    F(base_len * internode_env(n, total) * 0.50)
+    !(max(0.020, base_r * node_taper(n + 0.5, total)))
+    F(base_len * internode_env(n, total) * 0.47)
+    (* Refined Phyllostachys pale sheath-scar ring + dark nodal groove + jade upper ridge *)
+    '(3) !(max(0.022, base_r * node_taper(n + 0.9, total) * 1.08)) F(0.018)
+    '(2) !(max(0.020, base_r * node_taper(n + 0.95, total) * 1.01)) F(0.012)
+    '(1) !(max(0.023, base_r * node_taper(n + 1.0, total) * 1.12)) F(0.026)
+    !(max(0.020, base_r * node_taper(n + 1.0, total)))
+    CulmNode(n + 1, total, base_len, base_r, lean, idx)
   when n < total ->
-    '(1) !(max(0.01, base_r * node_taper(n, total))) &(culm_lean) F(seg_len)
-    '(2) !(max(0.012, base_r * node_taper(n, total) * 1.22)) F(0.05)
-    /(90)
-    [ +(branch_angle) NodeBranch(base_r * node_taper(n, total) * 0.36, seg_len * 0.72) ]
-    [ +(branch_angle * 0.72) /(38) NodeBranch(base_r * node_taper(n, total) * 0.30, seg_len * 0.58) ]
-    [ -(branch_angle * 0.85) NodeBranch(base_r * node_taper(n, total) * 0.32, seg_len * 0.64) ]
-    Culm(n + 1, total, seg_len * 0.96, base_r)
+    '(1) &(lean * (0.80 + 0.80 * (n / max(1, total)) ^ 1.2))
+    !(max(0.016, base_r * node_taper(n, total)))
+    F(base_len * internode_env(n, total) * 0.50)
+    !(max(0.015, base_r * node_taper(n + 0.5, total)))
+    F(base_len * internode_env(n, total) * 0.47)
+    '(3) !(max(0.018, base_r * node_taper(n + 0.9, total) * 1.08)) F(0.016)
+    '(2) !(max(0.016, base_r * node_taper(n + 0.95, total) * 1.01)) F(0.011)
+    '(1) !(max(0.019, base_r * node_taper(n + 1.0, total) * 1.12)) F(0.024)
+    !(max(0.015, base_r * node_taper(n + 1.0, total))) EndGC
+    (* Alternating distichous unequal paired Phyllostachys branches *)
+    [ /(180 * n + 26 * sin(idx * 43 + n * 29))
+      [ +(branch_angle * (0.92 + 0.16 * frac(n * 0.37 + idx * 0.21)))
+        PrimaryBranch(
+          max(0.010, base_r * node_taper(n, total) * 0.34),
+          base_len * (1.85 - 0.55 * (n / max(1, total))),
+          n
+        ) ]
+      [ +(branch_angle * 0.72) /(38)
+        CompanionBranch(
+          max(0.008, base_r * node_taper(n, total) * 0.26),
+          base_len * (1.35 - 0.38 * (n / max(1, total))),
+          n
+        ) ] ]
+    '(1) ContourSides(10) ContourCircle !(max(0.015, base_r * node_taper(n + 1.0, total))) StartGC
+    CulmNode(n + 1, total, base_len, base_r, lean, idx)
   else ->
-    '(1) !(max(0.008, base_r * 0.32)) F(seg_len * 0.65)
-    LeafFan(leaf_scale * 0.85);
+    '(1) &(lean * 1.6) !(max(0.010, base_r * 0.26)) F(base_len * 0.55)
+    !(max(0.007, base_r * 0.18)) EndGC
+    [ +(22) TwigSpray(0.85 * leaf_scale) ]
+    [ -(24) TwigSpray(0.82 * leaf_scale) ]
+    [ &(18) TwigSpray(0.92 * leaf_scale) ];
 
-NodeBranch(r, blen) ->
-  '(1) !(max(0.005, r)) F(blen * 0.45)
-  [ +(22) &(10) !(max(0.004, r * 0.75)) F(blen * 0.42) LeafFan(leaf_scale * 0.90) ]
-  [ -(20) &(12) !(max(0.004, r * 0.75)) F(blen * 0.38) LeafFan(leaf_scale * 0.82) ]
-  &(8) !(max(0.004, r * 0.70)) F(blen * 0.52) LeafFan(leaf_scale);
+(* Dominant nodal bamboo branch sweeping gracefully outward into airy sub-twigs *)
+PrimaryBranch(r, blen, seed_k) ->
+  '(1) ContourSides(6) ContourCircle !(r) StartGC
+  &(6) F(blen * 0.28)
+  !(r * 0.80) &(8) F(blen * 0.26)
+  !(r * 0.65) EndGC
+  [ +(28) &(12) Twiglet(r * 0.62, blen * 0.44, 0.90 * leaf_scale) ]
+  [ -(26) &(14) Twiglet(r * 0.58, blen * 0.42, 0.86 * leaf_scale) ]
+  '(1) ContourSides(6) ContourCircle !(r * 0.65) StartGC
+  &(10) F(blen * 0.24)
+  !(r * 0.48) &(12) F(blen * 0.22)
+  !(r * 0.38) EndGC
+  [ +(22) &(14) TwigSpray(0.95 * leaf_scale) ]
+  [ -(22) &(16) TwigSpray(0.90 * leaf_scale) ]
+  [ &(18) TwigSpray(1.02 * leaf_scale) ];
 
-LeafFan(s) ->
-  '(1)
-  [ &(22) +(34) BambooLeaf(0.18 * s, 1.35 * s) ]
-  [ &(28) +(12) BambooLeaf(0.20 * s, 1.48 * s) ]
-  [ &(28) -(12) BambooLeaf(0.20 * s, 1.48 * s) ]
-  [ &(22) -(34) BambooLeaf(0.18 * s, 1.35 * s) ];
+(* Subordinate companion nodal branch *)
+CompanionBranch(r, blen, seed_k) ->
+  '(1) ContourSides(6) ContourCircle !(r) StartGC
+  &(8) F(blen * 0.38)
+  !(r * 0.72) &(12) F(blen * 0.34)
+  !(r * 0.52) EndGC
+  [ +(24) &(14) TwigSpray(0.84 * leaf_scale) ]
+  [ -(22) &(16) TwigSpray(0.80 * leaf_scale) ]
+  [ &(18) TwigSpray(0.90 * leaf_scale) ];
 
-BambooLeaf(w, l) as
-  $ '(1) ContourSides(4) ContourV(0.28)
-  !(0.012) StartGC
-  &(6) !(0.72 * w) F(0.22 * l)
-  &(8) !(1.00 * w) F(0.30 * l)
-  &(10) !(0.68 * w) F(0.28 * l)
-  &(12) !(0) F(0.20 * l)
-  EndGC;
+Twiglet(r, tlen, lsc) ->
+  '(1) ContourSides(5) ContourCircle !(r) StartGC
+  &(10) F(tlen * 0.52)
+  !(r * 0.62) &(14) F(tlen * 0.48)
+  !(r * 0.45) EndGC
+  TwigSpray(lsc);
+
+(* Delicate drooping airy bamboo leaf spray: 6 slender tapered 7:1 lanceolate blades *)
+TwigSpray(sc) ->
+  $
+  [ &(24) +(38) /(18)  BambooLeaf(0.86 * sc) ]
+  [ &(26) -(38) /(-18) BambooLeaf(0.84 * sc) ]
+  '(1) !(0.008) &(10) F(0.16 * sc)
+  [ &(30) +(24) /(14)  BambooLeaf(0.98 * sc) ]
+  [ &(32) -(24) /(-14) BambooLeaf(0.96 * sc) ]
+  '(1) !(0.006) &(12) F(0.14 * sc)
+  [ &(36) +(10) /(8)   BambooLeaf(1.04 * sc) ]
+  [ &(38) -(10) /(-8)  BambooLeaf(1.00 * sc) ];
+
+BambooLeaf(s) as
+  '(1) !(0.005) F(0.05 * s)
+  { . +(9.5) f(s * 0.061) +(10.5) f(s * 0.170) -(15.2) f(s * 0.221) -(10.8) f(s * 0.282) -(5.2) f(s * 0.286) -(157.4) f(s * 0.286) -(5.2) f(s * 0.282) -(10.8) f(s * 0.221) -(15.2) f(s * 0.170) +(10.5) f(s * 0.061) };

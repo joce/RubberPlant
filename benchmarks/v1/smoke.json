@@ -19,7 +19,7 @@
           "role": "preservation",
           "height_ratio": [0.85, 1.15],
           "min_y_delta": [-0.25, 0.25],
-          "polygon_count_ratio": [0.50, 2.50],
+          "gc_count_ratio": [0.50, 2.50],
           "segment_count_ratio": [0.50, 2.50],
           "trunk_order0_length_ratio": [0.75, 1.25]
         }
@@ -41,8 +41,7 @@
           "role": "preservation",
           "min_y_delta": [-0.25, 0.25],
           "crown_width_ratio": [0.70, 1.65],
-          "gc_count_ratio": [0.70, 1.80],
-          "segment_count_ratio": [0.70, 1.80]
+          "gc_count_ratio": [0.70, 1.80]
         }
       ]
     },

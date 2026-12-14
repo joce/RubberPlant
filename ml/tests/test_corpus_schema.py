@@ -238,20 +238,28 @@ def _full_synthetic_manifest(split_version: int = 1) -> CorpusManifest:
 def test_committed_split_lock_matches_corpus_manifest() -> None:
     repo_root = find_repo_root()
     manifest_path = repo_root / "corpus" / "manifest.json"
-    lock_path = repo_root / "corpus" / split_lock_filename(1)
+    lock_v1_path = repo_root / "corpus" / split_lock_filename(1)
+    lock_path = repo_root / "corpus" / split_lock_filename(2)
     assert manifest_path.is_file()
+    assert lock_v1_path.is_file()
     assert lock_path.is_file()
     assert b"\r" not in lock_path.read_bytes()
 
     manifest = load_manifest(manifest_path)
     lock = load_split_lock(lock_path)
-    assert lock.split_version == 1
-    assert len(lock.splits) == 66
-    assert sum(1 for s in lock.splits.values() if s == "train") == 44
+    lock_v1 = load_split_lock(lock_v1_path)
+    assert manifest.split_version == 2
+    assert lock.split_version == 2
+    assert len(lock.splits) == 67
+    assert sum(1 for s in lock.splits.values() if s == "train") == 45
     assert sum(1 for s in lock.splits.values() if s == "val") == 11
     assert sum(1 for s in lock.splits.values() if s == "test") == 11
     assert manifest.check_split_lock(lock) == []
     assert lock.to_json_text() == lock_path.read_text(encoding="utf-8")
+    # Every val/test assignment from splits.v1.lock.json must stay immutable in v2.
+    for fid, old_split in lock_v1.splits.items():
+        if old_split in ("val", "test"):
+            assert lock.splits.get(fid) == old_split
 
 
 def test_split_lock_immutability_and_train_only_additions(tmp_path: Path) -> None:

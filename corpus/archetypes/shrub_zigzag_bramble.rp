@@ -1,67 +1,135 @@
-(* Arching zig-zag thorny blackberry bramble canes with stochastic alternating
-   bends, pinched GC thorns, and compound ContourV trifoliate leaf clusters. *)
-let cane_step = 0.28;
-let zig_angle = 22.0;
-let cane_w = 0.048;
-let gravity_pull = 0.16;
-let thorn_len = 0.105;
-let leaf_scale = 0.34;
-let straight_w = 0.60;
+(* Wild thorny Blackberry Bramble thicket (Rubus fruticosus agg.).
+   Ground-rooted tangled mound of 19 unruly arching zig-zag smooth-GC canes
+   (?P/?H floor-guarded cleanly at y_min = 0.000), armed with sleek recurved
+   cat's-claw prickles, palmately 5-foliolate and 3-foliolate serrated blackberry
+   compound leaves, and ripening black & red blackberry drupe clusters. *)
+let cane_step = 0.30;
+let zig_angle = 21.0;
+let cane_w = 0.044;
+let arch_bend = 13.0;
+let thorn_len = 0.095;
+let leaf_scale = 0.23;
+let straight_w = 0.75;
 
 settings {
-  derivations = 22;
-  tropism = (0, -1, 0);
-  elasticity = gravity_pull;
+  derivations = 24;
+  elasticity = 0;
   width_scale = 1;
 }
 
 axiom:
-  '(2) !(cane_w * 1.3) F(0.08)
-  [ /(0)   &(22) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, cane_w, 10, 1) ]
-  [ /(51)  &(30) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, cane_w, 10, -1) ]
-  [ /(103) &(20) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, cane_w, 11, 1) ]
-  [ /(154) &(32) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, cane_w, 10, -1) ]
-  [ /(206) &(24) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, cane_w, 11, 1) ]
-  [ /(257) &(28) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, cane_w, 10, -1) ]
-  [ /(309) &(22) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step, cane_w, 10, 1) ];
+  (* 4 tall unruly "rogue" primocane whips rising steeply above the bramble mound then arching wild *)
+  [ /(26)  &(90) f(0.18) ^(90) &(12) ?P(0, 0, 0) ?H(0, 0, 0) CaneStart(cane_step * 1.10, cane_w * 1.08, 12, 1, 1) ]
+  [ /(118) &(90) f(0.20) ^(90) &(15) ?P(0, 0, 0) ?H(0, 0, 0) CaneStart(cane_step * 1.06, cane_w * 1.06, 12, -1, 1) ]
+  [ /(206) &(90) f(0.17) ^(90) &(10) ?P(0, 0, 0) ?H(0, 0, 0) CaneStart(cane_step * 1.12, cane_w * 1.08, 12, 1, 1) ]
+  [ /(296) &(90) f(0.19) ^(90) &(14) ?P(0, 0, 0) ?H(0, 0, 0) CaneStart(cane_step * 1.08, cane_w * 1.05, 12, -1, 1) ]
+  (* 6 tall sweeping arching primocanes *)
+  [ /(8)   &(90) f(0.24) ^(90) &(22) ?P(0, 0, 0) ?H(0, 0, 0) CaneStart(cane_step * 1.02, cane_w * 1.00, 11, 1, 0) ]
+  [ /(68)  &(90) f(0.26) ^(90) &(26) ?P(0, 0, 0) ?H(0, 0, 0) CaneStart(cane_step * 0.98, cane_w * 0.98, 11, -1, 0) ]
+  [ /(128) &(90) f(0.22) ^(90) &(20) ?P(0, 0, 0) ?H(0, 0, 0) CaneStart(cane_step * 1.04, cane_w * 1.02, 11, 1, 0) ]
+  [ /(188) &(90) f(0.27) ^(90) &(28) ?P(0, 0, 0) ?H(0, 0, 0) CaneStart(cane_step * 0.96, cane_w * 0.96, 11, -1, 0) ]
+  [ /(248) &(90) f(0.23) ^(90) &(23) ?P(0, 0, 0) ?H(0, 0, 0) CaneStart(cane_step * 1.02, cane_w * 1.00, 11, 1, 0) ]
+  [ /(308) &(90) f(0.25) ^(90) &(25) ?P(0, 0, 0) ?H(0, 0, 0) CaneStart(cane_step * 1.00, cane_w * 0.98, 11, -1, 0) ]
+  (* 6 wider low-arching sprawling canes building the tangled mid-skirt *)
+  [ /(38)  &(90) f(0.32) ^(90) &(38) ?P(0, 0, 0) ?H(0, 0, 0) CaneStart(cane_step * 0.92, cane_w * 0.88, 9, -1, 0) ]
+  [ /(98)  &(90) f(0.34) ^(90) &(42) ?P(0, 0, 0) ?H(0, 0, 0) CaneStart(cane_step * 0.90, cane_w * 0.86, 9, 1, 0) ]
+  [ /(158) &(90) f(0.30) ^(90) &(36) ?P(0, 0, 0) ?H(0, 0, 0) CaneStart(cane_step * 0.94, cane_w * 0.90, 9, -1, 0) ]
+  [ /(218) &(90) f(0.35) ^(90) &(44) ?P(0, 0, 0) ?H(0, 0, 0) CaneStart(cane_step * 0.88, cane_w * 0.85, 9, 1, 0) ]
+  [ /(278) &(90) f(0.31) ^(90) &(37) ?P(0, 0, 0) ?H(0, 0, 0) CaneStart(cane_step * 0.93, cane_w * 0.88, 9, -1, 0) ]
+  [ /(338) &(90) f(0.33) ^(90) &(40) ?P(0, 0, 0) ?H(0, 0, 0) CaneStart(cane_step * 0.91, cane_w * 0.86, 9, 1, 0) ]
+  (* 3 criss-crossing central fountain canes arching over (0, 0) to fill the thorny core *)
+  [ /(50)  &(90) f(0.28) ^(90) /(180) &(16) ?P(0, 0, 0) ?H(0, 0, 0) CaneStart(cane_step * 1.00, cane_w * 0.94, 10, 1, 1) ]
+  [ /(170) &(90) f(0.28) ^(90) /(180) &(18) ?P(0, 0, 0) ?H(0, 0, 0) CaneStart(cane_step * 0.98, cane_w * 0.92, 10, -1, 1) ]
+  [ /(290) &(90) f(0.28) ^(90) /(180) &(15) ?P(0, 0, 0) ?H(0, 0, 0) CaneStart(cane_step * 1.02, cane_w * 0.94, 10, 1, 1) ];
 
-?P(_, y, _) ?H(_, hy, _) < Cane(l, w, k, dir) :
-  when k <= 0 || (y <= 0.16 && hy < 0) ->
-    BrambleCluster(leaf_scale * 0.85)
+(* Root-flared basal cane segment anchored cleanly at y = 0 *)
+?P(_, _, _) ?H(_, _, _) < CaneStart(l, w, k, dir, tall) ->
+  '(2) ContourSides(5) ContourCircle
+  !(w * 1.24) StartGC F(l * 0.60) +(dir * zig_angle * 0.45) !(w * 1.06) F(l * 0.62) EndGC
+  [ /(85 * dir) HookThorn(thorn_len * 1.05) ]
+  ?P(0, 0, 0) ?H(0, 0, 0) Cane(l, w * 0.96, k, -dir, tall);
+
+(* Floor-guarded zig-zag arching bramble cane *)
+?P(_, y, _) ?H(_, hy, _) < Cane(l, w, k, dir, tall) :
+  when k <= 0 || (y <= 0.48 && hy < 0) || y <= 0.24 ->
+    TriLeaf(leaf_scale * 0.82)
   else ->
-    ZigStep(l, w, k, dir);
+    ZigStep(l, w, k, dir, tall);
 
-ZigStep(l, w, k, dir) :
+(* Tall primocanes stay steeper during initial climb (k >= 8), then sweep over in dramatic arches *)
+ZigStep(l, w, k, dir, tall) :
   weight 1.0 ->
-    '(2) !(w) +(dir * zig_angle) F(l)
-    [ /(90 * dir) &(72) Thorn(thorn_len) ]
-    [ /(137 * k) BrambleCluster(leaf_scale) ]
-    ?P(0, 0, 0) ?H(0, 0, 0) Cane(l * 0.96, max(0.014, w * 0.90), k - 1, -dir)
+    $ '(2) ContourSides(5) ContourCircle
+    !(w) StartGC F(l * 0.48) +(dir * zig_angle)
+    &(lerp(arch_bend * 0.96, arch_bend * 0.40, tall * smoothstep(7.0, 9.0, k)))
+    !(max(0.011, w * 0.91)) F(l * 0.52) EndGC
+    [ /(72 * dir)   HookThorn(thorn_len * lerp(0.65, 1.08, k / 12.0)) ]
+    [ /(-108 * dir) HookThorn(thorn_len * lerp(0.55, 0.92, k / 12.0)) ]
+    [ +(dir * 52) &(14) Palmate5Leaf(leaf_scale * lerp(0.76, 1.06, k / 12.0)) ]
+    [ -(dir * 42) ^(20) ?P(0, 0, 0) ?H(0, 0, 0) SideShoot(l * 0.62, max(0.010, w * 0.58), min(k - 1, 2), -dir) ]
+    ?P(0, 0, 0) ?H(0, 0, 0) Cane(l * 0.97, max(0.011, w * 0.91), k - 1, -dir, tall)
   weight straight_w ->
-    '(2) !(w) +(dir * zig_angle * 0.45) ^(zig_angle * 0.35) F(l * 0.95)
-    [ /(60) &(75) Thorn(thorn_len) ]
-    [ /(210) &(75) Thorn(thorn_len * 0.85) ]
-    [ /(120 * k) BrambleCluster(leaf_scale * 0.92) ]
-    [ -(dir * 38) ?P(0, 0, 0) ?H(0, 0, 0) SideShoot(l * 0.72, max(0.012, w * 0.65), min(k - 1, 3)) ]
-    ?P(0, 0, 0) ?H(0, 0, 0) Cane(l * 0.95, max(0.014, w * 0.90), k - 1, -dir);
+    $ '(2) ContourSides(5) ContourCircle
+    !(w) StartGC F(l * 0.48) +(dir * zig_angle * 0.60)
+    &(lerp(arch_bend * 1.08, arch_bend * 0.46, tall * smoothstep(7.0, 9.0, k)))
+    !(max(0.011, w * 0.91)) F(l * 0.52) EndGC
+    [ /(90 * dir)  HookThorn(thorn_len * lerp(0.68, 1.10, k / 12.0)) ]
+    [ /(-85 * dir) HookThorn(thorn_len * lerp(0.58, 0.94, k / 12.0)) ]
+    [ -(dir * 48) &(16) Palmate5Leaf(leaf_scale * lerp(0.76, 1.06, k / 12.0)) ]
+    [ +(dir * 44) ^(22) ?P(0, 0, 0) ?H(0, 0, 0) SideShoot(l * 0.64, max(0.010, w * 0.58), min(k - 1, 2), dir) ]
+    ?P(0, 0, 0) ?H(0, 0, 0) Cane(l * 0.97, max(0.011, w * 0.91), k - 1, -dir, tall);
 
-?P(_, y, _) ?H(_, hy, _) < SideShoot(l, w, k) :
-  when k <= 0 || (y <= 0.16 && hy < 0) ->
-    BrambleCluster(leaf_scale * 0.75)
+(* Lateral prickly floricanes carrying trifoliate leaves and sparse ripening blackberry clusters *)
+?P(_, y, _) ?H(_, hy, _) < SideShoot(l, w, k, dir) :
+  when k <= 0 || (y <= 0.42 && hy < 0) || y <= 0.24 ->
+    BerryTip(leaf_scale * 0.78, dir)
   else ->
-    '(1) !(w) F(l)
-    [ /(90) &(70) Thorn(thorn_len * 0.75) ]
-    [ BrambleCluster(leaf_scale * 0.85) ]
-    ?P(0, 0, 0) ?H(0, 0, 0) SideShoot(l * 0.90, max(0.012, w * 0.86), k - 1);
+    $ '(2) !(w) +(dir * 14) F(l)
+    [ /(80 * dir) HookThorn(thorn_len * 0.66) ]
+    [ +(dir * 52) &(12) TriLeaf(leaf_scale * 0.84) ]
+    &(10) ?P(0, 0, 0) ?H(0, 0, 0) SideShoot(l * 0.88, max(0.009, w * 0.84), k - 1, -dir);
 
 ?P(_, _, _) -> empty;
 ?H(_, _, _) -> empty;
 
-Thorn(s) as
-  '(2) ContourSides(6) ContourCircle !(s * 0.30) StartGC F(s * 0.60) !(0) F(s * 0.40) EndGC;
+(* Sparse blackberry fruit clusters vs leafy floricane tips *)
+BerryTip(s, dir) :
+  weight 0.36 ->
+    [ +(36) TriLeaf(s) ]
+    '(1) !(0.008) F(s * 0.30)
+    [ +(28) &(20) Blackberry(s * 0.25, 0) ]
+    [ -(30) &(24) Blackberry(s * 0.21, 4) ]
+    &(16) Blackberry(s * 0.27, 0)
+  weight 0.64 ->
+    [ +(28) TriLeaf(s * 1.02) ]
+    [ -(28) TriLeaf(s * 0.92) ];
 
-BrambleCluster(s) as
-  '(1) !(0.012) F(s * 0.30)
-  [ &(46) ContourSides(4) ContourV(0.28) !(0.022 * s) StartGC &(6) !(s * 0.40) F(s * 0.36) &(8) !(s * 0.46) F(s * 0.34) &(10) !(0) F(s * 0.30) EndGC ]
-  [ +(48) &(48) ContourSides(4) ContourV(0.26) !(0.018 * s) StartGC &(6) !(s * 0.32) F(s * 0.28) &(8) !(s * 0.36) F(s * 0.26) &(10) !(0) F(s * 0.24) EndGC ]
-  [ -(48) &(48) ContourSides(4) ContourV(0.26) !(0.018 * s) StartGC &(6) !(s * 0.32) F(s * 0.28) &(8) !(s * 0.36) F(s * 0.26) &(10) !(0) F(s * 0.24) EndGC ];
+(* Plump aggregate blackberry drupe cluster on a short green pedicel *)
+Blackberry(r, col) ->
+  '(1) !(r * 0.16) F(r * 0.60)
+  '(col) ContourSides(6) ContourCircle
+  !(r * 0.18) StartGC F(r * 0.26) !(r * 0.78) F(r * 0.42) !(r * 0.70) F(r * 0.36) !(0) F(r * 0.22) EndGC;
+
+(* Sleek razor-sharp recurved cat's-claw hooked Rubus prickle curving backward along the cane *)
+HookThorn(s) as
+  '(4) ContourSides(5) ContourCircle
+  &(56) !(s * 0.25) StartGC F(s * 0.34) &(36) !(s * 0.11) F(s * 0.34) &(24) !(0) F(s * 0.34) EndGC;
+
+(* Authentic palmately 5-foliolate blackberry primocane compound leaf with crisp petiolules *)
+Palmate5Leaf(s) ->
+  '(1) !(0.009) F(s * 0.38)
+  [ &(14) !(0.006) F(s * 0.16) RubusLeaflet(s * 1.00) ]
+  [ +(56)  &(18) /(18)  !(0.005) F(s * 0.11) RubusLeaflet(s * 0.84) ]
+  [ -(56)  &(18) /(-18) !(0.005) F(s * 0.11) RubusLeaflet(s * 0.84) ]
+  [ +(112) &(22) /(26)  !(0.005) F(s * 0.08) RubusLeaflet(s * 0.64) ]
+  [ -(112) &(22) /(-26) !(0.005) F(s * 0.08) RubusLeaflet(s * 0.64) ];
+
+(* Authentic 3-foliolate blackberry lateral shoot compound leaf *)
+TriLeaf(s) ->
+  '(1) !(0.008) F(s * 0.32)
+  [ &(14) !(0.005) F(s * 0.12) RubusLeaflet(s * 0.94) ]
+  [ +(58) &(18) /(18)  !(0.005) F(s * 0.08) RubusLeaflet(s * 0.78) ]
+  [ -(58) &(18) /(-18) !(0.005) F(s * 0.08) RubusLeaflet(s * 0.78) ];
+
+RubusLeaflet(s) as
+  { . +(56.3) f(s * 0.216) -(21.8) f(s * 0.194) -(79.5) f(s * 0.071) +(73.1) f(s * 0.170) -(73.1) f(s * 0.085) +(57.1) f(s * 0.143) -(64.2) f(s * 0.114) +(13.5) f(s * 0.320) -(102.7) f(s * 0.320) +(13.5) f(s * 0.114) -(64.2) f(s * 0.143) +(57.1) f(s * 0.085) -(73.1) f(s * 0.170) +(73.1) f(s * 0.071) -(79.5) f(s * 0.194) -(21.8) f(s * 0.216) };

@@ -1,107 +1,117 @@
-(* RubberPlant corpus family: palm_curved_coconut
-   Ringed fn-tapered curved coconut trunk with radial arching pinnate fronds
-   (ContourV leaflets) and a cluster of pinched !(0) coconuts at the crownshaft. *)
+(* Hero Cocos nucifera (Curved Coastal Coconut Palm).
+   Smooth-GC curved ringed coastal trunk rising from a swollen root bole to a
+   lush 3-tier crown of 24 full-length arching feathery pinnate fronds (34
+   closely-packed drooping 3D ContourV leaflet pairs per frond = ~1,440 ribbon
+   leaflets!), central upright spear, and 3 hanging clusters of 15 coconuts. *)
 
 let trunk_h = 14.0;
-let trunk_lean = 28.0;
-let trunk_w = 0.55;
-let frond_n = 12;
-let frond_len = 7.5;
+let trunk_lean = 30.0;
+let trunk_w = 0.56;
+let frond_n = 24;
+let frond_len = 7.4;
 let frond_droop = 68.0;
-let leaflet_len = 1.35;
+let leaflet_len = 1.60;
 let nut_scale = 1.0;
 
 settings {
-  derivations = 40;
+  derivations = 72;
+  elasticity = 0;
   width_scale = 1;
 }
 
-let trunk_rings = 14;
-let rachis_segs = 12;
-let leaflet_segs = 4;
+let trunk_rings = 24;
+let rachis_segs = 34;
 
 fn trunk_width(t) =
-  trunk_w * lerp(1.38, 0.52, smoothstep(0.0, 0.95, clamp(t, 0, 1)));
+  trunk_w * (lerp(1.75, 1.05, smoothstep(0.0, 0.14, clamp(t, 0, 1))) * lerp(1.0, 0.52, smoothstep(0.10, 0.98, clamp(t, 0, 1))));
 
 fn trunk_curve(t) =
-  trunk_lean * (0.14 * cos(180 * clamp(t, 0, 1)) - 0.04);
+  trunk_lean * (0.115 * cos(180 * clamp(t, 0, 1)) - 0.025);
 
-fn frond_pitch_base(u) = lerp(66.0, 18.0, clamp(u, 0, 1));
+fn frond_pitch_base(u) =
+  lerp(82.0, 14.0, smoothstep(0.0, 1.0, clamp(u, 0, 1)));
 
 fn leaflet_env(t) =
-  sin(180 * clamp(t, 0, 1)) ^ 0.65;
+  (sin(180 * clamp((t - 0.12) / 0.88, 0, 1)) ^ 0.52) * lerp(1.06, 0.45, smoothstep(0.68, 1.0, clamp(t, 0, 1)));
 
-fn nut_profile(t) =
-  0.34 * nut_scale * sin(180 * clamp(t, 0, 1)) * lerp(0.85, 1.15, clamp(t, 0, 1));
+axiom:
+  '(2) ContourSides(12) ContourCircle
+  !(trunk_width(0.0) * 1.08) StartGC
+  TrunkRing(0);
 
-axiom: '(2) Trunk(0);
-
-Trunk(k) :
+TrunkRing(k) :
   when k < trunk_rings ->
     &(trunk_curve(k / trunk_rings))
-    !(trunk_width(k / trunk_rings) * 0.96)
-    F((trunk_h / trunk_rings) * 0.80)
-    !(trunk_width(k / trunk_rings) * 1.14)
-    F((trunk_h / trunk_rings) * 0.20)
-    Trunk(k + 1)
+    !(trunk_width(k / trunk_rings) * 0.94)
+    F((trunk_h / trunk_rings) * 0.72)
+    !(trunk_width((k + 0.7) / trunk_rings) * 1.05)
+    F((trunk_h / trunk_rings) * 0.28)
+    TrunkRing(k + 1)
   else ->
+    !(trunk_w * 0.56) F(0.35)
+    !(trunk_w * 0.44) F(0.35)
+    EndGC
     $
-    '(1) !(trunk_w * 0.50) F(0.55)
-    !(trunk_w * 0.46) F(0.50)
-    NutCluster(0, 6)
-    FrondRange(0, max(2, round(frond_n)));
+    '(1) ContourSides(10) ContourCircle !(trunk_w * 0.48) StartGC F(0.35) !(trunk_w * 0.40) F(0.35) EndGC
+    [ /(22)  NutStalk(0) ]
+    [ /(148) NutStalk(1) ]
+    [ /(264) NutStalk(2) ]
+    [ &(5) '(1) ContourSides(6) ContourV(0.75) !(0.12) StartGC F(frond_len * 0.24) !(0.08) F(frond_len * 0.22) !(0) F(frond_len * 0.16) EndGC ]
+    FrondRange(0, max(4, round(frond_n)));
 
-NutCluster(k, total) :
-  when k < total ->
-    [ /(k * (360 / total) + 18) &(132) '(2) !(0.05 * nut_scale) F(0.32 * nut_scale)
-      ContourSides(12) ContourCircle !(0) StartGC NutBody(0) ]
-    NutCluster(k + 1, total)
-  else -> empty;
+NutStalk(idx) ->
+  &(132) '(2) !(0.055 * nut_scale) F(0.38 * nut_scale)
+  [ +(36)  &(12) Coconut(nut_scale * 1.02, 1) ]
+  [ -(36)  &(12) Coconut(nut_scale * 0.96, 2) ]
+  F(0.24 * nut_scale)
+  [ /(65)  &(30) Coconut(nut_scale * 0.98, 1) ]
+  [ /(245) &(30) Coconut(nut_scale * 0.94, 2) ]
+  F(0.18 * nut_scale)
+  Coconut(nut_scale * 1.04, 1);
 
-NutBody(k) :
-  when k < 5 ->
-    !(nut_profile((k + 1) / 6)) F(0.14 * nut_scale) NutBody(k + 1)
-  else ->
-    !(0) F(0.14 * nut_scale) EndGC;
+Coconut(s, col) as
+  '(2) !(0.032 * s) F(0.14 * s)
+  '(col) ContourSides(10) ContourCircle
+  !(0.05 * s) StartGC
+  F(0.12 * s) !(0.30 * s) F(0.18 * s) !(0.36 * s) F(0.22 * s) !(0.28 * s) F(0.18 * s) !(0) F(0.14 * s)
+  EndGC;
 
 FrondRange(a, b) :
   when b - a > 1 ->
     FrondRange(a, floor((a + b) / 2))
     FrondRange(floor((a + b) / 2), b)
   else ->
-    MakeFrond(a, max(2, round(frond_n)));
+    MakeFrond(a, max(4, round(frond_n)));
 
 MakeFrond(idx, total) ->
   [ /(idx * 137.508)
+    f(lerp(0.0, 0.36, idx / max(1, total - 1)))
     &(frond_pitch_base(idx / max(1, total - 1)))
     $
     Rachis(0, idx / max(1, total - 1)) ];
 
 Rachis(k, u) :
   when k < rachis_segs ->
-    &(frond_droop / rachis_segs * lerp(0.65, 1.35, k / rachis_segs))
-    '(1) !(trunk_w * 0.16 * (1 - 0.82 * k / rachis_segs))
-    F(frond_len / rachis_segs)
+    &(frond_droop * lerp(1.18, 0.52, u) / rachis_segs * lerp(0.55, 1.55, k / rachis_segs))
+    '(1) !(trunk_w * 0.16 * lerp(1.0, 0.12, k / rachis_segs))
+    F(frond_len * lerp(1.06, 0.78, u) / rachis_segs)
     LeafPair((k + 0.5) / rachis_segs, u)
     Rachis(k + 1, u)
   else ->
-    '(1) !(trunk_w * 0.03) F(frond_len * 0.05)
-    [ +(25) Leaflet(0, leaflet_len * 0.35, 0.07) ]
-    [ -(25) Leaflet(0, leaflet_len * 0.35, 0.07) ];
+    '(1) !(0.018) F(0.16)
+    [ +(18) RibbonLeaflet(leaflet_len * 0.28, 0.045) ]
+    [ -(18) RibbonLeaflet(leaflet_len * 0.28, 0.045) ];
 
 LeafPair(t, u) :
-  when t > 0.12 && t < 0.96 ->
-    [ +(66) ^(10) /(24) Leaflet(0, leaflet_len * leaflet_env(t) * lerp(1.08, 0.90, u), 0.17 * leaflet_env(t) + 0.05) ]
-    [ -(66) ^(10) \(24) Leaflet(0, leaflet_len * leaflet_env(t) * lerp(1.08, 0.90, u), 0.17 * leaflet_env(t) + 0.05) ]
+  when t > 0.14 && t < 0.98 ->
+    [ +(56) ^(14) $ RibbonLeaflet(leaflet_len * leaflet_env(t) * lerp(1.06, 0.86, u), 0.135 * leaflet_env(t) + 0.030) ]
+    [ -(56) ^(14) $ RibbonLeaflet(leaflet_len * leaflet_env(t) * lerp(1.06, 0.86, u), 0.135 * leaflet_env(t) + 0.030) ]
   else -> empty;
 
-Leaflet(k, len, max_w) :
-  when k == 0 ->
-    '(1) ContourV(0.55) !(0.03) StartGC
-    &(6) !(max_w) F(len / leaflet_segs)
-    Leaflet(1, len, max_w)
-  when k < leaflet_segs - 1 ->
-    &(10) !(max_w * (1 - 0.45 * k / leaflet_segs)) F(len / leaflet_segs)
-    Leaflet(k + 1, len, max_w)
-  else ->
-    &(14) !(0) F(len / leaflet_segs) EndGC;
+RibbonLeaflet(len, max_w) as
+  '(1) ContourSides(4) ContourV(0.48)
+  !(0.022) StartGC
+  ^(8)  !(max_w) F(len * 0.34)
+  &(24) !(max_w * 0.72) F(len * 0.36)
+  &(28) !(0) F(len * 0.32)
+  EndGC;

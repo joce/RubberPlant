@@ -1,74 +1,139 @@
-(* Marsh clump of stiff cattail culms with pinched brown cylindrical spikes, apical tips, and arching ContourV blades. *)
-let culm_count = 6;
-let culm_height = 4.8;
-let spike_len = 0.82;
-let spike_radius = 0.095;
-let blade_count = 18;
-let blade_len = 3.4;
-let blade_arch = 4.2;
+(* Hero Broadleaf Cattail (Typha latifolia) — v3.
+   Dense natural marsh stand of creeping-rhizome shoots sheathing broad flat-to-
+   gently-channeled linear sword blades (reaching as tall as and past the seed
+   spikes) around stout cylindrical green culms crowned by plump velvety dark-
+   brown rounded female spikes and contiguous tapered golden-tan male spires.
+   Uses O(log N) binary range spawning so all blades finish cleanly under any
+   CMA-ES blade_count setting. *)
 
-fn spike_profile(t, r) =
-  r * clamp(smoothstep(0.0, 0.16, t), 0, 1) * clamp(1.0 - smoothstep(0.84, 1.0, t), 0, 1);
+let culm_count = 10;
+let culm_height = 5.2;
+let spike_len = 0.96;
+let spike_radius = 0.130;
+let blade_count = 46;
+let blade_len = 5.4;
+let blade_arch = 2.6;
 
 settings {
-  derivations = 42;
+  derivations = 46;
+  elasticity = 0;
   width_scale = 1;
 }
 
-axiom: MarshClump;
+fn frac(v) = v - floor(v);
 
-MarshClump -> CulmLoop(0) BladeLoop(0);
+fn spike_profile(t, r) =
+  r * clamp(smoothstep(0.0, 0.14, t), 0, 1) ^ 0.62
+    * clamp(1.0 - smoothstep(0.86, 1.0, t), 0, 1) ^ 0.62;
 
-CulmLoop(k) :
-  when k < culm_count ->
-    [ /(137.508 * k)
-      &(90) f(0.08 + 0.12 * (k / max(1, culm_count - 1))) ^(90)
-      &(1.5 + 3.0 * (k / max(1, culm_count - 1)))
-      Culm(0, culm_height * (0.86 + 0.18 * sin(180 * (k + 0.5) / max(1, culm_count)))) ]
-    CulmLoop(k + 1)
+fn sword_w(t, bw) =
+  bw * lerp(0.90, 1.05, smoothstep(0.0, 0.25, clamp(t, 0, 1)))
+     * lerp(1.00, 0.04, smoothstep(0.58, 1.0, clamp(t, 0, 1)) ^ 1.35);
+
+axiom:
+  MarshStand;
+
+MarshStand ->
+  '(2) ContourSides(10) ContourCircle !(0.46) StartGC F(0.06) !(0.38) F(0.05) !(0) F(0.03) EndGC
+  CulmRange(0, max(3, round(culm_count)), max(3, round(culm_count)))
+  FanBladeRange(0, max(12, round(blade_count)), max(12, round(blade_count)));
+
+CulmRange(lo, hi, n) :
+  when hi - lo > 1 ->
+    CulmRange(lo, floor((lo + hi) / 2), n)
+    CulmRange(floor((lo + hi) / 2), hi, n)
+  when hi - lo == 1 ->
+    CulmOne(lo, n)
   else -> empty;
 
-Culm(s, h) :
-  when s < 10 ->
-    '(1) !(max(0.012, spike_radius * 0.42 * (1 - 0.45 * s / 10)))
-    &(0.35) F(h / 10)
-    Culm(s + 1, h)
+CulmOne(k, n) ->
+  [ /(137.508 * k + 18 * sin(73 * k))
+    &(90) f(0.18 + 0.68 * sqrt((k + 0.35) / max(1, n))) ^(90)
+    [ /(18) '(2) &(3) BaseSheath(0.68, 0.14) ]
+    [ /(198) '(2) &(4) BaseSheath(0.62, 0.13) ]
+    [ /(24 * sin(31 * k)) &(3.0 + 3.2 * frac(k * 0.41))
+      SwordBlade(0, blade_len * (0.88 + 0.18 * frac(k * 0.73)), spike_radius * 1.48, blade_arch * (0.68 + 0.46 * frac(k * 0.37)), 1) ]
+    [ /(180 + 24 * sin(31 * k)) &(3.5 + 3.5 * frac(k * 0.59))
+      SwordBlade(0, blade_len * (0.84 + 0.20 * frac(k * 0.29)), spike_radius * 1.44, blade_arch * (0.72 + 0.48 * frac(k * 0.83)), 1) ]
+    &(1.2 + 3.4 * sqrt((k + 0.3) / max(1, n)))
+    '(1) ContourSides(10) ContourCircle !(max(0.036, spike_radius * 0.42)) StartGC
+    CulmSeg(0, culm_height * (0.80 + 0.28 * frac(k * 0.61803 + 0.31)), 0.16 + 0.36 * frac(k * 0.47)) ];
+
+CulmSeg(s, h, sway) :
+  when s < 12 ->
+    &(sway)
+    !(max(0.024, spike_radius * 0.42 * (1.0 - 0.34 * s / 12)))
+    F(h / 12)
+    CulmSeg(s + 1, h, sway)
   else ->
+    !(max(0.022, spike_radius * 0.28)) EndGC
     CattailSpike;
 
 CattailSpike ->
-  '(2) ContourSides(12) ContourCircle !(0) StartGC
-  SpikeSeg(0)
-  '(3) !(max(0.006, spike_radius * 0.14)) F(spike_len * 0.14)
-  !(max(0.004, spike_radius * 0.09)) F(spike_len * 0.14)
-  !(0.003) F(spike_len * 0.12);
+  '(2) ContourSides(14) ContourCircle !(max(0.022, spike_radius * 0.28)) StartGC
+  FemaleSpikeSeg(0, 16)
+  '(3) ContourSides(10) ContourCircle !(max(0.018, spike_radius * 0.34)) StartGC
+  MaleSpikeSeg(0, 8);
 
-SpikeSeg(k) :
-  when k < 8 ->
-    !(spike_profile((k + 0.5) / 8, spike_radius))
-    F(spike_len / 8)
-    SpikeSeg(k + 1)
+FemaleSpikeSeg(k, segs) :
+  when k < segs ->
+    !(max(0.020, spike_profile((k + 0.5) / segs, spike_radius)))
+    F(spike_len / segs)
+    FemaleSpikeSeg(k + 1, segs)
   else ->
-    !(0) F(spike_len * 0.04) EndGC;
+    !(max(0.016, spike_radius * 0.24)) F(spike_len * 0.03) EndGC;
 
-BladeLoop(k) :
-  when k < blade_count ->
-    [ /(137.508 * k + 35)
-      &(90) f(0.06 + 0.16 * (k / max(1, blade_count - 1))) ^(90)
-      &(6 + 13 * (k / max(1, blade_count - 1)))
-      '(1) !(max(0.014, spike_radius * 0.44)) F(0.24)
-      !(max(0.012, spike_radius * 0.38)) F(0.26)
-      ContourV(0.62) !(max(0.025, spike_radius * 0.85)) StartGC
-      BladeSeg(0, blade_len * (0.76 + 0.28 * sin(180 * (k + 0.5) / max(1, blade_count)))) ]
-    BladeLoop(k + 1)
+MaleSpikeSeg(k, segs) :
+  when k < segs ->
+    &(0.55)
+    !(max(0.005, spike_radius * 0.34 * (1.0 - 0.82 * (k + 0.5) / segs)))
+    F(spike_len * 0.52 / segs)
+    MaleSpikeSeg(k + 1, segs)
+  else ->
+    !(0) F(spike_len * 0.10) EndGC;
+
+FanBladeRange(lo, hi, n) :
+  when hi - lo > 1 ->
+    FanBladeRange(lo, floor((lo + hi) / 2), n)
+    FanBladeRange(floor((lo + hi) / 2), hi, n)
+  when hi - lo == 1 ->
+    FanBladeOne(lo, n)
   else -> empty;
 
-BladeSeg(s, len) :
-  when s < 10 ->
-    &(blade_arch)
-    ContourV(0.62 * (1 - 0.55 * s / 10))
-    !(max(0.005, spike_radius * 0.85 * (1 - (s + 0.85) / 10)))
-    F(len / 10)
-    BladeSeg(s + 1, len)
+FanBladeOne(k, n) ->
+  [ /(137.508 * k + 27 * sin(41 * k))
+    &(90) f(0.10 + 0.78 * sqrt((k + 0.25) / max(1, n))) ^(90)
+    /(26 * sin(59 * k))
+    &(3.0 + 14.5 * (k / max(1, n)) ^ 1.10)
+    SwordBlade(
+      0,
+      blade_len * (0.62 + 0.44 * frac(k * 0.61803 + 0.13)),
+      spike_radius * (1.30 + 0.44 * frac(k * 0.37)),
+      blade_arch * (0.65 + 0.95 * (k / max(1, n))),
+      k % 11
+    ) ];
+
+SwordBlade(s, len, bw, arch, col_mod) :
+  when s == 0 && col_mod == 0 ->
+    '(3) ContourSides(5) ContourV(0.24) !(sword_w(0.0, bw)) StartGC
+    &(arch * 0.35) F(len / 14)
+    SwordBlade(1, len, bw, arch, col_mod)
+  when s == 0 ->
+    '(1) ContourSides(5) ContourV(0.24) !(sword_w(0.0, bw)) StartGC
+    &(arch * 0.35) F(len / 14)
+    SwordBlade(1, len, bw, arch, col_mod)
+  when s < 14 ->
+    /(1.1 * sin(90 * s))
+    &(arch * (0.45 + 0.95 * (s / 14) ^ 1.3))
+    ContourV(0.24 * (1.0 - 0.65 * s / 14))
+    !(max(0.006, sword_w(s / 14, bw)))
+    F(len / 14)
+    SwordBlade(s + 1, len, bw, arch, col_mod)
   else ->
-    &(blade_arch) !(0) F(len * 0.08) EndGC;
+    &(arch * 1.3) !(0) F(len * 0.08) EndGC;
+
+BaseSheath(slen, sw) ->
+  ContourSides(5) ContourV(0.35) !(sw) StartGC
+  &(3) !(sw * 0.95) F(slen * 0.35)
+  &(5) !(sw * 0.68) F(slen * 0.35)
+  &(7) !(0) F(slen * 0.30) EndGC;

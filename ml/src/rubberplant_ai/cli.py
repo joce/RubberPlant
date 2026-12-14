@@ -1013,7 +1013,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_cv.add_argument(
         "--fragment",
         action="store_true",
-        help="Validate a category fragment without requiring all 66 families or 1:1 disk sweep.",
+        help="Validate a category fragment without requiring all categories or 1:1 disk sweep.",
     )
     p_cv.add_argument(
         "--allow-partial",

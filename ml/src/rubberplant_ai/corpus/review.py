@@ -298,7 +298,7 @@ def _write_html_gallery(
 
     doc = (
         "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
-        "<title>RubberPlant Seed Corpus Visual Review (66 Families)</title>\n"
+        f"<title>RubberPlant Seed Corpus Visual Review ({len(results)} Families)</title>\n"
         "<style>\n"
         "body { font-family: system-ui, sans-serif; margin: 24px; background: #14181f; "
         "color: #edf2f7; }\n"
@@ -411,28 +411,32 @@ def render_corpus_review(
             if cat_png is not None:
                 cat_sheets.append(str(cat_png))
 
-        if len(results) == 66:
+        if len(results) >= 66:
+            n_fams = len(results)
             first_cats = set(CATEGORIES[:6])
             p1_items = [r for r in results if r.category in first_cats]
             p2_items = [r for r in results if r.category not in first_cats]
             p1 = _build_overview_grid(
                 p1_items,
-                out_resolved / "overview_66_page1.png",
-                title="RubberPlant 66-Family Corpus (Categories 1-6: Conifers to Ferns)",
+                out_resolved / f"overview_{n_fams}_page1.png",
+                title=f"RubberPlant {n_fams}-Family Corpus (Categories 1-6: Conifers to Ferns)",
                 cols=6,
                 tile_size=260,
             )
             p2 = _build_overview_grid(
                 p2_items,
-                out_resolved / "overview_66_page2.png",
-                title="RubberPlant 66-Family Corpus (Categories 7-11: Grasses to Bonsai/Desert)",
+                out_resolved / f"overview_{n_fams}_page2.png",
+                title=(
+                    f"RubberPlant {n_fams}-Family Corpus "
+                    "(Categories 7-11: Grasses to Bonsai/Desert)"
+                ),
                 cols=6,
                 tile_size=260,
             )
             full = _build_overview_grid(
                 results,
-                out_resolved / "overview_66.png",
-                title="RubberPlant 66-Family Seed Corpus Overview",
+                out_resolved / f"overview_{n_fams}.png",
+                title=f"RubberPlant {n_fams}-Family Seed Corpus Overview",
                 cols=6,
                 tile_size=180,
             )

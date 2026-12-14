@@ -1,72 +1,93 @@
-(* RubberPlant corpus family: fern_coiled_fiddlehead
-   Spring fern clump combining tightly coiled golden-spiral fiddlehead crosiers
-   (fn progressive pitch) with half-unfurled fronds, emerging pinnae, and scales. *)
+(* Hero Ostrich Fern Spring Fiddleheads (Matteuccia struthiopteris) — v2.
+   Sculptural upright spring woodland crown rooted in a scaly dark caudex mound
+   (y_min = 0.000), erupting with 11 stout upright plump tightly-wound fiddlehead
+   crosiers (compact nested spiral turns with zero hollow air gap, tucked inner
+   pinna-buds, and natural warm-brown appressed papery sheath bracts) ringed by
+   10 upright-arching half-unfurled spring fronds opening closely-ranked
+   accordion-pleated pinnae beneath tight scaly crosier tips. *)
 
-let crosier_n = 5;
-let uncurl_n = 4;
-let stipe_h = 4.2;
-let coil_turns = 1.85;
-let stem_w = 0.22;
-let pinna_len = 0.62;
-let clump_splay = 24.0;
+let crosier_n = 11;
+let uncurl_n = 10;
+let stipe_h = 3.9;
+let coil_turns = 2.05;
+let stem_w = 0.28;
+let pinna_len = 0.82;
+let clump_splay = 15.0;
 
 settings {
-  derivations = 36;
+  derivations = 56;
+  elasticity = 0;
   width_scale = 1;
 }
 
-let coil_segs = 22;
-let tip_segs = 12;
+let coil_segs = 30;
+let tip_segs = 20;
 
+fn frac(v) = v - floor(v);
+
+(* Tight, solid, zero-gap snail scroll matching Matteuccia struthiopteris crosier heads *)
 fn coil_step_len(t, base_step) =
-  base_step * (0.42 ^ clamp(t, 0, 1));
+  base_step * (0.34 ^ clamp(t, 0, 1));
 
 fn coil_step_pitch(t) =
-  (360.0 * coil_turns / coil_segs) * lerp(0.75, 1.35, clamp(t, 0, 1));
+  (360.0 * coil_turns / coil_segs) * lerp(0.76, 1.32, clamp(t, 0, 1));
 
 fn coil_width(t, w0) =
-  w0 * lerp(0.88, 0.12, clamp(t, 0, 1) ^ 0.85);
+  w0 * lerp(1.04, 0.28, clamp(t, 0, 1) ^ 0.78);
 
 axiom:
-  '(2) !(0.40) F(0.14)
-  BaseScales(0, 14)
-  CrosierRange(0, max(2, round(crosier_n)))
-  UncurlRange(0, max(2, round(uncurl_n)));
+  (* Dark fibrous basal caudex mound + ring of overlapping papery chestnut scales *)
+  '(2) ContourSides(12) ContourCircle !(0.72) StartGC F(0.20) !(0.62) F(0.20) EndGC
+  BaseScales(0, 28)
+  CrosierRange(0, max(3, round(crosier_n)))
+  UncurlRange(0, max(3, round(uncurl_n)));
 
 BaseScales(a, b) :
   when b - a > 1 ->
     BaseScales(a, floor((a + b) / 2))
     BaseScales(floor((a + b) / 2), b)
   else ->
-    [ /(a * 137.508) &(42) '(2) { . [ +(16) f(0.32) ] [ f(0.45) ] [ -(16) f(0.32) ] } ];
+    [ /(a * 137.508) &(lerp(20, 54, frac(a * 0.618))) '(2) SheathScale(0.56) ];
 
 CrosierRange(a, b) :
   when b - a > 1 ->
     CrosierRange(a, floor((a + b) / 2))
     CrosierRange(floor((a + b) / 2), b)
   else ->
-    [ /(a * 137.508 + 18)
-      &(lerp(8.0, clump_splay * 0.72, a / max(1, round(crosier_n) - 1)))
+    [ /(a * 137.507764 + 14)
+      (* Stout upright vase cluster of emerging fiddleheads (3..14 deg!) *)
+      &(lerp(3.0, clump_splay * 0.92, a / max(1, round(crosier_n) - 1)))
       $
-      CrosierStipe(0, stipe_h * lerp(1.05, 0.72, a / max(1, round(crosier_n) - 1)), stem_w) ];
+      CrosierStipe(
+        0,
+        stipe_h * lerp(1.05, 0.42, a / max(1, round(crosier_n) - 1)),
+        stem_w * lerp(1.08, 0.88, a / max(1, round(crosier_n) - 1))
+      ) ];
 
 CrosierStipe(k, h, w) :
-  when k < 4 ->
-    &(2.0)
-    '(1) !(w * lerp(1.12, 0.85, k / 4))
-    F(h / 4)
-    [ +(65) '(2) !(0.028) F(0.18) ]
-    [ -(65) '(2) !(0.028) F(0.18) ]
+  when k == 0 ->
+    '(1) ContourSides(10) ContourCircle !(w * 1.18) StartGC
+    &(1.2) F(h / 6)
+    [ +(22) &(10) '(2) SheathScale(0.48) ]
+    [ -(22) &(10) '(2) SheathScale(0.44) ]
+    CrosierStipe(1, h, w)
+  when k < 6 ->
+    &(1.4)
+    !(w * lerp(1.12, 0.94, k / 6.0))
+    F(h / 6)
+    [ /(k * 125) +(18) '(2) SheathScale(0.36 * lerp(1.1, 0.72, k / 6.0)) ]
+    [ /(k * 125 + 180) +(18) '(2) SheathScale(0.34 * lerp(1.1, 0.72, k / 6.0)) ]
     CrosierStipe(k + 1, h, w)
   else ->
-    '(1) ContourSides(10) ContourCircle !(w * 0.84) StartGC
-    CoilSpiral(0, w * 0.84, 0.34 * (h / 4.2));
+    (* Compact plump tightly-nested fiddlehead spiral (step0 = 0.17 -> turns touch cleanly!) *)
+    CoilSpiral(0, w * 0.96, 0.175 * lerp(0.84, 1.08, h / max(1.0, stipe_h)));
 
 CoilSpiral(k, w0, step0) :
   when k < coil_segs - 1 ->
     &(coil_step_pitch(k / coil_segs))
     !(coil_width((k + 1) / coil_segs, w0))
     F(coil_step_len(k / coil_segs, step0))
+    CoilDecor(k / coil_segs, w0)
     CoilSpiral(k + 1, w0, step0)
   else ->
     &(coil_step_pitch(1.0))
@@ -74,50 +95,70 @@ CoilSpiral(k, w0, step0) :
     F(coil_step_len(1.0, step0))
     EndGC;
 
+(* Dense tucked green pinna-buds filling inside of scroll + natural brown papery scales along spine *)
+CoilDecor(t, w0) :
+  when t < 0.92 ->
+    [ +(58) &(52) '(1) PleatPinna(w0 * lerp(1.55, 0.72, t)) ]
+    [ -(58) &(52) '(1) PleatPinna(w0 * lerp(1.55, 0.72, t)) ]
+    [ /(32) ^(10) '(2) SheathScale(w0 * lerp(1.18, 0.56, t)) ]
+    [ \(32) ^(10) '(2) SheathScale(w0 * lerp(1.08, 0.52, t)) ]
+  else -> empty;
+
 UncurlRange(a, b) :
   when b - a > 1 ->
     UncurlRange(a, floor((a + b) / 2))
     UncurlRange(floor((a + b) / 2), b)
   else ->
-    [ /(a * 137.508 + 75)
-      &(lerp(clump_splay * 0.65, clump_splay * 1.35, a / max(1, round(uncurl_n) - 1)))
+    [ /(a * 137.507764 + 82)
+      (* Upright-arching spring shuttlecock ring framing the central fiddleheads *)
+      &(lerp(clump_splay * 1.15, clump_splay * 1.85, a / max(1, round(uncurl_n) - 1)))
       $
-      UncurlStipe(0, stipe_h * 0.92 * lerp(1.05, 0.78, a / max(1, round(uncurl_n) - 1))) ];
+      UncurlStipe(0, stipe_h * 1.24 * lerp(1.06, 0.78, a / max(1, round(uncurl_n) - 1))) ];
 
 UncurlStipe(k, h) :
+  when k == 0 ->
+    '(2) ContourSides(8) ContourCircle !(stem_w * 0.94) StartGC
+    &(2.2) F(h * 0.24 / 3)
+    [ +(24) '(2) SheathScale(0.44) ]
+    [ -(24) '(2) SheathScale(0.40) ]
+    UncurlStipe(1, h)
   when k < 3 ->
-    &(3.5)
-    '(2) !(stem_w * 0.78 * (1 - 0.10 * k))
-    F(h * 0.38 / 3)
+    &(2.4)
+    !(stem_w * lerp(0.90, 0.70, k / 3.0))
+    F(h * 0.24 / 3)
     UncurlStipe(k + 1, h)
   else ->
-    UncurlRachis(0, h * 0.75);
+    EndGC
+    '(1) ContourSides(8) ContourCircle !(stem_w * 0.66) StartGC
+    UncurlRachis(0, h * 0.88);
 
 UncurlRachis(k, rlen) :
-  when k < 6 ->
-    &(4.5)
-    '(1) !(stem_w * 0.55 * (1 - 0.45 * k / 6))
-    F(rlen / 6)
-    [ +(68) ^(10) UnfurlPinna(0, pinna_len * lerp(0.55, 1.0, sin(160 * (k + 0.5) / 6)), 0.14) ]
-    [ -(68) ^(10) UnfurlPinna(0, pinna_len * lerp(0.55, 1.0, sin(160 * (k + 0.5) / 6)), 0.14) ]
+  when k < 16 ->
+    &(2.0)
+    !(stem_w * 0.66 * lerp(1.00, 0.56, k / 16.0))
+    F(rlen / 16)
+    [ +(lerp(74, 52, k / 16.0)) ^(16) /(22)
+      PleatPinna(pinna_len * lerp(0.42, 1.08, sin(155 * (k + 0.5) / 16.0))) ]
+    [ -(lerp(74, 52, k / 16.0)) ^(16) \(22)
+      PleatPinna(pinna_len * lerp(0.42, 1.08, sin(155 * (k + 0.5) / 16.0))) ]
     UncurlRachis(k + 1, rlen)
   else ->
-    '(1) ContourSides(10) ContourCircle !(stem_w * 0.30) StartGC
-    TipSpiral(0, stem_w * 0.30, 0.22);
+    TipSpiral(0, stem_w * 0.42, 0.13);
 
 TipSpiral(k, w0, step0) :
   when k < tip_segs - 1 ->
-    &(360.0 * 1.15 / tip_segs * lerp(0.8, 1.3, k / tip_segs))
-    !(w0 * (1 - 0.85 * (k + 1) / tip_segs))
-    F(step0 * (0.50 ^ (k / tip_segs)))
+    &(360.0 * 1.55 / tip_segs * lerp(0.78, 1.32, k / tip_segs))
+    !(w0 * (1.0 - 0.78 * (k + 1) / tip_segs))
+    F(step0 * (0.42 ^ (k / tip_segs)))
+    [ +(52) &(44) '(1) PleatPinna(w0 * lerp(1.55, 0.65, k / tip_segs)) ]
+    [ -(52) &(44) '(1) PleatPinna(w0 * lerp(1.55, 0.65, k / tip_segs)) ]
+    [ ^(10) '(2) SheathScale(w0 * lerp(1.00, 0.48, k / tip_segs)) ]
     TipSpiral(k + 1, w0, step0)
   else ->
-    &(360.0 * 1.15 / tip_segs * 1.3) !(0) F(step0 * 0.45) EndGC;
+    &(360.0 * 1.55 / tip_segs * 1.32) !(0) F(step0 * 0.30) EndGC;
 
-UnfurlPinna(k, len, w) :
-  when k == 0 ->
-    '(1) ContourV(0.45) !(0.03) StartGC
-    &(5) !(w) F(len * 0.45)
-    UnfurlPinna(1, len, w)
-  else ->
-    &(8) !(0) F(len * 0.55) EndGC;
+SheathScale(s) ->
+  { . +(59.7) f(s * 0.278) -(52.1) f(s * 0.303) -(26.0) f(s * 0.316) -(16.3) f(s * 0.316) -(110.6) f(s * 0.316) -(16.3) f(s * 0.316) -(26.0) f(s * 0.303) -(52.1) f(s * 0.278) };
+
+PleatPinna(s) ->
+  { . +(51.3) f(s * 0.192) -(39.6) f(s * 0.245) -(18.4) f(s * 0.262) -(8.7) f(s * 0.228) -(19.3) f(s * 0.194) -(111.0) f(s * 0.194) -(19.3) f(s * 0.228) -(8.7) f(s * 0.262) -(18.4) f(s * 0.245) -(39.6) f(s * 0.192) };

@@ -1,131 +1,172 @@
-(* Fukinagashi windswept bonsai pine: sinuous leaning S-curve trunk, grounded nebari
-   root flare, strong horizontal wind tropism, and dense horizontal green cloud pads. *)
+(* Hero Fukinagashi Windswept Bonsai Pine (Pinus thunbergii) v3:
+   Dramatic exhibition Japanese Fukinagashi windswept black pine bonsai anchored
+   flush on y = 0.000 by 7 flowing sinuous muscular nebari surface roots (heavily
+   braced on the windward side, zero spiky cone stubs). A sculptural S-curving
+   smooth-GC trunk surges leeward, arches gracefully with wind tension, and
+   streams into broad, flat-bottomed, strictly horizontal leeward boughs spread
+   generously across 3D depth, carpeted in velvety 3D black-pine needle pads. *)
 
-let trunk_len = 0.88;
-let trunk_lean = 30.0;
-let wind_pull = 0.16;
-let trunk_width = 0.56;
+let trunk_len     = 0.82;
+let trunk_lean    = 36.0;
+let wind_pull     = 0.14;
+let trunk_width   = 0.58;
 let branch_spread = 38.0;
-let pad_scale = 1.0;
-let taper_rate = 0.80;
+let pad_scale     = 1.06;
+let taper_rate    = 0.79;
 
+(* Sculptural S-curve: bursts out leaning strongly right, curls back slightly at mid-trunk,
+   then sweeps dynamically horizontally into the gale! *)
 fn trunk_yaw(k) =
-  lerp(-trunk_lean * 0.72, 16.0, smoothstep(0.0, 2.5, k))
-  - 12.0 * smoothstep(2.5, 5.5, k);
+  lerp(-trunk_lean * 0.85, 22.0, smoothstep(0.0, 2.2, k))
+  - 28.0 * smoothstep(2.2, 4.8, k);
 
 fn trunk_roll(k) =
-  10.0 * cos(k * 65.0);
+  14.0 * cos(k * 72.0);
 
-fn step_w(w, r) = max(0.03, w * r);
+fn horiz_pitch(hy) =
+  10.0 - asin(clamp(hy, -0.995, 0.995));
 
-fn pow_step(k) = lerp(1.0, 0.72, clamp(k / 5.0, 0.0, 1.0));
+fn step_w(w, r) = max(0.036, w * r);
+fn pow_step(k) = lerp(1.04, 0.72, clamp(k / 5.0, 0.0, 1.0));
 
 settings {
-  derivations = 12;
+  derivations = 16;
   angle = 25;
   width_scale = 1;
-  tropism = (1, 0.06, 0);
+  tropism = (1, 0.02, 0);
   elasticity = wind_pull;
 }
 
 axiom:
   '(2)
-  RootFlare
-  [ ContourSides(14) ContourCircle !(trunk_width * 1.24) StartGC TrunkGC(0, trunk_width) ]
+  NebariFlare
+  [ ContourSides(14) ContourCircle !(trunk_width * 1.32) StartGC TrunkGC(0, trunk_width) ]
   TrunkNodes(0, trunk_width);
 
-RootFlare ->
-  [ /(15) &(84) RootArm(trunk_width * 0.42, trunk_width * 1.10) ]
-  [ /(88) &(85) RootArm(trunk_width * 0.38, trunk_width * 0.98) ]
-  [ /(165) &(83) RootArm(trunk_width * 0.45, trunk_width * 1.18) ]
-  [ /(242) &(85) RootArm(trunk_width * 0.36, trunk_width * 0.92) ]
-  [ /(312) &(84) RootArm(trunk_width * 0.40, trunk_width * 1.04) ];
+(* 7 long flowing sinuous surface nebari roots gripping y = 0.000 (heaviest on windward left) *)
+NebariFlare ->
+  [ /(18)  &(87) RootArm(trunk_width * 0.42, trunk_width * 1.85, 1) ]
+  [ /(72)  &(88) RootArm(trunk_width * 0.36, trunk_width * 1.55, -1) ]
+  [ /(126) &(87) RootArm(trunk_width * 0.48, trunk_width * 2.15, 1) ]
+  [ /(174) &(87) RootArm(trunk_width * 0.54, trunk_width * 2.45, -1) ]
+  [ /(220) &(87) RootArm(trunk_width * 0.46, trunk_width * 2.05, 1) ]
+  [ /(276) &(88) RootArm(trunk_width * 0.38, trunk_width * 1.60, -1) ]
+  [ /(328) &(87) RootArm(trunk_width * 0.40, trunk_width * 1.72, 1) ];
 
-RootArm(w, len) ->
-  '(2) ContourSides(10) ContourCircle
-  !(w) StartGC
-  &(3) !(w * 0.62) F(len * 0.42)
-  &(5) !(w * 0.32) F(len * 0.34)
-  &(4) !(0) F(len * 0.24)
+RootArm(w, len, sgn) ->
+  '(2) ContourSides(8) ContourCircle !(w) StartGC
+    +(16 * sgn) !(w * 0.74) F(len * 0.32)
+    -(24 * sgn) !(w * 0.50) F(len * 0.30)
+    +(18 * sgn) !(w * 0.26) F(len * 0.24)
+    !(0.01) F(len * 0.14)
   EndGC;
 
+(* Muscular continuous smooth-GC S-curving wind-sculpted pine trunk *)
 TrunkGC(k, w) :
   when k < 5 ->
-    /(trunk_roll(k)) +(trunk_yaw(k))
-    !(w) F(trunk_len * pow_step(k))
+    /(trunk_roll(k)) +(trunk_yaw(k) * 0.52)
+    !(w) F(trunk_len * pow_step(k) * 0.50)
+    +(trunk_yaw(k) * 0.48)
+    !(step_w(w, (1.0 + taper_rate) * 0.5)) F(trunk_len * pow_step(k) * 0.50)
     TrunkGC(k + 1, step_w(w, taper_rate))
   else ->
     /(trunk_roll(k)) +(trunk_yaw(k))
-    !(step_w(w, 0.56)) F(trunk_len * 0.55)
-    !(0) F(trunk_len * 0.16)
+    !(step_w(w, 0.52)) F(trunk_len * 0.54)
+    !(0.02) F(trunk_len * 0.18)
     EndGC;
 
+(* Sweeping ?H-leveled HORIZONTAL 3D-fanned leeward boughs streaming cleanly downwind (exact y_min = 0.000!) *)
 TrunkNodes(k, w) :
   when k == 0 ->
-    /(trunk_roll(k)) +(trunk_yaw(k))
-    f(trunk_len * pow_step(k))
-    [ +(branch_spread * 0.92) /(28) Bough(1, step_w(w, 0.50), 0.92) ]
+    /(trunk_roll(k)) +(trunk_yaw(k) * 0.52) f(trunk_len * pow_step(k) * 0.50)
+    +(trunk_yaw(k) * 0.48) f(trunk_len * pow_step(k) * 0.50)
+    [ +(branch_spread * 1.45) /(22) WindJin(step_w(w, 0.34), 0.96, 1) ]
     TrunkNodes(k + 1, step_w(w, taper_rate))
   when k < 5 ->
-    /(trunk_roll(k)) +(trunk_yaw(k))
-    f(trunk_len * pow_step(k))
-    [ -(branch_spread * lerp(0.88, 0.52, k / 5.0)) /(16 * (k - 2)) Bough(1, step_w(w, 0.52), lerp(1.12, 0.84, k / 5.0)) ]
-    [ +(branch_spread * 0.52) /(-28 * k) Bough(2, step_w(w, 0.38), 0.82) ]
+    /(trunk_roll(k)) +(trunk_yaw(k) * 0.52) f(trunk_len * pow_step(k) * 0.50)
+    +(trunk_yaw(k) * 0.48) f(trunk_len * pow_step(k) * 0.50)
+    ?H(0, 0, 0) LeewardSlot(k, w)
     TrunkNodes(k + 1, step_w(w, taper_rate))
   else ->
-    /(trunk_roll(k)) +(trunk_yaw(k))
-    f(trunk_len * 0.55)
-    [ -(20) Bough(2, step_w(w, 0.42), 0.96) ]
-    [ +(20) Bough(2, step_w(w, 0.34), 0.84) ]
-    PadCrown(pad_scale * 1.04);
+    /(trunk_roll(k)) +(trunk_yaw(k)) f(trunk_len * 0.54)
+    ?H(0, 0, 0) LeewardApex(w);
 
-Bough(ord, w, sc) :
-  when ord == 1 ->
-    '(2) $ ^(2) !(w) F(trunk_len * 0.72 * sc)
-    [ -(branch_spread * 0.54) !(step_w(w, 0.66)) F(trunk_len * 0.46 * sc) Pad(pad_scale * sc * 1.02) ]
-    [ +(branch_spread * 0.44) !(step_w(w, 0.62)) F(trunk_len * 0.40 * sc) Pad(pad_scale * sc * 0.92) ]
-    -(10) !(step_w(w, 0.60)) F(trunk_len * 0.52 * sc)
-    Pad(pad_scale * sc * 1.10)
+?H(_, hy, _) < LeewardSlot(k, w) :
+  when k == 1 ->
+    [ $ ^(horiz_pitch(hy) + 2) +(24)  LeewardBough(1, step_w(w, 0.50), 1.24, 1) ]
+    [ $ ^(horiz_pitch(hy) + 6) -(42)  LeewardBough(2, step_w(w, 0.38), 1.02, -1) ]
+  when k == 2 ->
+    [ $ ^(horiz_pitch(hy) + 2) -(26)  LeewardBough(1, step_w(w, 0.46), 1.18, -1) ]
+    [ $ ^(horiz_pitch(hy) + 6) +(44)  LeewardBough(2, step_w(w, 0.34), 0.92, 1) ]
+    [ +(branch_spread * 1.20) /(-16) WindJin(step_w(w, 0.24), 0.66, -1) ]
+  when k == 3 ->
+    [ $ ^(horiz_pitch(hy) + 2) +(18)  LeewardBough(1, step_w(w, 0.42), 1.08, 1) ]
+    [ $ ^(horiz_pitch(hy) + 5) -(36)  LeewardBough(2, step_w(w, 0.32), 0.88, -1) ]
   else ->
-    '(2) $ ^(4) !(w) F(trunk_len * 0.52 * sc)
-    [ -(branch_spread * 0.46) !(step_w(w, 0.64)) F(trunk_len * 0.34 * sc) Pad(pad_scale * sc * 0.92) ]
-    !(step_w(w, 0.56)) F(trunk_len * 0.36 * sc)
-    Pad(pad_scale * sc * 1.00);
+    [ $ ^(horiz_pitch(hy) + 2) -(18)  LeewardBough(1, step_w(w, 0.36), 0.96, -1) ]
+    [ $ ^(horiz_pitch(hy) + 5) +(34)  LeewardBough(2, step_w(w, 0.28), 0.82, 1) ];
 
-PadCrown(sc) ->
-  $ ^(6) '(2) !(0.09) F(0.18 * sc) Pad(sc * 1.06);
+?H(_, hy, _) < LeewardApex(w) ->
+  [ $ ^(horiz_pitch(hy) + 4) +(26) LeewardBough(2, step_w(w, 0.34), 0.92, 1) ]
+  [ $ ^(horiz_pitch(hy) + 4) -(26) LeewardBough(2, step_w(w, 0.32), 0.88, -1) ]
+  $ ^(horiz_pitch(hy) + 6) '(2) !(0.06) F(0.24) PineBonsaiPad(pad_scale * 1.12);
 
-Pad(sc) ->
+?H(_, _, _) -> empty;
+
+WindJin(w, len, sgn) ->
+  '(2) ContourSides(6) ContourCircle !(w) StartGC
+    F(len * 0.38) +(22 * sgn) ^(10) !(w * 0.62) F(len * 0.34)
+    -(24 * sgn) ^(14) !(0.008) F(len * 0.28)
+  EndGC;
+
+(* Strictly horizontal wind-swept pine bough fanning cleanly into overlapping cloud pads *)
+LeewardBough(ord, w, sc, sgn) :
+  when ord == 1 ->
+    '(2) $ ContourSides(8) ContourCircle !(w) StartGC
+      F(trunk_len * 0.48 * sc) +(12 * sgn) ^(3) !(step_w(w, 0.76)) F(trunk_len * 0.44 * sc)
+    EndGC
+    [ -(branch_spread * 0.66) &(2) '(2) !(step_w(w, 0.60)) F(trunk_len * 0.52 * sc) PineBonsaiPad(pad_scale * sc * 0.92) ]
+    [ +(branch_spread * 0.62) ^(3) '(2) !(step_w(w, 0.56)) F(trunk_len * 0.46 * sc) PineBonsaiPad(pad_scale * sc * 0.88) ]
+    '(2) ContourSides(6) ContourCircle !(step_w(w, 0.64)) StartGC
+      -(10 * sgn) ^(3) F(trunk_len * 0.56 * sc) !(step_w(w, 0.44)) F(trunk_len * 0.28 * sc)
+    EndGC
+    PineBonsaiPad(pad_scale * sc * 1.04)
+  else ->
+    '(2) $ ContourSides(7) ContourCircle !(w) StartGC
+      F(trunk_len * 0.58 * sc) +(10 * sgn) ^(3) !(step_w(w, 0.64)) F(trunk_len * 0.30 * sc)
+    EndGC
+    [ -(branch_spread * 0.54) '(2) !(step_w(w, 0.52)) F(trunk_len * 0.36 * sc) PineBonsaiPad(pad_scale * sc * 0.84) ]
+    PineBonsaiPad(pad_scale * sc * 0.96);
+
+PineBonsaiPad(sc) ->
   $
-  [ -(58) &(2) Twig(sc * 0.78) ]
-  [ -(38) ^(3) Twig(sc * 0.92) ]
-  [ -(18) ^(5) Twig(sc * 1.02) ]
-  [ ^(6) Twig(sc * 1.06) ]
-  [ +(18) ^(5) Twig(sc * 1.00) ]
-  [ +(38) ^(3) Twig(sc * 0.90) ]
-  [ +(58) &(2) Twig(sc * 0.76) ];
+  [ -(58) &(2)  PinePadTwig(sc * 0.78, -1) ]
+  [ -(30) ^(4)  PinePadTwig(sc * 0.96, -1) ]
+  [       ^(7)  PinePadTwig(sc * 1.08, 1)  ]
+  [ +(30) ^(4)  PinePadTwig(sc * 0.94, 1)  ]
+  [ +(58) &(2)  PinePadTwig(sc * 0.76, 1)  ];
 
-Twig(sc) ->
-  '(2) !(0.048) F(0.26 * sc)
-  NeedleFan(sc * 0.92)
-  ^(4) !(0.036) F(0.26 * sc)
-  NeedleFan(sc * 1.04)
-  NeedleFanTip(sc);
+PinePadTwig(sc, sgn) ->
+  '(2) !(0.034) F(0.24 * sc)
+  [ ^(34) PineNeedleRosette(sc * 0.92) ]
+  ^(5) !(0.024) F(0.24 * sc)
+  [ ^(32) PineNeedleRosette(sc * 1.00) ]
+  [ -(34 * sgn) ^(20) PineNeedleRosette(sc * 0.88) ]
+  [ +(34 * sgn) ^(20) PineNeedleRosette(sc * 0.88) ]
+  ^(6) !(0.018) F(0.16 * sc)
+  ^(14) PineNeedleRosette(sc * 1.06);
 
-NeedleFan(sc) ->
-  '(1) !(0.032)
-  [ -(48) ^(10) F(0.26 * sc) ]
-  [ -(24) ^(16) F(0.29 * sc) ]
-  [ ^(20) F(0.30 * sc) ]
-  [ +(24) ^(16) F(0.29 * sc) ]
-  [ +(48) ^(10) F(0.26 * sc) ]
-  [ /(90) ^(24) F(0.23 * sc) ]
-  [ /(-90) ^(24) F(0.23 * sc) ];
-
-NeedleFanTip(sc) ->
-  '(1) !(0.030)
-  [ -(36) ^(8) F(0.24 * sc) ]
-  [ -(14) ^(14) F(0.27 * sc) ]
-  [ ^(16) F(0.28 * sc) ]
-  [ +(14) ^(14) F(0.27 * sc) ]
-  [ +(36) ^(8) F(0.24 * sc) ];
+PineNeedleRosette(s) as
+  '(1) !(0.016)
+  [ /(0)   &(60) F(0.26 * s) ]
+  [ /(72)  &(60) F(0.26 * s) ]
+  [ /(144) &(60) F(0.26 * s) ]
+  [ /(216) &(60) F(0.26 * s) ]
+  [ /(288) &(60) F(0.26 * s) ]
+  F(0.05 * s)
+  [ /(36)  &(38) F(0.28 * s) ]
+  [ /(108) &(38) F(0.28 * s) ]
+  [ /(180) &(38) F(0.28 * s) ]
+  [ /(252) &(38) F(0.28 * s) ]
+  [ /(324) &(38) F(0.28 * s) ]
+  [ ^(4) F(0.20 * s) ];

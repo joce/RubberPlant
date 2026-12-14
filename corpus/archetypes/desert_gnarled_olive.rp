@@ -1,131 +1,174 @@
-(* Ancient gnarled Mediterranean olive (Olea europaea): twisted fluted trunk, crooked
-   stochastic weight boughs, narrow lanceolate ContourV foliage puffs, and pinched !(0) olives. *)
+(* Hero Ancient Mediterranean Olive Tree (Olea europaea) v2:
+   Millennium-old gnarled olive tree anchored solidly on y = 0.000 across 10/10
+   stochastic seeds: deeply fluted braided trunk sculpted from 5 intertwined
+   helical smooth-GC woody strands flaring into gnarled surface buttress roots,
+   splitting into 5 crooked spreading ancient scaffold boughs weaving into a
+   broad billowy sunlit Mediterranean umbrella canopy clothed in opposite
+   decussate slender lanceolate olive leaves and dangling glossy black & green
+   olive drupe clusters! *)
 
-let trunk_len = 0.88;
-let trunk_width = 0.92;
-let trunk_twist = 28.0;
-let bough_spread = 46.0;
-let taper_rate = 0.72;
-let leaf_scale = 0.68;
-let olive_scale = 1.15;
+let trunk_len    = 0.84;
+let trunk_width  = 0.94;
+let trunk_twist  = 28.0;
+let bough_spread = 50.0;
+let taper_rate   = 0.74;
+let leaf_scale   = 0.48;
+let olive_scale  = 0.84;
 
-fn next_w(w, r) = max(0.028, w * r);
+fn next_w(w, r) = max(0.024, w * r);
 
 settings {
-  derivations = 8;
+  derivations = 14;
   angle = 28;
   width_scale = 1;
   tropism = (0, -1, 0);
-  elasticity = 0.03;
+  elasticity = 0.025;
 }
 
 axiom:
-  '(2)
+  (* Massive gnarled root flare & deeply fluted 5-strand braided ancient olive trunk *)
   RootFlare
-  [ TrunkBole ]
-  TrunkCrown;
+  [ RecessedHeartCore ]
+  [ /(0) BraidedTrunkStrand(1, 5, 1) ]
+  [ /(72) BraidedTrunkStrand(1, 5, -1) ]
+  [ /(144) BraidedTrunkStrand(1, 5, 1) ]
+  [ /(216) BraidedTrunkStrand(1, 5, -1) ]
+  [ /(288) BraidedTrunkStrand(1, 5, 1) ]
+  (* Crown collar splitting into 5 crooked spreading ancient Mediterranean scaffold boughs *)
+  CrownScaffold;
 
+(* 6 gnarled twisted surface buttress roots gripping y = 0.000 *)
 RootFlare ->
-  [ /(22) &(85) RootLobe(trunk_width * 0.36, trunk_width * 1.15) ]
-  [ /(112) &(86) RootLobe(trunk_width * 0.34, trunk_width * 1.08) ]
-  [ /(204) &(84) RootLobe(trunk_width * 0.38, trunk_width * 1.22) ]
-  [ /(296) &(87) RootLobe(trunk_width * 0.32, trunk_width * 1.02) ];
+  [ /(18)  &(85) RootLobe(trunk_width * 0.40, trunk_width * 1.55, 1) ]
+  [ /(78)  &(86) RootLobe(trunk_width * 0.34, trunk_width * 1.32, -1) ]
+  [ /(142) &(84) RootLobe(trunk_width * 0.44, trunk_width * 1.68, 1) ]
+  [ /(202) &(86) RootLobe(trunk_width * 0.36, trunk_width * 1.40, -1) ]
+  [ /(264) &(85) RootLobe(trunk_width * 0.38, trunk_width * 1.48, 1) ]
+  [ /(324) &(86) RootLobe(trunk_width * 0.34, trunk_width * 1.28, -1) ];
 
-RootLobe(w, len) ->
-  '(2) ContourSides(10) ContourCircle
-  !(w) StartGC
-  &(3) !(w * 0.56) F(len * 0.44)
-  &(4) !(w * 0.26) F(len * 0.32)
-  &(4) !(0) F(len * 0.24)
+RootLobe(w, len, sgn) ->
+  '(2) ContourSides(8) ContourCircle !(w) StartGC
+    +(14 * sgn) !(w * 0.70) F(len * 0.36)
+    -(18 * sgn) !(w * 0.40) F(len * 0.34)
+    +(10 * sgn) !(0.01)     F(len * 0.30)
   EndGC;
 
-TrunkBole ->
-  '(2) ContourSides(14) ContourCircle
-  ScaleContour(1.22, 0.82)
-  !(trunk_width * 1.18) StartGC
-  +(trunk_twist * 0.65) /(trunk_twist) !(trunk_width * 0.96) F(trunk_len * 0.60)
-  -(trunk_twist * 0.85) /(trunk_twist) !(trunk_width * 0.84) F(trunk_len * 0.58)
-  +(trunk_twist * 0.75) /(trunk_twist) !(trunk_width * 0.74) F(trunk_len * 0.54)
-  -(trunk_twist * 0.60) /(trunk_twist) !(trunk_width * 0.64) F(trunk_len * 0.50)
-  +(trunk_twist * 0.42) /(trunk_twist) !(trunk_width * 0.50) F(trunk_len * 0.42)
-  !(0) F(0.14)
+(* Dark recessed heartwood core giving deep shadowy flutes between the 5 braided strands *)
+RecessedHeartCore ->
+  '(2) ContourSides(10) ContourCircle !(trunk_width * 0.86) StartGC
+    F(trunk_len * 0.60) +(4) !(trunk_width * 0.72) F(trunk_len * 0.65)
+    -(5) !(trunk_width * 0.64) F(trunk_len * 0.62)
+    +(4) !(trunk_width * 0.56) F(trunk_len * 0.45)
+    !(0.02) F(0.14)
   EndGC;
 
-TrunkCrown ->
-  +(trunk_twist * 0.65) /(trunk_twist) f(trunk_len * 0.60)
-  -(trunk_twist * 0.85) /(trunk_twist) f(trunk_len * 0.58)
-  +(trunk_twist * 0.75) /(trunk_twist) f(trunk_len * 0.54)
-  [ /(24) &(bough_spread * 1.06) Bough(1, trunk_len * 0.96, next_w(trunk_width, 0.38)) ]
-  -(trunk_twist * 0.60) /(trunk_twist) f(trunk_len * 0.50)
-  [ /(136) &(bough_spread * 0.98) Bough(1, trunk_len * 1.02, next_w(trunk_width, 0.42)) ]
-  [ /(246) &(bough_spread * 1.02) Bough(1, trunk_len * 0.98, next_w(trunk_width, 0.40)) ]
-  +(trunk_twist * 0.42) /(trunk_twist) f(trunk_len * 0.42)
-  [ /(342) &(bough_spread * 0.64) Bough(1, trunk_len * 0.88, next_w(trunk_width, 0.36)) ];
+(* Single muscular braided helical trunk cable curving seamlessly into the crown collar! *)
+BraidedTrunkStrand(k, n, sgn) :
+  when k == 1 ->
+    &(90) f(trunk_width * 0.34) ^(90) /(90) &(17)
+    '(2) ContourSides(8) ContourCircle !(trunk_width * 0.50) StartGC
+    F(trunk_len * 0.48) ^(17) /(trunk_twist * 0.74) &(17)
+    !(trunk_width * 0.42)
+    BraidedTrunkStrand(2, n, sgn)
+  when k <= n ->
+    F(trunk_len * 0.45) ^(17) /(trunk_twist * 0.80) &(17)
+    !(trunk_width * max(0.24, 0.44 - k * 0.036))
+    BraidedTrunkStrand(k + 1, n, -sgn)
+  else ->
+    (* Smooth inward taper into crown knot (zero cut-pipe top edges!) *)
+    ^(17) /(-90) &(36) !(trunk_width * 0.22) F(0.24) !(0.01) F(0.14) EndGC;
 
-Bough(ord, len, w) :
+(* 7 crooked spreading ancient primary boughs: 5 wide umbrella arms + 2 central dome arms
+   completely closing the billowy Mediterranean umbrella crown from all 4 views! *)
+CrownScaffold ->
+  f(trunk_len * 2.12)
+  [ /(18)  &(bough_spread * 1.18) Bough(1, trunk_len * 1.24, next_w(trunk_width, 0.38), 1) ]
+  [ /(90)  &(bough_spread * 1.08) Bough(1, trunk_len * 1.28, next_w(trunk_width, 0.40), -1) ]
+  [ /(162) &(bough_spread * 1.20) Bough(1, trunk_len * 1.22, next_w(trunk_width, 0.38), 1) ]
+  [ /(234) &(bough_spread * 1.12) Bough(1, trunk_len * 1.26, next_w(trunk_width, 0.40), -1) ]
+  [ /(306) &(bough_spread * 1.04) Bough(1, trunk_len * 1.18, next_w(trunk_width, 0.36), 1) ]
+  (* 2 ascending inner crown-dome boughs eliminating any top-view center hole! *)
+  [ /(54)  &(bough_spread * 0.46) Bough(1, trunk_len * 1.08, next_w(trunk_width, 0.34), -1) ]
+  [ /(210) &(bough_spread * 0.42) Bough(1, trunk_len * 1.04, next_w(trunk_width, 0.32), 1) ];
+
+(* Tortuous stochastic smooth-GC Mediterranean olive boughs with dense billowy twig clouds *)
+Bough(ord, len, w, sgn) :
   when ord < 3 weight 0.55 ->
-    '(2) $
-    +(bough_spread * 0.32) ^(12) !(w) F(len * 0.56)
-    -(bough_spread * 0.40) /(38) !(next_w(w, 0.86)) F(len * 0.50)
-    [ +(bough_spread * 0.84) /(28) Bough(ord + 1, len * 0.78, next_w(w, taper_rate)) ]
-    [ -(bough_spread * 0.74) /(-36) Bough(ord + 1, len * 0.74, next_w(w, taper_rate * 0.92)) ]
-    /(48) ^(10) Bough(ord + 1, len * 0.80, next_w(w, taper_rate))
+    '(2) $ ContourSides(7) ContourCircle !(w) StartGC
+      +(bough_spread * 0.28 * sgn) ^(10) F(len * 0.54)
+      -(bough_spread * 0.34 * sgn) /(32 * sgn) !(next_w(w, 0.84)) F(len * 0.50)
+    EndGC
+    [ +(bough_spread * 0.78) /(24)  Bough(ord + 1, len * 0.78, next_w(w, taper_rate), -sgn) ]
+    [ -(bough_spread * 0.74) /(-28) Bough(ord + 1, len * 0.74, next_w(w, taper_rate * 0.94), sgn) ]
+    [ /(90 * sgn) ^(28) OliveLeafTwig(len * 0.58, sgn) ]
+    /(42 * sgn) ^(12) Bough(ord + 1, len * 0.80, next_w(w, taper_rate), -sgn)
   when ord < 3 weight 0.45 ->
-    '(2) $
-    -(bough_spread * 0.30) ^(10) !(w) F(len * 0.54)
-    +(bough_spread * 0.38) /(-34) !(next_w(w, 0.85)) F(len * 0.48)
-    [ -(bough_spread * 0.80) /(-30) Bough(ord + 1, len * 0.76, next_w(w, taper_rate)) ]
-    [ +(bough_spread * 0.70) /(40) Bough(ord + 1, len * 0.72, next_w(w, taper_rate * 0.90)) ]
-    [ /(115) &(20) Bough(ord + 1, len * 0.66, next_w(w, taper_rate * 0.86)) ]
-  when ord >= 3 weight 0.60 ->
-    '(2)
-    +(14) !(w) F(len * 0.56) OliveCluster
-    -(18) /(40) !(next_w(w, 0.78)) F(len * 0.50) LeafNode
-    [ +(bough_spread * 0.65) !(next_w(w, 0.62)) F(len * 0.44) LeafPuff ]
-    [ -(bough_spread * 0.60) !(next_w(w, 0.62)) F(len * 0.42) LeafPuff ]
-    /(55) !(next_w(w, 0.56)) F(len * 0.42) LeafPuff
-  when ord >= 3 weight 0.40 ->
-    '(2)
-    -(14) !(w) F(len * 0.54) LeafNode
-    +(16) /(-36) !(next_w(w, 0.76)) F(len * 0.48) OliveCluster
-    [ -(bough_spread * 0.62) !(next_w(w, 0.60)) F(len * 0.44) LeafPuff ]
-    /(45) !(next_w(w, 0.56)) F(len * 0.44) LeafPuff;
+    '(2) $ ContourSides(7) ContourCircle !(w) StartGC
+      -(bough_spread * 0.26 * sgn) ^(8) F(len * 0.52)
+      +(bough_spread * 0.32 * sgn) /(-30 * sgn) !(next_w(w, 0.84)) F(len * 0.48)
+    EndGC
+    [ -(bough_spread * 0.76) /(-26) Bough(ord + 1, len * 0.76, next_w(w, taper_rate), sgn) ]
+    [ +(bough_spread * 0.70) /(32)  Bough(ord + 1, len * 0.72, next_w(w, taper_rate * 0.92), -sgn) ]
+    [ /(-85 * sgn) ^(26) OliveLeafTwig(len * 0.56, -sgn) ]
+    [ /(110 * sgn) ^(18) Bough(ord + 1, len * 0.68, next_w(w, taper_rate * 0.88), sgn) ]
+  when ord >= 3 weight 0.58 ->
+    '(2) $ ContourSides(5) ContourCircle !(w) StartGC
+      +(14 * sgn) ^(8) F(len * 0.46)
+      -(16 * sgn) !(next_w(w, 0.72)) F(len * 0.44)
+    EndGC
+    [ +(48) ^(14) OliveLeafTwig(len * 0.74, 1) ]
+    [ -(48) ^(14) OliveLeafTwig(len * 0.70, -1) ]
+    [ /(90) ^(24) OliveLeafTwig(len * 0.64, sgn) ]
+    [ $ &(96) +(18 * sgn) OliveCluster ]
+    ^(10) OliveLeafTwig(len * 0.76, sgn)
+  else ->
+    '(2) $ ContourSides(5) ContourCircle !(w) StartGC
+      -(14 * sgn) ^(8) F(len * 0.44)
+      +(16 * sgn) !(next_w(w, 0.72)) F(len * 0.42)
+    EndGC
+    [ -(46) ^(14) OliveLeafTwig(len * 0.72, -1) ]
+    [ +(44) ^(14) OliveLeafTwig(len * 0.68, 1) ]
+    [ /(-90) ^(22) OliveLeafTwig(len * 0.62, -sgn) ]
+    ^(12) OliveLeafTwig(len * 0.74, -sgn);
 
-LeafNode ->
-  '(1) $
-  [ &(46) OliveLeaf(leaf_scale) ]
-  [ /(180) &(46) OliveLeaf(leaf_scale) ]
-  [ /(90) &(54) OliveLeaf(leaf_scale * 0.92) ]
-  [ /(270) &(54) OliveLeaf(leaf_scale * 0.92) ];
+(* Fine arching Mediterranean olive twig clothed in opposite decussate lanceolate leaves *)
+OliveLeafTwig(tlen, sgn) ->
+  '(2) !(0.016) F(tlen * 0.28)
+  OppositeOlivePair(leaf_scale * 0.94, 0)
+  &(8) !(0.013) F(tlen * 0.26)
+  OppositeOlivePair(leaf_scale * 1.00, 90)
+  [ $ &(96) +(22 * sgn) OliveDrupe(0) ]
+  &(10) !(0.011) F(tlen * 0.24)
+  OppositeOlivePair(leaf_scale * 0.92, 0)
+  &(10) !(0.009) F(tlen * 0.20)
+  OppositeOlivePair(leaf_scale * 0.82, 90)
+  OliveLeaf(leaf_scale * 0.86);
 
-LeafPuff ->
-  '(1) $
-  [ &(42) OliveLeaf(leaf_scale * 1.04) ]
-  [ /(72) &(48) OliveLeaf(leaf_scale * 0.98) ]
-  [ /(144) &(44) OliveLeaf(leaf_scale * 1.02) ]
-  [ /(216) &(50) OliveLeaf(leaf_scale * 0.96) ]
-  [ /(288) &(46) OliveLeaf(leaf_scale * 0.98) ]
-  [ /(36) &(22) OliveLeaf(leaf_scale * 0.92) ]
-  [ /(216) &(22) OliveLeaf(leaf_scale * 0.90) ];
+OppositeOlivePair(s, rot) ->
+  [ /(rot) +(58) ^(12) OliveLeaf(s) ]
+  [ /(rot) -(58) ^(12) OliveLeaf(s) ];
 
-OliveLeaf(s) as
-  '(1) ContourSides(4) ContourV(0.30) !(0.018 * s) StartGC
-  &(6) !(0.22 * s) F(s * 0.36)
-  &(10) !(0.25 * s) F(s * 0.40)
-  &(12) !(0) F(s * 0.34)
-  EndGC;
-
+(* Hanging pair of plump glossy ripe black (0) & unripe green (1) olive drupes *)
 OliveCluster ->
-  [ $ &(118) OliveDrupe ]
-  [ $ /(46) &(112) OliveDrupe ]
-  LeafNode;
+  [ +(22) OliveDrupe(0) ]
+  [ -(22) &(12) OliveDrupe(1) ];
 
-OliveDrupe ->
-  '(2) !(0.016) F(0.08 * olive_scale)
-  '(0) ContourSides(10) ContourCircle
-  !(0) StartGC
-  !(0.075 * olive_scale) F(0.06 * olive_scale)
-  !(0.105 * olive_scale) F(0.08 * olive_scale)
-  !(0.072 * olive_scale) F(0.06 * olive_scale)
-  !(0) F(0.032 * olive_scale)
-  EndGC;
+OliveDrupe(col) :
+  when col == 0 ->
+    '(2) !(0.012) F(0.09 * olive_scale)
+    '(0) ContourSides(8) ContourCircle !(0.008) StartGC
+      !(0.095 * olive_scale) F(0.055 * olive_scale)
+      !(0.135 * olive_scale) F(0.085 * olive_scale)
+      !(0.100 * olive_scale) F(0.055 * olive_scale)
+      !(0.008) F(0.025 * olive_scale)
+    EndGC
+  else ->
+    '(2) !(0.012) F(0.09 * olive_scale)
+    '(1) ContourSides(8) ContourCircle !(0.008) StartGC
+      !(0.090 * olive_scale) F(0.052 * olive_scale)
+      !(0.128 * olive_scale) F(0.080 * olive_scale)
+      !(0.095 * olive_scale) F(0.052 * olive_scale)
+      !(0.008) F(0.024 * olive_scale)
+    EndGC;
+
+OliveLeaf(s) as '(1) { . +(26.6) f(s * 0.179) -(17.7) f(s * 0.324) -(14.6) f(s * 0.301) -(18.7) f(s * 0.242) -(131.1) f(s * 0.242) -(18.7) f(s * 0.301) -(14.6) f(s * 0.324) -(17.7) f(s * 0.179) };

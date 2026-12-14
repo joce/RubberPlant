@@ -1,71 +1,158 @@
-(* Elevated wooden trellis spilling stochastic trailing English ivy runners
-   with 5-lobed polygon ivy leaves, halted above ground via ?P. *)
-let ledge_h = 2.6;
-let span_w = 2.8;
-let runner_step = 0.24;
-let fork_w = 0.36;
-let meander_ang = 18.0;
-let leaf_size = 0.24;
-let ground_clear = 0.35;
+(* Hero Hanging English Ivy Trellis (Hedera helix) v2:
+   Authentic architectural Craftsman timber garden trellis (plumb corner posts, 45-deg
+   knee braces, overhanging double-beam header, 2 horizontal mid-rails, and 3 vertical
+   lattice battens) rooted cleanly at y = 0. Four ground-rooted smooth-GC woody climbing
+   ivy stems ascend the posts and lattice with shingled lateral shoots before cresting
+   the top header into billowing ivy pillows and ~60 varied-length vertical-draping
+   cascading runners (?P-halted cleanly above y = 0) clothed in ~2,900 tropism-immune
+   14-vertex 5-lobed palmate cordate Hedera helix leaves on slender alternating petioles. *)
+
+let post_h       = 2.68;
+let span_w       = 2.92;
+let post_w       = 0.115;
+let runner_step  = 0.18;
+let meander_ang  = 10.0;
+let leaf_size    = 0.21;
+let ground_clear = 0.24;
 
 settings {
-  derivations = 19;
-  tropism = (0, -1, 0);
-  elasticity = 0.24;
+  derivations = 22;
   width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = 0.0;
 }
 
 axiom:
-  (* Plumb wooden trellis posts and level horizontal top beam *)
-  [ +(90) f(span_w * 0.5) -(90 + asin(0.24)) '(2) !(0.11) F(ledge_h) -(90) !(0.10) F(span_w) ]
-  [ -(90) f(span_w * 0.5) +(90 + asin(0.24)) '(2) !(0.11) F(ledge_h) ]
-  (* Ivy crown bases distributed along the top horizontal beam *)
-  [ f(ledge_h) +(90) f(span_w * 0.40) -(90 + asin(0.24)) IvyCluster(0) ]
-  [ f(ledge_h) +(90) f(span_w * 0.20) -(90 + asin(0.24)) IvyCluster(1) ]
-  [ f(ledge_h) IvyCluster(2) ]
-  [ f(ledge_h) -(90) f(span_w * 0.20) +(90 + asin(0.24)) IvyCluster(3) ]
-  [ f(ledge_h) -(90) f(span_w * 0.40) +(90 + asin(0.24)) IvyCluster(4) ];
+  (* Architectural Craftsman garden trellis frame centered cleanly on (0, 0, 0) *)
+  TrellisFrame(0)
+  (* 4 ground-rooted smooth-GC woody climbing ivy stems ascending posts & inner lattice *)
+  [ +(90) f(span_w * 0.48) -(90) &(90) f(post_w * 0.64) ^(90) ClimbIvy(post_h * 0.125, 0.048, 8,  1) ]
+  [ -(90) f(span_w * 0.48) +(90) ^(90) f(post_w * 0.64) &(90) ClimbIvy(post_h * 0.125, 0.046, 8, -1) ]
+  [ +(90) f(span_w * 0.20) -(90) &(90) f(0.04) ^(90) ClimbIvy(post_h * 0.125, 0.038, 8, -1) ]
+  [ -(90) f(span_w * 0.20) +(90) ^(90) f(0.04) &(90) ClimbIvy(post_h * 0.125, 0.038, 8,  1) ]
+  (* Lush varied-length vertical-draping cascading ivy curtains & billowing top crest *)
+  [ f(post_h + 0.06) CurtainSpan(0, 12) ]
+  (* Secondary mid-trellis ivy plumes weaving organically through the upper & lower rails *)
+  [ f(post_h * 0.68) MidCurtain(0, 7, 7) ]
+  [ f(post_h * 0.36) MidCurtain(0, 5, 4) ];
 
-IvyCluster(k) ->
-  '(2) !(0.036)
-  [ /(25 + 40 * k)  &(62) F(0.22) &(45) ?P(0, 0, 0) Runner(runner_step, 14) ]
-  [ /(155 + 40 * k) &(68) F(0.20) &(42) ?P(0, 0, 0) Runner(runner_step, 13) ]
-  [ /(205 + 40 * k) &(64) F(0.22) &(46) ?P(0, 0, 0) Runner(runner_step, 14) ]
-  [ /(335 + 40 * k) &(66) F(0.20) &(44) ?P(0, 0, 0) Runner(runner_step, 13) ];
-
-?P(_, y, _) < Runner(s, n) :
-  when n <= 0 || y <= ground_clear ->
-    IvyLeaf(leaf_size * 0.85)
+TrellisFrame(k) :
+  when k == 0 ->
+    '(2)
+    (* Left post (-span_w/2) + 45-deg knee brace *)
+    [ +(90) f(span_w * 0.5) -(90)
+      !(post_w) F(post_h + 0.14)
+      [ &(180) f(0.66) &(180) -(45) !(post_w * 0.62) F(0.76) ]
+    ]
+    (* Right post (+span_w/2) + 45-deg knee brace *)
+    [ -(90) f(span_w * 0.5) +(90)
+      !(post_w) F(post_h + 0.14)
+      [ &(180) f(0.66) &(180) +(45) !(post_w * 0.62) F(0.76) ]
+    ]
+    (* Main overhanging top header beam *)
+    [ f(post_h) +(90) f(span_w * 0.5 + 0.34) &(180) !(post_w * 0.90) F(span_w + 0.68) ]
+    (* Craftsman top cap rail *)
+    [ f(post_h + 0.14) +(90) f(span_w * 0.5 + 0.26) &(180) !(post_w * 0.66) F(span_w + 0.52) ]
+    (* Two horizontal inner lattice rails *)
+    [ f(post_h * 0.36) +(90) f(span_w * 0.5) &(180) !(post_w * 0.44) F(span_w) ]
+    [ f(post_h * 0.68) +(90) f(span_w * 0.5) &(180) !(post_w * 0.44) F(span_w) ]
+    (* Three slender vertical inner lattice battens *)
+    [ +(90) f(span_w * 0.25) -(90) !(post_w * 0.36) F(post_h) ]
+    [ !(post_w * 0.36) F(post_h) ]
+    [ -(90) f(span_w * 0.25) +(90) !(post_w * 0.36) F(post_h) ]
   else ->
-    Step(s, n);
+    empty;
 
-Step(s, n) :
-  weight 1.0 ->
-    '(1) !(0.022) F(s)
-    [ +(44) IvyLeaf(leaf_size) ]
-    /(115) ?P(0, 0, 0) Runner(s * 0.99, n - 1)
-  weight fork_w ->
-    '(1) !(0.022) F(s)
-    [ +(36) &(16) ?P(0, 0, 0) Runner(s * 0.92, n - 3) ]
-    [ -(42) IvyLeaf(leaf_size * 0.92) ]
-    /(95) ?P(0, 0, 0) Runner(s * 0.98, n - 1)
-  weight 0.65 ->
-    '(1) !(0.020) +(meander_ang) F(s * 0.94) -(meander_ang * 1.4)
-    [ -(46) IvyLeaf(leaf_size * 1.04) ]
-    [ +(46) IvyLeaf(leaf_size * 0.88) ]
-    /(135) ?P(0, 0, 0) Runner(s * 0.98, n - 1);
+(* Smooth-GC woody English ivy stem climbing straight up posts & battens with shingled foliage *)
+ClimbIvy(ds, w, rem, sgn) :
+  when rem > 1 ->
+    '(2) !(w)
+    ContourSides(6) StartGC
+      +(8 * sgn) F(ds * 0.52)
+      !(max(0.018, w * 0.91)) -(16 * sgn) F(ds * 0.50)
+    EndGC
+    +(8 * sgn)
+    [ +(52 * sgn) &(22) IvyLeaf(leaf_size * 1.04) ]
+    [ -(50 * sgn) &(28) IvyLeaf(leaf_size * 0.96) ]
+    [ /(18) &(44) '(1) !(0.014) F(0.14) [ +(44) IvyLeaf(leaf_size * 0.88) ] [ -(44) IvyLeaf(leaf_size * 0.84) ] ]
+    ClimbIvy(ds, max(0.018, w * 0.91), rem - 1, -sgn)
+  else ->
+    '(2) !(w)
+    ContourSides(6) StartGC
+      F(ds * 0.60) !(max(0.014, w * 0.80)) F(ds * 0.40)
+    EndGC
+    [ +(54) &(28) IvyLeaf(leaf_size * 1.04) ]
+    [ -(54) &(28) IvyLeaf(leaf_size * 1.04) ];
+
+(* 12 staggered ivy stations across the full overhanging Craftsman header beam:
+   arch smoothly through a full 180° (56 + 62 + 62 = 180°) at varied horizontal offsets
+   so runners hang vertically straight down in lush layered curtains rather than a rigid A-tent! *)
+CurtainSpan(i, n) :
+  when i < n ->
+    [ +(90) f((0.5 - (i / (n - 1))) * (span_w + 0.58)) -(90)
+      (* Lush billowing top ivy pillow carpeting the double header *)
+      [ /(i * 47 + 15)  &(34) CrestShoot(leaf_size * 1.06) ]
+      [ /(i * 47 + 195) &(34) CrestShoot(leaf_size * 1.02) ]
+      (* Front-facing (-Z) layered vertical runners: outer long + inner medium *)
+      [ /(8 - (i % 3) * 8)  &(56) '(1) !(0.017) F(0.14 + (i % 3) * 0.04) [ +(48) IvyLeaf(leaf_size * 1.08) ] &(62) F(0.12) [ -(48) IvyLeaf(leaf_size * 1.02) ] &(62) ?P(0, 0, 0) IvyRunner(runner_step, 10 + ((i * 5) % 6), 15,  1) ]
+      [ /(-12 + (i % 2) * 18) &(54) '(1) !(0.016) F(0.09 + ((i + 1) % 3) * 0.03) [ -(46) IvyLeaf(leaf_size * 1.00) ] &(64) F(0.10) [ +(46) IvyLeaf(leaf_size * 0.96) ] &(62) ?P(0, 0, 0) IvyRunner(runner_step * 0.96, 5 + ((i * 3) % 6), 11, -1) ]
+      (* Back-facing (+Z) layered vertical runners: mirrored via /(180) with staggered lengths *)
+      [ /(188 - (i % 3) * 8) &(56) '(1) !(0.017) F(0.14 + ((i + 1) % 3) * 0.04) [ -(48) IvyLeaf(leaf_size * 1.06) ] &(62) F(0.12) [ +(48) IvyLeaf(leaf_size * 1.00) ] &(62) ?P(0, 0, 0) IvyRunner(runner_step, 9 + (((i + 2) * 5) % 7), 15, -1) ]
+      [ /(168 + (i % 2) * 16) &(54) '(1) !(0.016) F(0.09 + (i % 3) * 0.03) [ +(46) IvyLeaf(leaf_size * 0.98) ] &(64) F(0.10) [ -(46) IvyLeaf(leaf_size * 0.94) ] &(62) ?P(0, 0, 0) IvyRunner(runner_step * 0.96, 5 + (((i + 1) * 3) % 5), 11,  1) ]
+    ]
+    CurtainSpan(i + 1, n)
+  else ->
+    empty;
+
+(* Mid-rail emerging runners weaving through the horizontal lattice rails (full 180° vertical hang!) *)
+MidCurtain(i, n, max_d) :
+  when i < n ->
+    [ +(90) f((0.5 - (i / (n - 1))) * (span_w * 0.86)) -(90)
+      [ /(6)   &(66) '(1) !(0.015) F(0.11 + (i % 2) * 0.04) [ +(50) IvyLeaf(leaf_size * 0.96) ] &(58) F(0.09) &(56) ?P(0, 0, 0) IvyRunner(runner_step * 0.94, max(3, max_d - (i % 3)), max_d + 2,  1) ]
+      [ /(186) &(66) '(1) !(0.015) F(0.11 + ((i + 1) % 2) * 0.04) [ -(50) IvyLeaf(leaf_size * 0.96) ] &(58) F(0.09) &(56) ?P(0, 0, 0) IvyRunner(runner_step * 0.94, max(3, max_d - ((i + 1) % 3)), max_d + 2, -1) ]
+    ]
+    MidCurtain(i + 1, n, max_d)
+  else ->
+    empty;
+
+(* Lush billowing ivy tuft crowning the top Craftsman header rail *)
+CrestShoot(s) ->
+  '(1) !(0.016) F(0.14)
+  [ +(52) &(24) IvyLeaf(s * 1.04) ]
+  [ -(52) &(24) IvyLeaf(s * 1.00) ]
+  &(24) F(0.14)
+  [ +(48) &(20) IvyLeaf(s * 0.96) ]
+  [ -(48) &(20) IvyLeaf(s * 0.92) ]
+  &(20) IvyLeaf(s * 0.84);
+
+(* Sinuous vertical trailing English ivy runner with balanced stochastic gentle wave,
+   dense shingled 3-leaf nodal rhythm, natural leaf size taper, and ?P ground halt! *)
+?P(_, y, _) < IvyRunner(ds, n, tot, sgn) :
+  when y <= ground_clear weight 1.0 ->
+    empty
+  when (n <= 1 || (y > ground_clear && y <= ground_clear + 0.24)) weight 1.0 ->
+    '(1) !(0.010) F(ds * 0.70)
+    [ +(38 * sgn) &(18) IvyLeaf(leaf_size * 0.62) ]
+    IvyLeaf(leaf_size * 0.54)
+  when n > 1 && y > ground_clear + 0.24 weight 0.52 ->
+    '(1) !(lerp(0.010, 0.016, n / tot)) +(meander_ang * sgn) F(ds) -(meander_ang * 1.05 * sgn)
+    [ +(52 * sgn) &(20) IvyLeaf(leaf_size * lerp(0.62, 1.08, n / tot)) ]
+    [ -(48 * sgn) &(28) IvyLeaf(leaf_size * lerp(0.56, 0.98, n / tot)) ]
+    [ /(32 * sgn) ^(22) IvyLeaf(leaf_size * lerp(0.54, 0.92, n / tot)) ]
+    /(16 * sgn)
+    ?P(0, 0, 0) IvyRunner(ds * 0.985, n - 1, tot, -sgn)
+  when n > 1 && y > ground_clear + 0.24 weight 0.48 ->
+    '(1) !(lerp(0.010, 0.016, n / tot)) -(meander_ang * 0.85 * sgn) F(ds * 0.96) +(meander_ang * 0.90 * sgn)
+    [ -(52 * sgn) &(22) IvyLeaf(leaf_size * lerp(0.62, 1.06, n / tot)) ]
+    [ +(48 * sgn) &(28) IvyLeaf(leaf_size * lerp(0.56, 0.96, n / tot)) ]
+    [ /(-30 * sgn) ^(20) IvyLeaf(leaf_size * lerp(0.54, 0.90, n / tot)) ]
+    /(-16 * sgn)
+    ?P(0, 0, 0) IvyRunner(ds * 0.985, n - 1, tot, sgn);
 
 ?P(_, _, _) -> empty;
 
+(* Iconic 14-vertex 5-lobed palmate cordate Hedera helix leaf on slender outward-angled petiole *)
 IvyLeaf(s) as
-  '(1) !(0.015) F(s * 0.24)
-  { .
-    -(105) f(s * 0.24)
-    +(60)  f(s * 0.32)
-    +(80)  f(s * 0.20)
-    +(10)  f(s * 0.485)
-    +(90)  f(s * 0.485)
-    +(10)  f(s * 0.20)
-    +(80)  f(s * 0.32)
-    +(60)  f(s * 0.24)
-  };
+  '(1) !(s * 0.032) F(s * 0.34)
+  &(18)
+  { . +(123.7) f(s * 0.180) -(67.4) f(s * 0.180) -(63.4) f(s * 0.161) +(52.1) f(s * 0.297) -(109.4) f(s * 0.255) +(48.5) f(s * 0.218) -(16.9) f(s * 0.369) -(114.3) f(s * 0.369) -(16.9) f(s * 0.218) +(48.5) f(s * 0.255) -(109.4) f(s * 0.297) +(52.1) f(s * 0.161) -(63.4) f(s * 0.180) -(67.4) f(s * 0.180) };

@@ -1,89 +1,188 @@
-(* Mounded ornamental azalea with stochastic layered woody branching,
-   ContourCup foliage rosettes, and vivid 5-petal ContourCup funnel bloom clusters. *)
-let tier_step = 0.28;
-let spread_angle = 32.0;
-let fork_weight = 1.1;
-let leaf_scale = 0.25;
-let flower_scale = 0.19;
-let upward_pull = 0.10;
-let twig_w = 0.060;
+(* Flowering Evergreen Garden Azalea (Rhododendron indicum / simsii).
+   Collision-free botanical geometry: continuous ground-hugging 3-tier woody
+   cushion built from 13 smooth-GC basal stems + 6 wide outer skirt sprigs
+   (y_min = 0.000, zero bare lollipop gap). Every twig ends in a clean flat
+   basal collar of non-overlapping glossy evergreen leaves with open 5-lobed
+   crimson funnel trusses emerging clearly ABOVE the leaf whorl on diverging
+   pedicels (zero leaf-through-petal or flower-through-flower clipping). *)
+let tier_step = 0.31;
+let spread_angle = 35.0;
+let fork_weight = 1.15;
+let leaf_scale = 0.165;
+let flower_scale = 0.132;
+let lift_angle = 10.0;
+let twig_w = 0.044;
 
 settings {
-  derivations = 12;
-  tropism = (0, 1, 0);
-  elasticity = upward_pull;
+  derivations = 18;
+  elasticity = 0;
   width_scale = 1;
 }
 
 axiom:
-  '(2) !(twig_w * 1.4) F(0.08)
-  [ /(0)   &(52) Branch(tier_step, twig_w, 5) ]
-  [ /(60)  &(54) Branch(tier_step, twig_w, 5) ]
-  [ /(120) &(50) Branch(tier_step, twig_w, 5) ]
-  [ /(180) &(54) Branch(tier_step, twig_w, 5) ]
-  [ /(240) &(52) Branch(tier_step, twig_w, 5) ]
-  [ /(300) &(50) Branch(tier_step, twig_w, 5) ]
-  [ /(30)  &(24) Branch(tier_step * 0.95, twig_w * 0.95, 5) ]
-  [ /(150) &(24) Branch(tier_step * 0.95, twig_w * 0.95, 5) ]
-  [ /(270) &(24) Branch(tier_step * 0.95, twig_w * 0.95, 5) ];
+  (* Tier 1 (Outer wide low skirt): 6 well-spaced smooth-GC stems arching cleanly above ground *)
+  [ /(0)   &(90) f(0.18) ^(90) &(56) BasalStem(tier_step * 0.96, twig_w * 0.90, 2, 1) ]
+  [ /(60)  &(90) f(0.19) ^(90) &(58) BasalStem(tier_step * 0.92, twig_w * 0.88, 2, -1) ]
+  [ /(120) &(90) f(0.17) ^(90) &(55) BasalStem(tier_step * 0.98, twig_w * 0.92, 2, 1) ]
+  [ /(180) &(90) f(0.19) ^(90) &(58) BasalStem(tier_step * 0.90, twig_w * 0.86, 2, -1) ]
+  [ /(240) &(90) f(0.18) ^(90) &(56) BasalStem(tier_step * 0.95, twig_w * 0.90, 2, 1) ]
+  [ /(300) &(90) f(0.18) ^(90) &(57) BasalStem(tier_step * 0.93, twig_w * 0.88, 2, -1) ]
+  (* Tier 2 (Mid rounded shoulder): 5 evenly spaced ascending stems bridging skirt & crown *)
+  [ /(26)  &(90) f(0.12) ^(90) &(38) BasalStem(tier_step * 1.02, twig_w * 0.98, 3, -1) ]
+  [ /(98)  &(90) f(0.13) ^(90) &(40) BasalStem(tier_step * 0.98, twig_w * 0.96, 3, 1) ]
+  [ /(170) &(90) f(0.11) ^(90) &(36) BasalStem(tier_step * 1.04, twig_w * 1.00, 3, -1) ]
+  [ /(242) &(90) f(0.13) ^(90) &(39) BasalStem(tier_step * 1.00, twig_w * 0.96, 3, 1) ]
+  [ /(314) &(90) f(0.12) ^(90) &(37) BasalStem(tier_step * 1.02, twig_w * 0.98, 3, -1) ]
+  (* Tier 3 (Upper central crown): 3 upright-spreading stems closing the domed apex *)
+  [ /(54)  &(90) f(0.06) ^(90) &(18) BasalStem(tier_step * 0.98, twig_w * 1.02, 3, 1) ]
+  [ /(174) &(90) f(0.06) ^(90) &(16) BasalStem(tier_step * 1.00, twig_w * 1.04, 3, -1) ]
+  [ /(294) &(90) f(0.06) ^(90) &(19) BasalStem(tier_step * 0.96, twig_w * 1.02, 3, 1) ]
+  (* Low ground-hugging basal skirt sprigs filling the wide outer apron cleanly *)
+  [ /(30)  &(90) f(0.24) ^(90) &(68) SkirtSprig(tier_step * 0.98, twig_w * 0.56, 1) ]
+  [ /(90)  &(90) f(0.24) ^(90) &(70) SkirtSprig(tier_step * 0.94, twig_w * 0.54, -1) ]
+  [ /(150) &(90) f(0.24) ^(90) &(67) SkirtSprig(tier_step * 1.00, twig_w * 0.56, 1) ]
+  [ /(210) &(90) f(0.24) ^(90) &(70) SkirtSprig(tier_step * 0.96, twig_w * 0.54, -1) ]
+  [ /(270) &(90) f(0.24) ^(90) &(68) SkirtSprig(tier_step * 0.98, twig_w * 0.56, 1) ]
+  [ /(330) &(90) f(0.24) ^(90) &(69) SkirtSprig(tier_step * 0.94, twig_w * 0.54, -1) ];
 
-Branch(l, w, k) :
-  when k <= 0 ->
-    BloomTip(leaf_scale, flower_scale)
+(* Root-flared smooth-GC lower azalea stem rising cleanly from y = 0 *)
+BasalStem(l, w, k, d) ->
+  '(2) ContourSides(6) ContourCircle
+  !(w * 1.24) StartGC F(l * 0.50) +(d * 7) ^(lift_angle * 0.65) !(w * 0.94) F(l * 0.54) EndGC
+  [ /(62 * d)  ^(22) LeafTwig(leaf_scale * 0.94) ]
+  [ /(-62 * d) ^(22) LeafTwig(leaf_scale * 0.92) ]
+  ?P(0, 0, 0) Branch(l * 0.90, w * 0.86, k, -d);
+
+SkirtSprig(l, w, d) ->
+  '(2) ContourSides(5) ContourCircle
+  !(w * 1.2) StartGC F(l * 0.54) ^(18) +(d * 10) !(w * 0.78) F(l * 0.54) EndGC
+  [ +(46) ^(14) LeafTwig(leaf_scale * 0.96) ]
+  [ -(46) ^(14) LeafTwig(leaf_scale * 0.94) ]
+  ^(16) TerminalTruss(leaf_scale * 0.94, flower_scale * 0.96, d);
+
+(* Floor-guarded stochastic tiered branching — well-spaced forks to prevent cross-branch crowding *)
+?P(_, y, _) < Branch(l, w, k, d) :
+  when k <= 0 || y <= 0.14 ->
+    TerminalTruss(leaf_scale, flower_scale, d)
   else ->
-    TierStep(l, w, k);
+    TierStep(l, w, k, d);
 
-TierStep(l, w, k) :
+?P(_, _, _) -> empty;
+
+TierStep(l, w, k, d) :
   weight fork_weight ->
-    '(2) !(w) F(l)
-    [ +(spread_angle) /(50) Branch(l * 0.86, max(0.012, w * 0.74), k - 1) ]
-    [ -(spread_angle) /(220) Branch(l * 0.84, max(0.012, w * 0.74), k - 1) ]
-  weight 0.85 ->
-    '(2) !(w) F(l * 0.95)
-    [ +(spread_angle * 0.9) /(70) TwigFoliage(leaf_scale) ]
-    [ -(spread_angle * 0.9) /(250) TwigFoliage(leaf_scale) ]
-    /(110) Branch(l * 0.88, max(0.012, w * 0.76), k - 1)
-  weight 0.65 ->
-    '(2) !(w) F(l * 0.92)
-    [ /(40)  &(spread_angle * 0.85) Branch(l * 0.82, max(0.012, w * 0.72), k - 1) ]
-    [ /(160) &(spread_angle * 0.85) Branch(l * 0.80, max(0.012, w * 0.72), k - 1) ]
-    [ /(280) &(spread_angle * 0.85) TwigFoliage(leaf_scale) ];
+    $ '(2) ContourSides(5) ContourCircle
+    !(w) StartGC F(l * 0.52) +(d * 8) ^(lift_angle * 0.38) !(max(0.011, w * 0.78)) F(l * 0.54) EndGC
+    [ +(spread_angle * 1.06) ^(6)  /(18 * d)  ?P(0, 0, 0) Branch(l * 0.86, max(0.011, w * 0.74), k - 1, -d) ]
+    [ -(spread_angle * 1.02) ^(10) /(-24 * d) ?P(0, 0, 0) Branch(l * 0.84, max(0.011, w * 0.74), k - 1, d) ]
+    [ +(d * 18) ^(26) MidShoot(leaf_scale * 0.94, flower_scale * 0.92, k) ]
+  weight 0.90 ->
+    $ '(2) ContourSides(5) ContourCircle
+    !(w) StartGC F(l * 0.50) -(d * 9) ^(lift_angle * 0.32) !(max(0.011, w * 0.78)) F(l * 0.56) EndGC
+    [ -(spread_angle * 1.08) ^(8)  /(26 * d)  ?P(0, 0, 0) Branch(l * 0.84, max(0.011, w * 0.74), k - 1, d) ]
+    [ +(spread_angle * 0.92) ^(10) /(-20 * d) ?P(0, 0, 0) Branch(l * 0.86, max(0.011, w * 0.74), k - 1, -d) ]
+    [ -(d * 20) ^(28) MidShoot(leaf_scale * 0.94, flower_scale * 0.92, k) ];
 
-TwigFoliage(ls) as
-  '(1)
-  [ /(0)   &(48) ContourSides(6) ContourCup(0.26) !(0.02 * ls) StartGC &(6) !(ls * 0.42) F(ls * 0.34) &(8) !(ls * 0.50) F(ls * 0.36) &(10) !(0) F(ls * 0.30) EndGC ]
-  [ /(120) &(48) ContourSides(6) ContourCup(0.26) !(0.02 * ls) StartGC &(6) !(ls * 0.42) F(ls * 0.34) &(8) !(ls * 0.50) F(ls * 0.36) &(10) !(0) F(ls * 0.30) EndGC ]
-  [ /(240) &(48) ContourSides(6) ContourCup(0.26) !(0.02 * ls) StartGC &(6) !(ls * 0.42) F(ls * 0.34) &(8) !(ls * 0.50) F(ls * 0.36) &(10) !(0) F(ls * 0.30) EndGC ];
+(* Mid-branch well-spaced vegetative whorls + occasional elevated solo bloom cleanly above leaves *)
+MidShoot(ls, fs, k) :
+  when k <= 1 weight 0.44 ->
+    $ '(2) !(0.011) F(ls * 0.75)
+    [ LeafRosette(ls * 0.98) ]
+    '(1) !(0.008) ^(14) F(fs * 0.65) AzaleaBloom(fs * 0.96)
+  when k <= 1 weight 0.56 ->
+    $ '(2) !(0.011) F(ls * 0.62)
+    [ +(44) ^(10) LeafTwig(ls * 0.94) ]
+    [ -(44) ^(10) LeafTwig(ls * 0.92) ]
+    ^(14) LeafTwig(ls * 0.98)
+  when k > 1 weight 0.40 ->
+    $ '(2) !(0.012) F(ls * 0.78)
+    [ LeafRosette(ls * 0.98) ]
+    '(1) !(0.008) ^(16) F(fs * 0.68) AzaleaBloom(fs * 0.94)
+  when k > 1 weight 0.60 ->
+    $ '(2) !(0.012) F(ls * 0.64)
+    [ +(46) ^(10) LeafTwig(ls * 0.94) ]
+    [ -(46) ^(10) LeafTwig(ls * 0.92) ]
+    ^(14) LeafTwig(ls * 0.98);
 
-BloomTip(ls, fs) ->
-  '(1)
-  [ /(0)   &(62) AzaleaLeaf(ls * 1.05) ]
-  [ /(90)  &(62) AzaleaLeaf(ls * 0.95) ]
-  [ /(180) &(62) AzaleaLeaf(ls * 1.05) ]
-  [ /(270) &(62) AzaleaLeaf(ls * 0.95) ]
-  '(1) !(0.012) F(0.06)
-  [ &(14) AzaleaBloom(fs) ]
-  [ /(120) &(28) AzaleaBloom(fs * 0.90) ]
-  [ /(240) &(28) AzaleaBloom(fs * 0.90) ];
+(* Collision-free Terminal Truss:
+   1. Two well-spaced side vegetative twigs diverge below on distinct wooden petioles
+   2. A clean flat 6-leaf evergreen collar encircles the terminal bud node
+   3. The flower truss steps CLEARLY PAST the leaf collar (`F(fs * 0.55)`) and diverges
+      on distinct pedicels (`&(46)` / `±(48)`) so neither flowers nor leaves ever intersect! *)
+TerminalTruss(ls, fs, d) :
+  weight 0.44 ->
+    $ '(2) !(0.011) F(ls * 0.42)
+    [ +(52) &(8) LeafTwig(ls * 0.92) ]
+    [ -(52) &(8) LeafTwig(ls * 0.92) ]
+    ^(14) !(0.010) F(ls * 0.48)
+    [ LeafRosette(ls * 1.02) ]
+    '(1) !(0.009) F(fs * 0.48)
+    [ /(20 * d)  &(46) F(fs * 0.88) AzaleaBloom(fs * 1.02) ]
+    [ /(140 * d) &(46) F(fs * 0.88) AzaleaBloom(fs * 0.96) ]
+    [ /(260 * d) &(46) F(fs * 0.88) AzaleaBloom(fs * 0.94) ]
+  weight 0.34 ->
+    $ '(2) !(0.011) F(ls * 0.42)
+    [ +(50) &(8) LeafTwig(ls * 0.94) ]
+    [ -(50) &(8) LeafTwig(ls * 0.94) ]
+    ^(14) !(0.010) F(ls * 0.48)
+    [ LeafRosette(ls * 1.04) ]
+    '(1) !(0.009) F(fs * 0.46)
+    [ +(48) F(fs * 0.84) AzaleaBloom(fs * 1.00) ]
+    [ -(48) F(fs * 0.84) AzaleaBloom(fs * 0.96) ]
+  weight 0.22 ->
+    $ '(2) !(0.011) F(ls * 0.44)
+    [ +(48) &(6) LeafTwig(ls * 0.96) ]
+    [ -(48) &(6) LeafTwig(ls * 0.96) ]
+    ^(14) !(0.010) F(ls * 0.48) LeafRosette(ls * 1.06);
 
-AzaleaLeaf(ls) as
-  '(1) ContourSides(6) ContourCup(0.26) !(0.02 * ls) StartGC
-  &(6) !(ls * 0.42) F(ls * 0.34)
-  &(8) !(ls * 0.50) F(ls * 0.36)
-  &(10) !(0) F(ls * 0.30)
-  EndGC;
+(* Vegetative side twig stepping cleanly clear before opening its rosette *)
+LeafTwig(ls) ->
+  '(2) !(0.009) F(ls * 0.82) LeafRosette(ls);
 
-AzaleaBloom(s) as
-  '(1) !(s * 0.07) F(s * 0.14)
-  '(4) ContourSides(6) ContourCircle !(s * 0.07) StartGC F(s * 0.10) !(s * 0.18) F(s * 0.14) EndGC
-  f(s * 0.18)
-  [ /(0)   &(46) '(4) ContourSides(6) ContourCup(0.32) !(s * 0.16) StartGC ^(6) !(s * 0.56) F(s * 0.36) ^(4) !(s * 0.64) F(s * 0.36) &(6) !(0) F(s * 0.24) EndGC ]
-  [ /(72)  &(46) '(4) ContourSides(6) ContourCup(0.32) !(s * 0.16) StartGC ^(6) !(s * 0.56) F(s * 0.36) ^(4) !(s * 0.64) F(s * 0.36) &(6) !(0) F(s * 0.24) EndGC ]
-  [ /(144) &(46) '(4) ContourSides(6) ContourCup(0.32) !(s * 0.16) StartGC ^(6) !(s * 0.56) F(s * 0.36) ^(4) !(s * 0.64) F(s * 0.36) &(6) !(0) F(s * 0.24) EndGC ]
-  [ /(216) &(46) '(4) ContourSides(6) ContourCup(0.32) !(s * 0.16) StartGC ^(6) !(s * 0.56) F(s * 0.36) ^(4) !(s * 0.64) F(s * 0.36) &(6) !(0) F(s * 0.24) EndGC ]
-  [ /(288) &(46) '(4) ContourSides(6) ContourCup(0.32) !(s * 0.16) StartGC ^(6) !(s * 0.56) F(s * 0.36) ^(4) !(s * 0.64) F(s * 0.36) &(6) !(0) F(s * 0.24) EndGC ]
-  [ /(36)  &(16) '(3) !(s * 0.024) F(s * 0.42) ]
-  [ /(108) &(16) '(3) !(s * 0.024) F(s * 0.42) ]
-  [ /(180) &(16) '(3) !(s * 0.024) F(s * 0.42) ]
-  [ /(252) &(16) '(3) !(s * 0.024) F(s * 0.42) ]
-  [ /(324) &(16) '(3) !(s * 0.024) F(s * 0.42) ];
+(* Clean non-overlapping flat 6-leaf evergreen azalea collar:
+   each leaf emerges on a short petiole at &(74) below the flower plane (zero petal intersection!) *)
+LeafRosette(s) ->
+  '(1) !(0.007)
+  [ /(0)   &(74) F(s * 0.16) AzaleaLeaf(s * 1.02) ]
+  [ /(60)  &(78) F(s * 0.16) AzaleaLeaf(s * 0.96) ]
+  [ /(120) &(74) F(s * 0.16) AzaleaLeaf(s * 1.00) ]
+  [ /(180) &(78) F(s * 0.16) AzaleaLeaf(s * 0.98) ]
+  [ /(240) &(74) F(s * 0.16) AzaleaLeaf(s * 1.00) ]
+  [ /(300) &(78) F(s * 0.16) AzaleaLeaf(s * 0.94) ];
+
+(* Collision-free 3D open 5-lobed Rhododendron funnel blossom:
+   alternating imbricate petal elevation (&(54) / &(62)) + sleek 0.29 lobe half-width
+   ensures adjacent petals layer cleanly with ZERO self-intersection! *)
+AzaleaBloom(s) ->
+  '(1) !(s * 0.068) F(s * 0.18)
+  (* 5 pointed green calyx sepals clasping the base cleanly outside the funnel *)
+  [ /(36)  &(76) !(s * 0.046) F(s * 0.14) ]
+  [ /(108) &(76) !(s * 0.046) F(s * 0.14) ]
+  [ /(180) &(76) !(s * 0.046) F(s * 0.14) ]
+  [ /(252) &(76) !(s * 0.046) F(s * 0.14) ]
+  [ /(324) &(76) !(s * 0.046) F(s * 0.14) ]
+  (* Flaring crimson funnel throat *)
+  '(4) ContourSides(6) ContourCircle
+  !(s * 0.075) StartGC F(s * 0.14) !(s * 0.22) F(s * 0.16) EndGC
+  (* 5 non-intersecting imbricate crimson corolla lobes fanning from the funnel rim *)
+  [ /(0)   &(56) f(s * 0.06) AzaleaPetal(s * 0.92) ]
+  [ /(72)  &(63) f(s * 0.06) AzaleaPetal(s * 0.92) ]
+  [ /(144) &(56) f(s * 0.06) AzaleaPetal(s * 0.92) ]
+  [ /(216) &(63) f(s * 0.06) AzaleaPetal(s * 0.92) ]
+  [ /(288) &(59) f(s * 0.06) AzaleaPetal(s * 0.92) ]
+  (* 5 gracefully up-curved projecting crimson filaments tipped with golden-yellow '(3) anthers *)
+  [ /(20)  &(22) AzaleaStamen(s) ]
+  [ /(92)  &(24) AzaleaStamen(s * 0.96) ]
+  [ /(164) &(20) AzaleaStamen(s * 1.04) ]
+  [ /(236) &(24) AzaleaStamen(s * 0.96) ]
+  [ /(308) &(22) AzaleaStamen(s) ];
+
+AzaleaStamen(s) as
+  '(4) !(s * 0.020) F(s * 0.34) ^(24) !(s * 0.016) F(s * 0.26)
+  '(3) !(s * 0.042) F(s * 0.08);
+
+AzaleaLeaf(s) as
+  { . +(30.6) f(s * 0.256) -(17.3) f(s * 0.349) -(25.3) f(s * 0.286) -(31.1) f(s * 0.219) -(93.7) f(s * 0.219) -(31.1) f(s * 0.286) -(25.3) f(s * 0.349) -(17.3) f(s * 0.256) };
+
+AzaleaPetal(s) as
+  { . +(38.7) f(s * 0.256) -(18.8) f(s * 0.383) -(30.5) f(s * 0.326) -(51.8) f(s * 0.259) -(55.1) f(s * 0.259) -(51.8) f(s * 0.326) -(30.5) f(s * 0.383) -(18.8) f(s * 0.256) };

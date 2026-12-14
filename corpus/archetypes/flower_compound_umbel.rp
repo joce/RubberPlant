@@ -1,114 +1,157 @@
-(* Branching herbaceous stem with lacy divided leaves topped by tiered compound umbels of 5-petal polygon florets. *)
-let umbel_count = 3;
-let primary_rays = 10;
-let ray_len = 0.68;
-let umbel_spread = 48;
-let florets_per_umbellet = 5;
-let floret_scale = 0.18;
-let stem_height = 2.9;
+(* Hero Golden Fennel / Dill Compound Umbel (Foeniculum vulgare / Anethum graveolens) — v2.
+   Tall stately branching hollow herbaceous stem with clasping fluted nodal leaf
+   sheaths, ultra-lacy feathery tripinnate filiform foliage, and 5 tiered
+   architectural golden-yellow flat-topped compound umbels (18 curving primary
+   ribs per umbel supporting crisp secondary umbellets of 5-petal golden star
+   florets with warm amber centers). Lean 6-vertex petals give 2x CMA-ES budget
+   headroom with zero loss of visual fidelity. *)
 
-fn ray_tilt(k, total, spread) = spread * (0.48 + 0.52 * clamp(k / max(1, total - 1), 0, 1));
+let umbel_count = 5;
+let primary_rays = 18;
+let ray_len = 0.88;
+let umbel_spread = 54.0;
+let florets_per_umbellet = 7;
+let floret_scale = 0.16;
+let stem_height = 4.4;
 
 settings {
-  derivations = 32;
+  derivations = 58;
+  elasticity = 0;
   width_scale = 1;
 }
 
-axiom: HerbPlant;
+fn frac(v) = v - floor(v);
 
-HerbPlant -> StemNode(0);
+fn ray_tilt(k, total, spread) =
+  spread * lerp(0.22, 1.00, sqrt(clamp((k + 0.3) / max(1, total), 0, 1)));
 
-StemNode(k) :
-  when k < 3 ->
-    '(1) !(max(0.022, 0.048 * (1 - 0.15 * k)))
-    &(1.2) F(stem_height * 0.13)
+axiom:
+  FennelPlant;
+
+FennelPlant ->
+  BasalFronds(0, 6)
+  MainStem(0);
+
+BasalFronds(k, n) :
+  when k < n ->
+    [ /(60 * k + 18) &(32 + 14 * (k % 2))
+      FeatheryFrond(1.22 - 0.08 * (k % 2)) ]
+    BasalFronds(k + 1, n)
+  else -> empty;
+
+MainStem(node) :
+  when node < 4 ->
+    '(1) ContourSides(10) ContourCircle !(max(0.030, 0.072 * (1.0 - 0.14 * node))) StartGC
+    &(1.2) F(stem_height * 0.17)
+    !(max(0.028, 0.068 * (1.0 - 0.14 * node))) EndGC
     /(137.508)
-    [ +(48) $ LacyLeaf(0, 1.18 - 0.16 * k) ]
-    [ SideBranchCheck(k) ]
-    !(max(0.020, 0.044 * (1 - 0.15 * k)))
-    ^(1.0) F(stem_height * 0.12)
-    StemNode(k + 1)
+    [ +(44) $ FeatheryFrond(1.10 - 0.14 * node) ]
+    [ SideUmbelBranch(node, max(1, round(umbel_count))) ]
+    MainStem(node + 1)
   else ->
-    '(1) !(0.024) F(stem_height * 0.25)
-    Umbel(1.0);
+    '(1) ContourSides(10) ContourCircle !(0.036) StartGC
+    &(1.0) F(stem_height * 0.24)
+    !(0.028) EndGC
+    CompoundUmbel(1.04);
 
-SideBranchCheck(k) :
-  when k >= 4 - umbel_count ->
-    /(115 * k + 65) +(30 + 5 * k) $
-    '(1) !(0.020) F(stem_height * 0.24)
-    ^(14) !(0.018) F(stem_height * 0.22)
-    Umbel(0.78)
+SideUmbelBranch(node, total_umbels) :
+  when node >= 5 - total_umbels ->
+    /(98 * node + 52) +(28 + 5 * node) $
+    '(1) ContourSides(8) ContourCircle !(0.030 - 0.003 * node) StartGC
+    &(4)  F(stem_height * (0.24 - 0.02 * node))
+    ^(14) !(0.024 - 0.002 * node) F(stem_height * (0.24 - 0.02 * node))
+    ^(14) !(0.020) EndGC
+    CompoundUmbel(0.76 + 0.04 * (node % 2))
   else -> empty;
 
-LacyLeaf(p, lscale) :
-  when p < 3 ->
-    '(1) !(max(0.008, 0.018 * (1 - 0.25 * p)))
-    &(4) F(0.24 * lscale)
-    [ +(54) Pinna(lscale * (1.0 - 0.22 * p)) ]
-    [ -(54) Pinna(lscale * (1.0 - 0.22 * p)) ]
-    LacyLeaf(p + 1, lscale)
+FeatheryFrond(sc) ->
+  '(1) ContourSides(5) ContourV(0.55) !(0.075 * sc) StartGC
+  &(3) !(0.055 * sc) F(0.24 * sc)
+  !(0.028 * sc) F(0.16 * sc) EndGC
+  FrondRachis(0, 4, sc);
+
+FrondRachis(p, n, sc) :
+  when p < n ->
+    '(1) &(6) !(max(0.008, 0.020 * sc * (1.0 - 0.20 * p))) F(0.24 * sc * (1.0 - 0.14 * p))
+    [ +(52) &(8) FeatheryPinna(0, 3, sc * (1.0 - 0.18 * p)) ]
+    [ -(52) &(8) FeatheryPinna(0, 3, sc * (1.0 - 0.18 * p)) ]
+    FrondRachis(p + 1, n, sc)
   else ->
-    '(1) !(0.006) F(0.18 * lscale)
-    [ +(28) Pinnule(0.16 * lscale) ]
-    [ -(28) Pinnule(0.16 * lscale) ];
+    FiliformTuft(0.24 * sc);
 
-Pinna(s) ->
-  '(1) !(0.008) F(0.16 * s)
-  [ +(36) Pinnule(0.15 * s) ]
-  [ -(36) Pinnule(0.15 * s) ]
-  Pinnule(0.17 * s);
+FeatheryPinna(k, n, sc) :
+  when k < n ->
+    '(1) &(5) !(0.007 * sc) F(0.16 * sc * (1.0 - 0.18 * k))
+    [ +(44) FiliformTuft(0.22 * sc * (1.0 - 0.16 * k)) ]
+    [ -(44) FiliformTuft(0.22 * sc * (1.0 - 0.16 * k)) ]
+    FeatheryPinna(k + 1, n, sc)
+  else ->
+    FiliformTuft(0.18 * sc);
 
-Pinnule(s) ->
-  '(1) !(0.005) F(0.50 * s)
-  { . +(28) f(0.52 * s) -(48) f(0.46 * s) -(140) f(0.46 * s) -(48) f(0.52 * s) };
+FiliformTuft(l) ->
+  '(1) !(0.0045) F(l * 0.45)
+  [ +(32) &(6) !(0.0032) F(l * 0.55) ]
+  [ -(32) &(6) !(0.0032) F(l * 0.55) ]
+  [ &(18)      !(0.0030) F(l * 0.48) ]
+  !(0.0032) F(l * 0.58);
 
-Umbel(uscale) ->
-  BractCollar(0, uscale)
-  RayLoop(0, uscale);
+CompoundUmbel(usc) ->
+  '(1) ContourSides(8) ContourCircle !(0.034 * usc) StartGC !(0.044 * usc) F(0.03 * usc) EndGC
+  InvolucreCollar(0, 6, usc)
+  RayRange(0, max(6, round(primary_rays)), max(6, round(primary_rays)), usc);
 
-BractCollar(b, uscale) :
-  when b < 6 ->
-    [ /(60 * b)
-      &(80)
-      '(1) ContourV(0.32) !(0.03 * uscale) StartGC
-      &(4) !(0.08 * uscale) F(0.16 * uscale)
-      &(6) !(0)             F(0.16 * uscale) EndGC ]
-    BractCollar(b + 1, uscale)
+InvolucreCollar(b, n, usc) :
+  when b < n ->
+    [ /(360 * b / max(1, n)) &(86)
+      '(1) ContourSides(4) ContourV(0.32) !(0.022 * usc) StartGC
+      &(8)  !(0.038 * usc) F(0.14 * usc)
+      &(12) !(0)           F(0.14 * usc) EndGC ]
+    InvolucreCollar(b + 1, n, usc)
   else -> empty;
 
-RayLoop(r, uscale) :
-  when r < primary_rays ->
-    [ /(137.508 * r)
-      &(ray_tilt(r, primary_rays, umbel_spread))
-      '(1) !(0.009) F(ray_len * 0.54 * uscale)
-      ^(ray_tilt(r, primary_rays, umbel_spread) * 0.55)
-      !(0.008) F(ray_len * 0.46 * uscale * (0.86 + 0.18 * (r / max(1, primary_rays - 1))))
-      Umbellet(uscale) ]
-    RayLoop(r + 1, uscale)
+RayRange(lo, hi, n, usc) :
+  when hi - lo > 1 ->
+    RayRange(lo, floor((lo + hi) / 2), n, usc)
+    RayRange(floor((lo + hi) / 2), hi, n, usc)
+  when hi - lo == 1 ->
+    PrimaryRayOne(lo, n, usc)
   else -> empty;
 
-Umbellet(uscale) ->
-  [ PureFloret(floret_scale * uscale * 0.88) ]
-  FloretLoop(0, uscale);
+PrimaryRayOne(r, n, usc) ->
+  [ /(137.508 * r)
+    &(ray_tilt(r, n, umbel_spread))
+    '(1) ContourSides(6) ContourCircle !(0.011 * usc) StartGC
+    F(ray_len * 0.48 * usc * (0.76 + 0.34 * sqrt((r + 0.3) / max(1, n))))
+    ^(ray_tilt(r, n, umbel_spread) * 0.42) !(0.009 * usc)
+    F(ray_len * 0.34 * usc * (0.76 + 0.34 * sqrt((r + 0.3) / max(1, n))))
+    ^(ray_tilt(r, n, umbel_spread) * 0.40) !(0.008 * usc)
+    F(ray_len * 0.22 * usc * (0.76 + 0.34 * sqrt((r + 0.3) / max(1, n)))) EndGC
+    Umbellet(usc * (0.88 + 0.16 * (r / max(1, n)))) ];
 
-FloretLoop(i, uscale) :
-  when i < florets_per_umbellet ->
-    [ /(360 * i / max(1, florets_per_umbellet))
-      &(38)
-      '(1) !(0.004) F(0.14 * uscale)
-      ^(26)
-      PureFloret(floret_scale * uscale) ]
-    FloretLoop(i + 1, uscale)
+Umbellet(usc) ->
+  [ '(1) !(0.005) F(0.06 * usc) StarFloret(floret_scale * usc * 0.92) ]
+  FloretWheel(0, max(4, round(florets_per_umbellet)), max(4, round(florets_per_umbellet)), usc);
+
+FloretWheel(lo, hi, n, usc) :
+  when hi - lo > 1 ->
+    FloretWheel(lo, floor((lo + hi) / 2), n, usc)
+    FloretWheel(floor((lo + hi) / 2), hi, n, usc)
+  when hi - lo == 1 ->
+    [ /(360 * lo / max(1, n))
+      &(44)
+      '(1) !(0.0045) F(0.11 * usc)
+      ^(30) !(0.0040) F(0.07 * usc)
+      StarFloret(floret_scale * usc) ]
   else -> empty;
 
-PureFloret(s) ->
-  [ '(7) ContourSides(8) ContourCircle !(0) StartGC !(0.24 * s) F(0.05 * s) !(0) F(0.05 * s) EndGC ]
-  [ /(0)   FloretPetal(s) ]
-  [ /(72)  FloretPetal(s) ]
-  [ /(144) FloretPetal(s) ]
-  [ /(216) FloretPetal(s) ]
-  [ /(288) FloretPetal(s) ];
+(* Crisp 5-petal golden star floret with lean warm-amber nectar center *)
+StarFloret(s) ->
+  [ '(7) !(0.22 * s) F(0.06 * s) ]
+  [ /(0)   &(76) '(3) FloretPetal(s * 0.65) ]
+  [ /(72)  &(76) '(3) FloretPetal(s * 0.65) ]
+  [ /(144) &(76) '(3) FloretPetal(s * 0.65) ]
+  [ /(216) &(76) '(3) FloretPetal(s * 0.65) ]
+  [ /(288) &(76) '(3) FloretPetal(s * 0.65) ];
 
-FloretPetal(s) ->
-  '(3) &(74)
-  { . +(30) f(0.42 * s) -(26) f(0.38 * s) -(44) f(0.24 * s) -(50) f(0.164 * s) -(50) f(0.24 * s) -(44) f(0.38 * s) };
+FloretPetal(s) as
+  { . +(30.3) f(s * 0.556) -(42.1) f(s * 0.388) -(43.1) f(s * 0.244) -(70.0) f(s * 0.244) -(43.1) f(s * 0.388) -(42.1) f(s * 0.556) };

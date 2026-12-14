@@ -1,81 +1,153 @@
-(* Sheaf of golden wheat culms bowing under heavy braided ears of pinched spikelets and bristle awns. *)
-let culm_count = 7;
-let culm_height = 4.0;
-let ear_droop = 5.6;
-let spikelet_pairs = 7;
-let grain_width = 0.056;
-let awn_len = 0.48;
-let sheaf_spread = 14;
+(* Hero Common Bread Wheat (Triticum aestivum) — v3.
+   Lush golden harvest clump of 22 jointed hollow straw culms emerging from
+   clasping basal stubble sheaths and nodding deeply into heavy ripe swan-neck
+   bows under plump 4-ranked shingled wheat ears bristling with sunlit awns. *)
 
-fn grain_profile(t, w) = w * sin(180 * clamp(t, 0, 1));
+let culm_count = 22;
+let culm_height = 5.0;
+let ear_droop = 10.6;
+let spikelet_pairs = 12;
+let grain_width = 0.080;
+let awn_len = 0.72;
+let sheaf_spread = 6.5;
 
 settings {
-  derivations = 38;
+  derivations = 52;
+  elasticity = 0;
   width_scale = 1;
 }
 
-axiom: Sheaf;
+fn frac(v) = v - floor(v);
 
-Sheaf -> CulmLoop(0);
+fn grain_profile(t, w) =
+  w * (sin(180 * clamp(t, 0, 1)) ^ 0.70);
 
-CulmLoop(k) :
-  when k < culm_count ->
-    [ /(137.508 * k)
-      +(4 + 6 * (k / max(1, culm_count - 1)))
-      f(0.06 + 0.08 * (k / max(1, culm_count - 1)))
-      &(sheaf_spread * (0.45 + 0.55 * (k / max(1, culm_count - 1))))
-      Culm(0, culm_height * (0.88 + 0.16 * sin(180 * (k + 0.5) / max(1, culm_count)))) ]
-    CulmLoop(k + 1)
+fn ear_env(u) =
+  lerp(0.70, 1.06, smoothstep(0.0, 0.22, clamp(u, 0, 1)))
+  * lerp(1.00, 0.56, smoothstep(0.64, 1.0, clamp(u, 0, 1)));
+
+axiom:
+  WheatClump;
+
+WheatClump ->
+  BasalRange(0, 28, 28)
+  CulmRange(0, max(5, round(culm_count)), max(5, round(culm_count)));
+
+BasalRange(lo, hi, n) :
+  when hi - lo > 1 ->
+    BasalRange(lo, floor((lo + hi) / 2), n)
+    BasalRange(floor((lo + hi) / 2), hi, n)
+  when hi - lo == 1 ->
+    [ /(137.508 * lo + 15)
+      &(90) f(0.05 + 0.44 * sqrt((lo + 0.25) / max(1, n))) ^(90)
+      &(10 + 28 * frac(lo * 0.618))
+      WheatLeaf(0.95 + 0.85 * frac(lo * 0.43), 0.068, 8.2) ]
   else -> empty;
 
-Culm(s, h) :
-  when s == 2 || s == 4 ->
-    '(3) !(max(0.008, grain_width * 0.42 * (1 - 0.25 * s / 6)))
-    &(ear_droop * 0.35) F(h / 7)
-    [ /(180 * (s / 2)) &(28) WheatLeaf(h * 0.32) ]
-    Culm(s + 1, h)
-  when s < 6 ->
-    '(3) !(max(0.008, grain_width * 0.44 * (1 - 0.25 * s / 6)))
-    &(ear_droop * 0.35) F(h / 7)
-    Culm(s + 1, h)
+CulmRange(lo, hi, n) :
+  when hi - lo > 1 ->
+    CulmRange(lo, floor((lo + hi) / 2), n)
+    CulmRange(floor((lo + hi) / 2), hi, n)
+  when hi - lo == 1 ->
+    CulmOne(lo, n)
+  else -> empty;
+
+CulmOne(k, n) ->
+  [ /(137.508 * k + 21 * sin(53 * k))
+    &(90) f(0.05 + 0.42 * sqrt((k + 0.35) / max(1, n))) ^(90)
+    &(sheaf_spread * (0.20 + 0.90 * ((k + 0.5) / max(1, n)) ^ 0.95))
+    Culm(
+      0,
+      culm_height * (0.80 + 0.26 * frac(k * 0.61803 + 0.21)),
+      ear_droop * (0.62 + 0.66 * ((k + 0.5) / max(1, n)) ^ 0.80),
+      k
+    ) ];
+
+Culm(s, h, drp, idx) :
+  when s == 0 ->
+    '(3) ContourSides(8) ContourCircle !(max(0.020, grain_width * 0.48)) StartGC
+    &(drp * 0.12) F(h / 12)
+    Culm(1, h, drp, idx)
+  when s == 3 || s == 6 ->
+    '(7) !(max(0.024, grain_width * 0.58 * (1.0 - 0.24 * s / 12))) F(0.045)
+    '(3) !(max(0.016, grain_width * 0.46 * (1.0 - 0.26 * s / 12)))
+    &(drp * (0.14 + 0.92 * (s / 12) ^ 1.75)) F(h / 12)
+    !(max(0.016, grain_width * 0.46 * (1.0 - 0.26 * s / 12))) EndGC
+    [ /(180 * (s / 3) + 35 * sin(idx * 47))
+      &(18)
+      WheatLeaf(h * 0.30, grain_width * 0.85, 8.8) ]
+    '(3) ContourSides(8) ContourCircle !(max(0.016, grain_width * 0.46 * (1.0 - 0.26 * s / 12))) StartGC
+    Culm(s + 1, h, drp, idx)
+  when s == 9 ->
+    '(7) !(max(0.022, grain_width * 0.54 * (1.0 - 0.24 * s / 12))) F(0.045)
+    '(3) !(max(0.015, grain_width * 0.44 * (1.0 - 0.26 * s / 12)))
+    &(drp * (0.14 + 0.92 * (s / 12) ^ 1.75)) F(h / 12)
+    !(max(0.015, grain_width * 0.44 * (1.0 - 0.26 * s / 12))) EndGC
+    [ /(540 + 35 * sin(idx * 47))
+      &(24)
+      WheatLeaf(h * 0.26, grain_width * 0.85, 10.2) ]
+    '(3) ContourSides(8) ContourCircle !(max(0.015, grain_width * 0.44 * (1.0 - 0.26 * s / 12))) StartGC
+    Culm(s + 1, h, drp, idx)
+  when s < 12 ->
+    &(drp * (0.14 + 1.05 * (s / 12) ^ 1.75))
+    !(max(0.014, grain_width * 0.46 * (1.0 - 0.28 * s / 12)))
+    F(h / 12)
+    Culm(s + 1, h, drp, idx)
   else ->
-    '(7) Ear(0, h * 0.24);
+    !(max(0.014, grain_width * 0.32)) EndGC
+    Ear(0, max(5, round(spikelet_pairs)), h * 0.25, drp);
 
-WheatLeaf(llen) ->
-  '(3) ContourV(0.45) !(max(0.015, grain_width * 0.72)) StartGC
-  LeafSeg(0, llen);
+WheatLeaf(llen, lw, bend) ->
+  '(3) ContourSides(5) ContourV(0.32) !(lw) StartGC
+  ?P(0, 0, 0) WheatLeafSeg(0, llen, lw, bend);
 
-LeafSeg(k, llen) :
-  when k < 6 ->
-    &(9.5) ContourV(0.45 * (1 - 0.5 * k / 6))
-    !(max(0.003, grain_width * 0.72 * (1 - (k + 0.85) / 6)))
-    F(llen / 6)
-    LeafSeg(k + 1, llen)
+?P(x, y, z) < WheatLeafSeg(k, llen, lw, bend) :
+  when k >= 8 || (k >= 2 && y <= 0.26) ->
+    !(0) F(0.01) EndGC
   else ->
-    &(9.5) !(0) F(llen * 0.08) EndGC;
+    /(2.2 * sin(90 * k + 30))
+    &(bend * (0.65 + 0.70 * k / 8))
+    ContourV(0.32 * (1.0 - 0.55 * k / 8))
+    !(max(0.004, lw * (1.0 - 0.88 * (k + 0.6) / 8)))
+    F(llen / 8)
+    ?P(0, 0, 0) WheatLeafSeg(k + 1, llen, lw, bend);
 
-Ear(p, ear_len) :
-  when p < spikelet_pairs ->
-    &(ear_droop * 1.55)
-    '(7) !(max(0.006, grain_width * 0.24 * (1 - 0.45 * p / max(1, spikelet_pairs))))
-    F(ear_len / max(1, spikelet_pairs))
+Ear(p, n, ear_len, drp) ->
+  ?P(0, 0, 0) EarTier(p, n, ear_len, drp);
+
+?P(x, y, z) < EarTier(p, n, ear_len, drp) :
+  when p >= n || (p >= 2 && y <= 0.45) ->
+    &(drp * 0.62)
+    [ Spikelet(0.68, awn_len * 0.86) ]
+    [ /(90) +(14) Spikelet(0.58, awn_len * 0.78) ]
+    [ /(90) -(14) Spikelet(0.58, awn_len * 0.78) ]
+  else ->
+    &(drp * (0.68 + 0.28 * (p / max(1, n))))
+    '(7) !(max(0.010, grain_width * 0.28 * (1.0 - 0.42 * p / max(1, n))))
+    F(ear_len / max(1, n))
     /(90)
-    [ +(28) Spikelet(1.0 - 0.28 * (p / max(1, spikelet_pairs))) ]
-    [ -(28) Spikelet(1.0 - 0.28 * (p / max(1, spikelet_pairs))) ]
-    Ear(p + 1, ear_len)
-  else ->
-    &(ear_droop * 1.25) [ Spikelet(0.68) ];
+    [ +(20) &(4) Spikelet(ear_env(p / max(1, n)), awn_len * (0.92 + 0.16 * (1.0 - p / max(1, n)))) ]
+    [ -(20) &(4) Spikelet(ear_env(p / max(1, n)), awn_len * (0.92 + 0.16 * (1.0 - p / max(1, n)))) ]
+    ?P(0, 0, 0) EarTier(p + 1, n, ear_len, drp);
 
-Spikelet(s) ->
-  '(3) ContourSides(8) ContourCircle !(0) StartGC
-  GrainSeg(0, 0.16 * s, grain_width * s)
-  '(7) &(6) !(max(0.002, grain_width * 0.10)) F(awn_len * 0.52 * s)
-  &(5) !(0.002) F(awn_len * 0.48 * s);
+Spikelet(s, alen) ->
+  [ '(3) ContourSides(8) ContourCircle ScaleContour(1.22, 0.74) !(0) StartGC
+    GrainSeg(0, 0.26 * s, grain_width * 1.14 * s)
+    [ +(4) &(4) AwnSeg(0, alen * s) ]
+    [ -(5) &(6) AwnSeg(0, alen * 0.86 * s) ] ]
+  [ /(26) &(9) '(7) ContourSides(6) ContourCircle ScaleContour(1.08, 0.70) !(0) StartGC
+    GrainSeg(0, 0.21 * s, grain_width * 0.90 * s) ];
 
 GrainSeg(k, glen, w) :
-  when k < 3 ->
-    !(max(0.002, grain_profile((k + 1) / 4, w)))
-    F(glen / 4)
+  when k < 4 ->
+    !(max(0.005, grain_profile((k + 0.7) / 4.4, w)))
+    F(glen / 4.5)
     GrainSeg(k + 1, glen, w)
   else ->
-    !(0) F(glen / 4) EndGC;
+    !(0) F(glen / 4.5) EndGC;
+
+AwnSeg(k, alen) :
+  when k < 3 ->
+    '(3) &(3.0) !(max(0.0022, 0.0046 * (1.0 - 0.55 * k / 3))) F(alen / 3)
+    AwnSeg(k + 1, alen)
+  else -> empty;

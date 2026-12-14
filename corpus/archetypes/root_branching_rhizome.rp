@@ -1,11 +1,12 @@
-(* Root archetype: nodular horizontal creeping ginger/iris rhizome network
-   just below y = 0 (fn node swells, ?P depth-band constrained) with descending
-   rootlets and emergent green shoot buds. *)
+(* Hero Root #56: Iris germanica / Polygonatum creeping nodular rhizome network
+   just below y = 0 with ringed smooth-GC node swellings, dark annular leaf-scar
+   collars, asymmetric meandering forks, dense curved adventitious rootlet beard
+   (?P-bounded), and lush upright bearded-iris equitant sword-leaf fans & spears. *)
 settings {
-  derivations = 14;
+  derivations = 22;
   width_scale = 1;
-  tropism = (0, -0.04, 0);
-  elasticity = 0.02;
+  tropism = (0, -0.012, 0);
+  elasticity = 0.015;
 }
 
 let rhizome_step = 0.56;
@@ -16,72 +17,162 @@ let rootlet_len = 0.34;
 let bud_height = 0.72;
 let rhizome_curl = 18;
 
+(* Organic ringed internode profile: pinched waist -> plump swollen nodular belly
+   with distinct annular leaf-scar corrugations -> slight distal constriction *)
 fn node_w(t) =
-  node_swelling * lerp(0.45, 1.38, sin(180 * clamp(t, 0, 1)));
+  node_swelling
+  * (0.62 + 0.96 * sin(180 * clamp(t, 0, 1)) + 0.16 * sin(900 * clamp(t, 0, 1)));
+
+(* Equitant iris sword blade width profile: crisp flat strap tapering cleanly to a spear point *)
+fn pow_half(u) = sqrt(clamp(u, 0, 1));
+fn sword_w(t) =
+  0.135 * sin(180 * pow_half(clamp(t, 0, 1))) * lerp(1.15, 0.22, smoothstep(0.40, 1.0, clamp(t, 0, 1)));
 
 axiom:
-  | f(0.28)
-  [ /(0)   &(90) $ ?P(0, 0, 0) ?H(0, 0, 0) Rhizome(0, 1, 1.0) ]
-  [ /(125) &(90) $ ?P(0, 0, 0) ?H(0, 0, 0) Rhizome(0, -1, 0.94) ]
-  [ /(245) &(90) $ ?P(0, 0, 0) ?H(0, 0, 0) Rhizome(1, 1, 0.90) ];
+  (* Central mature crown leaf fan rising straight UP (+Y) from mother rhizome hub *)
+  [ | f(0.20) | IrisFan(1.16, 22) ]
+  | f(0.20)
+  (* Weathered mother rhizome hub just beneath y = 0 with asymmetric creeping runners *)
+  [ /(14)  &(89) $ ?P(0, 0, 0) ?H(0, 0, 0) Rhizome(0, 1, 1.08, 0) ]
+  [ /(142) &(90) $ ?P(0, 0, 0) ?H(0, 0, 0) Rhizome(0, -1, 0.98, 1) ]
+  [ /(258) &(89) $ ?P(0, 0, 0) ?H(0, 0, 0) Rhizome(1, 1, 0.92, 2) ]
+  [ /(324) &(90) $ ?P(0, 0, 0) ?H(0, 0, 0) Rhizome(3, -1, 0.82, 3) ]
+  (* Basal root beard descending beneath mother hub *)
+  [ /(40)  &(22) $ ?P(0, 0, 0) CordRoot(0, rootlet_len * 1.10, 0.032, 1) ]
+  [ /(115) &(26) $ ?P(0, 0, 0) CordRoot(0, rootlet_len * 1.02, 0.030, -1) ]
+  [ /(198) &(20) $ ?P(0, 0, 0) CordRoot(0, rootlet_len * 1.08, 0.031, 1) ]
+  [ /(285) &(28) $ ?P(0, 0, 0) CordRoot(0, rootlet_len * 0.96, 0.028, -1) ];
 
-?P(_, y, _) ?H(_, hy, _) < Rhizome(k, dir, s) :
-  when k >= 5 ->
-    RhizNode(s * 0.82)
-    $ ^(84) ShootBud(0.78)
-  when y > -0.14 && hy > 0.0 ->
-    &(18) +(rhizome_curl * dir)
+?P(_, y, _) ?H(_, hy, _) < Rhizome(k, dir, s, id) :
+  when k >= 6 ->
+    +(rhizome_curl * 0.65 * dir)
+    RhizTipNode(s * 0.88)
+    RhizBeard(s * 0.84, dir, id + k)
+    [ $ ^(88) IrisFan(s * 0.96, id * 53 + k * 29) ]
+  when y > -0.14 && hy > -0.05 ->
+    &(16) +(rhizome_curl * dir * (0.72 + 0.35 * sin(id * 67 + k * 41)))
     RhizNode(s)
-    RhizSpawn(k, dir, s)
+    RhizSpawn(k, dir, s, id)
     $ ?P(0, 0, 0) ?H(0, 0, 0)
-    Rhizome(k + 1, -dir, s * 0.94)
-  when y < -band_depth && hy < 0.0 ->
-    ^(18) +(rhizome_curl * dir)
+    Rhizome(k + 1, -dir, s * 0.95, id + 1)
+  when y < -(band_depth * 0.56) && hy < 0.06 ->
+    ^(18) +(rhizome_curl * dir * (0.72 + 0.35 * sin(id * 67 + k * 41)))
     RhizNode(s)
-    RhizSpawn(k, dir, s)
+    RhizSpawn(k, dir, s, id)
     $ ?P(0, 0, 0) ?H(0, 0, 0)
-    Rhizome(k + 1, -dir, s * 0.94)
+    Rhizome(k + 1, -dir, s * 0.95, id + 1)
   else ->
-    +(rhizome_curl * dir)
+    +(rhizome_curl * dir * (0.68 + 0.38 * sin(id * 67 + k * 41)))
+    ^(2.5 * sin(id * 53 + k * 71))
     RhizNode(s)
-    RhizSpawn(k, dir, s)
+    RhizSpawn(k, dir, s, id)
     $ ?P(0, 0, 0) ?H(0, 0, 0)
-    Rhizome(k + 1, -dir, s * 0.94);
+    Rhizome(k + 1, -dir, s * 0.95, id + 1);
 
-RhizSpawn(k, dir, s) :
-  when k == 1 || k == 3 ->
-    [ +(branch_angle * dir) $ ?P(0, 0, 0) ?H(0, 0, 0) Rhizome(k + 2, -dir, s * 0.88) ]
-    [ $ &(84) ?P(0, 0, 0) ?H(0, 0, 0) Rootlet(0, rootlet_len * s, 0.028) ]
-    [ +(36 * dir) $ &(88) ?P(0, 0, 0) ?H(0, 0, 0) Rootlet(0, rootlet_len * 0.9 * s, 0.024) ]
-    [ $ ^(85) ShootBud(s * 0.88) ]
+RhizSpawn(k, dir, s, id) :
+  when k == 1 ->
+    [ +(branch_angle * dir * 1.06) $ ?P(0, 0, 0) ?H(0, 0, 0) Rhizome(k + 2, -dir, s * 0.90, id + 5) ]
+    [ -(branch_angle * dir * 0.88) $ ?P(0, 0, 0) ?H(0, 0, 0) Rhizome(k + 4, dir, s * 0.80, id + 9) ]
+    RhizBeard(s, dir, id + k)
+    [ $ ^(89) IrisFan(s * 1.02, id * 47 + 15) ]
+  when k == 3 ->
+    [ +(branch_angle * dir * 0.94) $ ?P(0, 0, 0) ?H(0, 0, 0) Rhizome(k + 2, -dir, s * 0.86, id + 7) ]
+    RhizBeard(s * 0.95, dir, id + k)
+    [ $ ^(88) IrisFan(s * 0.92, id * 61 + 33) ]
+  when k == 4 ->
+    RhizBeard(s * 0.90, dir, id + k)
+    [ $ ^(86) ShootSpear(s * 0.95) ]
   else ->
-    [ $ &(86) ?P(0, 0, 0) ?H(0, 0, 0) Rootlet(0, rootlet_len * s, 0.026) ]
-    [ -(34 * dir) $ &(92) ?P(0, 0, 0) ?H(0, 0, 0) Rootlet(1, rootlet_len * 0.85 * s, 0.022) ];
+    RhizBeard(s * 0.92, dir, id + k)
+    [ $ ^(84) ShootSpear(s * 0.72) ];
 
+(* Ringed smooth-GC rhizome internode with dark annular leaf-scar collars *)
 RhizNode(s) as
-  '(2) ContourSides(10) ContourCircle
-  ScaleContour(1.0, 0.78)
-  !(node_w(0.05) * s) StartGC
-  !(node_w(0.32) * s) F(rhizome_step * s * 0.30)
-  !(node_w(0.55) * s) F(rhizome_step * s * 0.36)
-  !(node_w(0.82) * s) F(rhizome_step * s * 0.24)
-  !(node_w(0.95) * s) F(rhizome_step * s * 0.10)
+  '(2) ContourSides(12) ContourCircle
+  ScaleContour(1.08, 0.78)
+  !(node_w(0.04) * s) StartGC
+  !(node_w(0.14) * s) F(rhizome_step * s * 0.12)
+  '(0) !(node_w(0.24) * s * 1.04) F(rhizome_step * s * 0.05)
+  '(2) !(node_w(0.36) * s) F(rhizome_step * s * 0.15)
+  !(node_w(0.50) * s) F(rhizome_step * s * 0.16)
+  '(0) !(node_w(0.62) * s * 1.03) F(rhizome_step * s * 0.05)
+  '(2) !(node_w(0.74) * s) F(rhizome_step * s * 0.17)
+  !(node_w(0.86) * s) F(rhizome_step * s * 0.16)
+  !(node_w(0.96) * s) F(rhizome_step * s * 0.14)
   EndGC;
 
-?P(_, y, _) ?H(_, _, _) < Rootlet(j, l, w) :
-  when j >= 4 || y <= -(band_depth + 1.55) || w < 0.008 ->
-    '(2) !(w * 0.5) F(l * 0.45)
-  else ->
-    '(2) !(w) F(l)
-    [ +(32) /(55) ?P(0, 0, 0) ?H(0, 0, 0) Rootlet(j + 2, l * 0.68, w * 0.62) ]
-    [ -(28) /(125) ?P(0, 0, 0) ?H(0, 0, 0) Rootlet(j + 2, l * 0.64, w * 0.58) ]
-    /(45) &(10) ?P(0, 0, 0) ?H(0, 0, 0) Rootlet(j + 1, l * 0.82, w * 0.78);
+(* Rounded growing apex of a creeping rhizome tip *)
+RhizTipNode(s) as
+  '(2) ContourSides(12) ContourCircle
+  ScaleContour(1.06, 0.78)
+  !(node_w(0.08) * s) StartGC
+  !(node_w(0.30) * s) F(rhizome_step * s * 0.24)
+  !(node_w(0.55) * s) F(rhizome_step * s * 0.28)
+  !(node_w(0.76) * s) F(rhizome_step * s * 0.22)
+  !(node_w(0.92) * s * 0.55) F(rhizome_step * s * 0.14)
+  !(0.01) F(0.03)
+  EndGC;
 
-ShootBud(s) as
-  '(1) !(0.055 * s) F(bud_height * s * 0.55)
-  [ +(18) ContourSides(6) ContourCup(0.24) !(0.03) StartGC !(0.11 * s) F(bud_height * s * 0.42) !(0) F(bud_height * s * 0.32) EndGC ]
-  [ -(18) ContourSides(6) ContourCup(0.24) !(0.03) StartGC !(0.11 * s) F(bud_height * s * 0.42) !(0) F(bud_height * s * 0.32) EndGC ]
-  !(0.035 * s) F(bud_height * s * 0.45);
+(* Dense ventral beard of sinuous adventitious cord roots below each node *)
+RhizBeard(s, dir, ph) ->
+  [ $ &(84) +(16 * dir)  ?P(0, 0, 0) CordRoot(0, rootlet_len * s * 1.08, 0.030 * s, dir) ]
+  [ $ &(88) -(24 * dir)  ?P(0, 0, 0) CordRoot(0, rootlet_len * s * 0.96, 0.027 * s, -dir) ]
+  [ $ &(76) +(42 * dir)  ?P(0, 0, 0) CordRoot(0, rootlet_len * s * 0.92, 0.025 * s, dir) ]
+  [ $ &(80) -(46 * dir)  ?P(0, 0, 0) CordRoot(1, rootlet_len * s * 0.86, 0.023 * s, -dir) ]
+  [ $ &(92) +(8 * sin(ph * 47)) ?P(0, 0, 0) CordRoot(1, rootlet_len * s * 0.88, 0.024 * s, dir) ];
+
+?P(_, y, _) < CordRoot(j, l, w, dir) :
+  when j >= 5 || y <= -(band_depth + 1.55) || w < 0.006 ->
+    '(2) !(w * 0.45) F(l * 0.45)
+  else ->
+    '(2)
+    +(14 * dir) &(6)
+    !(w) F(l * 0.52)
+    -(10 * dir) &(5)
+    !(w * 0.90) F(l * 0.48)
+    [ +(36 * dir) /(48) &(12) ?P(0, 0, 0) FineRoot(0, l * 0.58, w * 0.52, -dir) ]
+    [ -(32 * dir) /(128) &(10) ?P(0, 0, 0) FineRoot(0, l * 0.52, w * 0.48, dir) ]
+    /(38) ?P(0, 0, 0) CordRoot(j + 1, l * 0.84, w * 0.80, -dir);
+
+?P(_, y, _) < FineRoot(j, l, w, dir) :
+  when j >= 3 || y <= -(band_depth + 1.65) || w < 0.004 ->
+    '(2) !(w * 0.45) F(l * 0.40)
+  else ->
+    '(2) +(18 * dir) &(8) !(w) F(l)
+    [ -(34 * dir) /(70) ?P(0, 0, 0) FineRoot(j + 2, l * 0.62, w * 0.56, -dir) ]
+    /(55) ?P(0, 0, 0) FineRoot(j + 1, l * 0.76, w * 0.72, -dir);
+
+(* Authentic bearded-iris equitant flat sword-leaf fan emerging proudly above y = 0 *)
+IrisFan(s, yaw) ->
+  /(yaw)
+  '(2) !(0.10 * s) F(0.12 * s)
+  '(1)
+  [ -(28) &(4)  IrisSword(s * 0.68, 1) ]
+  [ -(16) &(3)  IrisSword(s * 0.96, 1) ]
+  [ -(5)  &(2)  IrisSword(s * 1.18, 1) ]
+  [ +(6)  &(2)  IrisSword(s * 1.12, -1) ]
+  [ +(17) &(3)  IrisSword(s * 0.92, -1) ]
+  [ +(29) &(5)  IrisSword(s * 0.64, -1) ];
+
+IrisSword(s, bend) as
+  '(1) ContourSides(6) ContourV(0.14) ScaleContour(1.0, 0.36)
+  !(sword_w(0.08) * s) StartGC
+  +(2 * bend) &(3) !(sword_w(0.24) * s) F(bud_height * s * 0.36)
+  +(4 * bend) &(4) !(sword_w(0.45) * s) F(bud_height * s * 0.38)
+  +(5 * bend) &(5) !(sword_w(0.68) * s) F(bud_height * s * 0.36)
+  +(6 * bend) &(6) !(sword_w(0.86) * s) F(bud_height * s * 0.32)
+  +(5 * bend) &(6) !(0.005)             F(bud_height * s * 0.22)
+  EndGC;
+
+(* Emerging young conical shoot spear poking through soil *)
+ShootSpear(s) as
+  '(2) !(0.055 * s) F(0.08 * s)
+  '(1) ContourSides(6) ContourV(0.24) ScaleContour(1.0, 0.48)
+  !(0.068 * s) StartGC
+  &(3) !(0.088 * s) F(bud_height * s * 0.30)
+  &(4) !(0.062 * s) F(bud_height * s * 0.28)
+  &(5) !(0.008)     F(bud_height * s * 0.22)
+  EndGC;
 
 ?P(_, _, _) -> empty;
 ?H(_, _, _) -> empty;

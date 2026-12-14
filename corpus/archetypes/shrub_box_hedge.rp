@@ -1,61 +1,170 @@
-(* Formal ?P rectangular clipped boxwood hedge grown from 3 aligned basal
-   stems along X, bounded by abs(x) <= half_x, abs(z) <= half_z, y <= top_y. *)
-let half_x = 1.35;
-let half_z = 0.58;
-let top_y = 1.20;
-let branch_step = 0.21;
-let branch_angle = 36.0;
-let leaf_size = 0.24;
+(* Formal clipped English boxwood hedge (Buxus sempervirens).
+   Multi-stem ground-rooted woody interior skeleton (?P-clipped inside the box
+   volume) densely sheathed across all 5 sheared faces in quasi-random (R2)
+   opposite-decussate boxwood shoots with broadside-shingled oval leaves. *)
+let half_x = 1.45;
+let half_z = 0.56;
+let top_y = 1.16;
+let branch_step = 0.24;
+let branch_angle = 34.0;
+let leaf_size = 0.160;
+let shear_jitter = 0.024;
 
 settings {
-  derivations = 10;
+  derivations = 14;
   elasticity = 0;
   width_scale = 1;
 }
 
+fn frac(v) = v - floor(v);
+fn r2u(i) = frac((i + 1) * 0.7548776662);
+fn r2v(i) = frac((i + 1) * 0.5698402910);
+fn jitter(i) = (frac((i + 1) * 0.6180339887) - 0.5) * 2.0 * shear_jitter;
+
 fn in_box(x, y, z) =
-  abs(x) <= half_x && abs(z) <= half_z && y <= top_y && y >= 0.14;
+  abs(x) <= half_x * 0.86 && abs(z) <= half_z * 0.80 && y <= top_y * 0.88 && y >= 0.14;
 
 axiom:
-  (* 3 aligned basal stems at x = -0.58*half_x, 0, +0.58*half_x *)
-  [ +(90) f(half_x * 0.58) -(90) StemBase(0) ]
-  [ StemBase(1) ]
-  [ -(90) f(half_x * 0.58) +(90) StemBase(2) ];
+  (* 5 ground-rooted smooth-GC woody boxwood interior stems along X *)
+  [ -(90) f(half_x * 0.72) +(90) WoodStem(0) ]
+  [ -(90) f(half_x * 0.36) +(90) WoodStem(1) ]
+  [ WoodStem(2) ]
+  [ +(90) f(half_x * 0.36) -(90) WoodStem(3) ]
+  [ +(90) f(half_x * 0.72) -(90) WoodStem(4) ]
+  (* Dense sheared boxwood shell on all 5 exposed faces via R2 blue-noise tiling *)
+  [ FrontFace(0, 188) ]
+  [ BackFace(0, 188) ]
+  [ TopFace(0, 212) ]
+  [ RightFace(0, 76) ]
+  [ LeftFace(0, 76) ];
 
-StemBase(idx) ->
-  '(2) !(0.095) F(0.20)
-  [ /(0 + 15 * idx)   &(66) ?P(0, 0, 0) HedgeShoot(branch_step, 0.048, 8) ]
-  [ /(60 + 15 * idx)  &(66) ?P(0, 0, 0) HedgeShoot(branch_step, 0.048, 8) ]
-  [ /(120 + 15 * idx) &(66) ?P(0, 0, 0) HedgeShoot(branch_step, 0.048, 8) ]
-  [ /(180 + 15 * idx) &(66) ?P(0, 0, 0) HedgeShoot(branch_step, 0.048, 8) ]
-  [ /(240 + 15 * idx) &(66) ?P(0, 0, 0) HedgeShoot(branch_step, 0.048, 8) ]
-  [ /(300 + 15 * idx) &(66) ?P(0, 0, 0) HedgeShoot(branch_step, 0.048, 8) ]
-  [ /(30 + 15 * idx)  &(36) ?P(0, 0, 0) HedgeShoot(branch_step, 0.048, 8) ]
-  [ /(210 + 15 * idx) &(36) ?P(0, 0, 0) HedgeShoot(branch_step, 0.048, 8) ]
-  ?P(0, 0, 0) HedgeShoot(branch_step, 0.052, 8);
+WoodStem(idx) ->
+  '(2) ContourSides(6) ContourCircle
+  !(0.042) StartGC F(0.08) !(0.034) F(0.10) EndGC
+  [ /(20 + 37 * idx)  &(48) ?P(0, 0, 0) WoodLimb(branch_step, 0.025, 3, idx) ]
+  [ /(110 + 37 * idx) &(52) ?P(0, 0, 0) WoodLimb(branch_step, 0.023, 3, idx + 1) ]
+  [ /(200 + 37 * idx) &(48) ?P(0, 0, 0) WoodLimb(branch_step, 0.025, 3, idx + 2) ]
+  [ /(290 + 37 * idx) &(52) ?P(0, 0, 0) WoodLimb(branch_step, 0.023, 3, idx + 3) ]
+  [ /(65 + 37 * idx)  &(22) ?P(0, 0, 0) WoodLimb(branch_step, 0.027, 3, idx + 4) ];
 
-?P(x, y, z) < HedgeShoot(l, w, k) :
+?P(x, y, z) < WoodLimb(l, w, k, seed_i) :
   when k <= 0 || !in_box(x, y, z) ->
-    HedgeCluster(leaf_size * 1.15)
-  when k == 7 || k == 5 || k == 3 ->
-    '(2) !(w) F(l)
-    [ /(137.5 * k) &(branch_angle) ?P(0, 0, 0) HedgeShoot(l * 0.96, max(0.013, w * 0.80), k - 1) ]
-    /(137.5 * k + 175) &(branch_angle * 0.50) ?P(0, 0, 0) HedgeShoot(l * 0.97, max(0.013, w * 0.82), k - 1)
-  when k <= 4 ->
-    '(2) !(w) F(l)
-    [ +(28) HedgeCluster(leaf_size) ]
-    [ -(28) HedgeCluster(leaf_size) ]
-    [ /(90) &(26) HedgeCluster(leaf_size) ]
-    /(72) ?P(0, 0, 0) HedgeShoot(l * 0.96, max(0.013, w * 0.85), k - 1)
+    BoxInnerSprig(leaf_size * 0.92)
   else ->
     '(2) !(w) F(l)
-    /(72) ?P(0, 0, 0) HedgeShoot(l * 0.96, max(0.013, w * 0.85), k - 1);
+    [ /(137.5 * (k + seed_i)) &(branch_angle) ?P(0, 0, 0) WoodLimb(l * 0.92, max(0.010, w * 0.76), k - 1, seed_i + 2) ]
+    /(137.5 * (k + seed_i) + 172) &(branch_angle * 0.42) ?P(0, 0, 0) WoodLimb(l * 0.94, max(0.010, w * 0.80), k - 1, seed_i + 5);
 
 ?P(_, _, _) -> empty;
 
-HedgeCluster(s) as
-  '(1)
-  [ +(36) { . +(28) f(s * 0.50) -(56) f(s * 0.50) -(124) f(s * 0.50) -(56) f(s * 0.50) } ]
-  [ -(36) { . +(28) f(s * 0.50) -(56) f(s * 0.50) -(124) f(s * 0.50) -(56) f(s * 0.50) } ]
-  [ /(90)  &(32) { . +(28) f(s * 0.50) -(56) f(s * 0.50) -(124) f(s * 0.50) -(56) f(s * 0.50) } ]
-  [ /(270) &(32) { . +(28) f(s * 0.50) -(56) f(s * 0.50) -(124) f(s * 0.50) -(56) f(s * 0.50) } ];
+FrontFace(lo, hi) :
+  when hi - lo > 1 ->
+    [ FrontFace(lo, floor((lo + hi) / 2)) ]
+    FrontFace(floor((lo + hi) / 2), hi)
+  else ->
+    PlaceWall(
+      lerp(-half_x + 0.02, half_x - 0.02, r2u(lo)),
+      lerp(0.095, top_y - 0.03, r2v(lo)),
+      half_z + jitter(lo),
+      0, lo
+    );
+
+BackFace(lo, hi) :
+  when hi - lo > 1 ->
+    [ BackFace(lo, floor((lo + hi) / 2)) ]
+    BackFace(floor((lo + hi) / 2), hi)
+  else ->
+    PlaceWall(
+      lerp(-half_x + 0.02, half_x - 0.02, r2u(lo + 300)),
+      lerp(0.095, top_y - 0.03, r2v(lo + 300)),
+      -(half_z + jitter(lo + 300)),
+      180, lo + 300
+    );
+
+RightFace(lo, hi) :
+  when hi - lo > 1 ->
+    [ RightFace(lo, floor((lo + hi) / 2)) ]
+    RightFace(floor((lo + hi) / 2), hi)
+  else ->
+    PlaceWall(
+      half_x + jitter(lo + 600),
+      lerp(0.095, top_y - 0.03, r2v(lo + 600)),
+      lerp(-half_z + 0.02, half_z - 0.02, r2u(lo + 600)),
+      90, lo + 600
+    );
+
+LeftFace(lo, hi) :
+  when hi - lo > 1 ->
+    [ LeftFace(lo, floor((lo + hi) / 2)) ]
+    LeftFace(floor((lo + hi) / 2), hi)
+  else ->
+    PlaceWall(
+      -(half_x + jitter(lo + 800)),
+      lerp(0.095, top_y - 0.03, r2v(lo + 800)),
+      lerp(-half_z + 0.02, half_z - 0.02, r2u(lo + 800)),
+      270, lo + 800
+    );
+
+TopFace(lo, hi) :
+  when hi - lo > 1 ->
+    [ TopFace(lo, floor((lo + hi) / 2)) ]
+    TopFace(floor((lo + hi) / 2), hi)
+  else ->
+    PlaceTop(
+      lerp(-half_x + 0.02, half_x - 0.02, r2u(lo + 1000)),
+      top_y - 0.02 + jitter(lo + 1000),
+      lerp(-half_z + 0.02, half_z - 0.02, r2v(lo + 1000)),
+      lo + 1000
+    );
+
+PlaceWall(px, py, pz, face_az, idx) ->
+  f(py)
+  -(90) f(px) +(90)
+  ^(90) f(pz) &(90)
+  /(face_az)
+  (* Lower band tilts slightly more upright so lush foliage brushes ground flush without dipping < 0 *)
+  ^(lerp(36.0, 56.0, smoothstep(0.09, 0.30, py)) + (frac(idx * 0.381966) - 0.5) * 16.0)
+  /(frac(idx * 0.7131) * 360.0)
+  BoxTuft(leaf_size * lerp(0.88, 1.15, frac(idx * 0.4317)));
+
+PlaceTop(px, py, pz, idx) ->
+  f(py)
+  -(90) f(px) +(90)
+  ^(90) f(pz) &(90)
+  /(frac(idx * 0.7131) * 360.0)
+  &(34 + frac(idx * 0.2917) * 24.0)
+  BoxTopTuft(leaf_size * lerp(0.90, 1.16, frac(idx * 0.4317)));
+
+BoxTuft(s) ->
+  '(2) !(0.008) F(s * 0.20)
+  '(1) !(0.007)
+  [ +(68) /(72)  BoxLeaf(s * 1.00) ]
+  [ -(68) /(-72) BoxLeaf(s * 1.00) ]
+  F(s * 0.18) /(90)
+  [ +(60) /(68)  BoxLeaf(s * 1.04) ]
+  [ -(60) /(-68) BoxLeaf(s * 1.04) ]
+  F(s * 0.15) /(90)
+  [ +(46) /(64)  BoxLeaf(s * 0.90) ]
+  [ -(46) /(-64) BoxLeaf(s * 0.90) ];
+
+BoxTopTuft(s) ->
+  '(1) !(0.007) F(s * 0.11)
+  [ +(74) /(76)  BoxLeaf(s * 1.05) ]
+  [ -(74) /(-76) BoxLeaf(s * 1.05) ]
+  F(s * 0.11) /(90)
+  [ +(68) /(74)  BoxLeaf(s * 1.08) ]
+  [ -(68) /(-74) BoxLeaf(s * 1.08) ]
+  F(s * 0.09) /(90)
+  [ +(56) /(70)  BoxLeaf(s * 0.94) ]
+  [ -(56) /(-70) BoxLeaf(s * 0.94) ];
+
+BoxInnerSprig(s) ->
+  '(1) !(0.007) F(s * 0.20)
+  [ +(62) /(70) BoxLeaf(s) ]
+  [ -(62) /(-70) BoxLeaf(s) ]
+  F(s * 0.18) /(90)
+  [ +(54) /(68) BoxLeaf(s * 0.94) ]
+  [ -(54) /(-68) BoxLeaf(s * 0.94) ];
+
+BoxLeaf(s) as
+  { . +(51.3) f(s * 0.256) -(37.3) f(s * 0.330) -(25.0) f(s * 0.367) -(41.7) f(s * 0.264) -(74.6) f(s * 0.264) -(41.7) f(s * 0.367) -(25.0) f(s * 0.330) -(37.3) f(s * 0.256) };

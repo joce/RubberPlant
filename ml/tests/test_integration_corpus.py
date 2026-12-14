@@ -243,4 +243,4 @@ def test_live_full_corpus_manifest_validates() -> None:
     assert manifest_path.is_file(), f"missing {manifest_path}"
     report = validate_corpus(manifest_path, repo_root=repo_root)
     assert report.ok, report.to_dict()
-    assert len(report.families) == 66
+    assert len(report.families) == 67

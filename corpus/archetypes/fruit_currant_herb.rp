@@ -1,83 +1,133 @@
-(* Fruiting herb archetype: branching currant herb with 5-lobed palmate
-   ContourCup leaves and pendulous strigs carrying rows of graduated red berries. *)
+(* Hero Red Currant Bush (Ribes rubrum) v3:
+   Full rounded multi-cane arching woody fruiting shrub (exact y_min = 0.000):
+   11 smooth-GC brown canes (outer arching + mid + central crown canes so there
+   is zero V-bowl notch), clothed in crisp 5-lobed maple-like serrated cordate
+   currant leaves framing tightly-strung jewel-like vertical crimson strigs of
+   10-12 graduated spherical 2*R red currant berries tipped with dark calyx eyes. *)
+
+let stem_step    = 0.54;
+let branch_angle = 38.0;
+let leaf_scale   = 0.54;
+let strig_step   = 0.105;
+let strig_droop  = 112.0;
+let berry_radius = 0.064;
+let berry_taper  = 0.44;
+
 settings {
-  derivations = 14;
+  derivations = 26;
   width_scale = 1;
-  tropism = (0, -0.16, 0);
-  elasticity = 0.04;
+  elasticity = 0;
 }
 
-let stem_step = 0.60;
-let branch_angle = 38;
-let leaf_scale = 0.72;
-let strig_step = 0.16;
-let strig_droop = 112;
-let berry_radius = 0.105;
-let berry_taper = 0.46;
-
-fn berry_sph(t) =
-  sqrt(clamp(1 - (2 * clamp(t, 0, 1) - 1)^2, 0, 1));
-
 axiom:
-  '(2)
-  [ /(25)  &(24) Stem(0, 0.075) ]
-  [ /(145) &(28) Stem(0, 0.072) ]
-  [ /(265) &(26) Stem(0, 0.074) ];
+  '(2) ContourCircle ContourSides(8)
+  !(0.15) StartGC F(0.06) !(0.12) F(0.05) EndGC
+  (* 5 wide arching outer fruiting canes *)
+  [ /(8)   &(34) CurrantCane(1, 5, stem_step * 1.00, 0.070, 1) ]
+  [ /(80)  &(38) CurrantCane(1, 5, stem_step * 0.96, 0.068, -1) ]
+  [ /(152) &(32) CurrantCane(1, 5, stem_step * 1.02, 0.070, 1) ]
+  [ /(224) &(37) CurrantCane(1, 5, stem_step * 0.98, 0.068, -1) ]
+  [ /(296) &(35) CurrantCane(1, 5, stem_step * 1.00, 0.070, 1) ]
+  (* 4 mid-ascending shoulder canes *)
+  [ /(44)  &(19) CurrantCane(1, 5, stem_step * 1.04, 0.074, -1) ]
+  [ /(134) &(22) CurrantCane(1, 5, stem_step * 0.98, 0.072, 1) ]
+  [ /(224) &(18) CurrantCane(1, 5, stem_step * 1.02, 0.074, -1) ]
+  [ /(314) &(21) CurrantCane(1, 5, stem_step * 1.00, 0.072, 1) ]
+  (* 2 upright central crown canes closing the domed center naturally *)
+  [ /(100) &(7)  CurrantCane(1, 5, stem_step * 1.04, 0.076, 1) ]
+  [ /(278) &(9)  CurrantCane(1, 5, stem_step * 1.00, 0.074, -1) ];
 
-Stem(k, w) :
-  when k < 3 ->
-    '(2) !(w) F(stem_step)
-    [ $ /(137.5 * k) +(branch_angle) &(18) Shoot(0, stem_step * 0.78, w * 0.66) ]
-    /(135) &(8)
-    Stem(k + 1, w * 0.84)
+CurrantCane(idx, total, slen, w, sgn) :
+  when idx <= total ->
+    '(2) ContourCircle ContourSides(6)
+    !(w) StartGC
+      F(slen * 0.52) &(4.2) +(5 * sgn)
+      !(max(0.020, w * 0.87))
+      F(slen * 0.50) &(4.2)
+    EndGC
+    (* Natural leafy canopy framing the hanging ruby strigs from every angle *)
+    [ $ ^(38) +(28 * sgn)  CurrantLeafUnit(leaf_scale * (0.98 - idx * 0.045)) ]
+    [ $ ^(24) -(32 * sgn)  CurrantLeafUnit(leaf_scale * (0.90 - idx * 0.045)) ]
+    CaneLateralSlot(idx, slen, w, sgn)
+    ?P(0, 0, 0) CaneStrigSlot(idx, sgn)
+    CurrantCane(idx + 1, total, slen * 0.93, max(0.020, w * 0.85), -sgn)
   else ->
-    '(1) !(w * 0.85) F(stem_step * 0.70)
-    Shoot(0, stem_step * 0.72, w * 0.68);
+    '(2) ContourCircle ContourSides(5)
+    !(w) StartGC F(slen * 0.65) &(5) !(0.014) EndGC
+    [ $ ^(30) +(28) CurrantLeafUnit(leaf_scale * 0.74) ]
+    [ $ ^(30) -(28) CurrantLeafUnit(leaf_scale * 0.72) ]
+    CurrantLeafUnit(leaf_scale * 0.80);
 
-Shoot(k, l, w) :
-  when k < 3 ->
-    '(1) !(w) F(l)
-    [ $ /(150 * k + 35) +(52) &(20) LobedLeaf(leaf_scale * lerp(1.08, 0.78, k / 3)) ]
-    [ $ /(150 * k + 185) +(44) &(strig_droop) Strig(0, 1.0 - 0.08 * k) ]
-    &(8) Shoot(k + 1, l * 0.86, w * 0.80)
+CaneLateralSlot(idx, slen, w, sgn) :
+  when idx == 2 ->
+    [ $ +(branch_angle * sgn) ^(12) LateralTwig(1, 2, slen * 0.72, max(0.018, w * 0.68), -sgn) ]
+  when idx == 3 ->
+    [ $ -(branch_angle * sgn) ^(14) LateralTwig(1, 2, slen * 0.68, max(0.018, w * 0.66), sgn) ]
+  else -> empty;
+
+LateralTwig(idx, total, slen, w, sgn) :
+  when idx <= total ->
+    '(2) ContourCircle ContourSides(5)
+    !(w) StartGC F(slen * 0.54) &(5) +(6 * sgn) !(max(0.014, w * 0.84)) F(slen * 0.48) EndGC
+    [ $ ^(34) +(28 * sgn) CurrantLeafUnit(leaf_scale * 0.82) ]
+    [ $ ^(26) -(28 * sgn) CurrantLeafUnit(leaf_scale * 0.78) ]
+    ?P(0, 0, 0) LateralStrigSlot(idx, sgn)
+    LateralTwig(idx + 1, total, slen * 0.84, max(0.014, w * 0.82), -sgn)
   else ->
-    '(1) !(w) F(l * 0.75)
-    LobedLeaf(leaf_scale * 0.72);
+    '(2) !(w) F(slen * 0.45)
+    [ $ +(32) ^(18) CurrantLeafUnit(leaf_scale * 0.68) ]
+    [ $ -(32) ^(18) CurrantLeafUnit(leaf_scale * 0.66) ];
 
-Strig(j, s) :
-  when j < 6 ->
-    '(1) !(0.015) F(strig_step * s)
-    [ /(140 * j) +(54) &(16) !(0.010) F(0.08 * s) Berry(lerp(1.0, berry_taper, j / 5) * s) ]
-    &(7) Strig(j + 1, s)
+(* Ground-clearance guarded pendulous strigs so EVERY berry clears y = 0.000 cleanly! *)
+?P(_, y, _) < CaneStrigSlot(idx, sgn) :
+  when idx >= 2 && y >= 1.60 ->
+    [ $ &(strig_droop) +(16 * sgn) CurrantStrig(1, 11, strig_step, berry_radius, sgn) ]
+    [ $ &(strig_droop + 6) -(22 * sgn) CurrantStrig(1, 9, strig_step * 0.95, berry_radius * 0.96, -sgn) ]
+  when idx >= 2 && y >= 1.18 ->
+    [ $ &(strig_droop + 4) +(18 * sgn) CurrantStrig(1, 8, strig_step * 0.92, berry_radius * 0.96, sgn) ]
+  else -> empty;
+
+?P(_, y, _) < LateralStrigSlot(idx, sgn) :
+  when y >= 1.48 ->
+    [ $ &(strig_droop + 2) +(14 * sgn) CurrantStrig(1, 10, strig_step * 0.95, berry_radius * 0.96, sgn) ]
+  when y >= 1.08 ->
+    [ $ &(strig_droop + 6) -(14 * sgn) CurrantStrig(1, 7, strig_step * 0.90, berry_radius * 0.92, -sgn) ]
+  else -> empty;
+
+?P(_, _, _) -> empty;
+
+CurrantLeafUnit(s) ->
+  '(1) !(0.013) F(s * 0.34) &(24) CurrantLeaf(s);
+
+(* Lush tightly-strung jewel-like crimson red currant raceme ("strig") *)
+CurrantStrig(k, n, sstep, br, sgn) :
+  when k == 1 ->
+    '(1) !(0.011) F(sstep * 1.45)
+    StrigBerryNode(k, n, sstep, br, sgn)
+  when k <= n ->
+    StrigBerryNode(k, n, sstep, br, sgn)
   else ->
-    !(0.010) F(strig_step * 0.7 * s) Berry(berry_taper * s);
+    '(1) !(0.006) F(sstep * 0.42)
+    CurrantBerry(br * max(0.46, 1.0 - berry_taper * 0.70));
 
-Berry(s) ->
-  '(4) ContourSides(10) ContourCircle
-  !(0) StartGC
-  !(berry_radius * s * berry_sph(0.20)) F(berry_radius * s * 0.36)
-  !(berry_radius * s * berry_sph(0.50)) F(berry_radius * s * 0.56)
-  !(berry_radius * s * berry_sph(0.80)) F(berry_radius * s * 0.56)
-  !(0) F(berry_radius * s * 0.36)
+StrigBerryNode(k, n, sstep, br, sgn) ->
+  [ /(k * 137.5) &(56) '(1) !(0.007) F(br * 1.18) &(34)
+    CurrantBerry(br * (1.0 - berry_taper * ((k - 1) / max(1, n)) * 0.62))
+  ]
+  '(1) !(max(0.006, 0.010 - k * 0.0004)) F(sstep)
+  CurrantStrig(k + 1, n, sstep, br, -sgn);
+
+(* Perfectly spherical true-diameter 2*r glossy crimson currant berry with tiny dark calyx eye! *)
+CurrantBerry(r) as
+  '(4) ContourCircle ContourSides(8) StartGC
+    !(0.006) F(r * 0.16)
+    !(r * 1.36) F(r * 0.28)
+    !(r * 1.94) F(r * 0.42)
+    !(r * 2.00) F(r * 0.42)
+    !(r * 1.82) F(r * 0.34)
+    !(r * 1.18) F(r * 0.22)
+    !(0.006) F(r * 0.10)
   EndGC
-  [ '(1) Calyx /(90) Calyx /(90) Calyx /(90) Calyx ];
+  '(0) !(r * 0.34) F(r * 0.16);
 
-LobedLeaf(s) ->
-  '(1) !(0.020) F(0.28 * s)
-  $ &(24)
-  [ Lobe(1.00 * s) ]
-  [ +(48) Lobe(0.86 * s) ]
-  [ -(48) Lobe(0.86 * s) ]
-  [ +(94) Lobe(0.58 * s) ]
-  [ -(94) Lobe(0.58 * s) ];
-
-Lobe(s) as
-  ContourSides(6) ContourCup(0.16)
-  !(0.02) StartGC
-  &(5) !(0.28 * s) F(0.20 * s)
-  &(6) !(0.38 * s) F(0.24 * s)
-  &(8) !(0) F(0.20 * s)
-  EndGC;
-
-Calyx as
-  [ &(55) { . +(25) f(0.02) . -(50) f(0.03) . -(50) f(0.02) . } ];
+CurrantLeaf(s) as '(1) { . +(108.4) f(s * 0.190) -(48.7) f(s * 0.278) -(95.3) f(s * 0.172) +(88.7) f(s * 0.300) -(98.1) f(s * 0.141) +(63.4) f(s * 0.126) -(118.7) f(s * 0.224) +(106.0) f(s * 0.201) -(66.0) f(s * 0.161) +(11.4) f(s * 0.213) -(82.4) f(s * 0.213) +(11.4) f(s * 0.161) -(66.0) f(s * 0.201) +(106.0) f(s * 0.224) -(118.7) f(s * 0.126) +(63.4) f(s * 0.141) -(98.1) f(s * 0.300) +(88.7) f(s * 0.172) -(95.3) f(s * 0.278) -(48.7) f(s * 0.190) };

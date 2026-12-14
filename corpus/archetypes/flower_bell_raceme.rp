@@ -1,124 +1,176 @@
-(* Leafy basal ContourCup rosette and ascending raceme progressing via fn from 5-petal bell blooms with stamens to pinched buds. *)
-let node_count = 12;
-let rosette_leaves = 9;
-let internode_len = 0.36;
+(* Hero Bellflower (Campanula rapunculoides / C. medium) — v3.
+   Lush cottage-garden clump of 3 graceful ascending raceme spires rising out of
+   an overlapping basal rosette of 14 serrated cordate-ovate leaves. Smooth
+   curved swan-neck pedicels suspend truly hollow 5-lobed fused-belly violet
+   bell corollas (with star green calyxes and visible glowing golden inner
+   styles & stamens) progressing to nodding calyx-clasped apical buds. *)
+
+let node_count = 16;
+let rosette_leaves = 14;
+let internode_len = 0.34;
 let pedicel_len = 0.38;
-let bloom_scale = 0.44;
-let bud_fraction = 0.30;
-let leaf_scale = 1.12;
-
-fn raceme_t(k, total) = clamp(k / max(1, total - 1), 0, 1);
-
-fn bloom_size(t, s) = s * lerp(1.22, 0.58, smoothstep(0.0, 0.88, t));
-
-fn petal_flare(t) = lerp(68, 34, smoothstep(0.0, 0.85, t));
-
-fn pedicel_pitch(t) = lerp(64, 34, smoothstep(0.0, 0.90, t));
-
-fn rosette_leaf_w(t, ls) = ls * (0.04 + 0.34 * sin(180 * clamp(t, 0, 1)) * lerp(0.75, 1.15, smoothstep(0.15, 0.75, t)));
-
-fn bell_petal_w(t, s) = s * (0.09 + 0.64 * sin(180 * clamp(t, 0, 1)) * lerp(0.85, 1.15, smoothstep(0.20, 0.80, t)));
-
-fn bud_w(t, s) = s * 0.44 * sin(180 * clamp(t, 0, 1)) * lerp(1.12, 0.72, smoothstep(0.25, 0.85, t));
+let bloom_scale = 0.58;
+let bud_fraction = 0.28;
+let leaf_scale = 1.15;
 
 settings {
-  derivations = 28;
+  derivations = 58;
+  elasticity = 0;
   width_scale = 1;
 }
 
-axiom: Raceme;
+fn frac(v) = v - floor(v);
+fn raceme_t(k, total) = clamp(k / max(1, total - 1), 0, 1);
+fn bloom_size(t, s) = s * lerp(1.16, 0.56, smoothstep(0.0, 0.88, t));
 
-Raceme -> RosetteLoop(0) '(1) !(0.045) F(0.26) StalkNode(0);
+(* Wide overlapping hollow bell-petal profile: fused tube waist -> broad flare -> sharp pointed tip *)
+fn hollow_bell_w(t, s) =
+  s * (0.14 + 0.52 * (sin(180 * clamp(t, 0, 1)) ^ 0.58) * lerp(0.95, 1.16, smoothstep(0.25, 0.65, clamp(t, 0, 1))));
 
-RosetteLoop(k) :
-  when k < rosette_leaves ->
-    [ /(137.508 * k)
-      &(52 + 18 * (k / max(1, rosette_leaves - 1)))
-      '(1) !(0.036) F(0.14) !(0.024) F(0.12)
-      ContourCup(0.24) !(0.04 * leaf_scale) StartGC
-      RosetteLeaf(0, leaf_scale * (0.86 + 0.22 * sin(180 * (k + 0.5) / max(1, rosette_leaves)))) ]
-    RosetteLoop(k + 1)
+fn bud_w(t, s) =
+  s * 0.34 * (sin(180 * clamp(t, 0, 1)) ^ 0.78) * lerp(1.18, 0.68, smoothstep(0.25, 0.85, t));
+
+axiom:
+  BellflowerClump;
+
+BellflowerClump ->
+  RosetteRange(0, max(6, round(rosette_leaves)), max(6, round(rosette_leaves)))
+  [ &(2.5) RacemeStalk(max(8, round(node_count)), 1.00, 1.00) ]
+  [ /(118) &(90) f(0.20) ^(90) &(9.5) RacemeStalk(max(6, round(node_count * 0.78)), 0.88, 0.90) ]
+  [ /(246) &(90) f(0.22) ^(90) &(11.0) RacemeStalk(max(5, round(node_count * 0.64)), 0.78, 0.84) ];
+
+RosetteRange(lo, hi, n) :
+  when hi - lo > 1 ->
+    RosetteRange(lo, floor((lo + hi) / 2), n)
+    RosetteRange(floor((lo + hi) / 2), hi, n)
+  when hi - lo == 1 ->
+    [ /(137.508 * lo + 14 * sin(37 * lo))
+      &(90) f(0.06 + 0.16 * sqrt((lo + 0.3) / max(1, n))) ^(90)
+      &(38 + 28 * (lo / max(1, n)))
+      '(1) ContourSides(6) ContourCircle !(0.026) StartGC
+      &(8) F(0.26 * leaf_scale)
+      &(10) !(0.018) F(0.24 * leaf_scale) EndGC
+      &(12) /(12 * sin(59 * lo))
+      BellLeaf(leaf_scale * (0.78 + 0.32 * frac(lo * 0.618 + 0.21))) ]
   else -> empty;
 
-RosetteLeaf(j, ls) :
-  when j < 4 ->
-    &(5.5)
-    ContourCup(0.24 + 0.22 * sin(180 * (j + 1) / 5))
-    !(rosette_leaf_w((j + 1) / 5, ls))
-    F(0.22 * ls)
-    RosetteLeaf(j + 1, ls)
-  else ->
-    &(6.0) ContourCup(0.10) !(0) F(0.20 * ls) EndGC;
+BellLeaf(s) as
+  '(1) { . +(33.7) f(s * 0.072) +(36.3) f(s * 0.234) -(29.4) f(s * 0.184) -(74.3) f(s * 0.072) +(72.3) f(s * 0.128) -(78.5) f(s * 0.156) +(53.8) f(s * 0.082) -(59.0) f(s * 0.198) +(2.5) f(s * 0.163) +(0.5) f(s * 0.135) -(96.0) f(s * 0.135) +(0.5) f(s * 0.163) +(2.5) f(s * 0.198) -(59.0) f(s * 0.082) +(53.8) f(s * 0.156) -(78.5) f(s * 0.128) +(72.3) f(s * 0.072) -(74.3) f(s * 0.184) -(29.4) f(s * 0.234) +(36.3) f(s * 0.072) };
 
-StalkNode(k) :
-  when k < floor(node_count * (1.0 - bud_fraction)) ->
-    '(1) !(max(0.016, 0.045 * (1 - 0.55 * raceme_t(k, node_count))))
-    &(1.2) F(internode_len * 0.55)
+RacemeStalk(total, hsc, bsc) ->
+  '(1) ContourSides(8) ContourCircle !(0.055 * hsc) StartGC
+  &(1.2) F(0.32 * hsc) !(0.050 * hsc) EndGC
+  [ /(30)  &(42) StemBractLeaf(0.76 * leaf_scale * hsc) ]
+  '(1) ContourSides(8) ContourCircle !(0.050 * hsc) StartGC
+  &(1.2) F(0.34 * hsc) !(0.045 * hsc) EndGC
+  [ /(168) &(38) StemBractLeaf(0.64 * leaf_scale * hsc) ]
+  '(1) ContourSides(8) ContourCircle !(0.045 * hsc) StartGC
+  &(1.4) F(0.32 * hsc) !(0.042 * hsc) EndGC
+  [ /(305) &(34) StemBractLeaf(0.50 * leaf_scale * hsc) ]
+  StalkNode(0, total, hsc, bsc);
+
+StemBractLeaf(s) ->
+  '(1) !(0.018) F(0.14 * s) &(10) BellLeaf(s * 0.85);
+
+(* Smooth 5-segment swan-neck drooping pedicel *)
+SwanPedicel(plen) ->
+  '(1) ContourSides(6) ContourCircle !(0.015) StartGC
+  &(12) F(plen * 0.22)
+  &(18) !(0.014) F(plen * 0.22)
+  &(22) !(0.013) F(plen * 0.20)
+  &(24) !(0.012) F(plen * 0.19)
+  &(22) !(0.011) F(plen * 0.17) EndGC;
+
+StalkNode(k, total, hsc, bsc) :
+  when k < floor(total * (1.0 - bud_fraction)) ->
+    '(1) ContourSides(8) ContourCircle !(max(0.018, 0.042 * hsc * (1.0 - 0.56 * raceme_t(k, total)))) StartGC
+    &(1.4 + 0.8 * raceme_t(k, total)) F(internode_len * hsc * 0.55)
+    !(max(0.017, 0.040 * hsc * (1.0 - 0.56 * raceme_t(k, total)))) EndGC
     /(137.508)
-    [ +(pedicel_pitch(raceme_t(k, node_count)))
-      $
-      '(1) !(0.014) F(pedicel_len * 0.52 * (1 - 0.35 * raceme_t(k, node_count)))
-      &(12) !(0.012) F(pedicel_len * 0.48 * (1 - 0.35 * raceme_t(k, node_count)))
-      &(8)
-      OpenBloom(bloom_size(raceme_t(k, node_count), bloom_scale), petal_flare(raceme_t(k, node_count))) ]
-    !(max(0.015, 0.043 * (1 - 0.55 * raceme_t(k, node_count))))
-    ^(0.8) F(internode_len * 0.45)
-    StalkNode(k + 1)
-  when k < node_count ->
-    '(1) !(max(0.012, 0.045 * (1 - 0.55 * raceme_t(k, node_count))))
-    &(1.0) F(internode_len * 0.48)
+    [ +(52) '(1) ContourV(0.30) !(0.030) StartGC &(6) !(0.036) F(0.16) &(8) !(0) F(0.14) EndGC ]
+    [ +(lerp(54, 34, raceme_t(k, total))) $
+      SwanPedicel(pedicel_len * (1.0 - 0.28 * raceme_t(k, total)))
+      &(14)
+      NoddingBell(bloom_size(raceme_t(k, total), bloom_scale * bsc), lerp(1.0, 0.72, raceme_t(k, total))) ]
+    '(1) ContourSides(8) ContourCircle !(max(0.017, 0.040 * hsc * (1.0 - 0.56 * raceme_t(k, total)))) StartGC
+    ^(0.6) F(internode_len * hsc * 0.45)
+    !(max(0.016, 0.038 * hsc * (1.0 - 0.56 * raceme_t(k, total)))) EndGC
+    StalkNode(k + 1, total, hsc, bsc)
+  when k < total ->
+    '(1) ContourSides(8) ContourCircle !(max(0.013, 0.036 * hsc * (1.0 - 0.62 * raceme_t(k, total)))) StartGC
+    &(1.8) F(internode_len * hsc * 0.68)
+    !(max(0.012, 0.034 * hsc * (1.0 - 0.62 * raceme_t(k, total)))) EndGC
     /(137.508)
-    [ +(pedicel_pitch(raceme_t(k, node_count)))
-      $
-      '(1) !(0.011) F(pedicel_len * 0.40 * (1 - 0.35 * raceme_t(k, node_count)))
-      &(8) !(0.010) F(pedicel_len * 0.35 * (1 - 0.35 * raceme_t(k, node_count)))
-      TightBud(bloom_size(raceme_t(k, node_count), bloom_scale)) ]
-    !(max(0.010, 0.043 * (1 - 0.55 * raceme_t(k, node_count))))
-    ^(0.6) F(internode_len * 0.40)
-    StalkNode(k + 1)
+    [ +(36) $
+      SwanPedicel(pedicel_len * 0.68 * (1.0 - 0.25 * raceme_t(k, total)))
+      &(14)
+      BellBud(bloom_size(raceme_t(k, total), bloom_scale * bsc)) ]
+    StalkNode(k + 1, total, hsc, bsc)
   else ->
-    '(1) !(0.010) F(internode_len * 0.35)
-    TightBud(bloom_size(1.0, bloom_scale) * 0.85);
+    '(1) ContourSides(6) ContourCircle !(0.011) StartGC &(4) F(internode_len * 0.42) !(0.008) EndGC
+    &(14) BellBud(bloom_size(1.0, bloom_scale * bsc) * 0.85);
 
-OpenBloom(s, flare) ->
-  [ /(0)   '(1) &(68) !(0.011) F(0.20 * s) ]
-  [ /(72)  '(1) &(68) !(0.011) F(0.20 * s) ]
-  [ /(144) '(1) &(68) !(0.011) F(0.20 * s) ]
-  [ /(216) '(1) &(68) !(0.011) F(0.20 * s) ]
-  [ /(288) '(1) &(68) !(0.011) F(0.20 * s) ]
-  [ /(0)   '(6) BellPetal(s, flare) ]
-  [ /(72)  '(6) BellPetal(s, flare) ]
-  [ /(144) '(6) BellPetal(s, flare) ]
-  [ /(216) '(6) BellPetal(s, flare) ]
-  [ /(288) '(6) BellPetal(s, flare) ]
-  [ /(36)  '(3) &(12) !(0.007) F(0.46 * s) '(7) !(0.016) F(0.08 * s) ]
-  [ /(108) '(3) &(12) !(0.007) F(0.46 * s) '(7) !(0.016) F(0.08 * s) ]
-  [ /(180) '(3) &(12) !(0.007) F(0.46 * s) '(7) !(0.016) F(0.08 * s) ]
-  [ /(252) '(3) &(12) !(0.007) F(0.46 * s) '(7) !(0.016) F(0.08 * s) ]
-  [ /(324) '(3) &(12) !(0.007) F(0.46 * s) '(7) !(0.016) F(0.08 * s) ];
+(* TRULY HOLLOW Campanula nodding bell: star green calyx + 5 seamlessly overlapping curved bell petals + visible golden style & stamens *)
+NoddingBell(s, open_f) ->
+  [ '(1) ContourSides(10) ContourCircle !(0.025 * s) StartGC !(0.12 * s) F(0.09 * s) !(0.10 * s) F(0.05 * s) EndGC ]
+  f(0.10 * s)
+  CalyxStar(0, 5, s)
+  HollowBellPetals(0, 5, s, open_f)
+  (* Visible protruding 3-cleft golden style & 5 stamens nestled inside the hollow purple bell! *)
+  [ '(3) !(0.018 * s) F(0.84 * s)
+    [ +(38)        !(0.013 * s) F(0.14 * s) ]
+    [ /(120) +(38) !(0.013 * s) F(0.14 * s) ]
+    [ /(240) +(38) !(0.013 * s) F(0.14 * s) ] ]
+  BellStamens(0, 5, s);
 
-BellPetal(s, flare) ->
-  ContourCup(0.32) &(flare * 0.56) !(0.07 * s) StartGC
-  BellSeg(0, s, flare);
+CalyxStar(i, n, s) :
+  when i < n ->
+    [ /(360 * i / max(1, n)) &(86)
+      '(1) ContourSides(4) ContourV(0.32) !(0.048 * s) StartGC
+      &(8)  !(0.058 * s) F(0.16 * s)
+      &(12) !(0.034 * s) F(0.16 * s)
+      &(14) !(0)         F(0.12 * s) EndGC ]
+    CalyxStar(i + 1, n, s)
+  else -> empty;
 
-BellSeg(seg, s, flare) :
-  when seg == 0 ->
-    ^(flare * 0.14) ContourCup(0.36) !(bell_petal_w(0.25, s)) F(0.28 * s)
-    BellSeg(1, s, flare)
-  when seg == 1 ->
-    ^(flare * 0.12) ContourCup(0.38) !(bell_petal_w(0.54, s)) F(0.32 * s)
-    BellSeg(2, s, flare)
-  when seg == 2 ->
-    &(flare * 0.08) ContourCup(0.28) !(bell_petal_w(0.80, s)) F(0.30 * s)
-    BellSeg(3, s, flare)
-  else ->
-    &(flare * 0.18) ContourCup(0.12) !(0) F(0.24 * s) EndGC;
+(* 5 wide deeply cupped petals curving continuously from narrow tubular throat -> full bell belly -> graceful recurved pointed tips *)
+HollowBellPetals(i, n, s, open_f) :
+  when i < n ->
+    [ /(360 * i / max(1, n))
+      &(22 + 7 * open_f)
+      '(6) ContourSides(6) ContourCup(0.20) !(0.12 * s) StartGC
+      ^(5)           ContourCup(0.22) !(hollow_bell_w(0.18, s) * (0.76 + 0.14 * open_f)) F(0.17 * s)
+      ^(2)           ContourCup(0.20) !(hollow_bell_w(0.38, s) * (0.80 + 0.16 * open_f)) F(0.19 * s)
+      &(7 * open_f)  ContourCup(0.16) !(hollow_bell_w(0.56, s) * (0.84 + 0.16 * open_f)) F(0.20 * s)
+      &(14 * open_f) ContourCup(0.12) !(hollow_bell_w(0.74, s) * (0.78 + 0.14 * open_f)) F(0.19 * s)
+      &(19 * open_f) ContourCup(0.08) !(hollow_bell_w(0.88, s) * (0.56 + 0.12 * open_f)) F(0.16 * s)
+      &(22 * open_f) ContourCup(0.04) !(0)                                                F(0.14 * s) EndGC ]
+    HollowBellPetals(i + 1, n, s, open_f)
+  else -> empty;
 
-TightBud(s) ->
-  [ /(60)  '(1) &(34) !(0.010) F(0.26 * s) ]
-  [ /(240) '(1) &(34) !(0.010) F(0.26 * s) ]
-  '(6) ContourSides(10) ContourCircle !(0) StartGC
-  !(bud_w(0.25, s)) F(0.20 * s)
-  !(bud_w(0.50, s)) F(0.22 * s)
-  !(bud_w(0.75, s)) F(0.20 * s)
-  !(0) F(0.16 * s) EndGC;
+BellStamens(i, n, s) :
+  when i < n ->
+    [ /(360 * i / max(1, n) + 36) &(9)
+      '(3) !(0.009 * s) F(0.50 * s)
+      '(7) !(0.020 * s) F(0.12 * s) ]
+    BellStamens(i + 1, n, s)
+  else -> empty;
+
+BellBud(s) ->
+  [ '(1) ContourSides(10) ContourCircle !(0.022 * s) StartGC !(0.10 * s) F(0.08 * s) EndGC ]
+  f(0.08 * s)
+  BudSepals(0, 5, s)
+  '(6) ContourSides(12) ContourCircle !(0) StartGC
+  !(bud_w(0.22, s)) F(0.16 * s)
+  !(bud_w(0.48, s)) F(0.20 * s)
+  !(bud_w(0.76, s)) F(0.18 * s)
+  !(0)              F(0.16 * s) EndGC;
+
+BudSepals(i, n, s) :
+  when i < n ->
+    [ /(360 * i / max(1, n)) &(28)
+      '(1) ContourSides(4) ContourV(0.28) !(0.04 * s) StartGC
+      ^(6) !(0.045 * s) F(0.18 * s)
+      ^(8) !(0)         F(0.18 * s) EndGC ]
+    BudSepals(i + 1, n, s)
+  else -> empty;

@@ -1,121 +1,211 @@
-(* Arching orchid stem with aerial roots, fleshy ContourCup leaves, and zygomorphic swept-contour 3D blooms and buds. *)
-let bloom_count = 6;
-let spike_arch = 7.5;
-let internode_len = 0.48;
-let bloom_scale = 0.52;
-let basal_leaves = 4;
-let leaf_len = 1.55;
-let pedicel_len = 0.34;
+(* Hero Moth Orchid (Phalaenopsis) — v2.
+   Distichous basal rosette of 5 broad, thick, waxy rounded-tip strap leaves
+   and 7 sinuous fleshy smooth-GC aerial roots hugging ground cleanly, anchoring
+   a gracefully cascading swan-neck flower spike (facing cleanly forward!) with
+   short side-branch bearing silky 8-segment 3D zygomorphic Moth Orchid blooms
+   (broad smooth overlapping moth-wing petals, 3 rounded sepals, sculpted 3-lobed
+   crimson-gold labellum with curling whisker cirrhi) and plump oval buds. *)
 
-fn fleshy_leaf_w(t) = 0.06 + 0.24 * sin(180 * clamp(t, 0, 1)) * lerp(0.92, 1.08, smoothstep(0.2, 0.7, t));
-
-fn orchid_sepal_w(t, s) = s * (0.06 + 0.44 * sin(180 * clamp(t, 0, 1)) * lerp(0.90, 1.10, smoothstep(0.20, 0.75, t)));
-
-fn orchid_petal_w(t, s) = s * (0.08 + 0.82 * sin(180 * clamp(t, 0, 1)) * lerp(0.80, 1.18, smoothstep(0.25, 0.80, t)));
-
-fn orchid_bud_w(t, s) = s * 0.44 * sin(180 * clamp(t, 0, 1)) * lerp(1.15, 0.70, smoothstep(0.25, 0.85, t));
+let bloom_count = 8;
+let spike_arch = 8.2;
+let internode_len = 0.52;
+let bloom_scale = 0.68;
+let basal_leaves = 5;
+let leaf_len = 1.75;
+let pedicel_len = 0.38;
 
 settings {
-  derivations = 28;
+  derivations = 58;
+  elasticity = 0;
   width_scale = 1;
 }
 
-axiom: OrchidPlant;
+fn frac(v) = v - floor(v);
+fn if_wing_curve(k) = lerp(-2.5, 4.5, clamp(k / 6.0, 0, 1));
 
-OrchidPlant -> CrownRoots(0) BasalLeafLoop(0) LowerStem(0);
+fn fleshy_leaf_w(t) =
+  0.14 + 0.44 * (sin(180 * clamp(t, 0, 1)) ^ 0.52) * lerp(0.82, 1.18, smoothstep(0.18, 0.72, clamp(t, 0, 1)));
 
-CrownRoots(r) :
-  when r < 4 ->
-    [ /(90 * r + 32)
-      '(2) &(84) !(0.022) F(0.22) &(6) !(0.017) F(0.22) &(6) !(0.012) F(0.18) ]
-    CrownRoots(r + 1)
+(* Silky smooth broad rounded moth-wing lateral petal profile *)
+fn moth_wing_w(t, s) =
+  s * (0.12 + 0.96 * (sin(180 * clamp(t, 0, 1)) ^ 0.48) * lerp(0.88, 1.12, smoothstep(0.20, 0.70, clamp(t, 0, 1))));
+
+fn orchid_sepal_w(t, s) =
+  s * (0.09 + 0.58 * (sin(180 * clamp(t, 0, 1)) ^ 0.54) * lerp(0.88, 1.10, smoothstep(0.20, 0.74, clamp(t, 0, 1))));
+
+fn orchid_bud_w(t, s) =
+  s * 0.42 * (sin(180 * clamp(t, 0, 1)) ^ 0.70) * lerp(1.12, 0.80, smoothstep(0.25, 0.85, t));
+
+axiom:
+  OrchidPlant;
+
+OrchidPlant ->
+  (* Orient cascading flower spray so blooms face gloriously toward FRONT & 3/4 ISO! *)
+  /(180)
+  (* Compact low monopodial crown fully enclosed by the distichous leaf bases *)
+  [ '(1) ContourSides(10) ContourCircle !(0.14) StartGC F(0.10) !(0.12) F(0.12) EndGC ]
+  AerialRootLoop(0, 7)
+  DistichousLeaves(0, max(3, round(basal_leaves)))
+  f(0.12)
+  LowerSpike(0);
+
+(* Thick sinuous fleshy smooth-GC aerial roots snaking organically over the base with y >= 0 *)
+AerialRootLoop(r, n) :
+  when r < n ->
+    [ /(360 * r / max(1, n) + 26)
+      f(0.08 + 0.04 * frac(r * 0.618))
+      &(84)
+      '(2) ContourSides(8) ContourCircle !(0.044) StartGC
+      +(14 * sin(67 * r + 20)) &(3)  !(0.042) F(0.22)
+      -(22 * sin(67 * r + 20)) ^(5)  !(0.038) F(0.24)
+      +(18 * sin(67 * r + 20)) ^(4)  !(0.034) F(0.22)
+      -(12 * sin(67 * r + 20)) &(2)  !(0.030) F(0.20)
+      '(1) !(0.025) F(0.14) !(0) F(0.05) EndGC ]
+    AerialRootLoop(r + 1, n)
   else -> empty;
 
-BasalLeafLoop(l) :
-  when l < basal_leaves ->
-    [ /(360 * l / max(1, basal_leaves) + 20)
-      '(1) &(26 + 18 * (l / max(1, basal_leaves - 1)))
-      ContourCup(0.22) !(0.06) StartGC
-      FleshyLeaf(0, leaf_len * (0.82 + 0.24 * sin(180 * (l + 0.5) / max(1, basal_leaves)))) ]
-    BasalLeafLoop(l + 1)
+(* Distichous thick waxy rounded-tip Phalaenopsis leaves hugging cleanly down to the crown base *)
+DistichousLeaves(l, n) :
+  when l < n ->
+    [ /(180 * l + 18 * sin(57 * l) + 90)
+      f(0.03 + 0.045 * l)
+      &(32 + 26 * (1.0 - l / max(1, n - 1)))
+      '(1) ContourSides(8) ContourCup(0.24) !(0.14) StartGC
+      ?P(0, 0, 0) FleshyLeaf(0, leaf_len * (0.76 + 0.30 * (1.0 - 0.55 * l / max(1, n)))) ]
+    DistichousLeaves(l + 1, n)
   else -> empty;
 
-FleshyLeaf(s, len) :
-  when s < 6 ->
-    &(4.5)
-    ContourCup(0.22 + 0.28 * sin(180 * (s + 1) / 7))
-    !(fleshy_leaf_w((s + 1) / 7))
-    F(len / 7)
-    FleshyLeaf(s + 1, len)
+?P(x, y, z) < FleshyLeaf(s, len) :
+  when s >= 8 || (s >= 2 && y <= 0.22) ->
+    !(0) F(0.04) EndGC
   else ->
-    &(4.5) !(0) F(len / 7) EndGC;
+    &(4.5 + 1.8 * s / 8)
+    ContourCup(0.26 - 0.14 * s / 8)
+    !(fleshy_leaf_w((s + 0.7) / 8.2))
+    F(len / 8.5)
+    ?P(0, 0, 0) FleshyLeaf(s + 1, len);
 
-LowerStem(s) :
-  when s < 3 ->
-    '(1) !(max(0.026, 0.044 - 0.004 * s))
-    &(spike_arch * 0.35) F(internode_len * 0.55)
-    [ /(180 * s) +(42) !(0.014) F(0.14) ]
-    !(max(0.024, 0.042 - 0.004 * s))
-    &(spike_arch * 0.35) F(internode_len * 0.55)
-    LowerStem(s + 1)
-  else ->
-    SpikeNode(0);
+LowerSpike(s) :
+  when s == 0 ->
+    '(1) ContourSides(8) ContourCircle !(0.050) StartGC
+    &(spike_arch * 0.24) F(internode_len * 0.95)
+    !(0.046) EndGC
+    [ /(0) +(28) '(2) ContourV(0.35) !(0.04) StartGC &(6) !(0.045) F(0.12) &(8) !(0) F(0.10) EndGC ]
+    LowerSpike(1)
+  when s == 1 ->
+    '(1) ContourSides(8) ContourCircle !(0.046) StartGC
+    &(spike_arch * 0.32) F(internode_len * 0.95)
+    !(0.042) EndGC
+    [ /(180) +(28) '(2) ContourV(0.35) !(0.038) StartGC &(6) !(0.042) F(0.12) &(8) !(0) F(0.10) EndGC ]
+    LowerSpike(2)
+  when s == 2 ->
+    '(1) ContourSides(8) ContourCircle !(0.042) StartGC
+    &(spike_arch * 0.42) F(internode_len * 0.95)
+    !(0.038) EndGC
+    [ /(130) +(34) $
+      '(1) ContourSides(7) ContourCircle !(0.028) StartGC
+      &(8) F(internode_len * 0.90) !(0.024) EndGC
+      SideSpikeNode(0, 3) ]
+    LowerSpike(3)
+  when s == 3 ->
+    '(1) ContourSides(8) ContourCircle !(0.038) StartGC
+    &(spike_arch * 0.56) F(internode_len * 0.92)
+    !(0.035) EndGC
+    SpikeNode(0, max(4, round(bloom_count)))
+  else -> empty;
 
-SpikeNode(k) :
-  when k < bloom_count ->
-    '(1) !(max(0.015, 0.034 * (1 - 0.45 * k / max(1, bloom_count))))
-    &(spike_arch) F(internode_len * 0.52)
-    /(162)
-    [ +(42) $
-      '(1) !(0.014) F(0.11)
-      ^(14) !(0.013) F(pedicel_len * 0.52)
-      ^(6)  !(0.012) F(pedicel_len * 0.48)
+SpikeNode(k, n) :
+  when k < n ->
+    '(1) ContourSides(8) ContourCircle !(max(0.018, 0.035 * (1.0 - 0.44 * k / max(1, n)))) StartGC
+    &(spike_arch * (0.95 + 0.30 * (k / max(1, n)))) F(internode_len * 0.95)
+    !(max(0.017, 0.033 * (1.0 - 0.44 * k / max(1, n)))) EndGC
+    [ /(180 * k) +(42) $
+      '(1) ContourSides(6) ContourCircle !(0.016) StartGC
+      ^(10) F(pedicel_len * 0.52)
+      ^(6)  !(0.014) F(pedicel_len * 0.48) EndGC
       $
-      OrchidBloom(bloom_scale * (1.06 - 0.22 * (k / max(1, bloom_count)))) ]
-    !(max(0.014, 0.032 * (1 - 0.45 * k / max(1, bloom_count))))
-    &(spike_arch * 0.85) F(internode_len * 0.48)
-    SpikeNode(k + 1)
+      OrchidBloom(bloom_scale * (1.06 - 0.24 * (k / max(1, n)))) ]
+    SpikeNode(k + 1, n)
   else ->
-    '(1) !(0.014) &(spike_arch) F(internode_len * 0.45)
-    [ /(162) +(28) $ '(1) !(0.010) F(pedicel_len * 0.55) OrchidBud(bloom_scale * 0.58) ]
-    !(0.011) &(spike_arch) F(internode_len * 0.38)
-    OrchidBud(bloom_scale * 0.46);
+    '(1) ContourSides(6) ContourCircle !(0.016) StartGC &(spike_arch * 1.1) F(internode_len * 0.65) !(0.014) EndGC
+    [ /(180 * n) +(34) $ '(1) !(0.012) F(pedicel_len * 0.65) OrchidBud(bloom_scale * 0.66) ]
+    '(1) ContourSides(6) ContourCircle !(0.014) StartGC &(spike_arch * 1.1) F(internode_len * 0.52) !(0.012) EndGC
+    [ /(180 * n + 180) +(28) $ '(1) !(0.010) F(pedicel_len * 0.50) OrchidBud(bloom_scale * 0.52) ]
+    '(1) ContourSides(6) ContourCircle !(0.012) StartGC &(spike_arch) F(internode_len * 0.36) !(0.009) EndGC
+    OrchidBud(bloom_scale * 0.40);
 
+SideSpikeNode(k, n) :
+  when k < n ->
+    '(1) ContourSides(6) ContourCircle !(0.022 - 0.003 * k) StartGC
+    &(spike_arch * 0.90) F(internode_len * 0.80)
+    !(0.020 - 0.003 * k) EndGC
+    [ /(180 * k) +(40) $
+      '(1) ContourSides(6) ContourCircle !(0.014) StartGC ^(8) F(pedicel_len * 0.82) EndGC
+      $
+      OrchidBloom(bloom_scale * (0.82 - 0.10 * k)) ]
+    SideSpikeNode(k + 1, n)
+  else ->
+    '(1) ContourSides(6) ContourCircle !(0.012) StartGC &(spike_arch) F(internode_len * 0.45) !(0.009) EndGC
+    OrchidBud(bloom_scale * 0.44);
+
+(* Sculpted 8-segment 3D zygomorphic Phalaenopsis bloom facing outward along heading H *)
 OrchidBloom(s) ->
-  [ /(180)       '(6) &(74) SepalCup(s, 1.10) ]
-  [ /(180 + 74)  '(6) &(78) WingPetalCup(s) ]
-  [ /(180 - 74)  '(6) &(78) WingPetalCup(s) ]
-  [ /(180 + 142) '(6) &(76) SepalCup(s, 1.00) ]
-  [ /(180 - 142) '(6) &(76) SepalCup(s, 1.00) ]
-  [              '(7) &(64) LabellumCup(s) ]
-  ^(10) '(3) !(0.048 * s) F(0.18 * s)
-  '(7) !(0.060 * s) F(0.08 * s);
+  [ /(180)       '(6) &(80) SepalCup(0, s, 1.04) ]
+  [ /(180 + 134) '(6) &(82) SepalCup(0, s, 0.96) ]
+  [ /(180 - 134) '(6) &(82) SepalCup(0, s, 0.96) ]
+  [ /(180 + 78)  '(6) &(72) MothWingCup(0, s) ]
+  [ /(180 - 78)  '(6) &(72) MothWingCup(0, s) ]
+  [ &(52) Labellum3D(s) ]
+  [ ^(8) '(3) ContourSides(8) ContourCircle !(0.055 * s) StartGC
+    !(0.092 * s) F(0.15 * s)
+    '(7) !(0.075 * s) F(0.08 * s)
+    !(0) F(0.04 * s) EndGC ];
 
-LabellumCup(s) ->
-  ContourCup(0.55) !(0.08 * s) StartGC
-  ^(10) ContourCup(0.60) !(0.42 * s) F(0.24 * s)
-  ^(12) ContourCup(0.50) !(0.46 * s) F(0.24 * s)
-  &(14) ContourCup(0.25) !(0)        F(0.20 * s) EndGC;
+(* Smooth 8-segment oval sepal *)
+SepalCup(k, s, lsc) :
+  when k == 0 ->
+    ContourSides(6) ContourCup(0.18) !(0.09 * s) StartGC
+    &(3) !(orchid_sepal_w(0.12, s)) F(0.13 * s * lsc)
+    SepalCup(1, s, lsc)
+  when k < 7 ->
+    &(3.5) ContourCup(0.20 * (1.0 - 0.55 * k / 7))
+    !(orchid_sepal_w((k + 0.8) / 7.8, s))
+    F(0.13 * s * lsc)
+    SepalCup(k + 1, s, lsc)
+  else ->
+    &(4) ContourCup(0.05) !(0) F(0.10 * s * lsc) EndGC;
 
-SepalCup(s, lscale) ->
-  ContourCup(0.24) !(0.06 * s) StartGC
-  &(5) ContourCup(0.26) !(orchid_sepal_w(0.25, s)) F(0.26 * s * lscale)
-  &(6) ContourCup(0.22) !(orchid_sepal_w(0.55, s)) F(0.32 * s * lscale)
-  &(6) ContourCup(0.16) !(orchid_sepal_w(0.82, s)) F(0.28 * s * lscale)
-  &(7) ContourCup(0.08) !(0)                       F(0.22 * s * lscale) EndGC;
+(* Smooth 8-segment broad rounded moth-wing lateral petal *)
+MothWingCup(k, s) :
+  when k == 0 ->
+    ContourSides(8) ContourCup(0.16) !(0.12 * s) StartGC
+    ^(2) !(moth_wing_w(0.12, s)) F(0.14 * s)
+    MothWingCup(1, s)
+  when k < 7 ->
+    &(if_wing_curve(k)) ContourCup(0.22 * (1.0 - 0.55 * k / 7))
+    !(moth_wing_w((k + 0.8) / 7.8, s))
+    F(0.145 * s)
+    MothWingCup(k + 1, s)
+  else ->
+    &(4) ContourCup(0.05) !(0) F(0.10 * s) EndGC;
 
-WingPetalCup(s) ->
-  ContourCup(0.16) !(0.08 * s) StartGC
-  &(3) ContourCup(0.20) !(orchid_petal_w(0.25, s)) F(0.24 * s)
-  &(4) ContourCup(0.18) !(orchid_petal_w(0.55, s)) F(0.32 * s)
-  &(5) ContourCup(0.12) !(orchid_petal_w(0.82, s)) F(0.30 * s)
-  &(6) ContourCup(0.06) !(0)                       F(0.22 * s) EndGC;
+Labellum3D(s) ->
+  [ +(46) ^(26) '(4) ContourSides(6) ContourCup(0.45) !(0.07 * s) StartGC
+    !(0.25 * s) F(0.16 * s) !(0.23 * s) F(0.14 * s) !(0) F(0.08 * s) EndGC ]
+  [ -(46) ^(26) '(4) ContourSides(6) ContourCup(0.45) !(0.07 * s) StartGC
+    !(0.25 * s) F(0.16 * s) !(0.23 * s) F(0.14 * s) !(0) F(0.08 * s) EndGC ]
+  [ ^(10) '(3) ContourSides(8) ContourCircle !(0.06 * s) StartGC !(0.12 * s) F(0.13 * s) !(0) F(0.05 * s) EndGC ]
+  '(4) ContourSides(6) ContourCup(0.48) !(0.09 * s) StartGC
+  ^(6)  '(7) ContourCup(0.52) !(0.35 * s) F(0.18 * s)
+  ^(4)  '(4) ContourCup(0.42) !(0.38 * s) F(0.20 * s)
+  &(10) '(4) ContourCup(0.20) !(0.18 * s) F(0.14 * s) EndGC
+  [ +(36) ^(14) '(3) !(0.013 * s) F(0.11 * s) +(22) !(0.006 * s) F(0.11 * s) ]
+  [ -(36) ^(14) '(3) !(0.013 * s) F(0.11 * s) -(22) !(0.006 * s) F(0.11 * s) ];
 
 OrchidBud(s) ->
-  [ /(60)  '(1) &(32) !(0.009) F(0.22 * s) ]
-  [ /(240) '(1) &(32) !(0.009) F(0.22 * s) ]
-  '(6) ContourSides(10) ContourCircle !(0) StartGC
-  !(orchid_bud_w(0.25, s)) F(0.22 * s)
-  !(orchid_bud_w(0.50, s)) F(0.24 * s)
-  !(orchid_bud_w(0.75, s)) F(0.22 * s)
-  !(0) F(0.18 * s) EndGC;
+  '(1) ContourSides(8) ContourCircle !(0.025 * s) StartGC !(0.10 * s) F(0.08 * s) EndGC
+  '(6) ContourSides(12) ContourCircle !(0) StartGC
+  !(orchid_bud_w(0.24, s)) F(0.18 * s)
+  !(orchid_bud_w(0.52, s)) F(0.22 * s)
+  !(orchid_bud_w(0.78, s)) F(0.18 * s)
+  !(0)                     F(0.14 * s) EndGC;
