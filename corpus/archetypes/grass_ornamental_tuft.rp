@@ -1,85 +1,179 @@
-(* Ornamental fountain grass tuft with stochastic arching ContourV blades and feathery panicle plumes. *)
-let blade_count = 28;
-let blade_len = 3.1;
-let blade_width = 0.085;
-let blade_arch = 7.2;
-let plume_count = 6;
-let plume_height = 5.0;
-let plume_spread = 26;
-let v_depth = 0.62;
+(* Hero Chinese Silver Grass (Miscanthus sinensis) — v3 (STOCHASTIC).
+   Opulent overflowing cascading emerald fountain mound of 136 stochastic
+   V-keeled ribbon blades (spawned via O(log N) binary ranges so every outer
+   waterfall tier completes cleanly!) over golden basal thatch, pierced by 13
+   tall slender flowering culms exploding into silky feathery fan-shaped
+   golden-buff panicle plumes. *)
 
-fn culm_step(h) = h * 0.115;
+let blade_count = 136;
+let blade_len = 4.2;
+let blade_width = 0.095;
+let blade_arch = 8.4;
+let plume_count = 13;
+let plume_height = 6.3;
+let plume_spread = 24.0;
+let v_depth = 0.54;
 
 settings {
   derivations = 52;
+  elasticity = 0;
   width_scale = 1;
 }
 
-axiom: Tuft;
+fn frac(v) = v - floor(v);
 
-Tuft -> BladeRing(0) PlumeRing(0);
+fn blade_env(t, w) =
+  w * lerp(0.86, 1.04, smoothstep(0.0, 0.22, clamp(t, 0, 1)))
+    * lerp(1.00, 0.03, smoothstep(0.48, 1.0, clamp(t, 0, 1)) ^ 1.25);
 
-BladeRing(k) :
-  when k < blade_count ->
-    BladeSpawn(k, k / max(1, blade_count - 1))
-    BladeRing(k + 1)
+fn plume_raceme_env(u) =
+  lerp(1.00, 0.24, smoothstep(0.0, 1.0, clamp(u, 0, 1)) ^ 1.15);
+
+axiom:
+  OrnamentalTuft;
+
+OrnamentalTuft ->
+  '(2) ContourSides(10) ContourCircle !(0.26) StartGC F(0.08) !(0.20) F(0.06) !(0) F(0.04) EndGC
+  ThatchRange(0, 26, 26)
+  BladeRange(0, max(24, round(blade_count)), max(24, round(blade_count)))
+  PlumeRange(0, max(4, round(plume_count)), max(4, round(plume_count)));
+
+ThatchRange(lo, hi, n) :
+  when hi - lo > 1 ->
+    ThatchRange(lo, floor((lo + hi) / 2), n)
+    ThatchRange(floor((lo + hi) / 2), hi, n)
+  when hi - lo == 1 ->
+    [ /(137.508 * lo + 19)
+      &(90) f(0.24 + 0.30 * sqrt((lo + 0.3) / max(1, n))) ^(90)
+      &(30 + 24 * frac(lo * 0.618))
+      '(3) ContourSides(5) ContourV(0.42) !(blade_width * 0.78) StartGC
+      ?P(0, 0, 0) BladeSeg(0, blade_len * (0.26 + 0.16 * frac(lo * 0.71)), blade_width * 0.78, blade_arch * 1.15, 3, 1.8) ]
   else -> empty;
 
-BladeSpawn(k, frac) :
-  weight 0.35 ->
-    [ /(137.508 * k) +(8 + 14 * frac) &(12 + 28 * frac)
-      '(1) ContourV(v_depth) !(blade_width) StartGC
-      BladeSeg(0, blade_len * (0.76 + 0.28 * sin(180 * frac)), blade_width, blade_arch * 0.90) ]
-  weight 0.35 ->
-    [ /(137.508 * k + 11) +(6 + 12 * frac) &(16 + 26 * frac)
-      '(1) ContourV(v_depth) !(blade_width * 1.05) StartGC
-      BladeSeg(0, blade_len * (0.82 + 0.24 * frac), blade_width * 1.05, blade_arch * 1.02) ]
-  weight 0.30 ->
-    [ /(137.508 * k - 9) +(10 + 12 * frac) &(10 + 30 * frac)
-      '(1) ContourV(v_depth) !(blade_width * 0.92) StartGC
-      BladeSeg(0, blade_len * (0.72 + 0.30 * (1 - frac)), blade_width * 0.92, blade_arch * 1.12) ];
-
-BladeSeg(s, len, w, arch) :
-  when s < 10 ->
-    &(arch)
-    ContourV(v_depth * (1 - 0.55 * s / 10))
-    !(max(0.004, w * (1 - (s + 0.85) / 10)))
-    F(len / 10)
-    BladeSeg(s + 1, len, w, arch)
-  else ->
-    &(arch) !(0) F(len * 0.08) EndGC;
-
-PlumeRing(k) :
-  when k < plume_count ->
-    [ /(137.508 * k + 24)
-      +(4 + 4 * (k / max(1, plume_count - 1)))
-      &(5 + 6 * (k / max(1, plume_count - 1)))
-      Culm(0, plume_height * (0.85 + 0.18 * sin(180 * (k + 0.5) / max(1, plume_count)))) ]
-    PlumeRing(k + 1)
+BladeRange(lo, hi, n) :
+  when hi - lo > 1 ->
+    BladeRange(lo, floor((lo + hi) / 2), n)
+    BladeRange(floor((lo + hi) / 2), hi, n)
+  when hi - lo == 1 ->
+    BladeSpawn(lo, lo / max(1, n - 1))
   else -> empty;
 
-Culm(s, h) :
-  when s < 6 ->
-    '(1) !(max(0.008, blade_width * 0.34 * (1 - 0.35 * s / 6)))
-    &(1.3) F(culm_step(h))
-    Culm(s + 1, h)
-  else ->
-    '(3) Panicle(0, h * 0.31);
+BladeSpawn(k, u) :
+  when u >= 0 weight 0.36 ->
+    [ /(137.508 * k + 9 * sin(37 * k))
+      &(90) f(0.06 + 0.50 * sqrt(u)) ^(90)
+      &(6 + 44 * (u ^ 0.90))
+      '(1) ContourSides(5) ContourV(v_depth) !(blade_width * 0.98) StartGC
+      ?P(0, 0, 0) BladeSeg(0, blade_len * (0.74 + 0.36 * sin(180 * u)), blade_width * 0.98, blade_arch * (0.62 + 0.62 * u), 1, 2.2) ]
+  when u >= 0 weight 0.34 ->
+    [ /(137.508 * k - 11 * cos(43 * k))
+      &(90) f(0.08 + 0.52 * sqrt(u)) ^(90)
+      &(10 + 40 * (u ^ 0.86))
+      '(1) ContourSides(5) ContourV(v_depth) !(blade_width * 1.08) StartGC
+      ?P(0, 0, 0) BladeSeg(0, blade_len * (0.80 + 0.30 * (1.0 - 0.45 * u)), blade_width * 1.08, blade_arch * (0.70 + 0.58 * u), 1, -2.4) ]
+  when u >= 0 weight 0.30 ->
+    [ /(137.508 * k + 17 * sin(61 * k))
+      &(90) f(0.05 + 0.48 * sqrt(u)) ^(90)
+      &(4 + 46 * (u ^ 1.02))
+      '(1) ContourSides(5) ContourV(v_depth) !(blade_width * 0.90) StartGC
+      ?P(0, 0, 0) BladeSeg(0, blade_len * (0.68 + 0.40 * frac(k * 0.618 + 0.25)), blade_width * 0.90, blade_arch * (0.56 + 0.68 * u), k % 6, 1.5) ];
 
-Panicle(p, plen) :
-  when p < 9 ->
-    &(2.4) !(max(0.004, blade_width * 0.18 * (1 - 0.65 * p / 9)))
-    F(plen / 9)
-    [ /(137.5 * p) +(plume_spread * (1 - 0.45 * p / 9))
-      Rachilla(plen * 0.28 * (1 - 0.55 * p / 9)) ]
-    [ /(137.5 * p + 180) +(plume_spread * 0.85 * (1 - 0.45 * p / 9))
-      Rachilla(plen * 0.24 * (1 - 0.55 * p / 9)) ]
-    Panicle(p + 1, plen)
+?P(x, y, z) < BladeSeg(s, len, w, arch, tip_flag, twist) :
+  when s >= 12 || (s >= 2 && y <= 0.38) ->
+    !(0) F(0.01) EndGC
+  when tip_flag == 3 ->
+    '(3)
+    /(twist)
+    &(arch * (0.48 + 0.92 * (s / 12) ^ 1.15))
+    ContourV(v_depth * (1.0 - 0.60 * s / 12))
+    !(max(0.004, blade_env((s + 0.6) / 12, w)))
+    F(len / 12)
+    ?P(0, 0, 0) BladeSeg(s + 1, len, w, arch, tip_flag, twist)
+  when s >= 10 && tip_flag == 0 ->
+    '(3)
+    /(twist)
+    &(arch * (0.48 + 0.92 * (s / 12) ^ 1.15))
+    ContourV(v_depth * (1.0 - 0.60 * s / 12))
+    !(max(0.004, blade_env((s + 0.6) / 12, w)))
+    F(len / 12)
+    ?P(0, 0, 0) BladeSeg(s + 1, len, w, arch, tip_flag, twist)
   else ->
-    !(max(0.002, blade_width * 0.05)) F(plen * 0.08);
+    '(1)
+    /(twist)
+    &(arch * (0.48 + 0.92 * (s / 12) ^ 1.15))
+    ContourV(v_depth * (1.0 - 0.60 * s / 12))
+    !(max(0.004, blade_env((s + 0.6) / 12, w)))
+    F(len / 12)
+    ?P(0, 0, 0) BladeSeg(s + 1, len, w, arch, tip_flag, twist);
 
-Rachilla(rlen) ->
-  '(7) !(max(0.003, blade_width * 0.08)) F(rlen * 0.42)
-  [ +(18) !(max(0.002, blade_width * 0.06)) F(rlen * 0.32) ]
-  [ -(18) !(max(0.002, blade_width * 0.06)) F(rlen * 0.32) ]
-  &(6) !(max(0.002, blade_width * 0.04)) F(rlen * 0.42);
+PlumeRange(lo, hi, n) :
+  when hi - lo > 1 ->
+    PlumeRange(lo, floor((lo + hi) / 2), n)
+    PlumeRange(floor((lo + hi) / 2), hi, n)
+  when hi - lo == 1 ->
+    PlumeSpawn(lo, lo / max(1, n - 1))
+  else -> empty;
+
+PlumeSpawn(k, u) :
+  when u >= 0 weight 0.52 ->
+    [ /(137.508 * k + 26 * sin(47 * k))
+      &(90) f(0.06 + 0.34 * sqrt(u)) ^(90)
+      &(2.5 + 10.5 * (u ^ 0.95))
+      Culm(0, plume_height * (0.78 + 0.28 * sin(180 * u)), 1.45 + 1.35 * u) ]
+  when u >= 0 weight 0.48 ->
+    [ /(137.508 * k + 34 + 19 * cos(53 * k))
+      &(90) f(0.08 + 0.32 * sqrt(u)) ^(90)
+      &(4.5 + 11.5 * (u ^ 0.95))
+      Culm(0, plume_height * (0.74 + 0.30 * (1.0 - 0.4 * u)), 1.75 + 1.45 * u) ];
+
+Culm(s, h, sway) :
+  when s == 0 ->
+    '(1) ContourSides(8) ContourCircle !(max(0.020, blade_width * 0.34)) StartGC
+    &(sway * 0.5) F(h * 0.68 / 8)
+    Culm(1, h, sway)
+  when s == 2 || s == 4 ->
+    &(sway * (0.6 + 0.5 * s / 8))
+    !(max(0.014, blade_width * 0.32 * (1.0 - 0.35 * s / 8)))
+    F(h * 0.68 / 8)
+    !(max(0.014, blade_width * 0.32 * (1.0 - 0.35 * s / 8))) EndGC
+    [ /(180 * (s / 2)) &(18)
+      '(1) ContourSides(5) ContourV(v_depth * 0.85) !(blade_width * 0.68) StartGC
+      ?P(0, 0, 0) BladeSeg(0, blade_len * 0.44, blade_width * 0.68, blade_arch * 0.95, 1, 1.5) ]
+    '(1) ContourSides(8) ContourCircle !(max(0.014, blade_width * 0.32 * (1.0 - 0.35 * s / 8))) StartGC
+    Culm(s + 1, h, sway)
+  when s < 8 ->
+    &(sway * (0.6 + 0.5 * s / 8))
+    !(max(0.012, blade_width * 0.32 * (1.0 - 0.42 * s / 8)))
+    F(h * 0.68 / 8)
+    Culm(s + 1, h, sway)
+  else ->
+    !(max(0.010, blade_width * 0.20)) EndGC
+    Panicle(0, 11, h * 0.29);
+
+Panicle(p, n, plen) :
+  when p < n ->
+    '(3) &(2.6 + 1.4 * (p / max(1, n)))
+    !(max(0.005, blade_width * 0.14 * (1.0 - 0.65 * p / max(1, n))))
+    F(plen / max(1, n))
+    [ /(137.508 * p) +(plume_spread * (0.55 + 0.55 * (1.0 - p / max(1, n))))
+      Raceme(0, 6, plen * 0.62 * plume_raceme_env(p / max(1, n))) ]
+    [ /(137.508 * p + 125) +(plume_spread * (0.48 + 0.48 * (1.0 - p / max(1, n))))
+      Raceme(0, 6, plen * 0.54 * plume_raceme_env(p / max(1, n))) ]
+    [ /(137.508 * p + 245) +(plume_spread * (0.38 + 0.38 * (1.0 - p / max(1, n))))
+      Raceme(0, 5, plen * 0.44 * plume_raceme_env(p / max(1, n))) ]
+    Panicle(p + 1, n, plen)
+  else ->
+    Raceme(0, 5, plen * 0.36);
+
+Raceme(k, n, rlen) :
+  when k < n ->
+    '(3) &(5.5 + 3.0 * (k / max(1, n)))
+    !(max(0.0025, 0.006 * (1.0 - 0.55 * k / max(1, n))))
+    F(rlen / max(1, n))
+    /(45 * k)
+    [ +(22) '(3) !(0.0065) F(rlen * 0.14) !(0.0022) F(rlen * 0.13) ]
+    [ -(22) '(7) !(0.0058) F(rlen * 0.12) '(3) !(0.0020) F(rlen * 0.12) ]
+    [ &(24) '(3) !(0.0045) F(rlen * 0.15) ]
+    Raceme(k + 1, n, rlen)
+  else ->
+    '(3) &(6) !(0.0025) F(rlen * 0.16);

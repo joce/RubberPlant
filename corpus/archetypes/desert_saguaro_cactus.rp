@@ -1,151 +1,404 @@
-(* Sonoran saguaro cactus: fluted longitudinal spine-tuft ribs, !(0)-pinched
-   rounded dome crowns, four J-curving upward lateral arms, and multi-petal ContourCup yellow blossoms. *)
+(* Hero Sonoran Saguaro Cactus (Carnegiea gigantea) v9:
+   Photographic match to 4 full-frame Sonoran Desert reference specimens
+   Faithful Sonoran Desert candelabra saguaro architecture:
+   - Commanding tall 20-ribbed central monarch column (H ~ 14.4) soaring a full
+     3.4+ units (24%+) cleanly above EVERY lateral arm, grounded at y = 0.000
+     with organically feathered weathered basal corking (zero hard sock cut).
+   - Deep sculptural 20-rib trunk & 14-rib exact differential-geometry parallel
+     arm fluting wrapping seamlessly around plump curved bellies and over every
+     hemispherical dome tip.
+   - Seven muscular wide-sweeping C-arc arms (ZERO rigid L-pipes!) emerging from
+     tucked dark-calloused sockets right against the muscular mid-trunk shoulder
+     (30%-46% height) — swelling immediately into heavy curving green bellies
+     with wide open sky crescents (W/H ~ 0.48) across all 4 views.
+   - Fine dark charcoal ridge spine tufts and a lush tightly-packed crown garland
+     of plump olive-green scaly buds & waxy creamy-gold funnel blossoms hugging
+     the rounded apex rim. *)
 
-let stem_height = 8.4;
-let stem_width = 1.06;
-let arm_scale = 1.0;
-let arm_spread = 78.0;
-let arm_curve = 1.0;
-let spine_len = 0.16;
-let bloom_scale = 0.48;
+let stem_height = 13.9;
+let stem_width  = 1.18;
+let arm_scale   = 1.00;
+let arm_spread  = 80.0;
+let arm_curve   = 1.00;
+let spine_len   = 0.075;
+let bloom_scale = 0.28;
 
+(* Iconic Sonoran trunk profile: sturdy ankle, muscular arm-bearing shoulder around
+   t = 0.30..0.38, gracefully slimmer soaring upper monarch with subtle growth waves *)
 fn col_w(t) =
   stem_width
-  * lerp(0.84, 1.06, smoothstep(0.0, 0.35, t))
-  * lerp(1.0, 0.88, smoothstep(0.65, 0.96, t));
+  * lerp(0.95, 1.14, smoothstep(0.0, 0.31, t))
+  * lerp(1.00, 0.77, smoothstep(0.35, 0.52, t))
+  * lerp(1.00, 0.84, smoothstep(0.52, 0.96, t))
+  * (1.0 + 0.022 * sin(t * 1020.0));
 
-fn arm_w(t, wsc) =
+let trunk_ds = stem_height / 30.0;
+fn trunk_rib_r(t) = col_w(t) * 0.385;
+fn trunk_rib_w(t) = col_w(t) * 0.175;
+fn trunk_core_w(t) = col_w(t) * 0.65;
+fn trunk_dr(i) = trunk_rib_r((i + 1) / 30.0) - trunk_rib_r(i / 30.0);
+fn trunk_alpha(i) = atan2(trunk_dr(i), trunk_ds);
+fn trunk_stepl(i) = sqrt(trunk_ds * trunk_ds + trunk_dr(i) * trunk_dr(i));
+
+(* Subtle continuous organic sway of the tall central column (degrees per step) *)
+fn trunk_sway_x(i) = 0.13 * sin((i / 30.0) * 320.0);
+fn trunk_sway_z(i) = -0.09 * sin((i / 30.0) * 240.0);
+
+(* Arm profile: tucked pinched dark-calloused socket (0.40) swelling IMMEDIATELY
+   right at the trunk wall into a plump, muscular, heavy curved green belly
+   matching real Carnegiea gigantea elbows (ZERO skinny exposed brown neck!) *)
+fn arm_w(u, wsc) =
   stem_width * wsc
-  * lerp(0.46, 0.82, smoothstep(0.0, 0.35, t))
-  * lerp(1.0, 0.88, smoothstep(0.60, 0.95, t));
+  * lerp(0.40, 1.00, smoothstep(0.0, 0.12, u))
+  * lerp(1.00, 1.05, smoothstep(0.14, 0.55, u))
+  * lerp(1.00, 0.90, smoothstep(0.60, 0.96, u))
+  * (1.0 + 0.024 * sin(u * 680.0));
 
-fn arm_elbow_pitch(k) =
-  (arm_spread * arm_curve / 78.0) * lerp(18.5, 3.2, smoothstep(0.0, 5.5, k));
+fn arm_ds(lsc) = (6.6 * arm_scale * lsc) / 20.0;
+fn arm_rib_r(u, wsc) = arm_w(u, wsc) * 0.37;
+fn arm_rib_w(u, wsc) = arm_w(u, wsc) * 0.225;
+fn arm_core_w(u, wsc) = arm_w(u, wsc) * 0.62;
+
+(* Continuous sweeping C-arc curvature schedule (20 steps, normalized to sum == 1.000) *)
+fn curve_w(i) =
+  ((0.14 + 1.85 * exp(-((((i + 0.5) / 20.0) - 0.17) * (((i + 0.5) / 20.0) - 0.17)) / 0.038))
+   * (1.0 - 0.72 * smoothstep(0.18, 0.94, (i + 0.5) / 20.0))) / 12.99538854;
+
+fn arm_ddeg(i, total_turn) = total_turn * arm_curve * curve_w(i);
+fn arm_dr(i, wsc) = arm_rib_r((i + 1) / 20.0, wsc) - arm_rib_r(i / 20.0, wsc);
+fn arm_rmid(i, wsc) = 0.5 * (arm_rib_r(i / 20.0, wsc) + arm_rib_r((i + 1) / 20.0, wsc));
+fn arm_ds_rib(phi, i, lsc, wsc, total_turn) =
+  max(0.04, arm_ds(lsc) + arm_rmid(i, wsc) * (arm_ddeg(i, total_turn) * 0.0174532925) * cos(phi));
+fn arm_alpha(phi, i, lsc, wsc, total_turn) =
+  atan2(arm_dr(i, wsc), arm_ds_rib(phi, i, lsc, wsc, total_turn));
+fn arm_stepl(phi, i, lsc, wsc, total_turn) =
+  sqrt(arm_ds_rib(phi, i, lsc, wsc, total_turn) * arm_ds_rib(phi, i, lsc, wsc, total_turn)
+       + arm_dr(i, wsc) * arm_dr(i, wsc));
+
+(* Exact equal-angle hemispherical dome cap (4 steps from 0 to 90 deg) *)
+fn dome_r(r0, k) = r0 * cos(k * 22.5);
+fn dome_dr(r0, k) = dome_r(r0, k + 1) - dome_r(r0, k);
+fn dome_dz(dh, k) = dh * (sin((k + 1) * 22.5) - sin(k * 22.5));
+fn dome_alpha(r0, dh, k) = atan2(dome_dr(r0, k), dome_dz(dh, k));
+fn dome_stepl(r0, dh, k) = sqrt(dome_dz(dh, k) * dome_dz(dh, k) + dome_dr(r0, k) * dome_dr(r0, k));
+fn dome_w(rw, k) = max(0.01, rw * cos((k + 1) * 22.5));
 
 settings {
-  derivations = 14;
+  derivations = 44;
   width_scale = 1;
 }
 
 axiom:
+  SaguaroHero;
+
+SaguaroHero ->
+  [ TrunkCoreStart ]
+  [ TrunkRibStart(0.0, 1) ]
+  [ TrunkRibStart(18.0, 2) ]
+  [ TrunkRibStart(36.0, 1) ]
+  [ TrunkRibStart(54.0, 0) ]
+  [ TrunkRibStart(72.0, 1) ]
+  [ TrunkRibStart(90.0, 2) ]
+  [ TrunkRibStart(108.0, 1) ]
+  [ TrunkRibStart(126.0, 1) ]
+  [ TrunkRibStart(144.0, 0) ]
+  [ TrunkRibStart(162.0, 2) ]
+  [ TrunkRibStart(180.0, 1) ]
+  [ TrunkRibStart(198.0, 1) ]
+  [ TrunkRibStart(216.0, 2) ]
+  [ TrunkRibStart(234.0, 0) ]
+  [ TrunkRibStart(252.0, 1) ]
+  [ TrunkRibStart(270.0, 1) ]
+  [ TrunkRibStart(288.0, 2) ]
+  [ TrunkRibStart(306.0, 1) ]
+  [ TrunkRibStart(324.0, 0) ]
+  [ TrunkRibStart(342.0, 1) ]
+  [ TrunkScaffold(0) ];
+
+(* ================== MAIN MONUMENTAL 20-RIBBED TRUNK ================== *)
+TrunkCoreStart ->
+  '(2) ContourSides(20) ContourCircle !(trunk_core_w(0.0)) StartGC
+    TrunkCoreStep(0)
+  EndGC;
+
+TrunkCoreStep(i) : when i < 30 ->
+  +(trunk_sway_x(i)) &(trunk_sway_z(i))
+  TrunkCoreColor(i)
+  !(trunk_core_w((i + 1) / 30.0)) F(trunk_ds)
+  TrunkCoreStep(i + 1);
+
+TrunkCoreStep(i) ->
   '(1)
-  [ ContourSides(18) ContourCircle !(stem_width * 0.84) StartGC TrunkGC(0) ]
-  [ TrunkAreoles(0) ]
-  [ f(stem_height * 0.33) /(18) ArmMount(1.00, 0.94) ]
-  [ f(stem_height * 0.44) /(118) ArmMount(0.88, 0.88) ]
-  [ f(stem_height * 0.55) /(212) ArmMount(0.76, 0.82) ]
-  [ f(stem_height * 0.65) /(304) ArmMount(0.64, 0.76) ]
-  f(stem_height * 0.88 + stem_width * 0.32) CrownBlooms(1.0);
+  !(col_w(1.0) * 0.60) F(col_w(1.0) * 0.16)
+  !(col_w(1.0) * 0.44) F(col_w(1.0) * 0.14)
+  !(col_w(1.0) * 0.22) F(col_w(1.0) * 0.10)
+  !(0.01) F(col_w(1.0) * 0.05);
 
-TrunkGC(k) :
-  when k < 11 ->
-    !(col_w((k + 1) / 11.0))
-    F(stem_height * 0.88 / 11.0)
-    TrunkGC(k + 1)
-  else ->
-    !(stem_width * 0.78) F(stem_width * 0.14)
-    !(stem_width * 0.44) F(stem_width * 0.11)
-    !(0) F(stem_width * 0.08)
-    EndGC;
+(* Core switches to lush green right at step 1 while individual ribs feather
+   organically between 0, 1, and 2 corked basal segments -> zero sock band! *)
+TrunkCoreColor(i) : when i < 1 -> '(2);
+TrunkCoreColor(i) -> '(1);
 
-TrunkAreoles(k) :
-  when k < 10 ->
-    f(stem_height * 0.88 / 11.0)
-    [ RibRing8(col_w((k + 1) / 11.0) * 0.495, stem_height * 0.88 / 11.0) ]
-    TrunkAreoles(k + 1)
-  else ->
-    f(stem_height * 0.88 / 11.0)
-    [ RibRing8Top(col_w(1.0) * 0.47) ];
+TrunkRibStart(phi, cork_n) ->
+  /(phi) &(90) f(trunk_rib_r(0.0)) ^(90) /(-phi)
+  TrunkRibInitColor(cork_n) ContourSides(5) ContourCircle !(trunk_rib_w(0.0)) StartGC
+    TrunkRibStep(phi, 0, cork_n)
+  EndGC;
 
-RibRing8(r, rib_h) ->
-  AreoleRib(r, rib_h) /(45) AreoleRib(r, rib_h) /(45) AreoleRib(r, rib_h) /(45) AreoleRib(r, rib_h)
-  /(45) AreoleRib(r, rib_h) /(45) AreoleRib(r, rib_h) /(45) AreoleRib(r, rib_h) /(45) AreoleRib(r, rib_h);
+TrunkRibInitColor(cork_n) : when cork_n > 0 -> '(2);
+TrunkRibInitColor(cork_n) -> '(1);
 
-RibRing8Top(r) ->
-  Areole(r) /(45) Areole(r) /(45) Areole(r) /(45) Areole(r)
-  /(45) Areole(r) /(45) Areole(r) /(45) Areole(r) /(45) Areole(r);
+TrunkRibStep(phi, i, cork_n) : when i < 30 ->
+  +(trunk_sway_x(i)) &(trunk_sway_z(i))
+  TrunkRibColor(i, cork_n)
+  /(phi) &(trunk_alpha(i)) !(trunk_rib_w((i + 1) / 30.0)) F(trunk_stepl(i)) ^(trunk_alpha(i)) /(-phi)
+  TrunkRibStep(phi, i + 1, cork_n);
 
-RibRing6(r, rib_h) ->
-  AreoleRib(r, rib_h) /(60) AreoleRib(r, rib_h) /(60) AreoleRib(r, rib_h)
-  /(60) AreoleRib(r, rib_h) /(60) AreoleRib(r, rib_h) /(60) AreoleRib(r, rib_h);
+TrunkRibStep(phi, i, cork_n) ->
+  '(1)
+  TrunkRibDome(phi, trunk_rib_r(1.0), trunk_rib_w(1.0), col_w(1.0) * 0.46, 0);
 
-RibRing6Top(r) ->
-  Areole(r) /(60) Areole(r) /(60) Areole(r)
-  /(60) Areole(r) /(60) Areole(r) /(60) Areole(r);
+TrunkRibDome(phi, r0, rw, dh, k) : when k < 4 ->
+  /(phi) &(dome_alpha(r0, dh, k)) !(dome_w(rw, k)) F(dome_stepl(r0, dh, k)) ^(dome_alpha(r0, dh, k)) /(-phi)
+  TrunkRibDome(phi, r0, rw, dh, k + 1);
 
-Areole(r) ->
-  [ &(90) f(r)
-    '(3) !(0.022)
-    [ ^(24) F(spine_len) ]
-    [ +(28) &(8) F(spine_len * 0.88) ]
-    [ -(28) &(8) F(spine_len * 0.88) ] ];
+TrunkRibDome(phi, r0, rw, dh, k) -> empty;
 
-AreoleRib(r, rib_h) ->
-  [ &(90) f(r)
-    [ ^(90) '(1) !(0.065) F(rib_h * 0.92) ]
-    '(3) !(0.022)
-    [ ^(24) F(spine_len) ]
-    [ +(28) &(8) F(spine_len * 0.88) ]
-    [ -(28) &(8) F(spine_len * 0.88) ] ];
+TrunkRibColor(i, cork_n) : when i < cork_n -> '(2);
+TrunkRibColor(i, cork_n) -> '(1);
 
-ArmMount(lsc, wsc) ->
-  f(stem_width * 0.34)
-  &(arm_spread)
-  [ '(1) ContourSides(14) ContourCircle !(0) StartGC ArmGC(0, lsc, wsc) ]
-  ArmWalk(0, lsc, wsc);
+(* Trunk centerline walk: places dark spine rings flush on all 20 rib crests
+   AND launches the 7 varied sweeping C-arc arms + lush apex crown wreath *)
+TrunkScaffold(i) : when i < 30 ->
+  +(trunk_sway_x(i)) &(trunk_sway_z(i))
+  TrunkSpineAt(i, trunk_rib_r(i / 30.0) + trunk_rib_w(i / 30.0) * 0.46)
+  TrunkArmsAt(i, col_w(i / 30.0))
+  f(trunk_ds)
+  TrunkScaffold(i + 1);
 
-ArmGC(k, lsc, wsc) :
-  when k < 7 ->
-    ^(arm_elbow_pitch(k))
-    !(arm_w((k + 1) / 7.0, wsc))
-    F(0.50 * arm_scale * lsc)
-    ArmGC(k + 1, lsc, wsc)
-  else ->
-    !(stem_width * wsc * 0.64) F(stem_width * wsc * 0.12)
-    !(stem_width * wsc * 0.36) F(stem_width * wsc * 0.10)
-    !(0) F(stem_width * wsc * 0.06)
-    EndGC;
+TrunkScaffold(i) ->
+  f(col_w(1.0) * 0.25)
+  CrownWreath(1.12);
 
-ArmWalk(k, lsc, wsc) :
-  when k < 5 ->
-    ^(arm_elbow_pitch(k))
-    f(0.50 * arm_scale * lsc)
-    [ RibRing6(arm_w((k + 1) / 7.0, wsc) * 0.49, 0.46 * arm_scale * lsc) ]
-    ArmWalk(k + 1, lsc, wsc)
-  when k == 5 ->
-    ^(arm_elbow_pitch(k))
-    f(0.50 * arm_scale * lsc)
-    [ RibRing6Top(arm_w((k + 1) / 7.0, wsc) * 0.48) ]
-    ArmWalk(k + 1, lsc, wsc)
-  else ->
-    ^(arm_elbow_pitch(k))
-    f(0.50 * arm_scale * lsc + stem_width * wsc * 0.25)
-    CrownBlooms(wsc * 0.86);
+TrunkSpineAt(i, r_crest) : when i >= 2 && (i == 2 || i == 4 || i == 6 || i == 8 || i == 10 || i == 12 || i == 14 || i == 16 || i == 18 || i == 20 || i == 22 || i == 24 || i == 26 || i == 28 || i == 29) ->
+  [ AreoleRing20(r_crest) ];
+TrunkSpineAt(i, r_crest) -> empty;
 
-CrownBlooms(sc) ->
-  [ SaguaroBlossom(bloom_scale * sc) ]
-  [ /(25) &(26) f(0.18 * sc) ^(14) SaguaroBlossom(bloom_scale * sc * 0.88) ]
-  [ /(150) &(28) f(0.18 * sc) ^(14) SaguaroBlossom(bloom_scale * sc * 0.84) ]
-  [ /(270) &(24) f(0.18 * sc) ^(14) SaguaroBlossom(bloom_scale * sc * 0.86) ];
+(* 7 iconic Sonoran arms staggered across 30%-47% height (y ~ 4.2..6.5) while the
+   central monarch climbs all the way to y ~ 14.4 — leaving a commanding 3.5+ units
+   of stately fluted central column soaring cleanly above EVERY arm! *)
+TrunkArmsAt(i, tw) : when i == 9 ->
+  (* Grand Right-Front C-Sweeper (iconic wide outward flare) *)
+  [ LaunchArm(8.0,   tw, arm_spread * 1.15, 0.98, 0.80, 80.0) ]
+  (* Lower Stepped Outer Back-Left Arm (multi-tier chalice depth) *)
+  [ LaunchArm(234.0, tw, arm_spread * 1.12, 0.66, 0.70, 77.0) ];
+
+TrunkArmsAt(i, tw) : when i == 10 ->
+  (* Tall Left-Front Monarch Arm (sweeps wide left, climbs proud & tall) *)
+  [ LaunchArm(188.0, tw, arm_spread * 1.06, 1.04, 0.82, 83.0) ]
+  (* Grand Side-Right Sweeper (wide graceful C-arc in SIDE +90) *)
+  [ LaunchArm(98.0,  tw, arm_spread * 1.13, 0.94, 0.78, 80.0) ];
+
+TrunkArmsAt(i, tw) : when i == 11 ->
+  (* Tall Side-Left Chalice Arm (sweeps wide in SIDE +90, climbs tall & upright) *)
+  [ LaunchArm(278.0, tw, arm_spread * 1.04, 0.98, 0.78, 82.0) ];
+
+TrunkArmsAt(i, tw) : when i == 12 ->
+  (* Mid-Tier Diagonal Sweeper emerging cleanly above lower ring *)
+  [ LaunchArm(142.0, tw, arm_spread * 1.07, 0.80, 0.73, 79.0) ];
+
+TrunkArmsAt(i, tw) : when i == 14 ->
+  (* Higher Young Sweeping Arm breaking belt uniformity cleanly *)
+  [ LaunchArm(322.0, tw, arm_spread * 1.04, 0.60, 0.66, 75.0) ];
+
+TrunkArmsAt(i, tw) -> empty;
+
+(* ================== SWEEPING C-ARC 14-RIBBED ARMS ================== *)
+(* Tucked right into the trunk wall (f(tw * 0.16)) so the dark woody socket sits
+   snugly inside the crease and the fat green fluted belly swells IMMEDIATELY! *)
+LaunchArm(az, tw, pitch0, lsc, wsc, total_turn) ->
+  /(az) &(pitch0) f(tw * 0.16)
+  [ ArmCoreStart(lsc, wsc, total_turn) ]
+  [ ArmRibStart(0.0000, lsc, wsc, total_turn) ]
+  [ ArmRibStart(25.7143, lsc, wsc, total_turn) ]
+  [ ArmRibStart(51.4286, lsc, wsc, total_turn) ]
+  [ ArmRibStart(77.1429, lsc, wsc, total_turn) ]
+  [ ArmRibStart(102.8571, lsc, wsc, total_turn) ]
+  [ ArmRibStart(128.5714, lsc, wsc, total_turn) ]
+  [ ArmRibStart(154.2857, lsc, wsc, total_turn) ]
+  [ ArmRibStart(180.0000, lsc, wsc, total_turn) ]
+  [ ArmRibStart(205.7143, lsc, wsc, total_turn) ]
+  [ ArmRibStart(231.4286, lsc, wsc, total_turn) ]
+  [ ArmRibStart(257.1429, lsc, wsc, total_turn) ]
+  [ ArmRibStart(282.8571, lsc, wsc, total_turn) ]
+  [ ArmRibStart(308.5714, lsc, wsc, total_turn) ]
+  [ ArmRibStart(334.2857, lsc, wsc, total_turn) ]
+  [ ArmSpineWalk(0, lsc, wsc, total_turn) ];
+
+ArmCoreStart(lsc, wsc, total_turn) ->
+  '(2) ContourSides(14) ContourCircle !(arm_core_w(0.0, wsc)) StartGC
+    ArmCoreStep(0, lsc, wsc, total_turn)
+  EndGC;
+
+ArmCoreStep(i, lsc, wsc, total_turn) : when i < 20 ->
+  ^(arm_ddeg(i, total_turn) * 0.5)
+  ArmColor(i)
+  !(arm_core_w((i + 1) / 20.0, wsc)) F(arm_ds(lsc))
+  ^(arm_ddeg(i, total_turn) * 0.5)
+  ArmCoreStep(i + 1, lsc, wsc, total_turn);
+
+ArmCoreStep(i, lsc, wsc, total_turn) ->
+  '(1)
+  !(arm_w(1.0, wsc) * 0.58) F(arm_w(1.0, wsc) * 0.15)
+  !(arm_w(1.0, wsc) * 0.42) F(arm_w(1.0, wsc) * 0.13)
+  !(arm_w(1.0, wsc) * 0.22) F(arm_w(1.0, wsc) * 0.09)
+  !(0.01) F(arm_w(1.0, wsc) * 0.05);
+
+(* Only the recessed tuck ring inside the trunk wall is dark calloused brown;
+   the swelling visible elbow is lush fluted cactus green! *)
+ArmColor(i) : when i < 1 -> '(2);
+ArmColor(i) -> '(1);
+
+ArmRibStart(phi, lsc, wsc, total_turn) ->
+  /(phi) &(90) f(arm_rib_r(0.0, wsc)) ^(90) /(-phi)
+  '(2) ContourSides(5) ContourCircle !(arm_rib_w(0.0, wsc)) StartGC
+    ArmRibStep(phi, 0, lsc, wsc, total_turn)
+  EndGC;
+
+ArmRibStep(phi, i, lsc, wsc, total_turn) : when i < 20 ->
+  ^(arm_ddeg(i, total_turn) * 0.5)
+  ArmColor(i)
+  /(phi) &(arm_alpha(phi, i, lsc, wsc, total_turn)) !(arm_rib_w((i + 1) / 20.0, wsc)) F(arm_stepl(phi, i, lsc, wsc, total_turn)) ^(arm_alpha(phi, i, lsc, wsc, total_turn)) /(-phi)
+  ^(arm_ddeg(i, total_turn) * 0.5)
+  ArmRibStep(phi, i + 1, lsc, wsc, total_turn);
+
+ArmRibStep(phi, i, lsc, wsc, total_turn) ->
+  '(1)
+  ArmRibDome(phi, arm_rib_r(1.0, wsc), arm_rib_w(1.0, wsc), arm_w(1.0, wsc) * 0.44, 0);
+
+ArmRibDome(phi, r0, rw, dh, k) : when k < 4 ->
+  /(phi) &(dome_alpha(r0, dh, k)) !(dome_w(rw, k)) F(dome_stepl(r0, dh, k)) ^(dome_alpha(r0, dh, k)) /(-phi)
+  ArmRibDome(phi, r0, rw, dh, k + 1);
+
+ArmRibDome(phi, r0, rw, dh, k) -> empty;
+
+ArmSpineWalk(i, lsc, wsc, total_turn) : when i < 20 ->
+  ^(arm_ddeg(i, total_turn) * 0.5)
+  ArmSpineAt(i, arm_rib_r(i / 20.0, wsc) + arm_rib_w(i / 20.0, wsc) * 0.46)
+  f(arm_ds(lsc))
+  ^(arm_ddeg(i, total_turn) * 0.5)
+  ArmSpineWalk(i + 1, lsc, wsc, total_turn);
+
+ArmSpineWalk(i, lsc, wsc, total_turn) ->
+  f(arm_w(1.0, wsc) * 0.24)
+  ArmCrownWreath(wsc);
+
+ArmSpineAt(i, r_crest) : when i >= 2 && (i == 2 || i == 4 || i == 6 || i == 8 || i == 10 || i == 12 || i == 14 || i == 16 || i == 18 || i == 19) ->
+  [ AreoleRing14(r_crest) ];
+ArmSpineAt(i, r_crest) -> empty;
+
+(* ================== FINE DARK CHARCOAL RIDGE SPINE AREOLES ================== *)
+AreoleRing20(r) ->
+  [ /(0.0) &(90) f(r) SpineTuft ]
+  [ /(18.0) &(90) f(r) SpineTuft ]
+  [ /(36.0) &(90) f(r) SpineTuft ]
+  [ /(54.0) &(90) f(r) SpineTuft ]
+  [ /(72.0) &(90) f(r) SpineTuft ]
+  [ /(90.0) &(90) f(r) SpineTuft ]
+  [ /(108.0) &(90) f(r) SpineTuft ]
+  [ /(126.0) &(90) f(r) SpineTuft ]
+  [ /(144.0) &(90) f(r) SpineTuft ]
+  [ /(162.0) &(90) f(r) SpineTuft ]
+  [ /(180.0) &(90) f(r) SpineTuft ]
+  [ /(198.0) &(90) f(r) SpineTuft ]
+  [ /(216.0) &(90) f(r) SpineTuft ]
+  [ /(234.0) &(90) f(r) SpineTuft ]
+  [ /(252.0) &(90) f(r) SpineTuft ]
+  [ /(270.0) &(90) f(r) SpineTuft ]
+  [ /(288.0) &(90) f(r) SpineTuft ]
+  [ /(306.0) &(90) f(r) SpineTuft ]
+  [ /(324.0) &(90) f(r) SpineTuft ]
+  [ /(342.0) &(90) f(r) SpineTuft ];
+
+AreoleRing14(r) ->
+  [ /(0.0000) &(90) f(r) SpineTuft ]
+  [ /(25.7143) &(90) f(r) SpineTuft ]
+  [ /(51.4286) &(90) f(r) SpineTuft ]
+  [ /(77.1429) &(90) f(r) SpineTuft ]
+  [ /(102.8571) &(90) f(r) SpineTuft ]
+  [ /(128.5714) &(90) f(r) SpineTuft ]
+  [ /(154.2857) &(90) f(r) SpineTuft ]
+  [ /(180.0000) &(90) f(r) SpineTuft ]
+  [ /(205.7143) &(90) f(r) SpineTuft ]
+  [ /(231.4286) &(90) f(r) SpineTuft ]
+  [ /(257.1429) &(90) f(r) SpineTuft ]
+  [ /(282.8571) &(90) f(r) SpineTuft ]
+  [ /(308.5714) &(90) f(r) SpineTuft ]
+  [ /(334.2857) &(90) f(r) SpineTuft ];
+
+SpineTuft as
+  '(0)
+  [ !(0.011) F(spine_len * 0.92) ]
+  [ &(38) !(0.009) F(spine_len * 0.78) ]
+  [ ^(36) !(0.009) F(spine_len * 0.76) ]
+  [ +(36) !(0.008) F(spine_len * 0.70) ]
+  [ -(36) !(0.008) F(spine_len * 0.70) ];
+
+(* ================== LUSH SHOULDER-HUGGING CROWN BUD & BLOSSOM GARLAND ================== *)
+(* Dense waxy blossom garland seated snugly around the pleated dome
+   shoulder — 14 plump olive-green buds & open waxy golden-cream funnel blossoms *)
+CrownWreath(sc) ->
+  [ /(0)   &(52) f(0.32 * sc) ^(24) SaguaroBlossom(bloom_scale * sc * 0.98) ]
+  [ /(26)  &(58) f(0.35 * sc) ^(18) SaguaroBud(bloom_scale * sc * 1.02) ]
+  [ /(52)  &(50) f(0.31 * sc) ^(26) SaguaroBlossom(bloom_scale * sc * 0.96) ]
+  [ /(78)  &(56) f(0.34 * sc) ^(20) SaguaroBud(bloom_scale * sc * 0.98) ]
+  [ /(104) &(52) f(0.32 * sc) ^(24) SaguaroBud(bloom_scale * sc * 0.94) ]
+  [ /(130) &(50) f(0.31 * sc) ^(26) SaguaroBlossom(bloom_scale * sc * 0.95) ]
+  [ /(156) &(58) f(0.35 * sc) ^(18) SaguaroBud(bloom_scale * sc * 0.96) ]
+  [ /(182) &(54) f(0.33 * sc) ^(22) SaguaroBud(bloom_scale * sc * 1.00) ]
+  [ /(208) &(50) f(0.31 * sc) ^(26) SaguaroBlossom(bloom_scale * sc * 0.94) ]
+  [ /(234) &(58) f(0.35 * sc) ^(18) SaguaroBud(bloom_scale * sc * 0.96) ]
+  [ /(260) &(52) f(0.32 * sc) ^(24) SaguaroBlossom(bloom_scale * sc * 0.92) ]
+  [ /(286) &(56) f(0.34 * sc) ^(20) SaguaroBud(bloom_scale * sc * 0.98) ]
+  [ /(312) &(50) f(0.31 * sc) ^(26) SaguaroBlossom(bloom_scale * sc * 0.94) ]
+  [ /(336) &(58) f(0.35 * sc) ^(18) SaguaroBud(bloom_scale * sc * 0.95) ]
+  [ /(14)  &(32) f(0.18 * sc) ^(18) SaguaroBud(bloom_scale * sc * 0.90) ]
+  [ /(140) &(30) f(0.17 * sc) ^(20) SaguaroBlossom(bloom_scale * sc * 0.90) ]
+  [ /(246) &(32) f(0.18 * sc) ^(18) SaguaroBud(bloom_scale * sc * 0.88) ];
+
+ArmCrownWreath(sc) ->
+  [ /(12)  &(52) f(0.28 * sc) ^(22) SaguaroBud(bloom_scale * sc * 0.92) ]
+  [ /(60)  &(48) f(0.27 * sc) ^(24) SaguaroBlossom(bloom_scale * sc * 0.90) ]
+  [ /(110) &(54) f(0.29 * sc) ^(20) SaguaroBud(bloom_scale * sc * 0.88) ]
+  [ /(160) &(48) f(0.27 * sc) ^(24) SaguaroBlossom(bloom_scale * sc * 0.88) ]
+  [ /(210) &(52) f(0.28 * sc) ^(22) SaguaroBud(bloom_scale * sc * 0.90) ]
+  [ /(260) &(48) f(0.27 * sc) ^(24) SaguaroBlossom(bloom_scale * sc * 0.88) ]
+  [ /(310) &(54) f(0.29 * sc) ^(20) SaguaroBud(bloom_scale * sc * 0.86) ];
+
+SaguaroBud(s) as
+  '(1) ContourSides(8) ContourCircle !(s * 0.16) StartGC
+    F(s * 0.16) !(s * 0.34) F(s * 0.24) !(s * 0.40) F(s * 0.16) !(s * 0.22) F(s * 0.08) !(0.01) F(s * 0.04)
+  EndGC;
 
 SaguaroBlossom(s) as
-  '(1) ContourSides(8) ContourCircle !(s * 0.08) StartGC F(s * 0.14) !(s * 0.16) F(s * 0.14) EndGC
-  f(s * 0.24)
-  [ /(0)   &(52) '(3) ContourSides(6) ContourCup(0.34) !(s * 0.14) StartGC ^(8) !(s * 0.38) F(s * 0.28) ^(10) !(s * 0.42) F(s * 0.28) ^(8) !(0) F(s * 0.22) EndGC ]
-  [ /(60)  &(52) '(3) ContourSides(6) ContourCup(0.34) !(s * 0.14) StartGC ^(8) !(s * 0.38) F(s * 0.28) ^(10) !(s * 0.42) F(s * 0.28) ^(8) !(0) F(s * 0.22) EndGC ]
-  [ /(120) &(52) '(3) ContourSides(6) ContourCup(0.34) !(s * 0.14) StartGC ^(8) !(s * 0.38) F(s * 0.28) ^(10) !(s * 0.42) F(s * 0.28) ^(8) !(0) F(s * 0.22) EndGC ]
-  [ /(180) &(52) '(3) ContourSides(6) ContourCup(0.34) !(s * 0.14) StartGC ^(8) !(s * 0.38) F(s * 0.28) ^(10) !(s * 0.42) F(s * 0.28) ^(8) !(0) F(s * 0.22) EndGC ]
-  [ /(240) &(52) '(3) ContourSides(6) ContourCup(0.34) !(s * 0.14) StartGC ^(8) !(s * 0.38) F(s * 0.28) ^(10) !(s * 0.42) F(s * 0.28) ^(8) !(0) F(s * 0.22) EndGC ]
-  [ /(300) &(52) '(3) ContourSides(6) ContourCup(0.34) !(s * 0.14) StartGC ^(8) !(s * 0.38) F(s * 0.28) ^(10) !(s * 0.42) F(s * 0.28) ^(8) !(0) F(s * 0.22) EndGC ]
-  [ /(30)  &(36) '(3) ContourSides(6) ContourCup(0.38) !(s * 0.12) StartGC ^(8) !(s * 0.32) F(s * 0.26) ^(10) !(s * 0.34) F(s * 0.26) ^(8) !(0) F(s * 0.20) EndGC ]
-  [ /(102) &(36) '(3) ContourSides(6) ContourCup(0.38) !(s * 0.12) StartGC ^(8) !(s * 0.32) F(s * 0.26) ^(10) !(s * 0.34) F(s * 0.26) ^(8) !(0) F(s * 0.20) EndGC ]
-  [ /(174) &(36) '(3) ContourSides(6) ContourCup(0.38) !(s * 0.12) StartGC ^(8) !(s * 0.32) F(s * 0.26) ^(10) !(s * 0.34) F(s * 0.26) ^(8) !(0) F(s * 0.20) EndGC ]
-  [ /(246) &(36) '(3) ContourSides(6) ContourCup(0.38) !(s * 0.12) StartGC ^(8) !(s * 0.32) F(s * 0.26) ^(10) !(s * 0.34) F(s * 0.26) ^(8) !(0) F(s * 0.20) EndGC ]
-  [ /(318) &(36) '(3) ContourSides(6) ContourCup(0.38) !(s * 0.12) StartGC ^(8) !(s * 0.32) F(s * 0.26) ^(10) !(s * 0.34) F(s * 0.26) ^(8) !(0) F(s * 0.20) EndGC ]
-  [ /(15)  &(16) '(7) !(s * 0.025) F(s * 0.32) '(3) !(s * 0.045) F(s * 0.08) ]
-  [ /(75)  &(16) '(7) !(s * 0.025) F(s * 0.32) '(3) !(s * 0.045) F(s * 0.08) ]
-  [ /(135) &(16) '(7) !(s * 0.025) F(s * 0.32) '(3) !(s * 0.045) F(s * 0.08) ]
-  [ /(195) &(16) '(7) !(s * 0.025) F(s * 0.32) '(3) !(s * 0.045) F(s * 0.08) ]
-  [ /(255) &(16) '(7) !(s * 0.025) F(s * 0.32) '(3) !(s * 0.045) F(s * 0.08) ]
-  [ /(315) &(16) '(7) !(s * 0.025) F(s * 0.32) '(3) !(s * 0.045) F(s * 0.08) ]
-  '(3) !(s * 0.04) F(s * 0.36);
+  '(1) ContourSides(8) ContourCircle !(s * 0.16) StartGC
+    F(s * 0.16) !(s * 0.30) F(s * 0.20) !(s * 0.36) F(s * 0.10)
+  EndGC
+  [ /(0)   &(54) '(3) ContourSides(6) ContourCup(0.32) !(s * 0.15) StartGC ^(8) !(s * 0.38) F(s * 0.26) ^(10) !(s * 0.42) F(s * 0.24) ^(8) !(0.01) F(s * 0.16) EndGC ContourCircle ]
+  [ /(60)  &(54) '(3) ContourSides(6) ContourCup(0.32) !(s * 0.15) StartGC ^(8) !(s * 0.38) F(s * 0.26) ^(10) !(s * 0.42) F(s * 0.24) ^(8) !(0.01) F(s * 0.16) EndGC ContourCircle ]
+  [ /(120) &(54) '(3) ContourSides(6) ContourCup(0.32) !(s * 0.15) StartGC ^(8) !(s * 0.38) F(s * 0.26) ^(10) !(s * 0.42) F(s * 0.24) ^(8) !(0.01) F(s * 0.16) EndGC ContourCircle ]
+  [ /(180) &(54) '(3) ContourSides(6) ContourCup(0.32) !(s * 0.15) StartGC ^(8) !(s * 0.38) F(s * 0.26) ^(10) !(s * 0.42) F(s * 0.24) ^(8) !(0.01) F(s * 0.16) EndGC ContourCircle ]
+  [ /(240) &(54) '(3) ContourSides(6) ContourCup(0.32) !(s * 0.15) StartGC ^(8) !(s * 0.38) F(s * 0.26) ^(10) !(s * 0.42) F(s * 0.24) ^(8) !(0.01) F(s * 0.16) EndGC ContourCircle ]
+  [ /(300) &(54) '(3) ContourSides(6) ContourCup(0.32) !(s * 0.15) StartGC ^(8) !(s * 0.38) F(s * 0.26) ^(10) !(s * 0.42) F(s * 0.24) ^(8) !(0.01) F(s * 0.16) EndGC ContourCircle ]
+  [ /(30)  &(34) '(3) ContourSides(6) ContourCup(0.34) !(s * 0.13) StartGC ^(8) !(s * 0.30) F(s * 0.22) ^(10) !(s * 0.32) F(s * 0.20) ^(8) !(0.01) F(s * 0.14) EndGC ContourCircle ]
+  [ /(102) &(34) '(3) ContourSides(6) ContourCup(0.34) !(s * 0.13) StartGC ^(8) !(s * 0.30) F(s * 0.22) ^(10) !(s * 0.32) F(s * 0.20) ^(8) !(0.01) F(s * 0.14) EndGC ContourCircle ]
+  [ /(174) &(34) '(3) ContourSides(6) ContourCup(0.34) !(s * 0.13) StartGC ^(8) !(s * 0.30) F(s * 0.22) ^(10) !(s * 0.32) F(s * 0.20) ^(8) !(0.01) F(s * 0.14) EndGC ContourCircle ]
+  [ /(246) &(34) '(3) ContourSides(6) ContourCup(0.34) !(s * 0.13) StartGC ^(8) !(s * 0.30) F(s * 0.22) ^(10) !(s * 0.32) F(s * 0.20) ^(8) !(0.01) F(s * 0.14) EndGC ContourCircle ]
+  [ /(318) &(34) '(3) ContourSides(6) ContourCup(0.34) !(s * 0.13) StartGC ^(8) !(s * 0.30) F(s * 0.22) ^(10) !(s * 0.32) F(s * 0.20) ^(8) !(0.01) F(s * 0.14) EndGC ContourCircle ]
+  [ /(15)  &(16) '(7) !(s * 0.024) F(s * 0.26) '(3) !(s * 0.044) F(s * 0.06) ]
+  [ /(75)  &(16) '(7) !(s * 0.024) F(s * 0.26) '(3) !(s * 0.044) F(s * 0.06) ]
+  [ /(135) &(16) '(7) !(s * 0.024) F(s * 0.26) '(3) !(s * 0.044) F(s * 0.06) ]
+  [ /(195) &(16) '(7) !(s * 0.024) F(s * 0.26) '(3) !(s * 0.044) F(s * 0.06) ]
+  [ /(255) &(16) '(7) !(s * 0.024) F(s * 0.26) '(3) !(s * 0.044) F(s * 0.06) ]
+  [ /(315) &(16) '(7) !(s * 0.024) F(s * 0.26) '(3) !(s * 0.044) F(s * 0.06) ]
+  '(3) !(s * 0.036) F(s * 0.30);

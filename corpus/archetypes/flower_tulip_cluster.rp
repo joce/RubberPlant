@@ -1,95 +1,177 @@
-(* Garden clump of tulips at varied heights with arching ContourCup basal leaves, two-whorl cups, and inner stamens. *)
-let tulip_count = 4;
-let stem_height = 3.0;
-let cup_open = 38;
-let petal_len = 1.02;
-let petal_width = 0.34;
+(* Hero Garden Tulip (Tulipa gesneriana) — v5.
+   Lush spring garden clump of 7 cleanly spaced, gently swaying smooth-GC stems
+   (plus 2 emerging buds) embraced by broad undulating outward-sweeping clasping
+   leaves. Every goblet uses strictly concentric non-intersecting two-whorl
+   shells (3 outer scarlet tepals cleanly cradling 3 inner tepals with zero
+   petal clipping) revealing a golden-haloed ebony eye, 3-lobed golden stigma,
+   and 6 dark-anthered stamens inside every open cup. *)
+
+let tulip_count = 7;
+let stem_height = 3.6;
+let cup_open = 44.0;
+let petal_len = 1.14;
+let petal_width = 0.55;
 let leaf_count = 3;
-let clump_spread = 15;
-
-fn tulip_petal_w(t, w) = 0.05 + w * sin(180 * clamp(t, 0, 1)) * lerp(0.85, 1.08, smoothstep(0.15, 0.75, t));
-
-fn basal_leaf_w(t, w) = 0.04 + w * 0.92 * sin(180 * clamp(t, 0, 1)) * lerp(1.10, 0.72, smoothstep(0.15, 0.85, t));
+let clump_spread = 15.0;
 
 settings {
-  derivations = 28;
+  derivations = 58;
+  elasticity = 0;
   width_scale = 1;
 }
 
-axiom: TulipClump;
+fn frac(v) = v - floor(v);
+fn if_sign_l(l) = 1.0 - 2.0 * (l % 2);
 
-TulipClump -> TulipLoop(0);
+(* Broad-shouldered smooth rounded-dome tulip tepal profile sized cleanly within 120-deg whorl sectors *)
+fn tulip_tepal_w(t, w) =
+  w * (0.16 + 0.92 * (sin(180 * clamp(t, 0, 1)) ^ 0.44) * lerp(0.84, 1.12, smoothstep(0.18, 0.70, clamp(t, 0, 1))));
 
-TulipLoop(k) :
-  when k < tulip_count ->
-    [ /(137.508 * k + 20)
-      &(90) f(0.14 + 0.14 * (k / max(1, tulip_count - 1))) ^(90)
-      &(clump_spread * (0.25 + 0.75 * (k / max(1, tulip_count - 1))))
-      LeafWhorl(0, 1.05 - 0.15 * (k / max(1, tulip_count - 1)))
-      Stem(0, stem_height * (0.80 + 0.24 * sin(180 * (k + 0.5) / max(1, tulip_count))), 0.92 + 0.14 * sin(180 * (k + 0.5) / max(1, tulip_count))) ]
-    TulipLoop(k + 1)
+(* Sculptural undulating clasping tulip leaf *)
+fn tulip_leaf_w(t, w) =
+  w * (0.18 + 0.80 * (sin(180 * clamp(t, 0, 1)) ^ 0.64) * lerp(1.12, 0.72, smoothstep(0.18, 0.85, clamp(t, 0, 1))));
+
+axiom:
+  TulipClump;
+
+TulipClump ->
+  TulipRange(0, max(3, round(tulip_count)), max(3, round(tulip_count)))
+  (* Two sleek emerging buds placed cleanly on the perimeter with zero head collisions *)
+  [ /(34)  &(90) f(0.86) ^(90) &(clump_spread * 1.05) TulipBudPlant(stem_height * 0.64, 0.78) ]
+  [ /(214) &(90) f(0.90) ^(90) &(clump_spread * 1.10) TulipBudPlant(stem_height * 0.58, 0.74) ];
+
+TulipRange(lo, hi, n) :
+  when hi - lo > 1 ->
+    TulipRange(lo, floor((lo + hi) / 2), n)
+    TulipRange(floor((lo + hi) / 2), hi, n)
+  when hi - lo == 1 ->
+    TulipOne(lo, n)
   else -> empty;
 
-LeafWhorl(l, lscale) :
-  when l < leaf_count ->
-    [ /(360 * l / max(1, leaf_count) + 25)
-      '(1) &(18 + 14 * (l / max(1, leaf_count)))
-      !(0.042) F(0.14) !(0.036) F(0.14)
-      ContourCup(0.28) !(0.05) StartGC
-      BasalLeaf(0, petal_len * 1.45 * lscale) ]
-    LeafWhorl(l + 1, lscale)
-  else -> empty;
-
-BasalLeaf(s, len) :
-  when s < 7 ->
-    &(6.2)
-    ContourCup(0.28 + 0.36 * sin(180 * (s + 1) / 8))
-    !(basal_leaf_w((s + 1) / 8, petal_width))
-    F(len / 8)
-    BasalLeaf(s + 1, len)
+(* Central leader (k=0) + 6 well-spaced perimeter tulips radiating cleanly outward so ZERO flowerheads collide! *)
+TulipOne(k, n) :
+  when k == 0 ->
+    [ &(2.2)
+      LeafFan(0, max(2, round(leaf_count)), 0.92, 0, 1)
+      '(1) ContourSides(10) ContourCircle !(0.068) StartGC
+      TulipStem(0, stem_height * 1.06, 1.02, cup_open * 0.96) ]
   else ->
-    &(6.2) !(0) F(len / 8) EndGC;
+    [ /(360 * (k - 1) / max(1, n - 1) + 12 * sin(47 * k))
+      &(90) f(0.62 + 0.24 * frac(k * 0.618 + 0.19)) ^(90)
+      &(clump_spread * (0.58 + 0.44 * frac(k * 0.43 + 0.27)))
+      (* Outward-sweeping clasping leaves aimed away from clump center so leaves never cross-clip *)
+      LeafFan(0, max(2, round(leaf_count)), 0.86 + 0.16 * frac(k * 0.37), k, 0)
+      '(1) ContourSides(10) ContourCircle !(0.064) StartGC
+      TulipStem(
+        0,
+        stem_height * (0.74 + 0.28 * frac(k * 0.61803 + 0.23)),
+        0.88 + 0.18 * frac(k * 0.53 + 0.17),
+        cup_open * (0.86 + 0.38 * frac(k * 0.37 + 0.29))
+      ) ];
 
-Stem(s, h, bscale) :
+TulipBudPlant(h, bsc) ->
+  LeafFan(0, 2, 0.76, 5, 0)
+  '(1) ContourSides(10) ContourCircle !(0.054) StartGC
+  BudStemSeg(0, h, bsc);
+
+BudStemSeg(s, h, bsc) :
   when s < 8 ->
-    '(1) !(max(0.025, 0.056 * (1 - 0.28 * s / 8)))
-    ^(0.6) F(h / 8)
-    Stem(s + 1, h, bscale)
+    ^(0.35) !(max(0.032, 0.054 * (1.0 - 0.28 * s / 8))) F(h / 8)
+    BudStemSeg(s + 1, h, bsc)
   else ->
-    TulipHead(bscale);
+    !(0.032) EndGC
+    TulipHead(bsc, cup_open * 0.52);
 
-TulipHead(s) ->
-  [ '(1) &(45) !(0.014) F(0.12 * s) ]
-  [ /(120) '(1) &(45) !(0.014) F(0.12 * s) ]
-  [ /(240) '(1) &(45) !(0.014) F(0.12 * s) ]
-  [ '(1) !(0.022) F(0.18 * s) '(3) !(0.028) F(0.08 * s) ]
-  StamenRing(0, s)
-  [ '(4) CupPetal(cup_open, 5.2, s) ]
-  /(120) [ '(4) CupPetal(cup_open, 5.2, s) ]
-  /(120) [ '(4) CupPetal(cup_open, 5.2, s) ]
-  /(60)
-  [ '(7) CupPetal(cup_open * 0.78, 5.8, s * 0.96) ]
-  /(120) [ '(7) CupPetal(cup_open * 0.78, 5.8, s * 0.96) ]
-  /(120) [ '(7) CupPetal(cup_open * 0.78, 5.8, s * 0.96) ];
-
-StamenRing(i, s) :
-  when i < 6 ->
-    [ /(60 * i + 15) &(14)
-      '(3) !(0.008) F(0.26 * s)
-      '(2) !(0.018) F(0.12 * s) ]
-    StamenRing(i + 1, s)
+(* Outward-oriented clasping tulip leaf fan (center plant radiates 360 deg; perimeter plants fan outward) *)
+LeafFan(l, n, lsc, idx, is_center) :
+  when l < n && is_center == 1 ->
+    [ /(360 * l / max(1, n) + 25)
+      &(14 + 6 * l)
+      '(1) ContourSides(8) ContourCup(0.36) !(0.11) StartGC
+      ?P(0, 0, 0) TulipLeafSeg(0, stem_height * 0.52 * lsc, petal_width * 0.78, 4.4 + 1.2 * l, if_sign_l(l)) ]
+    LeafFan(l + 1, n, lsc, idx, is_center)
+  when l < n ->
+    [ /(110 * (l - (n - 1) / 2.0) / max(1, n - 1) + 12 * sin(idx * 31 + l * 61))
+      &(14 + 9 * l)
+      '(1) ContourSides(8) ContourCup(0.36) !(0.11) StartGC
+      ?P(0, 0, 0) TulipLeafSeg(0, stem_height * (0.48 + 0.10 * (1.0 - l / max(1, n))) * lsc, petal_width * 0.78, 4.8 + 1.6 * l, if_sign_l(l)) ]
+    LeafFan(l + 1, n, lsc, idx, is_center)
   else -> empty;
 
-CupPetal(tilt, pitch_step, s) ->
-  ContourCup(0.22) &(tilt) !(0.05 * s) StartGC
-  PetalSeg(0, pitch_step, s);
-
-PetalSeg(k, pitch_step, s) :
-  when k < 7 ->
-    ^(pitch_step)
-    ContourCup(0.22 + 0.56 * sin(180 * (k + 1) / 8))
-    !(tulip_petal_w((k + 1) / 8, petal_width) * s)
-    F(petal_len * s / 8)
-    PetalSeg(k + 1, pitch_step, s)
+?P(x, y, z) < TulipLeafSeg(s, len, lw, arch, sgn) :
+  when s >= 9 || (s >= 2 && y <= 0.22) ->
+    !(0) F(0.04) EndGC
   else ->
-    ^(pitch_step * 0.6) !(0) F(petal_len * s * 0.14) EndGC;
+    /(2.6 * sgn * sin(80 * s))
+    &(arch * (0.45 + 0.85 * (s / 9) ^ 1.15))
+    ContourCup(0.34 * (1.0 - 0.58 * s / 9))
+    !(tulip_leaf_w((s + 0.6) / 9.2, lw))
+    F(len / 9.5)
+    ?P(0, 0, 0) TulipLeafSeg(s + 1, len, lw, arch, sgn);
+
+(* Gently curved sturdy stem keeping outward clearance between flowerheads *)
+TulipStem(s, h, bsc, open_a) :
+  when s < 10 ->
+    ^(0.36) !(max(0.036, 0.064 * (1.0 - 0.30 * s / 10))) F(h / 10)
+    TulipStem(s + 1, h, bsc, open_a)
+  else ->
+    !(0.036) EndGC
+    TulipHead(bsc, open_a);
+
+(* Strictly concentric non-intersecting two-whorl tulip goblet + interior dark eye, golden halo, stigma & 6 dark stamens *)
+TulipHead(s, open_a) ->
+  [ '(1) ContourSides(12) ContourCircle !(0.042 * s) StartGC !(0.12 * s) F(0.05 * s) !(0.19 * s) F(0.03 * s) EndGC ]
+  f(0.05 * s)
+  (* Interior golden-rimmed ebony basal eye tucked strictly inside inner tepal floor *)
+  [ f(0.06 * s) '(3) ContourSides(14) ContourCircle !(0) StartGC !(0.22 * s) F(0.022 * s) !(0) F(0.018 * s) EndGC ]
+  [ f(0.082 * s) '(0) ContourSides(12) ContourCircle !(0) StartGC !(0.16 * s) F(0.026 * s) !(0) F(0.018 * s) EndGC ]
+  (* Central stout green ovary & 3-lobed golden-cream crested stigma *)
+  [ f(0.06 * s) '(1) ContourSides(6) ContourCircle !(0.052 * s) StartGC !(0.068 * s) F(0.24 * s) !(0.048 * s) F(0.11 * s) EndGC
+    [ /(0)   &(52) '(3) !(0.028 * s) F(0.08 * s) ]
+    [ /(120) &(52) '(3) !(0.028 * s) F(0.08 * s) ]
+    [ /(240) &(52) '(3) !(0.028 * s) F(0.08 * s) ] ]
+  StamenRing(0, 6, s)
+  (* Concentric non-intersecting shells seated flush on the receptacle collar *)
+  InnerTepals(0, 3, s, open_a)
+  OuterTepals(0, 3, s, open_a);
+
+StamenRing(i, n, s) :
+  when i < n ->
+    [ /(360 * i / max(1, n) + 30) f(0.08 * s) &(14)
+      '(0) !(0.014 * s) F(0.24 * s)
+      '(0) ContourSides(6) ContourCircle !(0.014 * s) StartGC
+      !(0.032 * s) F(0.11 * s) !(0.028 * s) F(0.09 * s) !(0) F(0.03 * s) EndGC ]
+    StamenRing(i + 1, n, s)
+  else -> empty;
+
+InnerTepals(i, n, s, open_a) :
+  when i < n ->
+    [ /(120 * i + 60)
+      &(90) f(0.042 * s) ^(90)
+      &(open_a * 0.85)
+      '(4) ContourSides(8) ContourCup(0.35) !(0.10 * s) StartGC
+      TepalSeg(0, s * 0.96, open_a * 0.144, 0.92, 0.36) ]
+    InnerTepals(i + 1, n, s, open_a)
+  else -> empty;
+
+OuterTepals(i, n, s, open_a) :
+  when i < n ->
+    [ /(120 * i)
+      &(90) f(0.086 * s) ^(90)
+      &(open_a * 0.98)
+      '(4) ContourSides(8) ContourCup(0.32) !(0.11 * s) StartGC
+      TepalSeg(0, s * 1.00, open_a * 0.126, 1.00, 0.34) ]
+    OuterTepals(i + 1, n, s, open_a)
+  else -> empty;
+
+(* Silky 9-segment rounded-dome tulip tepal with clean non-intersecting shell curvature *)
+TepalSeg(k, s, curl, wsc, cup_base) :
+  when k < 8 ->
+    ^(curl * lerp(1.06, 0.56, k / 8))
+    ContourCup(cup_base + 0.16 * sin(180 * (k + 0.8) / 9))
+    !(tulip_tepal_w((k + 0.85) / 9.0, petal_width * wsc) * s)
+    F(petal_len * s / 9.2)
+    TepalSeg(k + 1, s, curl, wsc, cup_base)
+  else ->
+    ^(curl * 0.38) ContourCup(0.14) !(tulip_tepal_w(0.95, petal_width * wsc) * s * 0.52) F(petal_len * s * 0.06)
+    !(0) F(petal_len * s * 0.04) EndGC;

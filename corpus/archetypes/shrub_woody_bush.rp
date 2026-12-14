@@ -1,67 +1,116 @@
-(* Irregular ground-level multi-stem woody thicket with stochastic weight forks,
-   upward phototropism, and crisp green polygon leaf sprigs. *)
-let stem_len = 0.42;
-let stem_w = 0.085;
-let fork_angle = 32.0;
-let fork_weight = 1.2;
-let leaf_size = 0.26;
-let upward_bias = 0.12;
-let taper_ratio = 0.72;
+(* Wild multi-stem Common Hazel shrub (Corylus avellana).
+   Ground-rooted 14-stem woody coppice stool + 4 low basal suckers with
+   sinuous smooth-GC curving canes, stochastic broadleaf thicket branching,
+   and lush distichous twigs clothed in ~2,150 24-vertex cordate double-serrated
+   acuminate hazel leaves. *)
+let stem_len = 0.48;
+let stem_w = 0.064;
+let fork_angle = 31.0;
+let fork_weight = 1.20;
+let leaf_size = 0.200;
+let arch_lift = 11.0;
+let taper_ratio = 0.74;
 
 settings {
-  derivations = 12;
-  tropism = (0, 1, 0);
-  elasticity = upward_bias;
+  derivations = 18;
+  elasticity = 0;
   width_scale = 1;
 }
 
 axiom:
-  '(2) !(stem_w * 1.25) F(0.08)
-  [ /(0)   &(28) Stem(stem_len, stem_w, 5) ]
-  [ /(52)  &(36) Stem(stem_len * 0.94, stem_w * 0.92, 5) ]
-  [ /(108) &(24) Stem(stem_len * 1.04, stem_w, 5) ]
-  [ /(164) &(38) Stem(stem_len * 0.90, stem_w * 0.88, 5) ]
-  [ /(218) &(30) Stem(stem_len, stem_w * 0.95, 5) ]
-  [ /(276) &(34) Stem(stem_len * 0.96, stem_w * 0.92, 5) ]
-  [ /(324) &(20) Stem(stem_len * 1.06, stem_w, 5) ];
+  (* Outer ring: 8 gracefully outward-curving coppice canes rooted across the basal stool at y = 0 *)
+  [ /(6)   &(90) f(0.24) ^(90) &(40) CoppiceBase(stem_len * 1.00, stem_w * 0.96, 4, 1) ]
+  [ /(52)  &(90) f(0.26) ^(90) &(46) CoppiceBase(stem_len * 0.94, stem_w * 0.90, 4, -1) ]
+  [ /(98)  &(90) f(0.22) ^(90) &(36) CoppiceBase(stem_len * 1.06, stem_w * 0.98, 4, 1) ]
+  [ /(144) &(90) f(0.27) ^(90) &(48) CoppiceBase(stem_len * 0.92, stem_w * 0.88, 4, -1) ]
+  [ /(190) &(90) f(0.23) ^(90) &(38) CoppiceBase(stem_len * 1.04, stem_w * 0.96, 4, 1) ]
+  [ /(236) &(90) f(0.26) ^(90) &(45) CoppiceBase(stem_len * 0.95, stem_w * 0.90, 4, -1) ]
+  [ /(282) &(90) f(0.21) ^(90) &(35) CoppiceBase(stem_len * 1.05, stem_w * 0.97, 4, 1) ]
+  [ /(326) &(90) f(0.25) ^(90) &(43) CoppiceBase(stem_len * 0.96, stem_w * 0.92, 4, -1) ]
+  (* Inner core: 6 taller sinuous upright coppice poles forming the billowing irregular crown *)
+  [ /(28)  &(90) f(0.10) ^(90) &(20) CoppiceBase(stem_len * 1.15, stem_w * 1.08, 4, -1) ]
+  [ /(88)  &(90) f(0.11) ^(90) &(24) CoppiceBase(stem_len * 1.10, stem_w * 1.04, 4, 1) ]
+  [ /(148) &(90) f(0.09) ^(90) &(17) CoppiceBase(stem_len * 1.18, stem_w * 1.10, 4, -1) ]
+  [ /(208) &(90) f(0.11) ^(90) &(23) CoppiceBase(stem_len * 1.12, stem_w * 1.05, 4, 1) ]
+  [ /(268) &(90) f(0.09) ^(90) &(18) CoppiceBase(stem_len * 1.16, stem_w * 1.08, 4, -1) ]
+  [ /(332) &(90) f(0.06) ^(90) &(10) CoppiceBase(stem_len * 1.20, stem_w * 1.12, 4, 1) ]
+  (* 4 low ground-rooted leafy basal suckers softening the skirt of the stool *)
+  [ /(30)  &(90) f(0.30) ^(90) &(54) BasalSucker(stem_len * 0.72, stem_w * 0.50, 1) ]
+  [ /(122) &(90) f(0.32) ^(90) &(56) BasalSucker(stem_len * 0.68, stem_w * 0.48, -1) ]
+  [ /(214) &(90) f(0.30) ^(90) &(52) BasalSucker(stem_len * 0.74, stem_w * 0.50, 1) ]
+  [ /(304) &(90) f(0.31) ^(90) &(55) BasalSucker(stem_len * 0.70, stem_w * 0.48, -1) ];
 
-Stem(l, w, k) :
+(* Root-flared sinuous smooth-GC lower coppice cane rising cleanly from y = 0 *)
+CoppiceBase(l, w, k, d) ->
+  '(2) ContourSides(6) ContourCircle
+  !(w * 1.26) StartGC
+  F(l * 0.40)
+  +(d * 7) ^(arch_lift * 0.45) !(w * 1.04) F(l * 0.56)
+  -(d * 6) ^(arch_lift * 0.30) !(w * 0.88) F(l * 0.58)
+  EndGC
+  [ /(78 * d)  &(46) LowerSprig(l * 0.64, max(0.011, w * 0.40)) ]
+  [ /(238 * d) &(50) LowerSprig(l * 0.58, max(0.011, w * 0.38)) ]
+  Stem(l * 0.88, w * 0.88, k, -d);
+
+BasalSucker(l, w, d) ->
+  '(2) ContourSides(6) ContourCircle
+  !(w * 1.18) StartGC F(l * 0.55) +(d * 8) ^(12) !(w * 0.78) F(l * 0.55) EndGC
+  [ +(36) HazelTwig(leaf_size * 0.96, 5, d) ]
+  [ -(36) HazelTwig(leaf_size * 0.94, 5, -d) ]
+  ^(10) HazelTwig(leaf_size * 1.00, 6, d);
+
+(* Balanced stochastic woody branching — identical leaf budget across all 10 seeds *)
+Stem(l, w, k, d) :
   when k <= 0 ->
-    LeafSprig(leaf_size)
+    HazelTwig(leaf_size, 5, d)
   else ->
-    ForkStep(l, w, k);
+    ForkStep(l, w, k, d);
 
-ForkStep(l, w, k) :
+ForkStep(l, w, k, d) :
+  when k >= 3 ->
+    ForkMajor(l, w, k, d)
+  else ->
+    ForkMinor(l, w, k, d);
+
+ForkMajor(l, w, k, d) :
   weight fork_weight ->
-    '(2) !(w) F(l)
-    [ +(fork_angle) /(55) Stem(l * 0.82, max(0.012, w * taper_ratio), k - 1) ]
-    [ -(fork_angle * 0.8) /(195) Stem(l * 0.78, max(0.012, w * taper_ratio), k - 1) ]
+    '(2) ContourSides(6) ContourCircle
+    !(w) StartGC F(l * 0.50) +(d * 7) ^(arch_lift * 0.35) !(w * 0.84) F(l * 0.54) EndGC
+    [ +(fork_angle * 0.92) /(52)  Stem(l * 0.84, max(0.014, w * taper_ratio), k - 1, -d) ]
+    [ -(fork_angle * 0.78) /(196) Stem(l * 0.80, max(0.014, w * taper_ratio), k - 1, d) ]
+    [ /(125 * d) &(48) HazelTwig(leaf_size * 0.96, 5, d) ]
+  weight 0.90 ->
+    '(2) ContourSides(6) ContourCircle
+    !(w) StartGC F(l * 0.48) -(d * 8) ^(arch_lift * 0.25) !(w * 0.86) F(l * 0.56) EndGC
+    [ -(fork_angle * 1.04) /(112) Stem(l * 0.82, max(0.014, w * taper_ratio), k - 1, d) ]
+    [ +(fork_angle * 0.60) /(248) Stem(l * 0.86, max(0.014, w * taper_ratio), k - 1, -d) ]
+    [ /(32 * d)  &(44) HazelTwig(leaf_size * 0.96, 5, -d) ];
+
+ForkMinor(l, w, k, d) :
+  weight 1.0 ->
+    '(2) !(w) F(l * 0.52) +(d * 9) ^(arch_lift * 0.20) !(w * 0.82) F(l * 0.48)
+    [ +(fork_angle * 0.88) /(68)  Stem(l * 0.82, max(0.010, w * taper_ratio), k - 1, -d) ]
+    [ -(fork_angle * 0.76) /(215) Stem(l * 0.78, max(0.010, w * taper_ratio), k - 1, d) ]
+    [ /(145 * d) &(42) HazelTwig(leaf_size * 0.92, 3, d) ]
   weight 0.85 ->
-    '(2) !(w) +(fork_angle * 0.35) F(l * 0.95)
-    [ -(fork_angle * 1.1) /(110) Twig(l * 0.68, max(0.012, w * 0.65), k - 2) ]
-    [ +(fork_angle * 0.7) /(240) Stem(l * 0.84, max(0.012, w * taper_ratio), k - 1) ]
-    /(70) Stem(l * 0.86, max(0.012, w * taper_ratio), k - 1)
-  weight 0.55 ->
-    '(2) !(w) -(fork_angle * 0.3) F(l * 0.90)
-    [ /(40)  &(fork_angle * 0.85) Stem(l * 0.76, max(0.012, w * taper_ratio), k - 1) ]
-    [ /(165) &(fork_angle * 0.95) Twig(l * 0.65, max(0.012, w * 0.62), k - 2) ]
-    [ /(285) &(fork_angle * 0.80) Stem(l * 0.78, max(0.012, w * taper_ratio), k - 1) ];
+    '(2) !(w) F(l * 0.48) -(d * 9) &(8) !(w * 0.82) F(l * 0.50)
+    [ -(fork_angle * 0.96) /(128) Stem(l * 0.80, max(0.010, w * taper_ratio), k - 1, d) ]
+    [ +(fork_angle * 0.66) /(282) Stem(l * 0.84, max(0.010, w * taper_ratio), k - 1, -d) ]
+    [ /(48 * d)  &(40) HazelTwig(leaf_size * 0.92, 3, -d) ];
 
-Twig(l, w, k) :
-  when k <= 0 ->
-    LeafSprig(leaf_size * 0.95)
+LowerSprig(l, w) ->
+  '(2) !(w) F(l * 0.55) &(12) !(w * 0.74) F(l * 0.46)
+  [ +(36) HazelTwig(leaf_size * 0.96, 5, 1) ]
+  [ -(36) HazelTwig(leaf_size * 0.92, 5, -1) ];
+
+(* Distichous alternating leafy hazel shoot with slender petioles *)
+HazelTwig(s, rem, d) :
+  when rem <= 0 ->
+    '(1) !(0.007) F(s * 0.16) &(16) HazelLeaf(s * 1.06)
   else ->
-    '(2) !(w) F(l)
-    [ +(38) LeafSprig(leaf_size * 0.88) ]
-    [ -(38) LeafSprig(leaf_size * 0.88) ]
-    /(90) Twig(l * 0.85, max(0.010, w * 0.78), k - 1);
+    $ '(2) !(0.008) +(d * 10) F(s * 0.44)
+    [ +(d * 56) &(20) /(d * 30) '(1) !(0.006) F(s * 0.14) HazelLeaf(s * lerp(0.84, 1.08, rem / 6.0)) ]
+    &(8) HazelTwig(s * 0.96, rem - 1, -d);
 
-LeafSprig(s) ->
-  '(1) !(0.012) F(s * 0.32)
-  [ +(36) PolyLeaf(s) ]
-  [ -(36) PolyLeaf(s) ]
-  [ /(90) &(24) PolyLeaf(s * 0.92) ]
-  F(s * 0.24) PolyLeaf(s * 1.05);
-
-PolyLeaf(s) as
-  '(1) { . +(24) f(s * 0.48) -(48) f(s * 0.52) -(132) f(s * 0.52) -(48) f(s * 0.48) };
+HazelLeaf(s) as
+  { . +(102.1) f(s * 0.143) -(43.5) f(s * 0.211) -(26.6) f(s * 0.189) -(70.7) f(s * 0.064) +(67.0) f(s * 0.148) -(62.0) f(s * 0.072) +(47.7) f(s * 0.124) -(63.4) f(s * 0.092) +(43.7) f(s * 0.100) -(65.9) f(s * 0.126) +(8.1) f(s * 0.134) +(22.8) f(s * 0.184) -(98.8) f(s * 0.184) +(22.8) f(s * 0.134) +(8.1) f(s * 0.126) -(65.9) f(s * 0.100) +(43.7) f(s * 0.092) -(63.4) f(s * 0.124) +(47.7) f(s * 0.072) -(62.0) f(s * 0.148) +(67.0) f(s * 0.064) -(70.7) f(s * 0.189) -(26.6) f(s * 0.211) -(43.5) f(s * 0.143) };

@@ -1,34 +1,38 @@
-(* RubberPlant corpus family: palm_banana_clump
-   Multi-stem tropical banana clump with layered pseudostems, broad arching
-   ContourCup paddle leaves with raised midrib/petiole segments, and a hanging
-   purple pinched flower bract heart on the tallest mature stem. *)
+(* Hero Tropical Banana Clump (Musa acuminata).
+   Lush multi-stem tropical mat of 8 staggered smooth-GC pseudostems (tall
+   mature fruiting trunks, mid followers, and young basal pups) with dried
+   brown basal sheath collars, upright furled central cigar spears, huge
+   concave-upward broad tropical green paddle leaves with natural green midribs,
+   and a showpiece hanging inflorescence bearing 7 dense spiral hands of plump
+   upward-curving green-to-golden bananas above a gently peeling purple bell. *)
 
-let stem_n = 4;
-let main_h = 6.8;
-let stem_w = 0.58;
-let leaf_len = 4.6;
-let leaf_w = 1.35;
-let leaf_droop = 62.0;
-let heart_scale = 1.0;
+let stem_n = 8;
+let main_h = 6.6;
+let stem_w = 0.56;
+let leaf_len = 5.0;
+let leaf_w = 1.62;
+let leaf_droop = 70.0;
+let heart_scale = 1.05;
 
 settings {
-  derivations = 32;
+  derivations = 38;
+  elasticity = 0;
   width_scale = 1;
 }
 
-let blade_segs = 10;
+let blade_segs = 12;
 
 fn stem_height_frac(idx) =
-  lerp(1.0, 0.42, clamp(idx / 5.0, 0, 1));
+  lerp(1.00, 0.30, clamp(idx / 7.0, 0, 1));
 
 fn banana_blade_w(t) =
   leaf_w
-  * lerp(0.18, 1.0, smoothstep(0.0, 0.25, clamp(t, 0, 1)))
-  * lerp(1.0, 0.0, smoothstep(0.70, 1.0, clamp(t, 0, 1)) ^ 1.25);
+  * lerp(0.14, 1.0, smoothstep(0.0, 0.16, clamp(t, 0, 1)))
+  * lerp(1.0, 0.0, smoothstep(0.76, 1.0, clamp(t, 0, 1)) ^ 1.20);
 
 fn heart_profile(t) =
-  0.52 * heart_scale
-  * sqrt(clamp(smoothstep(0.0, 0.35, t), 0, 1))
+  0.54 * heart_scale
+  * sqrt(clamp(smoothstep(0.0, 0.34, t), 0, 1))
   * lerp(1.0, 0.0, smoothstep(0.32, 1.0, clamp(t, 0, 1)));
 
 axiom: StemRange(0, max(2, round(stem_n)));
@@ -41,88 +45,129 @@ StemRange(a, b) :
     MakeBananaStem(a);
 
 MakeBananaStem(idx) ->
-  [ /(idx * 137.508 + 25)
-    +(90) f(idx * 0.52) -(90)
-    &(lerp(2.0, 15.0, clamp(idx / 5.0, 0, 1)))
+  [ /(idx * 137.508 + 18)
+    &(90) f(lerp(0.0, 1.65, clamp(idx / 7.0, 0, 1))) ^(90)
+    &(lerp(2.0, 14.0, clamp(idx / 7.0, 0, 1)))
     $
-    PseudoStem(0, main_h * stem_height_frac(idx), stem_w * lerp(1.0, 0.68, clamp(idx / 5.0, 0, 1)), idx) ];
+    PseudoStem(main_h * stem_height_frac(idx), stem_w * lerp(1.0, 0.58, clamp(idx / 7.0, 0, 1)), idx) ];
 
-PseudoStem(k, h, w, idx) :
-  when k < 5 ->
-    '(1) !(w * lerp(1.18, 0.72, k / 5)) F(h / 5)
-    PseudoStem(k + 1, h, w, idx)
+PseudoStem(h, w, idx) ->
+  [ '(2) ContourSides(10) ContourCircle !(w * 1.32) StartGC F(h * 0.10) !(w * 1.16) F(h * 0.12) !(w * 1.04) F(h * 0.08) EndGC ]
+  '(1) ContourSides(12) ContourCircle
+  !(w * 1.18) StartGC
+  F(h * 0.24) !(w * 1.02) F(h * 0.26) !(w * 0.88) F(h * 0.26) !(w * 0.74) F(h * 0.24)
+  EndGC
+  [ &(4) '(1) ContourSides(8) ContourCircle !(w * 0.26) StartGC F(h * 0.18) !(w * 0.16) F(h * 0.18) !(0) F(h * 0.14) EndGC ]
+  StemCrown(idx);
+
+StemCrown(idx) :
   when idx < 0.5 ->
     Inflorescence
-    CrownLeaves(0, 7, stem_height_frac(idx))
+    CrownLeaves(0, 10, stem_height_frac(idx))
+  when idx < 3.5 ->
+    CrownLeaves(0, 8, stem_height_frac(idx))
   else ->
     CrownLeaves(0, 5, stem_height_frac(idx));
 
 CrownLeaves(k, n_leaves, scale_f) :
   when k < n_leaves ->
-    [ /(k * 137.508) &(lerp(48.0, 18.0, k / max(1, n_leaves - 1))) $
-      Petiole(0, leaf_len * scale_f, leaf_w * scale_f) ]
+    [ /(k * 137.508)
+      f(lerp(-0.50 * scale_f, 0.14 * scale_f, k / max(1, n_leaves - 1)))
+      &(lerp(64.0, 14.0, k / max(1, n_leaves - 1)))
+      $
+      Petiole(0, leaf_len * lerp(1.04, 0.78, k / max(1, n_leaves - 1)) * scale_f, leaf_w * lerp(1.04, 0.82, k / max(1, n_leaves - 1)) * scale_f) ]
     CrownLeaves(k + 1, n_leaves, scale_f)
   else -> empty;
 
+(* Showpiece arching peduncle bearing 7 dense spiral hands of UPWARD-CURVING bananas + cupped peeling purple heart *)
 Inflorescence ->
-  [ /(25)
-    '(1) !(0.12) &(38) F(0.65) &(35) F(0.60) &(35) F(0.55) &(32) F(0.55)
-    FruitHand(0)
-    '(2) !(0.09) &(12) F(0.55)
-    FruitHand(1)
-    '(2) !(0.08) F(0.65)
-    '(6) ContourSides(14) ContourCircle !(0) StartGC HeartBody(0) ];
+  [ /(38)
+    '(1) ContourSides(8) ContourCircle
+    !(0.14) StartGC &(34) F(0.55) &(38) F(0.55) &(40) F(0.52) &(38) F(0.50) &(30) !(0.105) F(0.42) EndGC
+    '(2) !(0.088)
+    [ FruitHand(0, 1, 1.08) ] F(0.24)
+    [ FruitHand(1, 1, 1.04) ] F(0.24)
+    [ FruitHand(2, 1, 1.00) ] F(0.24)
+    [ FruitHand(3, 3, 0.96) ] F(0.23)
+    [ FruitHand(4, 3, 0.92) ] F(0.23)
+    [ FruitHand(5, 3, 0.88) ] F(0.22)
+    [ FruitHand(6, 3, 0.82) ]
+    '(2) !(0.072) F(0.52) !(0.062) F(0.46)
+    (* 3 gently cupping peeling purple outer bracts clasping the teardrop heart *)
+    [ /(25)  &(38) PeelingBract(heart_scale) ]
+    [ /(148) &(34) PeelingBract(heart_scale * 0.94) ]
+    [ /(268) &(40) PeelingBract(heart_scale * 0.90) ]
+    '(6) ContourSides(14) ContourCircle !(0.06 * heart_scale) StartGC HeartBody(0) ];
 
-FruitHand(k) ->
-  [ /(k * 30) +(45) &(30) '(3) !(0.09) F(0.32) ]
-  [ /(k * 30) -(45) &(30) '(3) !(0.09) F(0.32) ]
-  [ /(k * 30) +(15) &(35) '(3) !(0.09) F(0.34) ]
-  [ /(k * 30) -(15) &(35) '(3) !(0.09) F(0.34) ];
+(* Dense curved hand of 9 plump bananas hooking upward toward the sky *)
+FruitHand(k, col, sc) ->
+  /(k * 137.5)
+  [ /(0)   &(88) BananaFinger(0.54 * sc, col) ]
+  [ /(22)  &(86) BananaFinger(0.52 * sc, col) ]
+  [ /(-22) &(86) BananaFinger(0.52 * sc, col) ]
+  [ /(44)  &(84) BananaFinger(0.48 * sc, col) ]
+  [ /(-44) &(84) BananaFinger(0.48 * sc, col) ]
+  [ /(66)  &(82) BananaFinger(0.44 * sc, col) ]
+  [ /(-66) &(82) BananaFinger(0.44 * sc, col) ]
+  [ /(88)  &(80) BananaFinger(0.40 * sc, col) ]
+  [ /(-88) &(80) BananaFinger(0.40 * sc, col) ];
+
+(* Heading is -Y on the hanging rachis: &(88) points outward horizontal, and continuing &(20) hooks UPWARD toward +Y! *)
+BananaFinger(len, col) as
+  '(col) ContourSides(7) ContourCircle
+  !(0.036) StartGC
+  F(len * 0.14) &(16) !(0.098) F(len * 0.30) &(22) !(0.102) F(len * 0.30) &(24) !(0.078) F(len * 0.22) &(16) !(0) F(len * 0.10)
+  EndGC;
+
+(* Gently cupping purple banana bract curling open along the teardrop bell *)
+PeelingBract(s) as
+  '(6) ContourSides(8) ContourCup(0.48)
+  !(0.08 * s) StartGC &(6) !(0.34 * s) F(0.36 * s) &(14) !(0.26 * s) F(0.34 * s) &(18) !(0) F(0.24 * s) EndGC;
 
 HeartBody(k) :
-  when k < 6 ->
-    !(heart_profile((k + 1) / 7)) F(0.18 * heart_scale) HeartBody(k + 1)
+  when k < 7 ->
+    !(heart_profile((k + 1) / 8.0)) F(0.18 * heart_scale) HeartBody(k + 1)
   else ->
-    !(0) F(0.20 * heart_scale) EndGC;
+    !(0) F(0.22 * heart_scale) EndGC;
 
 Petiole(k, blen, bw) :
-  when k < 3 ->
-    &(4.5) '(1) !(0.15 * (1 - 0.14 * k)) F(blen * 0.09)
+  when k < 4 ->
+    &(4.2) '(1) !(0.13 * lerp(1.0, 0.65, k / 4.0)) F(blen * 0.085)
     Petiole(k + 1, blen, bw)
   else ->
-    [ BananaBlade(0, blen, bw) ]
+    [ /(180) BananaBlade(0, blen, bw) ]
     [ BananaMidrib(0, blen) ];
 
 BananaBlade(k, blen, bw) :
   when k == 0 ->
-    '(1) ContourCup(0.35) ScaleContour(1.0, 0.24) !(0.08) StartGC
-    &(leaf_droop / blade_segs * 0.5)
+    '(1) ContourSides(12) ContourCup(0.32) ScaleContour(1.0, 0.22) !(0.08) StartGC
+    ^(leaf_droop / blade_segs * 0.45)
     !(bw * (banana_blade_w(0.08) / max(0.01, leaf_w)))
     F(blen / blade_segs)
     BananaBlade(1, blen, bw)
   when k < blade_segs - 1 ->
-    &(leaf_droop / blade_segs * lerp(0.65, 1.45, k / blade_segs))
-    ContourCup(0.35 * lerp(1.0, 0.55, k / blade_segs))
-    ScaleContour(1.0, 0.20)
+    ^(leaf_droop / blade_segs * lerp(0.55, 1.55, k / blade_segs))
+    ContourCup(0.32 * lerp(1.0, 0.45, k / blade_segs))
+    ScaleContour(1.0, 0.18)
     !(bw * (banana_blade_w((k + 0.5) / blade_segs) / max(0.01, leaf_w)))
     F(blen / blade_segs)
     BananaBlade(k + 1, blen, bw)
   else ->
-    &(leaf_droop / blade_segs * 1.5)
+    ^(leaf_droop / blade_segs * 1.65)
     !(0) F(blen / blade_segs) EndGC;
 
 BananaMidrib(k, blen) :
   when k == 0 ->
-    &(leaf_droop / blade_segs * 0.5)
-    '(3) !(0.10)
+    &(leaf_droop / blade_segs * 0.45)
+    '(1) !(0.095)
     F(blen / blade_segs)
     BananaMidrib(1, blen)
   when k < blade_segs - 1 ->
-    &(leaf_droop / blade_segs * lerp(0.65, 1.45, k / blade_segs))
-    '(3) !(0.095 * (1 - 0.82 * k / blade_segs))
+    &(leaf_droop / blade_segs * lerp(0.55, 1.55, k / blade_segs))
+    '(1) !(0.090 * (1 - 0.84 * k / blade_segs))
     F(blen / blade_segs)
     BananaMidrib(k + 1, blen)
   else ->
-    &(leaf_droop / blade_segs * 1.5)
-    '(3) !(0.012)
+    &(leaf_droop / blade_segs * 1.65)
+    '(1) !(0.012)
     F(blen / blade_segs * 0.85);

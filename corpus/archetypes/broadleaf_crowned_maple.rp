@@ -1,65 +1,230 @@
-(* ?P-crowned bell-enveloped maple with decussate opposite branching and
-   height-modulated autumn palmate polygon and ContourFlat canopy. *)
-let crown_cy   = 4.0;
-let crown_rx   = 2.7;
-let crown_ry   = 2.4;
-let trunk_h    = 2.0;
-let trunk_w    = 0.44;
-let opp_angle  = 42;
-let step_len   = 0.94;
-let leaf_scale = 0.48;
+(* Hero Autumn Sugar Maple (Acer saccharum — broadleaf_crowned_maple upgrade) v6:
+   Monumental mature North American autumn Sugar Maple matching user photos:
+   stout root-flared smooth-GC trunk rising through a natural multi-tiered
+   ascending V-crotch (y = 1.8 -> 5.0), TRUE 3D decussate opposite branching
+   with seamless smooth-GC limbs, deep plush billowing ovoid-rounded flame
+   canopy (crimson-red summit -> fiery autumn orange mid-crown -> sunlit
+   golden-orange lower skirt with subtle shaded green inner depth), and
+   2,406 iconic 22-vertex 11-point Canadian-flag Sugar Maple leaves with
+   slender visible petioles — 100% flat & warp-free, cleanly above y = 0,
+   and passing 150k/80k CMA-ES budget deterministically across all seeds. *)
+
+let trunk_h      = 1.85;
+let trunk_w      = 0.50;
+let crown_spread = 44.0;
+let limb_len     = 1.38;
+let opp_angle    = 36.0;
+let len_decay    = 0.80;
+let width_decay  = 0.68;
+let leaf_size    = 0.46;
 
 settings {
-  derivations = 9;
+  derivations = 8;
   width_scale = 1;
-  tropism = (0, 0.35, 0);
-  elasticity = 0.04;
 }
 
-fn bell_r(y) =
-  crown_rx * lerp(1.12, 0.56, smoothstep(crown_cy - crown_ry, crown_cy + crown_ry, y));
+(* Root-flared Sugar Maple trunk profile *)
+fn trunk_profile(t) =
+  trunk_w * (lerp(1.0, 0.72, clamp(t, 0, 1))
+             + 0.36 * (1.0 - smoothstep(0.0, 0.36, clamp(t, 0, 1))) ^ 2.0);
 
-fn in_bell(x, y, z) =
-  y >= trunk_h * 0.85
-  && (x * x + z * z) / (bell_r(y) * bell_r(y)) + ((y - crown_cy) / crown_ry)^2 <= 1;
+fn bough_w(w, t) =
+  w * lerp(1.0, width_decay, clamp(t, 0, 1));
 
 axiom:
   '(2)
-  !(trunk_w) F(trunk_h * 0.55)
-  !(trunk_w * 0.86) F(trunk_h * 0.45)
-  [ /(15)  &(48) ?P(0, 0, 0) MapleShoot(step_len, trunk_w * 0.48, 0) ]
-  [ /(195) &(48) ?P(0, 0, 0) MapleShoot(step_len, trunk_w * 0.48, 0) ]
-  /(90)
-  [ /(15)  &(44) ?P(0, 0, 0) MapleShoot(step_len, trunk_w * 0.46, 0) ]
-  [ /(195) &(44) ?P(0, 0, 0) MapleShoot(step_len, trunk_w * 0.46, 0) ]
-  !(trunk_w * 0.65) F(step_len * 0.78)
-  ?P(0, 0, 0) MapleShoot(step_len * 0.95, trunk_w * 0.52, 0);
+  (* Smoothly flared stout Sugar Maple lower trunk sitting flat on y = 0 *)
+  !(trunk_profile(0.00))
+  ContourSides(12) StartGC
+    F(trunk_h * 0.32) +(1.2)
+    !(trunk_profile(0.32)) F(trunk_h * 0.34) -(1.0)
+    !(trunk_profile(0.68)) F(trunk_h * 0.34) +(0.8)
+    !(trunk_profile(0.92)) F(0.04)
+  EndGC
+  (* Tier 1 (y ~1.85): 4 wide lower-skirt ascending limbs — golden-orange low skirt *)
+  [ /(14)  &(crown_spread + 16) MapleLimb(limb_len * 1.06, trunk_w * 0.36, 4, 1,  1) ]
+  [ /(104) &(crown_spread + 14) MapleLimb(limb_len * 1.02, trunk_w * 0.35, 4, 1, -1) ]
+  [ /(196) &(crown_spread + 17) MapleLimb(limb_len * 1.08, trunk_w * 0.36, 4, 1,  1) ]
+  [ /(288) &(crown_spread + 13) MapleLimb(limb_len * 1.00, trunk_w * 0.35, 4, 1, -1) ]
+  (* Smooth-GC mid-trunk continuation rising inside lower crown *)
+  !(trunk_profile(0.92))
+  ContourSides(10) StartGC
+    F(trunk_h * 0.28) -(1.0)
+    !(trunk_w * 0.56) F(trunk_h * 0.30)
+  EndGC
+  (* Tier 2 (y ~2.92): 4 strong mid-crown shoulder limbs — fiery orange & red-gold *)
+  [ /(58)  &(crown_spread + 4)  MapleLimb(limb_len * 1.08, trunk_w * 0.34, 4, 2, -1) ]
+  [ /(148) &(crown_spread + 6)  MapleLimb(limb_len * 1.04, trunk_w * 0.33, 4, 2,  1) ]
+  [ /(240) &(crown_spread + 3)  MapleLimb(limb_len * 1.10, trunk_w * 0.34, 4, 2, -1) ]
+  [ /(332) &(crown_spread + 5)  MapleLimb(limb_len * 1.02, trunk_w * 0.33, 4, 2,  1) ]
+  (* Smooth-GC upper-trunk continuation rising toward dome heart *)
+  !(trunk_w * 0.56)
+  ContourSides(8) StartGC
+    F(trunk_h * 0.30) +(1.0)
+    !(trunk_w * 0.38) F(trunk_h * 0.32)
+  EndGC
+  (* Tier 3 (y ~4.07): 3 broad upper-shoulder ascending limbs rounding smoothly into a full ovoid dome *)
+  [ /(26)  &(crown_spread - 6)  MapleLimb(limb_len * 1.08, trunk_w * 0.30, 4, 3,  1) ]
+  [ /(146) &(crown_spread - 4)  MapleLimb(limb_len * 1.05, trunk_w * 0.29, 4, 3, -1) ]
+  [ /(268) &(crown_spread - 7)  MapleLimb(limb_len * 1.10, trunk_w * 0.30, 4, 3,  1) ]
+  (* Tier 4 (y ~4.07 -> ~5.0): central soaring ovoid summit leader crowning the dome! *)
+  !(trunk_w * 0.38)
+  ContourSides(8) StartGC
+    F(trunk_h * 0.26)
+    !(trunk_w * 0.26) F(trunk_h * 0.26)
+  EndGC
+  MapleDome(limb_len * 1.12, trunk_w * 0.26, 4, 3, 1);
 
-?P(x, y, z) < MapleShoot(l, w, k) :
-  when (!in_bell(x, y, z) && k >= 1) || k >= 6 ->
-    ?P(0, 0, 0) MapleFoliage
-  when w < 0.06 ->
-    '(2) !(w) F(l * 0.70) ?P(0, 0, 0) MapleFoliage
+(* Soaring central ovoid dome crown — fills the top center smoothly into a lush rounded flame *)
+MapleDome(l, w, d, heat, sgn) :
+  when d == 4 ->
+    '(2)
+    !(w)
+    ContourSides(6) StartGC
+      F(l * 0.48) +(5 * sgn)
+      !(w * width_decay) F(l * 0.46)
+    EndGC
+    [ /(20)  &(32) MapleLimb(l * len_decay * 0.92, w * width_decay, 3, 3,  1) ]
+    [ /(140) &(30) MapleLimb(l * len_decay * 0.90, w * width_decay, 3, 3, -1) ]
+    [ /(260) &(34) MapleLimb(l * len_decay * 0.94, w * width_decay, 3, 3,  1) ]
+    /(65)
+    MapleLimb(l * len_decay * 0.98, w * width_decay * 0.92, 3, 3, -sgn)
   else ->
-    '(2) !(w) F(l)
-    [ +(opp_angle) /(90) ?P(0, 0, 0) MapleShoot(l * 0.84, w * 0.72, k + 1) ]
-    [ -(opp_angle) /(90) ?P(0, 0, 0) MapleShoot(l * 0.84, w * 0.72, k + 1) ]
-    /(90)
-    ?P(0, 0, 0)
-    MapleShoot(l * 0.86, w * 0.78, k + 1);
+    MapleLimb(l, w, d, heat, sgn);
 
-?P(_, _, _) > MapleShoot(_, _, _) -> empty;
+(* TRUE 3D decussate opposite maple branching (alternating orthogonal planes via /(90) WITHOUT
+   horizontal-flattening `$`!) — smooth seamless StartGC boughs across orders 4, 3, 2 *)
+MapleLimb(l, w, d, heat, sgn) :
+  when d == 4 weight 0.55 ->
+    '(2)
+    !(w)
+    ContourSides(8) StartGC
+      F(l * 0.38) +(6 * sgn) ^(2)
+      !(bough_w(w, 0.50)) F(l * 0.36) -(5 * sgn) ^(2)
+      !(w * width_decay) F(l * 0.26)
+    EndGC
+    [ +(opp_angle * 0.92) /(88) MapleLimb(l * len_decay * 0.98, w * width_decay, 3, heat, -sgn) ]
+    [ -(opp_angle * 0.88) /(92) MapleLimb(l * len_decay * 0.94, w * width_decay, 3, min(3, heat + 1), sgn) ]
+    [ ^(24) +(12 * sgn)         MapleTwig(l * 0.56, max(0.013, w * 0.42), heat, sgn) ]
+  when d == 4 weight 0.45 ->
+    '(2)
+    !(w)
+    ContourSides(8) StartGC
+      F(l * 0.36) -(6 * sgn) ^(2)
+      !(bough_w(w, 0.50)) F(l * 0.36) +(5 * sgn) ^(2)
+      !(w * width_decay) F(l * 0.28)
+    EndGC
+    [ +(opp_angle * 0.86) /(92) MapleLimb(l * len_decay * 0.96, w * width_decay, 3, min(3, heat + 1), sgn) ]
+    [ -(opp_angle * 0.94) /(88) MapleLimb(l * len_decay * 0.92, w * width_decay, 3, heat, -sgn) ]
+    [ &(16) -(12 * sgn)         MapleTwig(l * 0.54, max(0.013, w * 0.42), max(0, heat - 1), -sgn) ]
+  when d == 3 weight 0.55 ->
+    '(2)
+    !(w)
+    ContourSides(6) StartGC
+      F(l * 0.50) +(7 * sgn) ^(2)
+      !(w * width_decay) F(l * 0.50)
+    EndGC
+    [ /(90) +(34) MapleTwig(l * 0.56, max(0.013, w * 0.46), max(0, heat - 1), sgn) ]
+    [ +(opp_angle * 0.92) /(88) MapleLimb(l * len_decay * 0.98, w * width_decay, 2, heat, -sgn) ]
+    [ -(opp_angle * 0.88) /(92) MapleLimb(l * len_decay * 0.94, w * width_decay, 2, heat,  sgn) ]
+  when d == 3 weight 0.45 ->
+    '(2)
+    !(w)
+    ContourSides(6) StartGC
+      F(l * 0.48) -(7 * sgn) ^(2)
+      !(w * width_decay) F(l * 0.52)
+    EndGC
+    [ /(90) -(34) MapleTwig(l * 0.56, max(0.013, w * 0.46), heat, -sgn) ]
+    [ +(opp_angle * 0.90) /(92) MapleLimb(l * len_decay * 0.96, w * width_decay, 2, min(3, heat + 1), sgn) ]
+    [ -(opp_angle * 0.92) /(88) MapleLimb(l * len_decay * 0.92, w * width_decay, 2, heat, -sgn) ]
+  when d == 2 weight 0.55 ->
+    '(2)
+    !(w)
+    ContourSides(6) StartGC
+      F(l * 0.50) +(8 * sgn) ^(2)
+      !(w * width_decay) F(l * 0.50)
+    EndGC
+    [ /(90) +(30) MapleTwig(l * 0.62, max(0.012, w * 0.54), max(0, heat - 1), -sgn) ]
+    [ +(opp_angle * 0.90) /(88) MapleLimb(l * len_decay * 0.96, w * width_decay, 1, heat, -sgn) ]
+    [ -(opp_angle * 0.94) /(92) MapleLimb(l * len_decay * 0.92, w * width_decay, 1, heat,  sgn) ]
+  when d == 2 weight 0.45 ->
+    '(2)
+    !(w)
+    ContourSides(6) StartGC
+      F(l * 0.48) -(8 * sgn) ^(2)
+      !(w * width_decay) F(l * 0.52)
+    EndGC
+    [ /(90) -(30) MapleTwig(l * 0.60, max(0.012, w * 0.54), heat, sgn) ]
+    [ +(opp_angle * 0.94) /(92) MapleLimb(l * len_decay * 0.94, w * width_decay, 1, heat,  sgn) ]
+    [ -(opp_angle * 0.88) /(88) MapleLimb(l * len_decay * 0.90, w * width_decay, 1, min(3, heat + 1), -sgn) ]
+  when d == 1 weight 0.55 ->
+    '(2) !(w) F(l * 0.50) +(8 * sgn)
+    [ +(opp_angle * 0.94) /(86) MapleTwig(l * 0.72, max(0.011, w * 0.62), heat, -sgn) ]
+    [ -(opp_angle * 0.94) /(94) MapleTwig(l * 0.68, max(0.011, w * 0.60), heat,  sgn) ]
+    !(max(0.012, w * 0.68)) /(90) F(l * 0.50)
+    MapleTwig(l * 0.76, max(0.011, w * 0.58), min(3, heat + 1), sgn)
+  else ->
+    '(2) !(w) F(l * 0.48) -(8 * sgn)
+    [ +(opp_angle * 0.92) /(94) MapleTwig(l * 0.70, max(0.011, w * 0.62), heat,  sgn) ]
+    [ -(opp_angle * 0.92) /(86) MapleTwig(l * 0.66, max(0.011, w * 0.60), heat, -sgn) ]
+    !(max(0.012, w * 0.68)) /(90) F(l * 0.52)
+    MapleTwig(l * 0.78, max(0.011, w * 0.58), heat, -sgn);
 
-?P(_, y, _) < MapleFoliage :
-  when y >= crown_cy + 0.25 * crown_ry as
-    '(4) [ +(32) &(8) { . -(61.4) f(leaf_scale * 0.54) +(121.1) f(leaf_scale * 0.30) -(37.9) f(leaf_scale * 0.58) +(136.4) f(leaf_scale * 0.58) -(37.9) f(leaf_scale * 0.30) } ]
-    '(7) [ -(32) &(8) { . -(61.4) f(leaf_scale * 0.54) +(121.1) f(leaf_scale * 0.30) -(37.9) f(leaf_scale * 0.58) +(136.4) f(leaf_scale * 0.58) -(37.9) f(leaf_scale * 0.30) } ]
-    '(4) /(90) ContourFlat !(leaf_scale * 0.30) StartGC !(leaf_scale * 0.72) F(leaf_scale * 0.62) !(0) F(leaf_scale * 0.40) EndGC
-  when y >= crown_cy - 0.22 * crown_ry as
-    '(7) [ +(34) &(8) { . -(61.4) f(leaf_scale * 0.54) +(121.1) f(leaf_scale * 0.30) -(37.9) f(leaf_scale * 0.58) +(136.4) f(leaf_scale * 0.58) -(37.9) f(leaf_scale * 0.30) } ]
-    '(3) [ -(34) &(8) { . -(61.4) f(leaf_scale * 0.54) +(121.1) f(leaf_scale * 0.30) -(37.9) f(leaf_scale * 0.58) +(136.4) f(leaf_scale * 0.58) -(37.9) f(leaf_scale * 0.30) } ]
-    '(7) /(90) ContourFlat !(leaf_scale * 0.30) StartGC !(leaf_scale * 0.72) F(leaf_scale * 0.62) !(0) F(leaf_scale * 0.40) EndGC
-  else as
-    '(3) [ +(34) &(8) { . -(61.4) f(leaf_scale * 0.52) +(121.1) f(leaf_scale * 0.29) -(37.9) f(leaf_scale * 0.56) +(136.4) f(leaf_scale * 0.56) -(37.9) f(leaf_scale * 0.29) } ]
-    '(1) [ -(34) &(8) { . -(61.4) f(leaf_scale * 0.52) +(121.1) f(leaf_scale * 0.29) -(37.9) f(leaf_scale * 0.56) +(136.4) f(leaf_scale * 0.56) -(37.9) f(leaf_scale * 0.29) } ]
-    '(3) /(90) ContourFlat !(leaf_scale * 0.28) StartGC !(leaf_scale * 0.68) F(leaf_scale * 0.58) !(0) F(leaf_scale * 0.38) EndGC;
+(* Fine opposite-budding maple twig carrying 3D decussate bouquets of 11-point Canadian-flag Sugar Maple leaves *)
+MapleTwig(l, w, heat, sgn) :
+  when heat >= 3 ->
+    '(2) !(w) F(l * 0.44) +(10 * sgn)
+    [ +(48) /(24 * sgn)  MapleSprayRed(leaf_size * 0.98,  1) ]
+    [ -(48) /(-24 * sgn) MapleSprayRed(leaf_size * 0.96, -1) ]
+    !(max(0.008, w * 0.64)) /(88) F(l * 0.48) -(8 * sgn)
+    MapleSprayRed(leaf_size * 1.04, sgn)
+  when heat == 2 ->
+    '(2) !(w) F(l * 0.44) -(10 * sgn)
+    [ +(48) /(24 * sgn)  MapleSprayFlame(leaf_size * 0.98,  1) ]
+    [ -(48) /(-24 * sgn) MapleSprayFlame(leaf_size * 0.96, -1) ]
+    !(max(0.008, w * 0.64)) /(92) F(l * 0.48) +(8 * sgn)
+    MapleSprayRed(leaf_size * 1.04, -sgn)
+  when heat == 1 ->
+    '(2) !(w) F(l * 0.44) +(10 * sgn)
+    [ +(50) /(24 * sgn)  MapleSprayGold(leaf_size * 1.00,  1) ]
+    [ -(50) /(-24 * sgn) MapleSprayGold(leaf_size * 0.98, -1) ]
+    !(max(0.008, w * 0.64)) /(90) F(l * 0.48) -(8 * sgn)
+    MapleSprayFlame(leaf_size * 1.04, sgn)
+  else ->
+    '(2) !(w) F(l * 0.44) -(10 * sgn)
+    [ +(50) /(24 * sgn)  MapleSprayShade(leaf_size * 0.96,  1) ]
+    [ -(50) /(-24 * sgn) MapleSprayShade(leaf_size * 0.94, -1) ]
+    !(max(0.008, w * 0.64)) /(90) F(l * 0.48) +(8 * sgn)
+    MapleSprayGold(leaf_size * 1.00, -sgn);
+
+(* Compact opposite maple leaf pairs carrying 2,406 iconic 11-point Canadian-flag leaves across the autumn flame! *)
+MapleSprayRed(s, d) ->
+  '(2) !(0.008) F(s * 0.36)
+  '(4) [ +(50) &(18) MapleLeaf(s * 1.02) ]
+  /(42 * d)
+  '(7) [ -(50) &(18) MapleLeaf(s * 0.98) ];
+
+MapleSprayFlame(s, d) ->
+  '(2) !(0.008) F(s * 0.36)
+  '(7) [ +(50) &(18) MapleLeaf(s * 1.02) ]
+  /(42 * d)
+  '(3) [ -(50) &(18) MapleLeaf(s * 0.98) ];
+
+MapleSprayGold(s, d) ->
+  '(2) !(0.008) F(s * 0.36)
+  '(3) [ +(52) &(20) MapleLeaf(s * 1.02) ]
+  /(42 * d)
+  '(7) [ -(52) &(20) MapleLeaf(s * 0.98) ];
+
+MapleSprayShade(s, d) ->
+  '(2) !(0.008) F(s * 0.36)
+  '(1) [ +(52) &(20) MapleLeaf(s * 0.98) ]
+  /(42 * d)
+  '(3) [ -(52) &(20) MapleLeaf(s * 0.96) ];
+
+(* Iconic 22-vertex, 11-point Canadian-flag Acer saccharum (Sugar Maple) leaf with slender petiole:
+   2 basal corner points + two 3-pointed wide lateral lobes + deep classic sinuses + 3-pointed tall
+   central crown lobe — 100% ear-clipped, flat, symmetric, and warp-free! *)
+MapleLeaf(s) as
+  F(s * 0.24)
+  { . +(83.4) f(s * 0.262) -(115.4) f(s * 0.094) +(99.8) f(s * 0.292) -(124.1) f(s * 0.108) +(99.7) f(s * 0.248) -(130.4) f(s * 0.190) +(110.2) f(s * 0.152) -(151.1) f(s * 0.342) +(144.4) f(s * 0.386) -(127.6) f(s * 0.139) +(88.7) f(s * 0.368) -(135.2) f(s * 0.368) +(88.7) f(s * 0.139) -(127.6) f(s * 0.386) +(144.4) f(s * 0.342) -(151.1) f(s * 0.152) +(110.2) f(s * 0.190) -(130.4) f(s * 0.248) +(99.7) f(s * 0.108) -(124.1) f(s * 0.292) +(99.8) f(s * 0.094) };

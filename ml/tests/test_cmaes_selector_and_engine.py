@@ -114,7 +114,7 @@ def test_select_families_with_mock_client_and_thumbnails() -> None:
     repo_root = find_repo_root()
     manifest = load_manifest(repo_root / "corpus" / "manifest.json")
     summary = build_catalog_summary(manifest, aspect_ratios={"conifer_pyramidal_fir": 0.45})
-    assert "66 families" in summary
+    assert "67 families" in summary
     assert "`conifer_pyramidal_fir` | ar=0.45" in summary
 
     resp_json = json.dumps(
@@ -222,7 +222,7 @@ def test_stage2_adapt_mode_extracts_bounded_lets_and_attaches_target_image() -> 
     adapted_rp = (
         "let tier_step = 0.60;\n"
         "let trunk_w = 0.35;\n"
-        "let crown_width = 1.60;\n"  # intentionally above starter max 1.45 -> widens box cleanly
+        "let crown_width = 2.50;\n"  # intentionally above starter max 2.0592 -> widens box cleanly
         "let new_lean = 12.0;\n"
         "let new_taper = 0.8;\n"
         "settings { derivations = 2; }\n"
@@ -241,7 +241,7 @@ def test_stage2_adapt_mode_extracts_bounded_lets_and_attaches_target_image() -> 
     )
     assert adapted.family_id == "conifer_pyramidal_fir_adapted"
     assert len(adapted.tunable_params) == 5
-    assert adapted.tunable_params["crown_width"].max == 1.60
+    assert adapted.tunable_params["crown_width"].max == 2.50
     assert adapted.tunable_params["new_lean"].min < 12.0 < adapted.tunable_params["new_lean"].max
 
     # Turn 1 user message received starter contact sheet + target reference image

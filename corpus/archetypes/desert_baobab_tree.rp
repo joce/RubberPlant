@@ -1,116 +1,196 @@
-(* African baobab (Adansonia digitata): massive smoothstep bottle trunk with basal
-   buttresses abruptly splitting into wide gnarled root-like crown boughs and palmate leaf tufts. *)
+(* Hero Monumental Madagascar Baobab (Adansonia grandidieri) v13:
+   Deeply asymmetric, gnarled "upside-down roots" architecture matching real
+   Madagascar baobabs from side AND top-down aerial views: tall gently swaying
+   barrel trunk bifurcating unevenly into 2 massive unequal primary scaffold
+   boughs plus 1 low sweeping crooked elbow arm — meandering tangentially in
+   C-curves and S-hooks rather than radial spokes — crowned by lush irregular
+   stepped parasol lobes of ~11,800 microscopic leaves (100% seamless forked
+   StartGC generalized cylinders within 150k/80k CMA-ES budget). *)
 
-let trunk_height = 6.2;
-let trunk_width = 2.35;
-let basal_flare = 1.38;
-let crown_spread = 60.0;
-let bough_len = 2.35;
-let branch_kink = 26.0;
-let leaf_scale = 0.56;
-
-fn baobab_w(t) =
-  trunk_width * max(0.35,
-    lerp(basal_flare, 0.88, smoothstep(0.0, 0.16, t))
-    + 0.20 * smoothstep(0.14, 0.45, t) * (1.0 - smoothstep(0.62, 0.96, t))
-    - 0.14 * smoothstep(0.74, 1.0, t));
-
-fn seg_h(n) = trunk_height / n;
+let trunk_h      = 8.6;
+let trunk_w      = 1.62;
+let arm_len      = 1.95;
+let elbow_kink   = 32.0;
+let fork_asym    = 42.0;
+let crown_spread = 1.08;
+let leaf_size    = 0.24;
+let droop        = 0.005;
 
 settings {
-  derivations = 12;
-  angle = 25;
+  derivations = 16;
   width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = droop;
 }
 
 axiom:
   '(2)
-  RootButtress
-  [ ContourSides(20) ContourCircle !(baobab_w(0.0)) StartGC TrunkGC(0) ]
-  f(trunk_height * 0.95)
-  CrownHub;
-
-RootButtress ->
-  [ /(18) &(88) RootLobe(trunk_width * 0.36, trunk_width * 0.92) ]
-  [ /(92) &(89) RootLobe(trunk_width * 0.34, trunk_width * 0.86) ]
-  [ /(164) &(87) RootLobe(trunk_width * 0.38, trunk_width * 0.96) ]
-  [ /(238) &(89) RootLobe(trunk_width * 0.32, trunk_width * 0.82) ]
-  [ /(306) &(88) RootLobe(trunk_width * 0.35, trunk_width * 0.88) ];
-
-RootLobe(w, len) ->
-  '(2) ContourSides(10) ContourCircle
-  !(w) StartGC
-  &(3) !(w * 0.58) F(len * 0.42)
-  &(4) !(w * 0.28) F(len * 0.34)
-  &(4) !(0) F(len * 0.24)
+  /(72)
+  !(trunk_w * 1.16)
+  ContourSides(14) StartGC
+    (* Monumental slightly swaying barrel trunk with subtle organic waist *)
+    F(trunk_h * 0.08) +(1.2)
+    !(trunk_w * 1.10) F(trunk_h * 0.18) -(0.8)
+    !(trunk_w * 1.05) F(trunk_h * 0.22) +(1.4)
+    !(trunk_w * 1.00) F(trunk_h * 0.20) -(1.2)
+    !(trunk_w * 0.94) F(trunk_h * 0.16) +(2.2)
+    !(trunk_w * 0.88) F(trunk_h * 0.10)
+    (* ASYMMETRIC LOW SHOULDER ELBOW: massive crooked arm thrusting out right & curving forward in a C-hook *)
+    [ /(14)
+      &(28) !(trunk_w * 0.58) F(0.30)
+      &(30) !(trunk_w * 0.48) F(0.32)
+      &(26) !(trunk_w * 0.42) F(0.30) $
+      !(trunk_w * 0.38) &(12) +(16) F(arm_len * 0.34)
+      (* Short gnarled broken underside root-snag *)
+      [ &(38) +(24) !(trunk_w * 0.18) F(0.36) +(18) !(trunk_w * 0.08) F(0.28) !(0.02) F(0.10) ]
+      !(trunk_w * 0.34) ^(18) +(24) F(arm_len * 0.34)
+      (* C-curving tangential wrap so top-down silhouette has a huge organic lobe + bay *)
+      [ -(52) ^(10) !(trunk_w * 0.24) F(arm_len * 0.26) -(18) $ CrookedFork(arm_len * 0.96 * crown_spread, trunk_w * 0.20, 2, -1) ]
+      !(trunk_w * 0.28) ^(12) +(20) F(arm_len * 0.32)
+      GnarlyArm(arm_len * 1.02, trunk_w * 0.24, 2, 1)
+    ]
+    (* Trunk leans left & splits deeply into TWO UNEQUAL MASSIVE MAIN TRUNK-BOUGHS (no central pole!) *)
+    -(6.5) !(trunk_w * 0.78) F(0.62)
+    (* MAIN BOUGH A (massive sweeping left-back primary trunk-limb carrying half the canopy!) *)
+    [ /(174)
+      &(24) !(trunk_w * 0.62) F(0.34)
+      &(26) !(trunk_w * 0.52) F(0.36)
+      &(24) !(trunk_w * 0.44) F(0.34) $
+      !(trunk_w * 0.40) -(18) &(4) F(arm_len * 0.36)
+      (* Sweeps tangentially back-left, spawning an ascending mid-crown arm + far outer left terrace *)
+      [ -(46) ^(24) !(trunk_w * 0.28) F(arm_len * 0.34) -(20) ^(10) $ GnarlyArm(arm_len * 1.04, trunk_w * 0.24, 2, -1) ]
+      !(trunk_w * 0.34) +(22) ^(8) F(arm_len * 0.38)
+      [ +(48) ^(14) !(trunk_w * 0.22) F(arm_len * 0.28) +(16) $ CrookedFork(arm_len * 0.90 * crown_spread, trunk_w * 0.19, 2, 1) ]
+      GnarlyArm(arm_len * 1.08, trunk_w * 0.26, 2, -1)
+    ]
+    (* MAIN BOUGH B (trunk climbs higher right-back, then bifurcates asymmetrically into top parasol!) *)
+    +(9.0) !(trunk_w * 0.60) F(0.68)
+    (* Back-right twisting diagonal limb *)
+    [ /(284)
+      &(22) !(trunk_w * 0.44) F(0.30)
+      &(24) !(trunk_w * 0.36) F(0.30)
+      &(20) !(trunk_w * 0.30) F(0.28) $
+      !(trunk_w * 0.28) +(24) ^(6) F(arm_len * 0.34)
+      GnarlyArm(arm_len * 1.06, trunk_w * 0.24, 3, -1)
+    ]
+    -(8.0) !(trunk_w * 0.44) F(0.62)
+    (* Front-left climbing gnarly arm weaving across the central dome *)
+    [ /(104)
+      &(20) !(trunk_w * 0.34) F(0.28)
+      &(22) !(trunk_w * 0.28) F(0.28)
+      &(20) !(trunk_w * 0.24) F(0.26) $
+      !(trunk_w * 0.22) -(22) ^(8) F(arm_len * 0.32)
+      GnarlyArm(arm_len * 0.98, trunk_w * 0.22, 2, 1)
+    ]
+    (* Off-center gnarled summit bough curling over the highest stepped terrace *)
+    +(14) !(trunk_w * 0.30) F(0.46)
+    +(16) !(trunk_w * 0.22) F(0.40)
+    [ /(218) &(30) !(0.16) F(0.26) &(26) $ CrookedFork(arm_len * 0.88 * crown_spread, 0.14, 2, -1) ]
+    [ /(48)  &(32) !(0.15) F(0.26) &(28) $ CrookedFork(arm_len * 0.82 * crown_spread, 0.13, 2, 1) ]
+    -(14) !(0.14) F(0.32)
+    [ /(320) &(36) !(0.10) F(0.20) &(34) $ TwigWeb(1.12 * crown_spread, 0.068, -1) ]
+    [ /(145) &(34) !(0.10) F(0.20) &(36) $ TwigWeb(1.04 * crown_spread, 0.064, 1) ]
+    !(0.04) F(0.14)
   EndGC;
 
-TrunkGC(k) :
-  when k < 9 ->
-    +(1.2 * sin(k * 62.0)) &(0.8 * cos(k * 48.0))
-    !(baobab_w((k + 1) / 10.0))
-    F(seg_h(10.0))
-    TrunkGC(k + 1)
-  else ->
-    !(baobab_w(1.0))
-    F(seg_h(10.0))
-    !(baobab_w(1.0) * 0.55) F(0.18)
-    !(0) F(0.10)
-    EndGC;
-
-CrownHub ->
-  [ /(12) &(crown_spread * 1.06) Bough(1.06, 0.34) ]
-  [ /(74) &(crown_spread * 1.14) Bough(0.98, 0.32) ]
-  [ /(136) &(crown_spread * 0.98) Bough(0.92, 0.30) ]
-  [ /(196) &(crown_spread * 1.10) Bough(1.00, 0.33) ]
-  [ /(258) &(crown_spread * 1.02) Bough(0.94, 0.31) ]
-  [ /(318) &(crown_spread * 1.16) Bough(0.88, 0.29) ]
-  [ &(26) Bough(0.76, 0.26) ];
-
-Bough(lsc, wsc) ->
-  '(2)
-  [ ContourSides(12) ContourCircle
-    !(trunk_width * wsc) StartGC
-    ^(4) !(trunk_width * wsc * 0.66) F(bough_len * lsc * 0.44)
-    +(branch_kink * 0.72) ^(6) !(trunk_width * wsc * 0.40) F(bough_len * lsc * 0.36)
-    -(branch_kink * 0.55) ^(8) !(trunk_width * wsc * 0.20) F(bough_len * lsc * 0.26)
-    !(0) F(0.08)
-    EndGC ]
-  f(bough_len * lsc * 0.44)
-  ^(4)
-  [ +(branch_kink * 1.28) &(4) Twig(1, bough_len * lsc * 0.50, trunk_width * wsc * 0.24) ]
-  +(branch_kink * 0.72) ^(6) f(bough_len * lsc * 0.36)
-  [ -(branch_kink * 1.18) &(4) Twig(1, bough_len * lsc * 0.46, trunk_width * wsc * 0.20) ]
-  -(branch_kink * 0.55) ^(8) f(bough_len * lsc * 0.26)
-  Twig(1, bough_len * lsc * 0.44, trunk_width * wsc * 0.18);
-
-Twig(ord, len, w) :
-  when ord < 2 ->
+(* Meandering, tangential, wildly unequal smooth-GC baobab limb *)
+GnarlyArm(l, w, rem, sgn) :
+  when rem == 3 weight 0.38 ->
     '(2)
-    !(w) F(len * 0.56)
-    [ +(branch_kink * 1.25) /(42) ^(10) Twig(ord + 1, len * 0.68, max(0.04, w * 0.58)) ]
-    [ -(branch_kink * 1.15) /(-46) ^(8) Twig(ord + 1, len * 0.64, max(0.04, w * 0.55)) ]
-    &(2) !(max(0.04, w * 0.62)) F(len * 0.44)
-    LeafTuft
-  else ->
+    !(w * 0.94) +(elbow_kink * 0.36 * sgn) &(3) F(l * 0.26)
+    !(w * 0.84) +(elbow_kink * 0.34 * sgn) ^(4) F(l * 0.24)
+    [ +(fork_asym * 1.24 * sgn) ^(8) !(w * 0.56) F(l * 0.22) +(18 * sgn) $ CrookedFork(l * 0.92 * crown_spread, w * 0.46, 2, -sgn) ]
+    !(w * 0.74) -(elbow_kink * 0.42 * sgn) ^(7) F(l * 0.24)
+    GnarlyArm(l * 0.82, w * 0.64, 2, -sgn)
+  when rem == 3 weight 0.32 ->
     '(2)
-    !(w) F(len * 0.54)
-    +(branch_kink * 0.8) ^(12)
-    !(max(0.03, w * 0.54)) F(len * 0.44)
-    LeafTuft;
+    !(w * 0.94) -(elbow_kink * 0.38 * sgn) &(4) F(l * 0.24)
+    !(w * 0.84) -(elbow_kink * 0.30 * sgn) ^(5) F(l * 0.26)
+    [ -(fork_asym * 1.18 * sgn) ^(10) !(w * 0.54) F(l * 0.20) -(20 * sgn) $ CrookedFork(l * 0.88 * crown_spread, w * 0.44, 2, sgn) ]
+    !(w * 0.72) +(elbow_kink * 0.34 * sgn) ^(6) F(l * 0.24)
+    GnarlyArm(l * 0.78, w * 0.62, 2, sgn)
+  when rem == 3 weight 0.30 ->
+    '(2)
+    !(w * 0.94) +(elbow_kink * 0.26 * sgn) ^(6) F(l * 0.26)
+    !(w * 0.82) -(elbow_kink * 0.40 * sgn) &(3) F(l * 0.24)
+    [ +(fork_asym * 0.98 * sgn) ^(6) !(w * 0.56) F(l * 0.20) $ CrookedFork(l * 0.84 * crown_spread, w * 0.46, 2, sgn) ]
+    !(w * 0.70) +(elbow_kink * 0.24 * sgn) ^(6) F(l * 0.22)
+    GnarlyArm(l * 0.80, w * 0.62, 2, -sgn)
+  when rem == 2 weight 0.55 ->
+    '(2)
+    !(w * 0.92) +(elbow_kink * 0.34 * sgn) ^(4) F(l * 0.26)
+    !(w * 0.80) -(elbow_kink * 0.22 * sgn) ^(3) F(l * 0.24)
+    [ +(fork_asym * 1.15 * sgn) ^(5) !(w * 0.58) F(l * 0.16) +(18 * sgn) $ CrookedFork(l * 0.88 * crown_spread, w * 0.46, 2, 1) ]
+    [ -(fork_asym * 0.68 * sgn) ^(6) !(w * 0.48) F(l * 0.14) -(14 * sgn) $ CrookedFork(l * 0.66 * crown_spread, w * 0.38, 1, -1) ]
+    GnarlyArm(l * 0.76, w * 0.56, 1, -sgn)
+  when rem == 2 weight 0.45 ->
+    '(2)
+    !(w * 0.92) -(elbow_kink * 0.32 * sgn) ^(5) F(l * 0.24)
+    !(w * 0.80) +(elbow_kink * 0.28 * sgn) ^(3) F(l * 0.26)
+    [ -(fork_asym * 1.20 * sgn) ^(4) !(w * 0.58) F(l * 0.16) -(20 * sgn) $ CrookedFork(l * 0.90 * crown_spread, w * 0.46, 2, -1) ]
+    [ +(fork_asym * 0.64 * sgn) ^(8) !(w * 0.46) F(l * 0.14) +(14 * sgn) $ CrookedFork(l * 0.64 * crown_spread, w * 0.38, 1, 1) ]
+    GnarlyArm(l * 0.74, w * 0.54, 1, sgn)
+  when rem <= 1 weight 1.0 ->
+    '(2)
+    !(w * 0.88) +(14 * sgn) ^(3) F(l * 0.24)
+    !(w * 0.72) -(10 * sgn) ^(2) F(l * 0.22) $
+    [ +(42 * sgn) !(w * 0.50) F(l * 0.14) +(22 * sgn) $ TwigWeb(l * 0.92 * crown_spread, max(0.020, w * 0.40), 1) ]
+    [ -(24 * sgn) !(w * 0.44) F(l * 0.12) -(18 * sgn) $ TwigWeb(l * 0.76 * crown_spread, max(0.018, w * 0.38), -1) ]
+    [ ^(10) +(14 * sgn) !(w * 0.40) F(l * 0.12) $ TwigWeb(l * 0.70 * crown_spread, max(0.016, w * 0.36), sgn) ]
+    $ TwigWeb(l * 0.88 * crown_spread, max(0.018, w * 0.38), -sgn);
 
-LeafTuft ->
-  '(1) $
-  [ &(46) PalmateLeaf(leaf_scale) ]
-  [ /(90) &(52) PalmateLeaf(leaf_scale * 0.94) ]
-  [ /(180) &(48) PalmateLeaf(leaf_scale * 0.98) ]
-  [ /(270) &(52) PalmateLeaf(leaf_scale * 0.92) ]
-  [ &(18) PalmateLeaf(leaf_scale * 0.88) ];
+(* Irregular winding secondary canopy boughs weaving organically into lush clumped terrace clouds *)
+CrookedFork(l, w, rem, sgn) :
+  when rem > 1 weight 0.55 ->
+    '(2)
+    !(w * 0.92) $ +(16 * sgn) ^(3) F(l * 0.26)
+    !(w * 0.80)   -(10 * sgn) ^(2) F(l * 0.24)
+    [ +(40 * sgn) !(w * 0.56) F(l * 0.14) +(18 * sgn) $ TwigWeb(l * 0.88, max(0.018, w * 0.44), 1) ]
+    [ -(24 * sgn) !(w * 0.48) F(l * 0.12) -(14 * sgn) $ TwigWeb(l * 0.70, max(0.016, w * 0.40), -1) ]
+    CrookedFork(l * 0.76, max(0.020, w * 0.56), rem - 1, -sgn)
+  when rem > 1 weight 0.45 ->
+    '(2)
+    !(w * 0.92) $ -(18 * sgn) ^(2) F(l * 0.24)
+    !(w * 0.80)   +(12 * sgn) ^(4) F(l * 0.26)
+    [ -(42 * sgn) !(w * 0.56) F(l * 0.14) -(16 * sgn) $ TwigWeb(l * 0.90, max(0.018, w * 0.44), -1) ]
+    [ +(22 * sgn) !(w * 0.46) F(l * 0.12) +(18 * sgn) $ TwigWeb(l * 0.68, max(0.016, w * 0.40), 1) ]
+    CrookedFork(l * 0.74, max(0.020, w * 0.56), rem - 1, sgn)
+  when rem <= 1 weight 1.0 ->
+    '(2)
+    !(w * 0.88) $ +(12 * sgn) ^(2) F(l * 0.22)
+    !(w * 0.74)   -(9 * sgn)  ^(2) F(l * 0.22)
+    [ +(36 * sgn) !(w * 0.50) F(l * 0.12) +(18 * sgn) $ TwigWeb(l * 0.86, max(0.016, w * 0.44), 1) ]
+    [ -(26 * sgn) !(w * 0.46) F(l * 0.10) -(16 * sgn) $ TwigWeb(l * 0.72, max(0.015, w * 0.40), -1) ]
+    [ ^(8) !(w * 0.42) F(l * 0.10) $ TwigWeb(l * 0.66, max(0.014, w * 0.38), sgn) ]
+    $ TwigWeb(l * 0.84, max(0.016, w * 0.42), -sgn);
 
-PalmateLeaf(s) as
-  '(1) !(0.018 * s) F(s * 0.22)
-  [ +(68) &(12) ContourSides(4) ContourV(0.28) !(0.02 * s) StartGC &(6) !(s * 0.18) F(s * 0.22) &(8) !(s * 0.25) F(s * 0.28) &(10) !(0) F(s * 0.22) EndGC ]
-  [ +(34) &(8)  ContourSides(4) ContourV(0.28) !(0.02 * s) StartGC &(6) !(s * 0.21) F(s * 0.25) &(8) !(s * 0.29) F(s * 0.32) &(10) !(0) F(s * 0.25) EndGC ]
-  [       &(6)  ContourSides(4) ContourV(0.28) !(0.02 * s) StartGC &(6) !(s * 0.22) F(s * 0.26) &(8) !(s * 0.31) F(s * 0.35) &(10) !(0) F(s * 0.27) EndGC ]
-  [ -(34) &(8)  ContourSides(4) ContourV(0.28) !(0.02 * s) StartGC &(6) !(s * 0.21) F(s * 0.25) &(8) !(s * 0.29) F(s * 0.32) &(10) !(0) F(s * 0.25) EndGC ]
-  [ -(68) &(12) ContourSides(4) ContourV(0.28) !(0.02 * s) StartGC &(6) !(s * 0.18) F(s * 0.22) &(8) !(s * 0.25) F(s * 0.28) &(10) !(0) F(s * 0.22) EndGC ];
+(* Fine crooked terminal twig web carrying lush frothy clouds of authentic
+   5-leaflet palmate compound Adansonia baobab leaves (zero square diamonds!) *)
+TwigWeb(l, w, sgn) ->
+  '(2) !(w) $ ^(2) +(16 * sgn) F(l * 0.34)
+  [ +(56 * sgn) ^(8)  PalmateCluster(leaf_size * 1.24, sgn) ]
+  [ -(48 * sgn) ^(10) PalmateCluster(leaf_size * 1.18, -sgn) ]
+  !(max(0.010, w * 0.62)) -(20 * sgn) F(l * 0.32)
+  [ +(46 * sgn) ^(6)  PalmateCluster(leaf_size * 1.28, -sgn) ]
+  [ -(44 * sgn) ^(8)  PalmateCluster(leaf_size * 1.22, sgn) ]
+  !(max(0.008, w * 0.48)) +(14 * sgn) F(l * 0.26)
+  PalmateCluster(leaf_size * 1.32, -sgn);
+
+(* Pair of staggered 3D 5-leaflet palmate compound Adansonia leaves per terminal node *)
+PalmateCluster(s, sgn) ->
+  '(1)
+  [ +(34 * sgn) ^(12) /(18 * sgn)  !(0.007) F(s * 0.24) &(14) BaobabPalmate5(s * 0.96) ]
+  f(s * 0.36)
+  [ -(32 * sgn) ^(16) /(-22 * sgn) !(0.007) F(s * 0.24) &(16) BaobabPalmate5(s * 0.92) ];
+
+(* Authentic 5-leaflet radiating palmate compound baobab leaf (Adansonia grandidieri / digitata) *)
+BaobabPalmate5(s) ->
+  '(1)
+  [ +(106) &(8)  BaobabLeaflet(s * 0.72) ]
+  [ +(52)  &(6)  BaobabLeaflet(s * 0.92) ]
+  [        &(4)  BaobabLeaflet(s * 1.04) ]
+  [ -(52)  &(6)  BaobabLeaflet(s * 0.92) ]
+  [ -(106) &(8)  BaobabLeaflet(s * 0.72) ];
+
+BaobabLeaflet(s) as
+  '(1) { . +(22.8) f(s * 0.412) -(22.8) f(s * 0.360) -(31.6) f(s * 0.305) -(116.8) f(s * 0.305) -(31.6) f(s * 0.360) -(22.8) f(s * 0.412) };

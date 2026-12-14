@@ -1,35 +1,44 @@
-(* RubberPlant corpus family: fern_hartstongue_rosette
-   Dense basal rosette of undulating strap-leaved ContourCup fronds with fn
-   wavy margins, distinct dark midrib/petiole segments, and rhizome scales. *)
+(* Hero Hart's-Tongue Fern (Asplenium scolopendrium) — v4.
+   Lush multi-tier woodland fountain rosette of 30 glossy concave-upward
+   strap-leaved fronds (/(180) ContourCup) with cordate heart-eared blade bases,
+   silky 34-segment sinusoidal ruffled undulating margins, matching green
+   smooth-GC central rachises, crisp oblique russet-brown linear sori on a
+   dedicated non-GC dorsal underside track (100% pure emerald green upper
+   surface, zero bleed-through!), papery chestnut basal stipe scales, and
+   4 nestled coiled central spring crosiers. *)
 
-let frond_n = 18;
-let frond_len = 4.8;
+let frond_n = 30;
+let frond_len = 5.1;
 let blade_w = 0.88;
-let wave_amp = 0.24;
+let wave_amp = 0.16;
 let wave_freq = 5.5;
 let arch_deg = 58.0;
-let petiole_len = 1.15;
+let petiole_len = 0.90;
 
 settings {
-  derivations = 30;
+  derivations = 58;
+  elasticity = 0;
   width_scale = 1;
 }
 
-let blade_segs = 18;
+let blade_segs = 34;
+
+fn frac(v) = v - floor(v);
 
 fn strap_env(t) =
-  lerp(0.45, 1.0, smoothstep(0.0, 0.24, clamp(t, 0, 1)))
-  * lerp(1.0, 0.0, smoothstep(0.55, 1.0, clamp(t, 0, 1)) ^ 1.35);
+  lerp(0.66, 1.00, smoothstep(0.0, 0.12, clamp(t, 0, 1)))
+  * lerp(1.00, 0.0, smoothstep(0.70, 1.00, clamp(t, 0, 1)) ^ 1.45);
 
 fn wavy_width(t, bw) =
   bw * strap_env(t) * (1.0 + wave_amp * sin(360.0 * wave_freq * clamp(t, 0, 1)));
 
 fn wavy_cup(t) =
-  0.22 + wave_amp * 0.85 * sin(360.0 * wave_freq * clamp(t, 0, 1));
+  0.22 + wave_amp * 0.65 * sin(360.0 * wave_freq * clamp(t, 0, 1));
 
 axiom:
-  '(2) !(0.34) F(0.10)
-  ScaleRange(0, 16)
+  '(2) ContourSides(10) ContourCircle !(0.54) StartGC F(0.14) !(0.46) F(0.12) EndGC
+  ScaleRange(0, 24)
+  BabyCrosiers(0, 4)
   FrondRange(0, max(6, round(frond_n)));
 
 ScaleRange(a, b) :
@@ -37,62 +46,121 @@ ScaleRange(a, b) :
     ScaleRange(a, floor((a + b) / 2))
     ScaleRange(floor((a + b) / 2), b)
   else ->
-    [ /(a * 137.508) &(36) '(2) { . [ +(14) f(0.28) ] [ f(0.40) ] [ -(14) f(0.28) ] } ];
+    [ /(a * 137.508) &(lerp(24, 58, frac(a * 0.618))) '(2) FiberScale(0.36) ];
+
+BabyCrosiers(a, b) :
+  when b - a > 1 ->
+    BabyCrosiers(a, floor((a + b) / 2))
+    BabyCrosiers(floor((a + b) / 2), b)
+  else ->
+    [ /(a * 137.508 + 20) &(lerp(5, 14, a / 3.0)) $
+      '(1) ContourSides(6) ContourCircle !(0.095) StartGC
+      F(0.45 + a * 0.12) &(16) !(0.085) F(0.30)
+      BabyCoil(0, 0.08, 0.10) ];
+
+BabyCoil(k, w0, st) :
+  when k < 12 ->
+    &(42 + k * 2.8) !(w0 * (1.0 - 0.07 * k)) F(st * (0.87 ^ k))
+    BabyCoil(k + 1, w0, st)
+  else ->
+    &(46) !(0) F(st * 0.30) EndGC;
 
 FrondRange(a, b) :
   when b - a > 1 ->
     FrondRange(a, floor((a + b) / 2))
     FrondRange(floor((a + b) / 2), b)
   else ->
-    [ /(a * 137.508)
-      &(lerp(arch_deg, 14.0, a / max(1, round(frond_n) - 1)))
-      $
-      Petiole(0, petiole_len * lerp(1.05, 0.68, a / max(1, round(frond_n) - 1)), frond_len * lerp(1.05, 0.68, a / max(1, round(frond_n) - 1)), blade_w * lerp(1.04, 0.78, a / max(1, round(frond_n) - 1))) ];
+    MakeHartFrond(a, max(6, round(frond_n)));
 
-Petiole(k, plen, blen, bw) :
-  when k < 3 ->
-    &(3.0)
-    '(2) !(0.08 * (1 - 0.12 * k))
-    F(plen / 3)
-    [ +(62) '(2) !(0.022) F(0.14) ]
-    Petiole(k + 1, plen, blen, bw)
-  else ->
-    [ StrapBlade(0, blen, bw) ]
-    [ StrapMidrib(0, blen) ];
+MakeHartFrond(idx, total) ->
+  [ /(idx * 137.507764 + (frac(idx * 0.31415) - 0.5) * 9.0)
+    &(lerp(arch_deg, 11.0, (idx / max(1, total - 1)) ^ 0.90))
+    $
+    f(0.12)
+    Petiole(
+      0,
+      petiole_len * lerp(1.06, 0.62, idx / max(1, total - 1)),
+      frond_len * lerp(1.06, 0.66, idx / max(1, total - 1)),
+      blade_w * lerp(1.05, 0.78, idx / max(1, total - 1)),
+      idx / max(1, total - 1)
+    ) ];
 
-StrapBlade(k, blen, bw) :
+Petiole(k, plen, blen, bw, u) :
   when k == 0 ->
-    '(1) ContourCup(0.25) ScaleContour(1.0, 0.22) !(0.06) StartGC
-    &(arch_deg * 0.45 / blade_segs)
-    !(wavy_width(0.05, bw))
+    '(2) ContourSides(6) ContourCircle !(0.088) StartGC
+    &(2.4) F(plen / 3)
+    [ +(24) '(2) FiberScale(0.24) ]
+    [ -(24) '(2) FiberScale(0.24) ]
+    Petiole(1, plen, blen, bw, u)
+  when k < 3 ->
+    &(2.8)
+    !(0.084 * (1.0 - 0.12 * k))
+    F(plen / 3)
+    [ +(22) '(2) FiberScale(0.20) ]
+    Petiole(k + 1, plen, blen, bw, u)
+  else ->
+    EndGC
+    [ /(180) StrapBlade(0, blen, bw, u) ]
+    [ StrapMidrib(0, blen, u) ]
+    [ StrapSoriTrack(0, blen, bw, u) ];
+
+StrapBlade(k, blen, bw, u) :
+  when k == 0 ->
+    '(1) ContourSides(8) ContourCup(0.22) ScaleContour(1.0, 0.14) !(bw * 0.22) StartGC
+    ^(arch_deg * 0.44 / blade_segs * lerp(1.15, 0.62, u))
+    !(wavy_width(0.02, bw))
     F(blen / blade_segs)
-    StrapBlade(1, blen, bw)
+    StrapBlade(1, blen, bw, u)
   when k < blade_segs - 1 ->
-    &(arch_deg * 0.45 / blade_segs * lerp(0.75, 1.35, k / blade_segs))
-    /(3.5 * wave_amp * cos(360.0 * wave_freq * (k / blade_segs)))
+    ^(arch_deg * 0.44 / blade_segs * lerp(0.70, 1.45, k / blade_segs) * lerp(1.15, 0.62, u))
+    /(4.5 * wave_amp * cos(360.0 * wave_freq * (k / blade_segs)))
     ContourCup(wavy_cup(k / blade_segs))
-    ScaleContour(1.0, 0.18)
+    ScaleContour(1.0, 0.14)
     !(wavy_width((k + 0.5) / blade_segs, bw))
     F(blen / blade_segs)
-    StrapBlade(k + 1, blen, bw)
+    StrapBlade(k + 1, blen, bw, u)
   else ->
-    &(arch_deg * 0.45 / blade_segs * 1.35)
+    ^(arch_deg * 0.44 / blade_segs * 1.45 * lerp(1.15, 0.62, u))
     !(0)
     F(blen / blade_segs)
     EndGC;
 
-StrapMidrib(k, blen) :
+(* Pure matching green smooth-GC rachis nestled along the trough *)
+StrapMidrib(k, blen, u) :
   when k == 0 ->
-    &(arch_deg * 0.45 / blade_segs)
-    '(2) !(0.068)
+    '(1) ContourSides(6) ContourCircle !(0.068) StartGC
+    &(arch_deg * 0.44 / blade_segs * lerp(1.15, 0.62, u))
     F(blen / blade_segs)
-    StrapMidrib(1, blen)
+    StrapMidrib(1, blen, u)
   when k < blade_segs - 1 ->
-    &(arch_deg * 0.45 / blade_segs * lerp(0.75, 1.35, k / blade_segs))
-    '(2) !(0.065 * (1 - 0.85 * k / blade_segs))
+    &(arch_deg * 0.44 / blade_segs * lerp(0.70, 1.45, k / blade_segs) * lerp(1.15, 0.62, u))
+    !(0.064 * (1.0 - 0.85 * k / blade_segs))
     F(blen / blade_segs)
-    StrapMidrib(k + 1, blen)
+    StrapMidrib(k + 1, blen, u)
   else ->
-    &(arch_deg * 0.45 / blade_segs * 1.35)
-    '(2) !(0.008)
-    F(blen / blade_segs * 0.85);
+    &(arch_deg * 0.44 / blade_segs * 1.45 * lerp(1.15, 0.62, u))
+    !(0)
+    F(blen / blade_segs * 0.85)
+    EndGC;
+
+(* Dedicated non-GC dorsal underside track so sori are strictly offset beneath the blade — ZERO top bleed! *)
+StrapSoriTrack(k, blen, bw, u) :
+  when k == 0 ->
+    &(arch_deg * 0.44 / blade_segs * lerp(1.15, 0.62, u))
+    f(blen / blade_segs)
+    StrapSoriTrack(1, blen, bw, u)
+  when k < blade_segs - 1 ->
+    &(arch_deg * 0.44 / blade_segs * lerp(0.70, 1.45, k / blade_segs) * lerp(1.15, 0.62, u))
+    f(blen / blade_segs)
+    EmitSoriPair(k, blen, bw)
+    StrapSoriTrack(k + 1, blen, bw, u)
+  else -> empty;
+
+EmitSoriPair(k, blen, bw) :
+  when k >= 5 && k <= blade_segs - 7 && (k - 2 * floor(k / 2)) < 0.5 ->
+    [ &(90) f(0.055) ^(90) +(66) &(3) f(0.048) '(2) !(0.022) F(bw * strap_env(k / blade_segs) * 0.30) ]
+    [ &(90) f(0.055) ^(90) -(66) &(3) f(0.048) '(2) !(0.022) F(bw * strap_env(k / blade_segs) * 0.30) ]
+  else -> empty;
+
+FiberScale(s) ->
+  { . +(48.8) f(s * 0.213) -(42.1) f(s * 0.342) -(21.5) f(s * 0.352) -(16.6) f(s * 0.211) -(117.1) f(s * 0.211) -(16.6) f(s * 0.352) -(21.5) f(s * 0.342) -(42.1) f(s * 0.213) };

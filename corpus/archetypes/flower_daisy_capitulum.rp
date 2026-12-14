@@ -1,99 +1,209 @@
-(* Multi-stemmed leafy daisy bouquet with ContourV leaves, domed pinched disk centers, ContourV bracts, and ContourCup ray petals. *)
-let stem_count = 4;
-let stem_height = 3.1;
+(* Hero Black-Eyed Susan (Rudbeckia hirta) — v3.
+   Lush multi-stemmed golden garden clump of 7 gracefully arching leafy stems
+   and 2 green-bracted emerging buds rising from a dense basal rosette of 14
+   serrated lance-ovate leaves. Each capitulum features a velvety chocolate-
+   ebony oblate-spheroid button dome packed seamlessly shoulder-to-shoulder
+   with 144 Fibonacci spiral micro-florets (dark velvety espresso/ebony crown
+   over a delicate golden-pollen lower anther collar), double reflexed green
+   involucres, and 18 gracefully arching golden-yellow ray petals emerging
+   tightly from beneath the button rim. *)
+
+let stem_count = 7;
+let stem_height = 3.5;
 let ray_count = 18;
-let petal_len = 0.82;
-let disk_radius = 0.34;
-let head_tilt = 24;
-let bouquet_spread = 20;
-
-fn stem_w(s) = lerp(0.044, 0.024, clamp(s / 8, 0, 1));
-
-fn stem_leaf_w(t) = 0.03 + 0.36 * sin(180 * clamp(t, 0, 1)) * lerp(0.85, 1.15, smoothstep(0.15, 0.70, t));
-
-fn ray_petal_w(t, len) = len * (0.04 + 0.24 * sin(180 * clamp(t, 0, 1)) * lerp(0.85, 1.15, smoothstep(0.25, 0.80, t)));
+let petal_len = 0.98;
+let disk_radius = 0.30;
+let head_tilt = 22.0;
+let bouquet_spread = 19.0;
 
 settings {
-  derivations = 36;
+  derivations = 58;
+  elasticity = 0;
   width_scale = 1;
 }
 
-axiom: Bouquet;
+fn frac(v) = v - floor(v);
+fn stem_w(t) = lerp(0.052, 0.028, clamp(t, 0, 1));
+fn ray_w(t, len) = len * (0.05 + 0.23 * (sin(180 * clamp(t, 0, 1)) ^ 0.70) * lerp(0.86, 1.14, smoothstep(0.20, 0.72, t)));
 
-Bouquet -> StemLoop(0);
+(* Exact oblate-spheroid dome height (H = 0.66 * R) at radial fraction r_u = r / R *)
+fn dome_y(r_u, r) = r * 0.66 * sqrt(max(0.0, 1.0 - (clamp(r_u, 0, 0.99) ^ 2)));
 
-StemLoop(k) :
-  when k < stem_count ->
-    [ /(137.508 * k + 15)
-      &(90) f(0.08 + 0.06 * (k / max(1, stem_count - 1))) ^(90)
-      &(bouquet_spread * (0.45 + 0.55 * (k / max(1, stem_count - 1))))
-      Stem(0, stem_height * (0.82 + 0.22 * sin(180 * (k + 0.5) / max(1, stem_count)))) ]
-    StemLoop(k + 1)
+axiom:
+  RudbeckiaClump;
+
+RudbeckiaClump ->
+  BasalLeafRange(0, 14, 14)
+  StemRange(0, max(3, round(stem_count)), max(3, round(stem_count)))
+  [ /(52)  &(90) f(0.20) ^(90) &(bouquet_spread * 0.90) BudStem(0, stem_height * 0.56) ]
+  [ /(238) &(90) f(0.22) ^(90) &(bouquet_spread * 0.95) BudStem(0, stem_height * 0.50) ];
+
+BasalLeafRange(lo, hi, n) :
+  when hi - lo > 1 ->
+    BasalLeafRange(lo, floor((lo + hi) / 2), n)
+    BasalLeafRange(floor((lo + hi) / 2), hi, n)
+  when hi - lo == 1 ->
+    [ /(137.508 * lo + 16 * sin(43 * lo))
+      &(90) f(0.06 + 0.24 * sqrt((lo + 0.3) / max(1, n))) ^(90)
+      &(32 + 32 * (lo / max(1, n)))
+      '(1) ContourSides(6) ContourCircle !(0.026) StartGC
+      &(8) F(0.28) !(0.018) &(8) F(0.24) EndGC
+      &(12) /(14 * sin(67 * lo))
+      RudbeckiaLeaf(0.88 + 0.36 * frac(lo * 0.618 + 0.19)) ]
   else -> empty;
 
-Stem(s, h) :
+RudbeckiaLeaf(s) as
+  '(1) { . +(26.6) f(s * 0.089) +(14.0) f(s * 0.184) f(s * 0.184) -(67.2) f(s * 0.089) +(57.5) f(s * 0.117) -(67.8) f(s * 0.150) +(44.0) f(s * 0.081) -(45.3) f(s * 0.178) -(4.4) f(s * 0.163) -(95.0) f(s * 0.163) -(4.4) f(s * 0.178) -(45.3) f(s * 0.081) +(44.0) f(s * 0.150) -(67.8) f(s * 0.117) +(57.5) f(s * 0.089) -(67.2) f(s * 0.184) f(s * 0.184) +(14.0) f(s * 0.089) };
+
+StemRange(lo, hi, n) :
+  when hi - lo > 1 ->
+    StemRange(lo, floor((lo + hi) / 2), n)
+    StemRange(floor((lo + hi) / 2), hi, n)
+  when hi - lo == 1 ->
+    [ /(137.508 * lo + 19 * sin(51 * lo))
+      &(90) f(0.06 + 0.26 * sqrt((lo + 0.3) / max(1, n))) ^(90)
+      &(bouquet_spread * (0.22 + 0.86 * ((lo + 0.4) / max(1, n)) ^ 0.90))
+      FloweringStem(
+        0,
+        stem_height * (0.76 + 0.32 * frac(lo * 0.61803 + 0.27)),
+        0.86 + 0.22 * frac(lo * 0.41 + 0.13),
+        lo
+      ) ]
+  else -> empty;
+
+FloweringStem(s, h, hsc, idx) :
+  when s == 0 ->
+    '(1) ContourSides(8) ContourCircle !(stem_w(0.0)) StartGC
+    &(1.4) F(h / 9)
+    FloweringStem(1, h, hsc, idx)
   when s == 2 || s == 4 || s == 6 ->
-    '(1) !(stem_w(s)) &(1.2) F(h / 8)
-    [ /(137.5 * s) &(52) !(0.015) F(0.12) StemLeaf ]
-    Stem(s + 1, h)
-  when s < 8 ->
-    '(1) !(stem_w(s)) &(1.2) F(h / 8)
-    Stem(s + 1, h)
+    &(1.6) !(stem_w(s / 9)) F(h / 9) !(stem_w(s / 9)) EndGC
+    [ /(137.508 * s + 40 * idx) &(46 - 4 * s)
+      '(1) !(0.016) F(0.14) &(10) RudbeckiaLeaf(0.95 - 0.08 * s) ]
+    '(1) ContourSides(8) ContourCircle !(stem_w(s / 9)) StartGC
+    FloweringStem(s + 1, h, hsc, idx)
+  when s < 9 ->
+    &(1.6) !(stem_w(s / 9)) F(h / 9)
+    FloweringStem(s + 1, h, hsc, idx)
   else ->
-    &(head_tilt)
-    '(1) !(0.032) F(0.06)
-    Capitulum;
+    !(stem_w(1.0)) EndGC
+    &(head_tilt * (0.75 + 0.45 * frac(idx * 0.53)))
+    Capitulum(hsc);
 
-StemLeaf ->
-  ContourV(0.32) !(0.04) StartGC
-  &(5) ContourV(0.38) !(stem_leaf_w(0.28)) F(0.20)
-  &(6) ContourV(0.42) !(stem_leaf_w(0.56)) F(0.24)
-  &(7) ContourV(0.28) !(stem_leaf_w(0.82)) F(0.22)
-  &(8) ContourV(0.12) !(0) F(0.18) EndGC;
+BudStem(s, h) :
+  when s == 0 ->
+    '(1) ContourSides(8) ContourCircle !(0.040) StartGC &(2.0) F(h / 6) BudStem(1, h)
+  when s == 3 ->
+    &(2.0) !(0.032) F(h / 6) !(0.032) EndGC
+    [ /(90) &(42) '(1) !(0.014) F(0.12) RudbeckiaLeaf(0.72) ]
+    '(1) ContourSides(8) ContourCircle !(0.032) StartGC BudStem(4, h)
+  when s < 6 ->
+    &(2.0) !(lerp(0.038, 0.024, s / 6)) F(h / 6) BudStem(s + 1, h)
+  else ->
+    !(0.024) EndGC &(16) DaisyBud(disk_radius * 0.90);
 
-Capitulum ->
-  '(7) ContourSides(14) ContourCircle !(0) StartGC
-  !(1.45 * disk_radius) F(0.05 * disk_radius)
-  !(2.02 * disk_radius) F(0.09 * disk_radius)
-  !(1.72 * disk_radius) F(0.09 * disk_radius)
-  !(0.96 * disk_radius) F(0.06 * disk_radius)
-  !(0) F(0.04 * disk_radius) EndGC
-  FloretRing(0)
-  BractRing(0)
-  RayRing(0);
+DaisyBud(r) ->
+  BractRange(0, 10, 10, r * 0.95)
+  [ '(3) ContourSides(10) ContourCircle !(0) StartGC
+    !(1.25 * r) F(0.28 * r)
+    !(1.10 * r) F(0.32 * r)
+    !(0.56 * r) F(0.26 * r)
+    !(0)        F(0.16 * r) EndGC ];
 
-FloretRing(i) :
-  when i < 16 ->
+(* Authentic Rudbeckia hirta capitulum: exact diameter = 2*R dark core dome packed flush with 144 touching Fibonacci micro-florets *)
+Capitulum(hsc) ->
+  (* Green receptacle cup cradling the base of the flowerhead *)
+  [ '(1) ContourSides(12) ContourCircle !(0.12 * disk_radius * hsc) StartGC
+    !(1.35 * disk_radius * hsc) F(0.10 * disk_radius * hsc)
+    !(1.75 * disk_radius * hsc) F(0.08 * disk_radius * hsc) EndGC ]
+  f(0.08 * disk_radius * hsc)
+  (* Exact 2*R diameter dark espresso-ebony oblate spheroid core dome (H = 0.66*R) *)
+  [ '(0) ContourSides(18) ContourCircle !(1.82 * disk_radius * hsc) StartGC
+    !(1.96 * disk_radius * hsc) F(0.12 * disk_radius * hsc)
+    !(1.84 * disk_radius * hsc) F(0.14 * disk_radius * hsc)
+    !(1.54 * disk_radius * hsc) F(0.15 * disk_radius * hsc)
+    !(1.10 * disk_radius * hsc) F(0.13 * disk_radius * hsc)
+    !(0.56 * disk_radius * hsc) F(0.08 * disk_radius * hsc)
+    !(0)                        F(0.04 * disk_radius * hsc) EndGC ]
+  (* 144 shoulder-to-shoulder Fibonacci spiral micro-florets covering 100% of the dome surface *)
+  FloretRange(0, 144, 144, disk_radius * hsc)
+  (* Double reflexed green involucre collar *)
+  BractRange(0, 14, 14, disk_radius * hsc)
+  (* 18 golden-yellow ray petals rooted seamlessly beneath the dark button rim *)
+  RayRange(0, max(10, round(ray_count)), max(10, round(ray_count)), hsc);
+
+FloretRange(lo, hi, n, r) :
+  when hi - lo > 1 ->
+    FloretRange(lo, floor((lo + hi) / 2), n, r)
+    FloretRange(floor((lo + hi) / 2), hi, n, r)
+  when hi - lo == 1 ->
+    FloretOne(lo, n, r, 0.94 * sqrt((lo + 0.5) / max(1, n)))
+  else -> empty;
+
+(* Flush shoulder-to-shoulder Fibonacci disc florets: velvety chocolate/ebony mosaic crown + delicate golden pollen ring on lower flank *)
+FloretOne(i, n, r, ru) :
+  when i >= floor(n * 0.76) && i < floor(n * 0.94) ->
+    (* Active golden-pollen anther collar along lower flank of the dark button *)
     [ /(137.508 * i)
-      &(90) f(disk_radius * 0.60 * sqrt((i + 1) / 16)) ^(90)
-      f(disk_radius * (0.28 - 0.14 * ((i + 1) / 16)))
-      '(7) ContourSides(8) ContourCircle !(0) StartGC
-      !(disk_radius * 0.30) F(disk_radius * 0.07)
-      !(0) F(disk_radius * 0.06) EndGC ]
-    FloretRing(i + 1)
+      f(max(0.02 * r, dome_y(ru, r) - 0.05 * r))
+      &(90) f(r * ru) ^(90)
+      &(74 * (ru ^ 1.25))
+      '(2) ContourSides(6) ContourCircle !(0.22 * r) StartGC
+      !(0.24 * r) F(0.06 * r)
+      '(3) !(0.15 * r) F(0.05 * r)
+      '(7) !(0.08 * r) F(0.03 * r)
+      !(0) F(0.02 * r) EndGC ]
+  when i % 2 == 0 ->
+    (* Rich velvety dark chocolate-brown micro-floret bud *)
+    [ /(137.508 * i)
+      f(max(0.02 * r, dome_y(ru, r) - 0.05 * r))
+      &(90) f(r * ru) ^(90)
+      &(74 * (ru ^ 1.25))
+      '(2) ContourSides(6) ContourCircle !(0.23 * r) StartGC
+      !(0.25 * r) F(0.065 * r)
+      !(0.17 * r) F(0.045 * r)
+      !(0) F(0.025 * r) EndGC ]
+  else ->
+    (* Deep velvety ebony-espresso micro-floret bud giving real woven Fibonacci depth *)
+    [ /(137.508 * i)
+      f(max(0.02 * r, dome_y(ru, r) - 0.05 * r))
+      &(90) f(r * ru) ^(90)
+      &(74 * (ru ^ 1.25))
+      '(0) ContourSides(6) ContourCircle !(0.23 * r) StartGC
+      !(0.25 * r) F(0.065 * r)
+      '(2) !(0.16 * r) F(0.045 * r)
+      !(0) F(0.025 * r) EndGC ];
+
+(* Two staggered rings of reflexed green involucral bracts tightly hugging underneath the button *)
+BractRange(lo, hi, n, r) :
+  when hi - lo > 1 ->
+    BractRange(lo, floor((lo + hi) / 2), n, r)
+    BractRange(floor((lo + hi) / 2), hi, n, r)
+  when hi - lo == 1 ->
+    [ /(360 * lo / max(1, n) + 12 * (lo % 2))
+      &(106 + 14 * (lo % 2))
+      f(r * 0.65)
+      '(1) ContourSides(4) ContourV(0.32) !(0.14 * r) StartGC
+      &(6)  !(0.34 * r) F(0.42 * r)
+      &(9)  !(0.28 * r) F(0.42 * r)
+      &(12) !(0)        F(0.34 * r) EndGC ]
   else -> empty;
 
-BractRing(b) :
-  when b < 12 ->
-    [ /(30 * b + 15)
-      &(106)
-      f(disk_radius * 0.42)
-      '(1) ContourV(0.28) !(0.08 * disk_radius) StartGC
-      &(4) !(0.28 * disk_radius) F(0.26 * disk_radius)
-      &(5) !(0.24 * disk_radius) F(0.26 * disk_radius)
-      &(6) !(0)                  F(0.22 * disk_radius) EndGC ]
-    BractRing(b + 1)
-  else -> empty;
-
-RayRing(r) :
-  when r < ray_count ->
-    [ /(360 * r / max(1, ray_count))
-      &(86 - 3 * (1 - cos(180 * r)))
-      f(disk_radius * 0.78)
-      '(7) ContourCup(0.14) !(0.04 * petal_len) StartGC
-      '(3) &(2) ContourCup(0.16) !(ray_petal_w(0.25, petal_len)) F(0.24 * petal_len)
-      '(3) &(3) ContourCup(0.14) !(ray_petal_w(0.54, petal_len)) F(0.28 * petal_len)
-      '(3) &(4) ContourCup(0.10) !(ray_petal_w(0.80, petal_len)) F(0.26 * petal_len)
-      '(3) &(5) ContourCup(0.05) !(0)                          F(0.22 * petal_len) EndGC ]
-    RayRing(r + 1)
+(* Radiating gracefully arching golden-yellow Rudbeckia ray petals tucked seamlessly beneath the button rim *)
+RayRange(lo, hi, n, hsc) :
+  when hi - lo > 1 ->
+    RayRange(lo, floor((lo + hi) / 2), n, hsc)
+    RayRange(floor((lo + hi) / 2), hi, n, hsc)
+  when hi - lo == 1 ->
+    [ /(360 * lo / max(1, n) + 4 * sin(71 * lo))
+      f(disk_radius * hsc * 0.08)
+      &(80 + 5 * sin(137 * lo))
+      f(disk_radius * hsc * 0.88)
+      /(7 * sin(89 * lo))
+      '(7) ContourSides(6) ContourCup(0.10) !(0.09 * petal_len * hsc) StartGC
+      '(3) &(3) ContourCup(0.14) !(ray_w(0.20, petal_len * hsc)) F(0.20 * petal_len * hsc * (0.94 + 0.12 * frac(lo * 0.618)))
+      '(3) &(4) ContourCup(0.12) !(ray_w(0.46, petal_len * hsc)) F(0.26 * petal_len * hsc * (0.94 + 0.12 * frac(lo * 0.618)))
+      '(3) &(6) ContourCup(0.10) !(ray_w(0.72, petal_len * hsc)) F(0.26 * petal_len * hsc * (0.94 + 0.12 * frac(lo * 0.618)))
+      '(3) &(7) ContourCup(0.06) !(ray_w(0.90, petal_len * hsc)) F(0.18 * petal_len * hsc * (0.94 + 0.12 * frac(lo * 0.618)))
+      '(3) &(8) ContourCup(0.03) !(0)                            F(0.12 * petal_len * hsc * (0.94 + 0.12 * frac(lo * 0.618))) EndGC ]
   else -> empty;

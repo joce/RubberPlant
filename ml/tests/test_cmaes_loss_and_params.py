@@ -323,14 +323,26 @@ def test_discrete_count_detection_and_param_recovery_on_real_corpus() -> None:
     banana_disc = detect_discrete_params(banana_src, banana.tunable_params)
     assert "stem_n" in banana_disc and banana_disc["stem_n"].kind == "round"
 
-    # 3. grass_papyrus_umbel: when k < stalk_count, when r < ray_count
+    # 3. grass_papyrus_umbel: round(stalk_count), round(ray_count)
     papyrus = by_id["grass_papyrus_umbel"]
     papyrus_src = (corpus_dir / papyrus.path).read_text(encoding="utf-8")
     papyrus_disc = detect_discrete_params(papyrus_src, papyrus.tunable_params)
-    assert "stalk_count" in papyrus_disc and papyrus_disc["stalk_count"].kind == "loop_count_lt"
-    assert "ray_count" in papyrus_disc and papyrus_disc["ray_count"].kind == "loop_count_lt"
+    assert "stalk_count" in papyrus_disc and papyrus_disc["stalk_count"].kind == "round"
+    assert "ray_count" in papyrus_disc and papyrus_disc["ray_count"].kind == "round"
 
-    # 4. conifer_drooping_larch: continuous angles like limb_pitch [60, 92] are NOT discrete
+    # 3b. Direct loop_count_lt detection on a grammar using `when k < count`
+    loop_src = (
+        "let stalk_count = 6;\n"
+        "settings { derivations = 10; }\n"
+        "axiom: Stem(0);\n"
+        "Stem(k) : when k < stalk_count -> F(1) Stem(k + 1) else -> empty;\n"
+    )
+    loop_disc = detect_discrete_params(
+        loop_src, {"stalk_count": papyrus.tunable_params["stalk_count"]}
+    )
+    assert "stalk_count" in loop_disc and loop_disc["stalk_count"].kind == "loop_count_lt"
+
+    # 4. conifer_drooping_larch: continuous angles like limb_pitch are NOT discrete
     larch = by_id["conifer_drooping_larch"]
     larch_src = (corpus_dir / larch.path).read_text(encoding="utf-8")
     assert detect_discrete_params(larch_src, larch.tunable_params) == {}

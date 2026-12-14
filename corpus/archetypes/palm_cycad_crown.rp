@@ -1,102 +1,132 @@
-(* RubberPlant corpus family: palm_cycad_crown
-   Stout short ringed cycad caudex with stiff radial rosette of spine-like
-   pinnate fronds and a central pinched seed cone with spiral bract scales. *)
+(* Hero Cycas revoluta (Sago Palm Cycad Crown).
+   Stout barreled smooth-GC caudex armored in 84 golden-spiral persistent
+   diamond leaf-base boots, crowned by a dense symmetrical shuttlecock of 30
+   stiff arching pinnate fronds (32 closely-packed V-lifted rigid pinna pairs
+   per frond = ~1,900 3D pinnae) framing an intricately scaled central golden-
+   orange strobilus seed cone. Preserves round(frond_n) discrete param. *)
 
-let caudex_h = 2.8;
-let caudex_w = 1.25;
-let frond_n = 14;
-let frond_len = 5.2;
-let frond_tilt = 52.0;
-let pinna_len = 0.95;
-let cone_scale = 1.0;
+let caudex_h = 2.6;
+let caudex_w = 1.15;
+let frond_n = 30;
+let frond_len = 5.0;
+let frond_tilt = 56.0;
+let pinna_len = 0.88;
+let cone_scale = 1.05;
 
 settings {
-  derivations = 32;
+  derivations = 52;
+  elasticity = 0;
   width_scale = 1;
 }
 
-let caudex_rings = 8;
-let rachis_segs = 10;
-let pinna_segs = 3;
+let rachis_segs = 32;
 
 fn caudex_rad(t) =
-  caudex_w * (0.85 + 0.22 * sin(180 * clamp(t, 0, 1)));
+  caudex_w * (0.86 + 0.20 * sin(180 * clamp(t, 0, 1)) - 0.08 * clamp(t, 0, 1));
 
 fn cone_rad(t) =
-  0.46 * cone_scale * sin(180 * clamp(t, 0, 1)) * lerp(1.15, 0.72, clamp(t, 0, 1));
+  0.44 * cone_scale * (sin(180 * clamp(t, 0, 1)) ^ 0.72) * lerp(1.12, 0.74, clamp(t, 0, 1));
 
 fn cycad_pinna_env(t) =
-  sin(180 * clamp(t, 0, 1)) ^ 0.55;
+  (sin(180 * clamp((t - 0.10) / 0.90, 0, 1)) ^ 0.50);
 
-axiom: '(2) Caudex(0);
+axiom:
+  (* Smooth barreled caudex core *)
+  [ '(2) ContourSides(12) ContourCircle
+    !(caudex_rad(0.0) * 1.04) StartGC
+    CaudexCore(0) ]
+  (* 84 dense golden-spiral diamond leaf-base armor scales clothing the entire caudex *)
+  [ ArmorRange(0, 84) ]
+  (* Crown mounted cleanly atop caudex *)
+  f(caudex_h)
+  (* Intricately scaled golden-orange central cycad seed cone (strobilus) *)
+  [ '(7) ContourSides(12) ContourCircle !(0.12 * cone_scale) StartGC ConeBody(0) ]
+  [ ConeScaleRange(0, 64) ]
+  (* Dense shuttlecock crown of stiff pinnate fronds framing the cone *)
+  FrondRange(0, max(6, round(frond_n)));
 
-Caudex(k) :
-  when k < caudex_rings ->
-    !(caudex_rad(k / caudex_rings))
-    F((caudex_h / caudex_rings) * 0.72)
-    !(caudex_rad(k / caudex_rings) * 1.12)
-    F((caudex_h / caudex_rings) * 0.28)
-    Caudex(k + 1)
+CaudexCore(k) :
+  when k < 10 ->
+    !(caudex_rad((k + 0.5) / 10.0)) F(caudex_h / 10.0) CaudexCore(k + 1)
   else ->
-    [ '(7) ContourSides(12) ContourCircle !(0) StartGC ConeBody(0) ]
-    ConeScaleRange(0, 16)
-    FrondRange(0, max(2, round(frond_n)));
+    !(caudex_w * 0.64) F(0.14) EndGC;
+
+(* Persistent diamond petiole-base armor boots tiling the caudex *)
+ArmorRange(a, b) :
+  when b - a > 1 ->
+    ArmorRange(a, floor((a + b) / 2))
+    ArmorRange(floor((a + b) / 2), b)
+  else ->
+    ArmorScale(a / 84.0, a);
+
+ArmorScale(t, i) ->
+  [ f(lerp(0.10, caudex_h - 0.06, t))
+    /(i * 137.508)
+    &(90) f(caudex_rad(t) * 0.45) ^(90)
+    &(58)
+    '(2) ContourSides(4) ContourV(0.45)
+    !(0.24) StartGC F(0.16) !(0.16) F(0.14) !(0) F(0.10) EndGC ];
 
 ConeBody(k) :
-  when k < 6 ->
-    !(cone_rad((k + 1) / 7)) F(0.24 * cone_scale) ConeBody(k + 1)
+  when k < 8 ->
+    !(cone_rad((k + 1) / 9.0)) F(0.19 * cone_scale) ConeBody(k + 1)
   else ->
-    !(0) F(0.24 * cone_scale) EndGC;
+    !(0) F(0.16 * cone_scale) EndGC;
 
+(* 64 tightly-shingled Fibonacci-spiral cone microsporophyll scales *)
 ConeScaleRange(a, b) :
   when b - a > 1 ->
     ConeScaleRange(a, floor((a + b) / 2))
     ConeScaleRange(floor((a + b) / 2), b)
   else ->
-    [ /(a * 137.508)
-      f(0.18 * cone_scale + 1.15 * cone_scale * (a / 16))
-      &(68)
-      f(cone_rad((a + 1) / 17) * 0.45)
-      '(7) { . +(32) f(0.24 * cone_scale) -(64) f(0.24 * cone_scale) } ];
+    ConeScale((a + 0.5) / 64.0, a);
+
+ConeScale(t, i) ->
+  [ /(i * 137.508)
+    f(0.10 * cone_scale + 1.48 * cone_scale * t)
+    &(90) f(cone_rad(t) * 0.42) ^(90)
+    &(lerp(72, 34, t))
+    '(3) { . +(36) f(0.16 * cone_scale * lerp(1.0, 0.55, t)) -(72) f(0.16 * cone_scale * lerp(1.0, 0.55, t)) -(108) f(0.16 * cone_scale * lerp(1.0, 0.55, t)) -(72) f(0.16 * cone_scale * lerp(1.0, 0.55, t)) } ];
 
 FrondRange(a, b) :
   when b - a > 1 ->
     FrondRange(a, floor((a + b) / 2))
     FrondRange(floor((a + b) / 2), b)
   else ->
-    MakeCycadFrond(a, max(2, round(frond_n)));
+    MakeCycadFrond(a, max(6, round(frond_n)));
 
+(* Two flush shuttlecock rings radiating cleanly outside the central seed cone *)
 MakeCycadFrond(idx, total) ->
   [ /(idx * 137.508)
-    &(lerp(frond_tilt, frond_tilt * 0.45, idx / max(1, total - 1)))
+    &(90) f(lerp(0.32, 0.16, idx / max(1, total - 1))) ^(90)
+    f(lerp(-0.04, 0.12, idx / max(1, total - 1)))
+    &(lerp(frond_tilt + 10.0, frond_tilt * 0.48, idx / max(1, total - 1)))
     $
-    CycadRachis(0) ];
+    CycadRachis(0, idx / max(1, total - 1)) ];
 
-CycadRachis(k) :
+(* Stiff gently-arching cycad rachis packed with 32 close needle-like pinna pairs *)
+CycadRachis(k, u) :
   when k < rachis_segs ->
-    &(2.8)
-    '(1) !(0.12 * (1 - 0.65 * k / rachis_segs))
-    F(frond_len / rachis_segs)
-    CycadPair((k + 0.5) / rachis_segs)
-    CycadRachis(k + 1)
+    &(lerp(1.25, 0.65, u) * lerp(0.55, 1.55, k / rachis_segs))
+    '(1) !(0.11 * lerp(1.0, 0.18, k / rachis_segs))
+    F(frond_len * lerp(1.04, 0.80, u) / rachis_segs)
+    CycadPair((k + 0.5) / rachis_segs, u)
+    CycadRachis(k + 1, u)
   else ->
-    '(1) !(0.03) F(frond_len * 0.05)
-    [ +(20) CycadPinna(0, pinna_len * 0.35, 0.06) ]
-    [ -(20) CycadPinna(0, pinna_len * 0.35, 0.06) ];
+    '(1) !(0.022) F(0.12)
+    [ +(18) CycadPinna(pinna_len * 0.26, 0.045) ]
+    [ -(18) CycadPinna(pinna_len * 0.26, 0.045) ];
 
-CycadPair(t) :
-  when t > 0.14 && t < 0.96 ->
-    [ +(52) ^(20) /(18) CycadPinna(0, pinna_len * cycad_pinna_env(t), 0.11 * cycad_pinna_env(t) + 0.03) ]
-    [ -(52) ^(20) \(18) CycadPinna(0, pinna_len * cycad_pinna_env(t), 0.11 * cycad_pinna_env(t) + 0.03) ]
+CycadPair(t, u) :
+  when t > 0.11 && t < 0.98 ->
+    [ +(58) ^(24) /(16)  CycadPinna(pinna_len * cycad_pinna_env(t) * lerp(1.04, 0.86, u), 0.088 * cycad_pinna_env(t) + 0.022) ]
+    [ -(58) ^(24) /(-16) CycadPinna(pinna_len * cycad_pinna_env(t) * lerp(1.04, 0.86, u), 0.088 * cycad_pinna_env(t) + 0.022) ]
   else -> empty;
 
-CycadPinna(k, len, max_w) :
-  when k == 0 ->
-    '(1) ContourV(0.75) !(0.03) StartGC
-    !(max_w) F(len / pinna_segs)
-    CycadPinna(1, len, max_w)
-  when k < pinna_segs - 1 ->
-    &(2.5) !(max_w * 0.72) F(len / pinna_segs)
-    CycadPinna(k + 1, len, max_w)
-  else ->
-    &(3.5) !(0) F(len / pinna_segs) EndGC;
+(* Stiff needle-pointed V-folded dark-green Cycas revoluta pinna *)
+CycadPinna(len, max_w) as
+  '(1) ContourSides(4) ContourV(0.70)
+  !(0.022) StartGC
+  !(max_w) F(len * 0.54)
+  &(4) !(0) F(len * 0.46)
+  EndGC;

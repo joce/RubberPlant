@@ -46,7 +46,7 @@ def merge_fragments(fragment_paths: Sequence[Path], output_path: Path) -> Corpus
     strat_errors = merged.check_stratification(fragment=False)
     if strat_errors:
         raise ValueError(
-            "merged manifest failed 66-family (44/11/11) stratification:\n- "
+            "merged manifest failed corpus stratification:\n- "
             + "\n- ".join(strat_errors)
         )
 

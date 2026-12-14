@@ -1,68 +1,212 @@
-(* Ground-aware weeping willow canopy with bifurcating arched boughs and
-   pendulous ContourV ribbon-leaf curtains halted cleanly above y = 0. *)
-let trunk_h = 2.7;
-let bough_len = 0.85;
-let bough_pitch = 44.0;
-let curtain_step = 0.34;
-let gravity_pull = 0.28;
-let leaf_len = 0.42;
-let leaf_w = 0.09;
-let ground_clear = 0.78;
+(* Hero Grand Lakeside Weeping Willow (Salix babylonica) v18:
+   Authentic mature lakeside weeping willow matching Wikimedia Commons Salix babylonica
+   botanical references: sturdy root-flared seamless smooth-GC S-curved trunk (gravity-
+   balanced to exit vertical so upper tiers never tilt asymmetrically), opening into a
+   broad, continuous, domed umbrella canopy of smooth-GC vaulted boughs, cascading into
+   lush arching fountain crests and long flexible golden-tan pendulous whips (?P-halted
+   cleanly above y = 0) clothed in ~9,000+ alternate spiraling 3D gravity-curved ContourV
+   linear-lanceolate willow leaves (~6:1 narrow lance blade, cuneate base, V-midrib
+   shading, long acuminate sword tip). *)
+
+let trunk_h      = 3.45;
+let trunk_w      = 0.62;
+let trunk_lean   = 7.0;
+let bough_len    = 3.05;
+let crown_spread = 60.0;
+let whip_step    = 0.54;
+let leaf_len     = 0.48;
+let droop        = 0.50;
 
 settings {
-  derivations = 22;
-  tropism = (0, -1, 0);
-  elasticity = gravity_pull;
+  derivations = 24;
   width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = droop;
 }
-
-fn clear_at(x, z) =
-  ground_clear + 0.22 * (1 - smoothstep(0.8, 3.8, sqrt(x * x + z * z)));
-
-fn leaf_scale(y) =
-  lerp(0.85, 1.15, smoothstep(0.4, 4.5, y));
 
 axiom:
   '(2)
-  !(0.32) F(trunk_h * 0.28)
-  /(25) &(3) !(0.27) F(trunk_h * 0.26)
-  /(40) ^(4) !(0.23) F(trunk_h * 0.24)
-  /(35) !(0.19) F(trunk_h * 0.22)
-  [ /(0)   &(bough_pitch)       ?P(0, 0, 0) ?H(0, 0, 0) Bough(bough_len, 0.15, 4) ]
-  [ /(72)  &(bough_pitch + 4)   ?P(0, 0, 0) ?H(0, 0, 0) Bough(bough_len * 0.96, 0.14, 4) ]
-  [ /(144) &(bough_pitch - 2)   ?P(0, 0, 0) ?H(0, 0, 0) Bough(bough_len * 1.02, 0.15, 4) ]
-  [ /(216) &(bough_pitch + 3)   ?P(0, 0, 0) ?H(0, 0, 0) Bough(bough_len * 0.95, 0.14, 4) ]
-  [ /(288) &(bough_pitch - 1)   ?P(0, 0, 0) ?H(0, 0, 0) Bough(bough_len * 0.98, 0.15, 4) ]
-  !(0.15) F(trunk_h * 0.16)
-  /(36) &(22) ?P(0, 0, 0) ?H(0, 0, 0) Bough(bough_len * 0.92, 0.13, 4);
+  (* Sturdy root-flared seamless smooth-GC lakeside willow trunk: gentle S-curve lean
+     counter-balanced against gravity amplification (1.5x per F under elasticity=0.50)
+     so the trunk exits near-vertical and all upper tiers dome symmetrically 360°! *)
+  !(trunk_w * 1.28)
+  ContourSides(12) StartGC
+    F(trunk_h * 0.24) +(trunk_lean * 0.55)
+    !(trunk_w * 1.04) F(trunk_h * 0.36) -(trunk_lean * 0.82)
+    !(trunk_w * 0.86) F(trunk_h * 0.40)
+  EndGC
+  (* Wide outward-sweeping lower umbrella scaffold: 6 broad vaulted smooth-GC limbs *)
+  [ /(8)   &(crown_spread + 3)  $ MainArch(bough_len * 1.14, trunk_w * 0.30, 3, 7,  1) ]
+  [ /(68)  &(crown_spread - 3)  $ MainArch(bough_len * 1.08, trunk_w * 0.28, 3, 7, -1) ]
+  [ /(128) &(crown_spread + 4)  $ MainArch(bough_len * 1.20, trunk_w * 0.30, 3, 7,  1) ]
+  [ /(188) &(crown_spread - 2)  $ MainArch(bough_len * 1.10, trunk_w * 0.28, 3, 7, -1) ]
+  [ /(248) &(crown_spread + 3)  $ MainArch(bough_len * 1.16, trunk_w * 0.30, 3, 7,  1) ]
+  [ /(308) &(crown_spread - 3)  $ MainArch(bough_len * 1.08, trunk_w * 0.28, 3, 7, -1) ]
+  (* Coaxial flush-chained upright mid-trunk continuation *)
+  !(trunk_w * 0.86)
+  ContourSides(10) StartGC
+    F(trunk_h * 0.18)
+    !(trunk_w * 0.56) F(trunk_h * 0.20)
+  EndGC
+  [ /(38)  &(crown_spread * 0.82) $ MainArch(bough_len * 1.08, trunk_w * 0.24, 3, 9,  1) ]
+  [ /(98)  &(crown_spread * 0.78) $ MainArch(bough_len * 1.04, trunk_w * 0.24, 3, 9, -1) ]
+  [ /(158) &(crown_spread * 0.84) $ MainArch(bough_len * 1.12, trunk_w * 0.24, 3, 9,  1) ]
+  [ /(218) &(crown_spread * 0.78) $ MainArch(bough_len * 1.06, trunk_w * 0.24, 3, 9, -1) ]
+  [ /(278) &(crown_spread * 0.82) $ MainArch(bough_len * 1.08, trunk_w * 0.24, 3, 9,  1) ]
+  [ /(338) &(crown_spread * 0.80) $ MainArch(bough_len * 1.02, trunk_w * 0.24, 3, 9, -1) ]
+  (* Coaxial flush-chained upper-dome continuation — broad & billowing *)
+  !(trunk_w * 0.56)
+  ContourSides(8) StartGC
+    F(trunk_h * 0.16)
+    !(trunk_w * 0.34) F(trunk_h * 0.16)
+  EndGC
+  [ /(15)  &(52) $ HighVault(bough_len * 1.00, trunk_w * 0.16, 10,  1) ]
+  [ /(75)  &(54) $ HighVault(bough_len * 0.96, trunk_w * 0.16, 10, -1) ]
+  [ /(135) &(50) $ HighVault(bough_len * 0.98, trunk_w * 0.16, 10,  1) ]
+  [ /(195) &(52) $ HighVault(bough_len * 1.00, trunk_w * 0.16, 10, -1) ]
+  [ /(255) &(54) $ HighVault(bough_len * 0.96, trunk_w * 0.16, 10,  1) ]
+  [ /(315) &(50) $ HighVault(bough_len * 0.98, trunk_w * 0.16, 10, -1) ]
+  (* Rounded central apex dome cap — continuous billowing peak, zero spikes! *)
+  !(trunk_w * 0.34)
+  ContourSides(6) StartGC
+    F(trunk_h * 0.13)
+    !(trunk_w * 0.15) F(trunk_h * 0.13)
+  EndGC
+  [ /(45)  &(48) $ ApexVault(bough_len * 0.68, trunk_w * 0.12, 10,  1) ]
+  [ /(135) &(50) $ ApexVault(bough_len * 0.66, trunk_w * 0.12, 10, -1) ]
+  [ /(225) &(46) $ ApexVault(bough_len * 0.68, trunk_w * 0.12, 10,  1) ]
+  [ /(315) &(50) $ ApexVault(bough_len * 0.66, trunk_w * 0.12, 10, -1) ]
+  [ /(0)   &(52) $ WeepCrest(whip_step, 9,  1) ]
+  [ /(120) &(54) $ WeepCrest(whip_step, 9, -1) ]
+  [ /(240) &(52) $ WeepCrest(whip_step, 9,  1) ];
 
-?P(x, y, z) ?H(_, hy, _) < Bough(l, w, k) :
-  when k <= 0 || (y <= clear_at(x, z) + 0.6 && hy < 0) ->
-    $ &(52) ?P(0, 0, 0) ?H(0, 0, 0) Curtain(curtain_step, 0.025, 14)
-  else ->
-    '(2) !(w) F(l)
-    [ +(34) $ &(46) ?P(0, 0, 0) ?H(0, 0, 0) Curtain(curtain_step, 0.024, 14) ]
-    [ -(34) $ &(46) ?P(0, 0, 0) ?H(0, 0, 0) Curtain(curtain_step, 0.024, 14) ]
-    [ /(137.5 * k) &(34) ?P(0, 0, 0) ?H(0, 0, 0) Bough(l * 0.78, max(0.028, w * 0.68), k - 1) ]
-    /(137.5 * k + 175) &(26) ?P(0, 0, 0) ?H(0, 0, 0) Bough(l * 0.84, max(0.028, w * 0.72), k - 1);
+(* Broad outward-arching seamless smooth-GC willow scaffold limb *)
+MainArch(l, w, rem, drop_n, sgn) :
+  when rem > 1 weight 0.55 ->
+    '(2)
+    !(w)
+    ContourSides(6) StartGC
+      ^(4) F(l * 0.30) +(9 * sgn)
+      !(max(0.020, w * 0.64)) ^(18) F(l * 0.28)
+    EndGC
+    [ +(44 * sgn) $ SubVault(l * 0.72, max(0.016, w * 0.56), max(5, drop_n - 1), -sgn) ]
+    [ -(28 * sgn) $ WeepCrest(whip_step, drop_n, sgn) ]
+    [ +(18 * sgn) $ WeepCrest(whip_step * 0.96, max(5, drop_n - 1), -sgn) ]
+    [ ^(20) $ WeepCrest(whip_step * 0.94, max(5, drop_n - 2), sgn) ]
+    MainArch(l * 0.82, max(0.020, w * 0.64), rem - 1, max(5, drop_n - 1), -sgn)
+  when rem > 1 weight 0.45 ->
+    '(2)
+    !(w)
+    ContourSides(6) StartGC
+      ^(5) F(l * 0.28) -(9 * sgn)
+      !(max(0.020, w * 0.64)) ^(18) F(l * 0.26)
+    EndGC
+    [ -(44 * sgn) $ SubVault(l * 0.74, max(0.016, w * 0.56), max(5, drop_n - 1), sgn) ]
+    [ +(28 * sgn) $ WeepCrest(whip_step, drop_n, -sgn) ]
+    [ -(18 * sgn) $ WeepCrest(whip_step * 0.96, max(5, drop_n - 1), sgn) ]
+    [ ^(20) $ WeepCrest(whip_step * 0.94, max(5, drop_n - 2), -sgn) ]
+    MainArch(l * 0.80, max(0.020, w * 0.64), rem - 1, max(5, drop_n - 1), sgn)
+  when rem <= 1 weight 1.0 ->
+    '(2)
+    !(w)
+    ContourSides(6) StartGC
+      ^(6) F(l * 0.26)
+      !(max(0.014, w * 0.56)) ^(16) F(l * 0.24)
+    EndGC
+    [ +(36) $ WeepCrest(whip_step, drop_n,  1) ]
+    [ -(36) $ WeepCrest(whip_step, drop_n, -1) ]
+    [ +(12 * sgn) $ WeepCrest(whip_step * 1.02, drop_n, sgn) ]
+    $ WeepCrest(whip_step * 0.98, max(5, drop_n - 1), -sgn);
 
-?P(x, y, z) ?H(_, hy, _) < Curtain(l, w, n) :
-  when n <= 0 || (y <= clear_at(x, z) && hy < 0) ->
-    WillowLeaf(leaf_len * leaf_scale(y))
-  else ->
-    '(1) !(w) F(l)
-    [ +(32) WillowLeaf(leaf_len * leaf_scale(y)) ]
-    [ -(32) WillowLeaf(leaf_len * leaf_scale(y)) ]
-    /(85)
-    ?P(0, 0, 0) ?H(0, 0, 0)
-    Curtain(l * 0.98, max(0.012, w * 0.94), n - 1);
+SubVault(l, w, drop_n, sgn) ->
+  '(2) !(w)
+  ContourSides(6) StartGC
+    ^(4) F(l * 0.28)
+    !(max(0.014, w * 0.66)) ^(16) F(l * 0.26)
+  EndGC
+  [ +(32 * sgn) $ WeepCrest(whip_step, drop_n,  1) ]
+  [ -(32 * sgn) $ WeepCrest(whip_step, drop_n, -1) ]
+  !(max(0.014, w * 0.66))
+  ContourSides(6) StartGC
+    ^(10) F(l * 0.22)
+    !(max(0.010, w * 0.44)) ^(14) F(l * 0.20)
+  EndGC
+  [ -(20 * sgn) $ WeepCrest(whip_step * 0.96, max(5, drop_n - 1), -sgn) ]
+  $ WeepCrest(whip_step, drop_n, sgn);
+
+HighVault(l, w, drop_n, sgn) ->
+  '(2) !(w)
+  ContourSides(6) StartGC
+    ^(4) F(l * 0.30)
+    !(max(0.016, w * 0.68)) ^(16) F(l * 0.28)
+  EndGC
+  [ +(40 * sgn) $ WeepCrest(whip_step, drop_n,  1) ]
+  [ -(40 * sgn) $ WeepCrest(whip_step, drop_n, -1) ]
+  !(max(0.016, w * 0.68))
+  ContourSides(6) StartGC
+    ^(10) F(l * 0.24)
+    !(max(0.012, w * 0.48)) ^(14) F(l * 0.22)
+  EndGC
+  [ +(28 * sgn) $ WeepCrest(whip_step, drop_n, -sgn) ]
+  [ -(28 * sgn) $ WeepCrest(whip_step, drop_n,  sgn) ]
+  $ WeepCrest(whip_step * 1.02, drop_n, 1);
+
+ApexVault(l, w, drop_n, sgn) ->
+  '(2) !(w)
+  ContourSides(6) StartGC
+    ^(4) F(l * 0.34)
+    !(max(0.012, w * 0.56)) ^(12) F(l * 0.30)
+  EndGC
+  [ +(42 * sgn) $ WeepCrest(whip_step, drop_n,  1) ]
+  [ -(42 * sgn) $ WeepCrest(whip_step, drop_n, -1) ]
+  $ WeepCrest(whip_step, drop_n, sgn);
+
+(* Fountain-arching weeping crest: sets fine golden-tan stem '(3), !(0.0085),
+   and ContourV(0.22) ONCE, arching outward with 2 broad-fanned crest nodes that
+   blanket the dome from TOP view before cascading gracefully downward! *)
+WeepCrest(ds, n, sgn) ->
+  '(3) !(0.0085) ContourV(0.22)
+  ^(16) WillowCrestNode(ds * 0.90, leaf_len * 1.10)
+  ^(8) WillowCrestNode(ds * 0.86, leaf_len * 1.06)
+  &(10) WillowNode(ds * 0.72, leaf_len * 1.04)
+  ?P(0, 0, 0) DroopWhip(ds, n, sgn);
+
+(* Long, lush, silky pure-gravity vertical Salix babylonica weeping tress — ?P-halted cleanly above y = 0!
+   Balanced stochastic breeze sway guarantees predictable module count across all seeds. *)
+?P(_, y, _) < DroopWhip(ds, n, sgn) :
+  when y <= 0.78 weight 1.0 ->
+    empty
+  when y > 0.78 && y <= 1.38 weight 1.0 ->
+    WillowTip(ds * 0.46, leaf_len * 0.74)
+  when y > 1.38 && n > 1 weight 0.55 ->
+    +(1.8 * sgn) WillowNode(ds, leaf_len)
+    ?P(0, 0, 0) DroopWhip(ds * 0.98, n - 1, -sgn)
+  when y > 1.38 && n > 1 weight 0.45 ->
+    -(1.6 * sgn) WillowNode(ds * 0.96, leaf_len * 0.96)
+    ?P(0, 0, 0) DroopWhip(ds * 0.97, n - 1, sgn)
+  when y > 1.38 && n <= 1 weight 1.0 ->
+    WillowTip(ds * 0.72, leaf_len * 0.84);
 
 ?P(_, _, _) -> empty;
-?H(_, _, _) -> empty;
 
-WillowLeaf(s) as
-  '(1) ContourSides(4) ContourV(0.28) !(0.015) StartGC
-  &(18) !(leaf_w) F(s * 0.42)
-  &(12) !(leaf_w * 0.72) F(s * 0.36)
-  &(10) !(0) F(s * 0.28)
-  EndGC;
+(* Broad fountain-arch crest node (4 wide-fanned lance leaves carpeting the upper dome & TOP view!) *)
+WillowCrestNode(ds, s) as
+  F(ds * 0.25) [ '(1) +(74) !(s * 0.05) StartGC F(s * 0.14) !(s * 0.19) F(s * 0.34) !(0) F(s * 0.52) EndGC ]
+  /(137.5) F(ds * 0.25) [ '(1) +(74) !(s * 0.05) StartGC F(s * 0.14) !(s * 0.19) F(s * 0.34) !(0) F(s * 0.52) EndGC ]
+  /(137.5) F(ds * 0.25) [ '(1) +(72) !(s * 0.05) StartGC F(s * 0.14) !(s * 0.19) F(s * 0.34) !(0) F(s * 0.52) EndGC ]
+  /(137.5) F(ds * 0.25) [ '(1) +(70) !(s * 0.05) StartGC F(s * 0.14) !(s * 0.19) F(s * 0.34) !(0) F(s * 0.52) EndGC ]
+  /(137.5);
+
+(* Lush alternate spiraling Salix babylonica weeping shoot node (4 curved lance leaves per step):
+   slender flexible golden-tan whip stem + 4 gravity-curved 3D ContourV linear-lanceolate leaves! *)
+WillowNode(ds, s) as
+  F(ds * 0.25) [ '(1) +(62) !(s * 0.05) StartGC F(s * 0.14) !(s * 0.185) F(s * 0.34) !(0) F(s * 0.52) EndGC ]
+  /(137.5) F(ds * 0.25) [ '(1) +(62) !(s * 0.05) StartGC F(s * 0.14) !(s * 0.185) F(s * 0.34) !(0) F(s * 0.52) EndGC ]
+  /(137.5) F(ds * 0.25) [ '(1) +(62) !(s * 0.05) StartGC F(s * 0.14) !(s * 0.185) F(s * 0.34) !(0) F(s * 0.52) EndGC ]
+  /(137.5) F(ds * 0.25) [ '(1) +(62) !(s * 0.05) StartGC F(s * 0.14) !(s * 0.185) F(s * 0.34) !(0) F(s * 0.52) EndGC ]
+  /(137.5);
+
+(* Delicate tapered weeping shoot tip hovering cleanly above ground *)
+WillowTip(ds, s) as
+  F(ds * 0.50) [ '(1) +(52) !(s * 0.04) StartGC F(s * 0.14) !(s * 0.165) F(s * 0.34) !(0) F(s * 0.52) EndGC ]
+  /(137.5) F(ds * 0.50) [ '(1) +(46) !(s * 0.04) StartGC F(s * 0.12) !(s * 0.155) F(s * 0.34) !(0) F(s * 0.54) EndGC ];

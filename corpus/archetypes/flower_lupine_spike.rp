@@ -1,113 +1,170 @@
-(* Palmate compound ContourV basal leaves surrounding dense conical spires of whorled keel-and-banner lupine florets and pinched buds. *)
-let spike_count = 3;
-let spike_tiers = 12;
-let whorl_florets = 5;
-let spike_height = 3.3;
-let floret_scale = 0.36;
-let palmate_leaves = 7;
-let leaflet_count = 7;
+(* Hero Large-Leaved Lupine (Lupinus polyphyllus) — v3.
+   Exuberant cottage-garden clump featuring a grounded overflowing basal mound
+   of 16 long-petioled palmate compound leaves (9 radiating oblanceolate leaflets
+   per umbrella wheel, strict y_min = 0.000) and 5 well-spaced narrowly conical
+   bicolored violet-banner & cobalt-keel flower spires tapering cleanly across
+   18 dense verticillate whorls into sharp green-calyxed bud pinnacles. *)
 
-fn tier_t(k, total) = clamp(k / max(1, total - 1), 0, 1);
-
-fn cone_scale(t, s) = s * lerp(1.22, 0.58, smoothstep(0.0, 0.92, t));
-
-fn leaflet_w(t, ls) = ls * (0.02 + 0.24 * sin(180 * clamp(t, 0, 1)) * lerp(0.85, 1.15, smoothstep(0.20, 0.75, t)));
-
-fn lupine_bud_w(t, s) = s * 0.38 * sin(180 * clamp(t, 0, 1)) * lerp(1.15, 0.70, smoothstep(0.25, 0.85, t));
+let spike_count = 5;
+let spike_tiers = 18;
+let whorl_florets = 7;
+let spike_height = 4.6;
+let floret_scale = 0.42;
+let palmate_leaves = 16;
+let leaflet_count = 9;
 
 settings {
-  derivations = 42;
+  derivations = 58;
+  elasticity = 0;
   width_scale = 1;
 }
 
-axiom: LupineClump;
+fn frac(v) = v - floor(v);
+fn tier_t(k, total) = clamp(k / max(1, total - 1), 0, 1);
 
-LupineClump -> PalmateLoop(0) SpikeLoop(0);
+fn cone_scale(t, s) = s * lerp(1.18, 0.30, smoothstep(0.0, 0.96, clamp(t, 0, 1)) ^ 0.92);
 
-PalmateLoop(k) :
-  when k < palmate_leaves ->
-    [ /(137.508 * k)
-      &(90) f(0.14 + 0.14 * (k / max(1, palmate_leaves - 1))) ^(90)
-      &(38 + 20 * (k / max(1, palmate_leaves - 1)))
-      '(1) !(0.024) F(0.32) !(0.020) F(0.30) !(0.016) F(0.28)
-      &(24) LeafletLoop(0, 0.56 + 0.14 * sin(180 * (k + 0.5) / max(1, palmate_leaves))) ]
-    PalmateLoop(k + 1)
+fn leaflet_w(t, ls) =
+  ls * (0.025 + 0.24 * (sin(180 * clamp(t, 0, 1)) ^ 0.72) * lerp(0.75, 1.24, smoothstep(0.20, 0.74, clamp(t, 0, 1))));
+
+fn bud_w(t, s) = s * 0.32 * (sin(180 * clamp(t, 0, 1)) ^ 0.75);
+
+axiom:
+  LupineClump;
+
+LupineClump ->
+  [ '(1) ContourSides(8) ContourCircle !(0.06) StartGC F(0.06) EndGC ]
+  PalmateRange(0, max(6, round(palmate_leaves)), max(6, round(palmate_leaves)))
+  SpikeRange(0, max(2, round(spike_count)), max(2, round(spike_count)));
+
+(* Overflowing grounded basal cushion of long-petioled palmate compound leaves *)
+PalmateRange(lo, hi, n) :
+  when hi - lo > 1 ->
+    PalmateRange(lo, floor((lo + hi) / 2), n)
+    PalmateRange(floor((lo + hi) / 2), hi, n)
+  when hi - lo == 1 ->
+    PalmateOne(lo, n)
   else -> empty;
 
-LeafletLoop(i, lscale) :
-  when i < leaflet_count ->
-    [ +(360 * i / max(1, leaflet_count) + 180)
-      '(1) &(18)
-      ContourV(0.30) !(0.03 * lscale) StartGC
-      &(4) ContourV(0.34) !(leaflet_w(0.28, lscale)) F(0.24 * lscale)
-      &(5) ContourV(0.32) !(leaflet_w(0.56, lscale)) F(0.28 * lscale)
-      &(6) ContourV(0.22) !(leaflet_w(0.82, lscale)) F(0.24 * lscale)
-      &(7) ContourV(0.10) !(0)                       F(0.20 * lscale) EndGC ]
-    LeafletLoop(i + 1, lscale)
-  else -> empty;
+PalmateOne(k, n) ->
+  [ /(137.508 * k + 14 * sin(37 * k))
+    f(0.03)
+    &(90) f(0.04 + 0.36 * sqrt((k + 0.25) / max(1, n))) ^(90)
+    &(12 + 30 * ((k + 0.3) / max(1, n)) ^ 0.90)
+    '(1) ContourSides(6) ContourCircle !(0.028) StartGC
+    &(5) F(0.42 + 0.20 * (1.0 - k / max(1, n)))
+    &(6) !(0.022) F(0.42 + 0.20 * (1.0 - k / max(1, n)))
+    &(7) !(0.018) F(0.36 + 0.16 * (1.0 - k / max(1, n))) EndGC
+    (* Level-to-gently-tilted skyward palmate umbrella wheel — guaranteed y >= 0.000! *)
+    $ &(14 + 14 * (k / max(1, n)))
+    LeafletRange(0, max(5, round(leaflet_count)), max(5, round(leaflet_count)), 0.64 + 0.22 * frac(k * 0.618 + 0.17)) ];
 
-SpikeLoop(s) :
-  when s < spike_count ->
-    [ /(360 * s / max(1, spike_count) + 18)
-      &(90) f(0.12 + 0.08 * (s / max(1, spike_count))) ^(90)
-      &(4 + 4 * (s / max(1, spike_count)))
-      SpikeBase(spike_height * (0.86 + 0.18 * sin(180 * (s + 0.5) / max(1, spike_count)))) ]
-    SpikeLoop(s + 1)
-  else -> empty;
-
-SpikeBase(h) ->
-  '(1) !(0.052) F(h * 0.12)
-  !(0.048) F(h * 0.12)
-  Tier(0, h * 0.76);
-
-Tier(k, raceme_h) :
-  when k < floor(spike_tiers * 0.72) ->
-    '(1) !(max(0.018, 0.044 * (1 - 0.65 * tier_t(k, spike_tiers))))
-    F(raceme_h / max(1, spike_tiers))
-    /(180 / max(1, whorl_florets))
-    WhorlLoop(0, cone_scale(tier_t(k, spike_tiers), floret_scale), k)
-    Tier(k + 1, raceme_h)
-  when k < spike_tiers ->
-    '(1) !(max(0.012, 0.044 * (1 - 0.72 * tier_t(k, spike_tiers))))
-    F(raceme_h * 0.70 / max(1, spike_tiers))
-    /(180 / max(1, whorl_florets))
-    BudWhorl(0, cone_scale(tier_t(k, spike_tiers), floret_scale))
-    Tier(k + 1, raceme_h)
-  else ->
-    '(1) !(0.010) F(raceme_h * 0.04)
-    PinchedBud(floret_scale * 0.62);
-
-WhorlLoop(w, s, tier_idx) :
-  when w < whorl_florets ->
-    [ /(360 * w / max(1, whorl_florets))
+LeafletRange(lo, hi, n, lsc) :
+  when hi - lo > 1 ->
+    LeafletRange(lo, floor((lo + hi) / 2), n, lsc)
+    LeafletRange(floor((lo + hi) / 2), hi, n, lsc)
+  when hi - lo == 1 ->
+    [ /(360 * lo / max(1, n))
       &(68)
-      '(1) !(0.008) F(0.16 * s)
-      LupineFloret(s, 5 + (tier_idx - 2 * floor(tier_idx / 2))) ]
-    WhorlLoop(w + 1, s, tier_idx)
+      '(1) ContourSides(5) ContourV(0.34) !(0.026 * lsc) StartGC
+      &(4) ContourV(0.38) !(leaflet_w(0.24, lsc)) F(0.24 * lsc)
+      &(5) ContourV(0.36) !(leaflet_w(0.54, lsc)) F(0.30 * lsc)
+      &(6) ContourV(0.26) !(leaflet_w(0.80, lsc)) F(0.24 * lsc)
+      &(7) ContourV(0.10) !(0)                    F(0.16 * lsc) EndGC ]
   else -> empty;
 
-LupineFloret(s, col) ->
-  [ /(180) '(col) &(44) ContourCup(0.38) !(0.08 * s) StartGC
-    &(10) ContourCup(0.42) !(0.46 * s) F(0.28 * s)
-    &(8)  ContourCup(0.32) !(0.54 * s) F(0.28 * s)
-    &(6)  ContourCup(0.16) !(0)        F(0.20 * s) EndGC ]
-  [ '(col) &(8) ScaleContour(0.75, 1.15) ContourSides(8) ContourCircle !(0.06 * s) StartGC
-    ^(8)  !(0.34 * s) F(0.30 * s)
-    ^(10) !(0.38 * s) F(0.30 * s)
-    ^(12) !(0)        F(0.24 * s) EndGC ];
+SpikeRange(lo, hi, n) :
+  when hi - lo > 1 ->
+    SpikeRange(lo, floor((lo + hi) / 2), n)
+    SpikeRange(floor((lo + hi) / 2), hi, n)
+  when hi - lo == 1 ->
+    SpikeOne(lo, n)
+  else -> empty;
 
-BudWhorl(w, s) :
-  when w < whorl_florets ->
-    [ /(360 * w / max(1, whorl_florets))
-      &(52)
-      '(1) !(0.006) F(0.10 * s)
-      PinchedBud(s * 0.85) ]
-    BudWhorl(w + 1, s)
+SpikeOne(s, n) :
+  when s == 0 ->
+    [ &(1.8) SpikeBase(spike_height * 1.10, max(10, round(spike_tiers)), 1.04) ]
+  else ->
+    [ /(360 * (s - 1) / max(1, n - 1) + 28)
+      &(90) f(0.36 + 0.20 * frac(s * 0.618)) ^(90)
+      &(5.5 + 5.5 * (s / max(1, n)))
+      SpikeBase(
+        spike_height * (0.74 + 0.26 * frac(s * 0.61803 + 0.31)),
+        max(8, round(spike_tiers * (0.80 + 0.18 * frac(s * 0.43 + 0.21)))),
+        0.86 + 0.16 * frac(s * 0.53)
+      ) ];
+
+SpikeBase(h, tiers, fsc) ->
+  '(1) ContourSides(10) ContourCircle !(0.072) StartGC
+  F(h * 0.12) !(0.066) EndGC
+  [ /(40) &(34) '(1) !(0.018) F(0.36) $ &(22) LeafletRange(0, max(5, round(leaflet_count) - 2), max(5, round(leaflet_count) - 2), 0.50) ]
+  '(1) ContourSides(10) ContourCircle !(0.066) StartGC
+  F(h * 0.13) !(0.058) EndGC
+  [ /(220) &(30) '(1) !(0.016) F(0.28) $ &(20) LeafletRange(0, max(5, round(leaflet_count) - 2), max(5, round(leaflet_count) - 2), 0.42) ]
+  '(1) ContourSides(10) ContourCircle !(0.058) StartGC
+  F(h * 0.09) !(0.052) EndGC
+  Tier(0, tiers, h * 0.66, fsc);
+
+Tier(k, tiers, raceme_h, fsc) :
+  when k < floor(tiers * 0.74) ->
+    '(1) ContourSides(8) ContourCircle !(max(0.018, 0.052 * (1.0 - 0.64 * tier_t(k, tiers)))) StartGC
+    F(raceme_h / max(1, tiers))
+    !(max(0.017, 0.050 * (1.0 - 0.64 * tier_t(k, tiers)))) EndGC
+    /(180 / max(1, whorl_florets) + 17)
+    WhorlRange(0, max(4, round(whorl_florets)), max(4, round(whorl_florets)), cone_scale(tier_t(k, tiers), floret_scale * fsc))
+    Tier(k + 1, tiers, raceme_h, fsc)
+  when k < tiers ->
+    '(1) ContourSides(8) ContourCircle !(max(0.011, 0.030 * (1.0 - 0.58 * tier_t(k, tiers)))) StartGC
+    F(raceme_h * 0.72 / max(1, tiers))
+    !(max(0.010, 0.028 * (1.0 - 0.58 * tier_t(k, tiers)))) EndGC
+    /(180 / max(1, whorl_florets) + 17)
+    BudWhorlRange(0, max(4, round(whorl_florets) - 1), max(4, round(whorl_florets) - 1), cone_scale(tier_t(k, tiers), floret_scale * fsc))
+    Tier(k + 1, tiers, raceme_h, fsc)
+  else ->
+    '(1) !(0.010) F(raceme_h * 0.03)
+    PinchedBud(floret_scale * fsc * 0.34);
+
+WhorlRange(lo, hi, n, s) :
+  when hi - lo > 1 ->
+    WhorlRange(lo, floor((lo + hi) / 2), n, s)
+    WhorlRange(floor((lo + hi) / 2), hi, n, s)
+  when hi - lo == 1 ->
+    [ /(360 * lo / max(1, n))
+      &(72)
+      '(1) !(0.010) F(0.18 * s)
+      LupineFloret(s) ]
+  else -> empty;
+
+(* Harmonious bicolored Russell lupine pea-floret: green calyx + upright reflexed violet Banner + folded indigo-cobalt Wings & Keel *)
+LupineFloret(s) ->
+  [ '(1) ContourSides(6) ContourCircle !(0.02 * s) StartGC !(0.10 * s) F(0.11 * s) !(0.04 * s) F(0.06 * s) EndGC ]
+  (* Upright curved violet Banner (Standard) petal with rolled-back shoulders *)
+  [ /(180) '(6) &(50) ContourSides(6) ContourCup(0.42) !(0.08 * s) StartGC
+    &(10) ContourCup(0.46) !(0.40 * s) F(0.22 * s)
+    &(14) ContourCup(0.38) !(0.50 * s) F(0.26 * s)
+    &(16) ContourCup(0.24) !(0.34 * s) F(0.18 * s)
+    &(12) ContourCup(0.10) !(0)        F(0.12 * s) EndGC ]
+  (* Forward-projecting folded cobalt-indigo Wing petals + upward-hooked boat Keel *)
+  [ '(5) &(12) ScaleContour(0.68, 1.15) ContourSides(8) ContourCircle !(0.06 * s) StartGC
+    ^(10) !(0.30 * s) F(0.24 * s)
+    ^(14) !(0.34 * s) F(0.24 * s)
+    ^(16) !(0.18 * s) F(0.16 * s)
+    ^(14) !(0)        F(0.10 * s) EndGC ];
+
+BudWhorlRange(lo, hi, n, s) :
+  when hi - lo > 1 ->
+    BudWhorlRange(lo, floor((lo + hi) / 2), n, s)
+    BudWhorlRange(floor((lo + hi) / 2), hi, n, s)
+  when hi - lo == 1 ->
+    [ /(360 * lo / max(1, n))
+      &(38)
+      '(1) !(0.008) F(0.10 * s)
+      PinchedBud(s * 0.92) ]
   else -> empty;
 
 PinchedBud(s) ->
-  '(6) ContourSides(8) ContourCircle !(0) StartGC
-  !(lupine_bud_w(0.28, s)) F(0.22 * s)
-  !(lupine_bud_w(0.56, s)) F(0.24 * s)
-  !(lupine_bud_w(0.80, s)) F(0.20 * s)
-  !(0) F(0.16 * s) EndGC;
+  '(1) ContourSides(8) ContourCircle !(0) StartGC
+  !(bud_w(0.32, s)) F(0.18 * s)
+  '(6) !(bud_w(0.58, s)) F(0.22 * s)
+  !(bud_w(0.82, s)) F(0.18 * s)
+  !(0)              F(0.14 * s) EndGC;

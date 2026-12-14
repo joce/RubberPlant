@@ -1,79 +1,124 @@
-(* RubberPlant corpus family: fern_arching_sword
-   Full rosette of arching pinnate sword fronds with fn rachis/pinna taper
-   and ContourV pinnae arranged along gracefully curving rachises. *)
+(* Hero Western Sword Fern (Polystichum munitum) — v2.
+   Exuberant upright-arching woodland shuttlecock fountain of 34 pinnate sword
+   fronds emerging from a scaly chestnut-brown rhizome crown with 5 nestled
+   central baby fiddleheads. Every frond carries ~28 closely-ranked overlapping
+   pairs of 18-vertex auriculate ("sword-hilt") finely-serrated pinnae pointing
+   cleanly toward the frond apex over smooth-GC stipes wrapped in hugging brown
+   chaff scales. *)
 
-let frond_n = 11;
-let frond_len = 6.5;
-let frond_arch = 66.0;
-let pinna_len = 0.95;
-let pinna_w = 0.24;
+let frond_n = 34;
+let frond_len = 6.8;
+let frond_arch = 54.0;
+let pinna_len = 1.00;
+let pinna_w = 1.00;
 let rosette_splay = 44.0;
-let fold_depth = 0.38;
+let fold_depth = 16.0;
 
 settings {
-  derivations = 30;
+  derivations = 50;
+  elasticity = 0;
   width_scale = 1;
 }
 
-let rachis_segs = 16;
-let pinna_segs = 4;
+let rachis_segs = 30;
+
+fn frac(v) = v - floor(v);
 
 fn rachis_w(t) =
-  0.095 * lerp(1.25, 0.22, smoothstep(0.0, 0.95, clamp(t, 0, 1)));
+  0.095 * lerp(1.32, 0.14, smoothstep(0.0, 0.96, clamp(t, 0, 1)));
 
 fn pinna_env(t) =
-  lerp(0.38, 1.0, smoothstep(0.08, 0.34, clamp(t, 0, 1)))
-  * lerp(1.0, 0.0, smoothstep(0.36, 1.0, clamp(t, 0, 1)) ^ 1.15);
+  lerp(0.32, 1.00, smoothstep(0.10, 0.30, clamp(t, 0, 1)))
+  * lerp(1.00, 0.10, smoothstep(0.42, 1.00, clamp(t, 0, 1)) ^ 1.25);
 
 fn frond_scale(u) =
-  lerp(1.04, 0.74, clamp(u, 0, 1));
+  lerp(1.05, 0.72, clamp(u, 0, 1));
 
 axiom:
-  '(2) !(0.24) F(0.10) !(0.18) F(0.08)
-  FrondRange(0, max(3, round(frond_n)));
+  (* Scaly dark woody basal rhizome mound rooted cleanly at y = 0 *)
+  '(2) ContourSides(10) ContourCircle !(0.58) StartGC F(0.16) !(0.48) F(0.14) EndGC
+  BaseChaff(0, 26)
+  (* 5 tight central baby fiddlehead crosiers nestled in the heart *)
+  BabyCrosiers(0, 5)
+  (* 34 lush multi-tier shuttlecock sword fronds *)
+  FrondRange(0, max(6, round(frond_n)));
+
+BaseChaff(a, b) :
+  when b - a > 1 ->
+    BaseChaff(a, floor((a + b) / 2))
+    BaseChaff(floor((a + b) / 2), b)
+  else ->
+    [ /(a * 137.508) &(lerp(22, 54, frac(a * 0.618))) '(2) { . +(39.3) f(0.38 * 0.284) -(44.1) f(0.38 * 0.361) -(14.9) f(0.38 * 0.446) -(140.7) f(0.38 * 0.446) -(14.9) f(0.38 * 0.361) -(44.1) f(0.38 * 0.284) } ];
+
+BabyCrosiers(a, b) :
+  when b - a > 1 ->
+    BabyCrosiers(a, floor((a + b) / 2))
+    BabyCrosiers(floor((a + b) / 2), b)
+  else ->
+    [ /(a * 137.508 + 24) &(lerp(6, 16, a / 4.0)) $
+      '(1) ContourSides(6) ContourCircle !(0.10) StartGC
+      F(0.42 + a * 0.10) &(16) !(0.088) F(0.34)
+      BabyCoil(0, 0.082, 0.10) ];
+
+BabyCoil(k, w0, st) :
+  when k < 12 ->
+    &(42 + k * 3.0) !(w0 * (1.0 - 0.07 * k)) F(st * (0.87 ^ k))
+    BabyCoil(k + 1, w0, st)
+  else ->
+    &(46) !(0) F(st * 0.30) EndGC;
 
 FrondRange(a, b) :
   when b - a > 1 ->
     FrondRange(a, floor((a + b) / 2))
     FrondRange(floor((a + b) / 2), b)
   else ->
-    MakeSwordFrond(a, max(3, round(frond_n)));
+    MakeSwordFrond(a, max(6, round(frond_n)));
 
 MakeSwordFrond(idx, total) ->
-  [ /(idx * 137.508)
-    &(lerp(rosette_splay, 14.0, idx / max(1, total - 1)))
+  [ /(idx * 137.507764 + (frac(idx * 0.31415) - 0.5) * 9.0)
+    (* Graceful upright woodland shuttlecock vase: outer 44 deg arching out, inner 10 deg upright *)
+    &(lerp(rosette_splay, 10.0, (idx / max(1, total - 1)) ^ 0.90))
     $
+    f(0.14)
+    '(2) ContourSides(6) ContourCircle !(rachis_w(0.0)) StartGC
     Rachis(0, frond_len * frond_scale(idx / max(1, total - 1)), idx / max(1, total - 1)) ];
 
 Rachis(k, len, u) :
-  when k < 2 ->
-    &(frond_arch * 0.45 / rachis_segs)
-    '(2) !(rachis_w(k / rachis_segs))
+  when k < 3 ->
+    &(frond_arch * 0.30 / rachis_segs * lerp(1.15, 0.65, u))
+    !(rachis_w(k / rachis_segs))
     F(len / rachis_segs)
+    (* Appressed chestnut-brown chaffy stipe scales hugging upward along the stipe *)
+    [ +(24) '(2) { . +(39.3) f(0.22 * 0.284) -(44.1) f(0.22 * 0.361) -(14.9) f(0.22 * 0.446) -(140.7) f(0.22 * 0.446) -(14.9) f(0.22 * 0.361) -(44.1) f(0.22 * 0.284) } ]
+    [ -(24) '(2) { . +(39.3) f(0.22 * 0.284) -(44.1) f(0.22 * 0.361) -(14.9) f(0.22 * 0.446) -(140.7) f(0.22 * 0.446) -(14.9) f(0.22 * 0.361) -(44.1) f(0.22 * 0.284) } ]
+    Rachis(k + 1, len, u)
+  when k == 3 ->
+    EndGC
+    '(1) ContourSides(6) ContourCircle !(rachis_w(k / rachis_segs)) StartGC
+    &(frond_arch * 0.62 / rachis_segs * lerp(1.15, 0.65, u))
+    F(len / rachis_segs)
+    PinnaPair((k + 0.5) / rachis_segs, u)
     Rachis(k + 1, len, u)
   when k < rachis_segs ->
-    &(frond_arch / rachis_segs * lerp(0.65, 1.40, k / rachis_segs))
-    '(1) !(rachis_w(k / rachis_segs))
+    &(frond_arch / rachis_segs * lerp(0.50, 1.48, k / rachis_segs) * lerp(1.12, 0.62, u))
+    !(rachis_w(k / rachis_segs))
     F(len / rachis_segs)
     PinnaPair((k + 0.5) / rachis_segs, u)
     Rachis(k + 1, len, u)
   else ->
-    '(1) !(0.02) F(len * 0.04)
-    Pinna(0, pinna_len * 0.28, pinna_w * 0.55);
+    !(0) F(len * 0.03) EndGC
+    [ ^(4) SwordPinnaPlus(pinna_len * 0.24 * frond_scale(u)) ];
 
 PinnaPair(t, u) :
-  when t > 0.12 && t < 0.96 ->
-    [ +(74) ^(10) /(14) Pinna(0, pinna_env(t) * pinna_len * frond_scale(u), pinna_w * (0.55 + 0.45 * pinna_env(t))) ]
-    [ -(74) ^(10) \(14) Pinna(0, pinna_env(t) * pinna_len * frond_scale(u), pinna_w * (0.55 + 0.45 * pinna_env(t))) ]
+  when t > 0.11 && t < 0.98 ->
+    [ +(lerp(80, 62, t)) ^(fold_depth * 0.65) /(14)
+      SwordPinnaPlus(pinna_env(t) * pinna_len * pinna_w * frond_scale(u)) ]
+    [ -(lerp(80, 62, t)) ^(fold_depth * 0.65) \(14)
+      SwordPinnaMinus(pinna_env(t) * pinna_len * pinna_w * frond_scale(u)) ]
   else -> empty;
 
-Pinna(k, len, max_w) :
-  when k == 0 ->
-    '(1) ContourV(fold_depth) !(0.04) StartGC
-    &(3) !(max_w) F(len / pinna_segs)
-    Pinna(1, len, max_w)
-  when k < pinna_segs - 1 ->
-    &(4.5) !(max_w * (1 - 0.38 * k / pinna_segs)) F(len / pinna_segs)
-    Pinna(k + 1, len, max_w)
-  else ->
-    &(6) !(0) F(len / pinna_segs) EndGC;
+SwordPinnaPlus(s) ->
+  '(1) { . +(36.4) f(s * 0.081) -(10.2) f(s * 0.145) -(20.2) f(s * 0.171) -(9.0) f(s * 0.195) -(5.0) f(s * 0.182) -(4.1) f(s * 0.158) -(18.5) f(s * 0.122) -(112.4) f(s * 0.113) -(24.5) f(s * 0.092) +(8.8) f(s * 0.102) -(23.8) f(s * 0.115) +(23.1) f(s * 0.091) -(27.9) f(s * 0.111) +(25.0) f(s * 0.079) -(25.5) f(s * 0.126) +(50.3) f(s * 0.163) -(118.5) f(s * 0.206) +(25.3) f(s * 0.071) };
+
+SwordPinnaMinus(s) ->
+  '(1) { . +(50.7) f(s * 0.071) +(25.3) f(s * 0.206) -(118.5) f(s * 0.163) +(50.3) f(s * 0.126) -(25.5) f(s * 0.079) +(25.0) f(s * 0.111) -(27.9) f(s * 0.091) +(23.1) f(s * 0.115) -(23.8) f(s * 0.102) +(8.8) f(s * 0.092) -(24.5) f(s * 0.113) -(112.4) f(s * 0.122) -(18.5) f(s * 0.158) -(4.1) f(s * 0.182) -(5.0) f(s * 0.195) -(9.0) f(s * 0.171) -(20.2) f(s * 0.145) -(10.2) f(s * 0.081) };
