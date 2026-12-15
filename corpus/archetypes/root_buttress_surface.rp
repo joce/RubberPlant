@@ -1,18 +1,6 @@
-(* Hero Root #57: Ceiba pentandra / Ficus macrophylla tropical plank-buttress trunk
-   with continuous sculpted flaring bole, organic forked upper scaffold boughs,
-   7 staggered tall concave plank-buttress walls + 3 tucked inter-buttress ribs,
-   and biomechanically authentic subterranean architecture (Crook, Ennos & Banks 1997):
-   - gnarled oblique central root-plate web & tapered tap-pivot under trunk base,
-   - bold, thick, smooth-GC structural sinker stakes anchored specifically beneath
-     the outer feet of the plank buttresses at varied depths (?P-bounded by -max_depth),
-   - genuinely shallow, sideways-branching snaking topsoil surface roots (ZERO
-     uniform dangling comb-curtain under distal surface roots). *)
-settings {
-  derivations = 22;
-  width_scale = 1;
-  tropism = (0, -0.14, 0);
-  elasticity = 0.018;
-}
+(* Hero Root #57: Ceiba pentandra / Ficus tropical plank-buttress trunk with
+   sculpted flaring bole, forked scaffold boughs, 7 staggered concave plank fins +
+   3 inter-buttress ribs, tap-pivot, bold sinker stakes, and shallow topsoil roots. *)
 
 let trunk_height = 2.8;
 let trunk_radius = 0.38;
@@ -22,251 +10,132 @@ let fin_tallness = 2.6;
 let fin_thinness = 0.18;
 let max_depth = 2.2;
 
-(* Continuous smooth hyperbolic rainforest trunk flare *)
-fn trunk_d(t) =
-  2.0 * trunk_radius
-  * (0.94 + 0.72 * exp(-3.6 * clamp(t, 0, 1)) - 0.10 * clamp(t, 0, 1));
+fn wob(i) = sin(i * 97.0 + 13.0);
+fn sgn_alt(i) = 1.0 - 2.0 * (i % 2);
+fn trunk_d(t) = 2.0 * trunk_radius * (0.94 + 0.72 * exp(-3.6 * clamp(t, 0, 1)) - 0.10 * clamp(t, 0, 1));
+fn fin_w(t) = 2.0 * trunk_radius * lerp(0.54, 0.30, smoothstep(0.06, 0.98, clamp(t, 0, 1)));
+fn fin_h(t, s) = lerp(lerp(0.26, fin_tallness * s * 1.12, smoothstep(0.05, 0.54, clamp(t, 0, 1))), 0.92, smoothstep(0.56, 0.99, clamp(t, 0, 1)));
+fn fin_th(t) = lerp(fin_thinness * 0.82, 0.94, smoothstep(0.54, 0.98, clamp(t, 0, 1)));
+fn surf_pitch(y, hy) = (y > 0.06 && hy > -0.15) * 16.0 - (y < -0.18 && hy < 0.05) * 16.0;
 
-(* Plank fin base width: flush rib high on trunk -> broad muscular wall -> surface root *)
-fn fin_w(t) =
-  2.0 * trunk_radius
-  * lerp(0.54, 0.30, smoothstep(0.06, 0.98, clamp(t, 0, 1)));
-
-(* Sweeping dramatic CONCAVE vertical plank height: flush inside upper trunk ->
-   tall sweeping flare belly -> rounded crawling surface root *)
-fn fin_h(t, s) =
-  lerp(
-    lerp(0.26, fin_tallness * s * 1.12, smoothstep(0.05, 0.54, clamp(t, 0, 1))),
-    0.92,
-    smoothstep(0.56, 0.99, clamp(t, 0, 1))
-  );
-
-(* Crisp narrow vertical plank wall through upper/mid sweep -> rounded surface root *)
-fn fin_th(t) =
-  lerp(fin_thinness * 0.82, 0.94, smoothstep(0.54, 0.98, clamp(t, 0, 1)));
+settings { derivations = 30; width_scale = 1; tropism = (0, -0.14, 0); elasticity = 0.018; }
 
 axiom:
-  (* Subterranean inner root plate directly beneath trunk base:
-     stout tapered tap-pivot + 6 gnarled oblique woody under-plate anchor roots *)
-  [ | '(2)
-    [ ?P(0, 0, 0) PivotTap(0, 0.42, trunk_radius * 1.05, 1, 0.92) ]
-    [ /(22)  &(46) ?P(0, 0, 0) PlateRoot(0, 0.44, trunk_radius * 0.62, 1, 0.68) ]
-    [ /(88)  &(54) ?P(0, 0, 0) PlateRoot(0, 0.46, trunk_radius * 0.56, -1, 0.60) ]
-    [ /(146) &(42) ?P(0, 0, 0) PlateRoot(0, 0.42, trunk_radius * 0.64, 1, 0.74) ]
-    [ /(208) &(58) ?P(0, 0, 0) PlateRoot(0, 0.45, trunk_radius * 0.54, -1, 0.56) ]
-    [ /(270) &(48) ?P(0, 0, 0) PlateRoot(0, 0.43, trunk_radius * 0.60, 1, 0.66) ]
-    [ /(326) &(52) ?P(0, 0, 0) PlateRoot(0, 0.44, trunk_radius * 0.52, -1, 0.62) ] ]
-  (* Continuous single-GC sculpted rainforest bole rising from y=0 to trunk_height *)
-  [ '(2) ContourSides(18) ContourCircle
-    !(trunk_d(0.00)) StartGC
-    TrunkCore(0, 14)
-    EndGC ]
-  (* 7 asymmetric staggered plank buttresses at varied heights along the bole;
-     last parameter sets organic sinker-stake depth fraction (0.64..1.00 * max_depth)
-     so sinkers NEVER cut off on an artificial flat plane! *)
-  [ f(buttress_height * 1.02) /(56)  ButtressFin(0.94, 1, 1, 0.72) ]
-  [ f(buttress_height * 1.12) /(218) ButtressFin(0.90, -1, 2, 0.86) ]
-  [ f(buttress_height * 1.32) /(114) ButtressFin(1.10, -1, 3, 0.96) ]
-  [ f(buttress_height * 1.40) /(278) ButtressFin(1.08, 1, 4, 0.80) ]
-  [ f(buttress_height * 1.24) /(334) ButtressFin(0.98, -1, 5, 0.66) ]
-  [ f(buttress_height * 1.66) /(12)  ButtressFin(1.26, 1, 6, 1.00) ]
-  [ f(buttress_height * 1.58) /(166) ButtressFin(1.20, 1, 7, 0.92) ]
-  (* 3 secondary inter-buttress ribs tucked lower between the giant fins *)
-  [ f(buttress_height * 0.78) /(84)  SubFin(0.72, 1, 8) ]
-  [ f(buttress_height * 0.72) /(248) SubFin(0.68, -1, 9) ]
-  [ f(buttress_height * 0.80) /(306) SubFin(0.70, 1, 10) ]
-  (* Upper rainforest trunk smoothly dividing into 3 muscular forked scaffold boughs *)
-  f(trunk_height * 0.94)
-  [ /(18)  &(24) PrimaryBough(1.16, 1) ]
-  [ /(142) &(29) PrimaryBough(1.08, -1) ]
-  [ /(262) &(27) PrimaryBough(1.12, 1) ];
+  [ | '(2) [ ?P(0, 0, 0) DeepRoot(0, 0, 0.42, trunk_radius * 1.05, 1, 0.92) ] PlateRing(0, 6) ]
+  [ '(2) ContourSides(18) ContourCircle !(trunk_d(0.00)) StartGC TrunkCore(0, 14) EndGC ]
+  FinRing(0, 7, 0) FinRing(0, 3, 1)
+  f(trunk_height * 0.94) BoughRing(0, 3);
+
+PlateRing(i, n) :
+  when i < n ->
+    [ /(22 + i * 61) &(50 + 6 * wob(i)) ?P(0, 0, 0)
+      DeepRoot(1, 0, 0.44 + 0.02 * wob(i + 2), trunk_radius * (0.58 + 0.06 * wob(i * 3)), sgn_alt(i), 0.64 + 0.08 * wob(i * 5)) ]
+    PlateRing(i + 1, n)
+  else -> empty;
+
+FinRing(i, n, sub) :
+  when i < n && sub == 0 ->
+    [ f(buttress_height * (1.32 + 0.32 * wob(i * 3 + 1))) /(12 + i * 52 + 5 * wob(i))
+      ButtressFin(1.08 + 0.18 * wob(i * 3 + 1), sgn_alt(i), i + 1, 0.84 + 0.16 * wob(i * 5 + 2), 0) ]
+    FinRing(i + 1, n, sub)
+  when i < n ->
+    [ f(buttress_height * (0.76 + 0.04 * wob(i))) /(84 + i * 112)
+      ButtressFin(0.70 + 0.02 * wob(i + 2), sgn_alt(i), i + 8, 0.55, 1) ]
+    FinRing(i + 1, n, sub)
+  else -> empty;
+
+BoughRing(i, n) :
+  when i < n -> [ /(18 + i * 122) &(26 + 3 * wob(i)) PrimaryBough(1.12 + 0.04 * wob(i + 1), sgn_alt(i)) ] BoughRing(i + 1, n)
+  else       -> empty;
 
 TrunkCore(i, n) :
-  when i < n ->
-    +(0.8 * sin(i * 45))
-    !(trunk_d((i + 1) / n)) F(trunk_height / n)
-    TrunkCore(i + 1, n)
-  else ->
-    !(trunk_d(1.0) * 0.78) F(trunk_height * 0.06)
-    !(0.01) F(0.04);
+  when i < n -> +(0.8 * sin(i * 45)) !(trunk_d((i + 1) / n)) F(trunk_height / n) TrunkCore(i + 1, n)
+  else       -> !(trunk_d(1.0) * 0.78) F(trunk_height * 0.06) !(0.01) F(0.04);
 
 PrimaryBough(s, dir) ->
-  '(2) ContourSides(12) ContourCircle
-  !(trunk_radius * 1.18 * s) StartGC
-  +(5 * dir) &(5) !(trunk_radius * 0.96 * s) F(0.48 * s)
-  -(4 * dir) &(6) !(trunk_radius * 0.74 * s) F(0.46 * s)
-  EndGC
-  [ +(28 * dir) &(10) SecondaryBough(s * 0.72, -dir) ]
-  [ -(22 * dir) &(8)  SecondaryBough(s * 0.82, dir) ];
+  '(2) ContourSides(12) ContourCircle !(trunk_radius * 1.18 * s) StartGC
+    +(5 * dir) &(5) !(trunk_radius * 0.96 * s) F(0.48 * s) -(4 * dir) &(6) !(trunk_radius * 0.74 * s) F(0.46 * s) EndGC
+  [ +(28 * dir) &(10) SecondaryBough(s * 0.72, -dir) ] [ -(22 * dir) &(8) SecondaryBough(s * 0.82, dir) ];
 
-SecondaryBough(s, dir) as
-  '(2) ContourSides(10) ContourCircle
-  !(trunk_radius * 0.70 * s) StartGC
-  +(6 * dir) &(6) !(trunk_radius * 0.48 * s) F(0.42 * s)
-  -(5 * dir) &(8) !(trunk_radius * 0.26 * s) F(0.38 * s)
-  !(0.01) F(0.06)
-  EndGC;
+(* Concave plank buttress wall (sub=0) or lower inter-buttress rib (sub=1) sweeping flush to y=0 *)
+ButtressFin(s, sw, id, dfrac, sub) ->
+  &(lerp(172, 166, sub)) $ '(2) ContourSides(lerp(12, 10, sub)) ContourCircle
+  ScaleContour(fin_th(lerp(0.0, 0.05, sub)), fin_h(lerp(0.0, 0.10, sub), s))
+  !(fin_w(lerp(0.0, 0.05, sub)) * lerp(1.0, 0.78, sub)) StartGC FinSeg(0, lerp(9, 4, sub), s, sw, sub) EndGC
+  FinFoot(lerp(9, 4, sub), s, sw, id, dfrac, sub);
 
-(* Sweeping undulating plank buttress wall -> bold Crook-Ennos-Banks sinker stake
-   directly beneath the buttress foot + shallow sideways-snaking topsoil surface roots *)
-ButtressFin(s, sw, id, dfrac) ->
-  &(172) $
-  '(2) ContourSides(12) ContourCircle
-  ScaleContour(fin_th(0.00), fin_h(0.00, s))
-  !(fin_w(0.00)) StartGC
-  ^(4)  +(2.5 * sw) ScaleContour(fin_th(0.10), fin_h(0.10, s)) !(fin_w(0.10)) F(fin_len * s * 0.125)
-  ^(5)  +(3.5 * sw) ScaleContour(fin_th(0.20), fin_h(0.20, s)) !(fin_w(0.20)) F(fin_len * s * 0.125)
-  ^(7)  +(3.0 * sw) ScaleContour(fin_th(0.32), fin_h(0.32, s)) !(fin_w(0.32)) F(fin_len * s * 0.125)
-  ^(9)  -(2.0 * sw) ScaleContour(fin_th(0.44), fin_h(0.44, s)) !(fin_w(0.44)) F(fin_len * s * 0.125)
-  ^(11) -(4.5 * sw) ScaleContour(fin_th(0.56), fin_h(0.56, s)) !(fin_w(0.56)) F(fin_len * s * 0.125)
-  ^(12) -(3.5 * sw) ScaleContour(fin_th(0.68), fin_h(0.68, s)) !(fin_w(0.68)) F(fin_len * s * 0.125)
-  ^(11) +(3.0 * sw) ScaleContour(fin_th(0.80), fin_h(0.80, s)) !(fin_w(0.80)) F(fin_len * s * 0.115)
-  ^(9)  +(4.5 * sw) ScaleContour(fin_th(0.90), fin_h(0.90, s)) !(fin_w(0.90)) F(fin_len * s * 0.105)
-  ^(7)  +(2.0 * sw) ScaleContour(fin_th(1.00), fin_h(1.00, s)) !(fin_w(1.00)) F(fin_len * s * 0.095)
-  EndGC
-  (* BOLD structural vertical-oblique sinker stake pinning the buttress foot into subsoil! *)
-  [ $ &(76 - 12 * (1.0 - dfrac)) +(10 * sw) ?P(0, 0, 0) SinkerStake(0, 0.42 * s, fin_w(1.00) * 0.78, sw, dfrac) ]
-  (* Secondary oblique brace sinker angled slightly inward/sideways under tall buttresses *)
-  [ $ &(52) -(38 * sw) ?P(0, 0, 0) PlateRoot(1, 0.36 * s, fin_w(1.00) * 0.48, -sw, dfrac * 0.65) ]
-  (* Shallow, wide-spreading, sideways-branching topsoil surface roots (NO hanging comb!) *)
-  [ +(18 * sw) $ &(2) ?P(0, 0, 0) ?H(0, 0, 0) SurfRoot(0, 0.52 * s, fin_w(1.00) * 0.90, sw, id) ]
-  [ -(36 * sw) $ &(4) ?P(0, 0, 0) ?H(0, 0, 0) SurfRoot(1, 0.44 * s, fin_w(1.00) * 0.68, -sw, id + 5) ];
+FinSeg(i, n, s, sw, sub) :
+  when i < n ->
+    ^(lerp(3.8 + 8.4 * sin(160 * ((i + 1) / n) * ((i + 1) / n)), 8.0 + 10.0 * sin(160 * ((i + 1) / n) * ((i + 1) / n)), sub))
+    +(3.8 * sw * sin(450 * ((i + 1) / n)))
+    ScaleContour(fin_th((i + 1) / n), fin_h((i + 1) / n, s))
+    !(fin_w((i + 1) / n) * lerp(1.0, 0.75, sub))
+    F(fin_len * s * lerp(0.125, 0.095, smoothstep(0.60, 1.0, (i + 1) / n)) * (9.0 / n) * lerp(1.0, 0.92, sub))
+    FinSeg(i + 1, n, s, sw, sub)
+  else -> empty;
 
-SubFin(s, sw, id) ->
-  &(166) $
-  '(2) ContourSides(10) ContourCircle
-  ScaleContour(fin_th(0.05), fin_h(0.10, s))
-  !(fin_w(0.05) * 0.78) StartGC
-  ^(8)  +(4 * sw) ScaleContour(fin_th(0.30), fin_h(0.35, s)) !(fin_w(0.30) * 0.78) F(fin_len * s * 0.25)
-  ^(14) -(3 * sw) ScaleContour(fin_th(0.55), fin_h(0.55, s)) !(fin_w(0.55) * 0.76) F(fin_len * s * 0.28)
-  ^(18) +(4 * sw) ScaleContour(fin_th(0.80), fin_h(0.80, s)) !(fin_w(0.80) * 0.74) F(fin_len * s * 0.26)
-  ^(16) +(2 * sw) ScaleContour(0.95, 0.95)                   !(fin_w(1.00) * 0.72) F(fin_len * s * 0.22)
-  EndGC
-  [ $ &(64) -(16 * sw) ?P(0, 0, 0) PlateRoot(1, 0.34 * s, fin_w(1.00) * 0.44, sw, 0.55) ]
-  [ +(14 * sw) $ &(3) ?P(0, 0, 0) ?H(0, 0, 0) SurfRoot(2, 0.44 * s, fin_w(1.00) * 0.65, sw, id) ];
-
-(* Central tapered tap-pivot beneath trunk base (twisting & splitting into subsoil forks) *)
-?P(_, y, _) < PivotTap(j, l, w, dir, dfrac) :
-  when j >= 6 || y <= -(max_depth * dfrac) || w < 0.018 ->
-    '(2) ContourSides(8) ContourCircle
-    !(w) StartGC +(10 * dir) !(w * 0.42) F(l * 0.55) !(0.008) F(l * 0.30) EndGC
-  when j == 2 ->
-    +(9 * dir) &(6)
-    WoodRootSeg(l, w, w * 0.74, dir)
-    [ /(55)  &(38) ?P(0, 0, 0) SubSoilFork(0, l * 0.80, w * 0.50, -dir, dfrac) ]
-    [ /(215) &(42) ?P(0, 0, 0) SubSoilFork(0, l * 0.74, w * 0.44, dir, dfrac * 0.92) ]
-    /(125) ?P(0, 0, 0) PivotTap(j + 1, l * 0.88, w * 0.74, -dir, dfrac)
+FinFoot(rem, s, sw, id, dfrac, sub) :
+  when rem > 0 -> FinFoot(rem - 1, s, sw, id, dfrac, sub)
+  when sub == 0 ->
+    [ $ &(76 - 12 * (1.0 - dfrac)) +(10 * sw) ?P(0, 0, 0) DeepRoot(2, 0, 0.42 * s, fin_w(1.0) * 0.78, sw, dfrac) ]
+    [ $ &(52) -(38 * sw) ?P(0, 0, 0) DeepRoot(1, 1, 0.36 * s, fin_w(1.0) * 0.48, -sw, dfrac * 0.65) ]
+    [ +(18 * sw) $ &(2) ?P(0, 0, 0) ?H(0, 0, 0) SurfRoot(0, 0.52 * s, fin_w(1.0) * 0.90,  sw, id) ]
+    [ -(36 * sw) $ &(4) ?P(0, 0, 0) ?H(0, 0, 0) SurfRoot(1, 0.44 * s, fin_w(1.0) * 0.68, -sw, id + 5) ]
   else ->
-    +(8 * dir) &(5)
-    WoodRootSeg(l, w, w * 0.76, dir)
-    [ /(137.5 * j) &(46) ?P(0, 0, 0) SubSoilTwig(0, l * 0.68, w * 0.38, -dir, dfrac) ]
-    /(110) ?P(0, 0, 0) PivotTap(j + 1, l * 0.90, w * 0.76, -dir, dfrac);
+    [ $ &(64) -(16 * sw) ?P(0, 0, 0) DeepRoot(1, 1, 0.34 * s, fin_w(1.0) * 0.44, sw, 0.55) ]
+    [ +(14 * sw) $ &(3) ?P(0, 0, 0) ?H(0, 0, 0) SurfRoot(2, 0.44 * s, fin_w(1.0) * 0.65, sw, id) ];
 
-(* Gnarled oblique woody under-plate structural root weaving beneath trunk & buttress bowl *)
-?P(_, y, _) < PlateRoot(j, l, w, dir, dfrac) :
-  when j >= 5 || y <= -(max_depth * dfrac) || w < 0.016 ->
-    '(2) ContourSides(8) ContourCircle
-    !(w) StartGC +(12 * dir) !(w * 0.45) F(l * 0.55) !(0.008) F(l * 0.25) EndGC
-  else ->
-    +(13 * dir) &(6)
-    WoodRootSeg(l, w, w * 0.76, dir)
+(* Subsoil roots: kind 0=PivotTap, 1=PlateRoot, 2=SinkerStake, 3=SubSoilFork *)
+?P(_, y, _) < DeepRoot(kind, j, l, w, dir, dfrac) :
+  when j >= lerp(6, 5 - (kind >= 3), kind == 1 || kind >= 3) || y <= -(max_depth * dfrac) || w < lerp(0.018, 0.012, kind >= 3) ->
+    RootTip(l, w, dir, kind >= 3)
+  when (kind == 0 || kind == 2) && j == 2 ->
+    +(9 * dir) &(5) WoodRootSeg(l, w, w * 0.75, dir)
+    [ /(lerp(55, 44, kind == 2)) +(32 * dir * (kind == 2)) &(lerp(38, 10, kind == 2)) ?P(0, 0, 0) DeepRoot(3, 0, l * 0.81, w * 0.54, -dir, dfrac) ]
+    [ /(lerp(215, 142, kind == 2)) -(28 * dir * (kind == 2)) &(lerp(42, 14, kind == 2)) ?P(0, 0, 0) SubSoilTwig(0, l * 0.73, w * 0.43, dir, dfrac * 0.94) ]
+    /(lerp(125, 56, kind == 2)) ?P(0, 0, 0) DeepRoot(kind, j + 1, l * 0.89, w * 0.75, -dir, dfrac)
+  when kind == 1 ->
+    +(13 * dir) &(6) WoodRootSeg(l, w, w * 0.76, dir)
     [ +(36 * dir) /(52) &(12) ?P(0, 0, 0) SubSoilTwig(0, l * 0.72, w * 0.52, -dir, dfrac) ]
     [ -(28 * dir) /(130) &(16) ?P(0, 0, 0) SubSoilTwig(1, l * 0.64, w * 0.42, dir, dfrac) ]
-    /(48) ?P(0, 0, 0) PlateRoot(j + 1, l * 0.86, w * 0.76, -dir, dfrac);
-
-(* BOLD structural vertical sinker stake descending from each plank-buttress foot! *)
-?P(_, y, _) < SinkerStake(j, l, w, dir, dfrac) :
-  when j >= 6 || y <= -(max_depth * dfrac) || w < 0.018 ->
-    '(2) ContourSides(8) ContourCircle
-    !(w) StartGC +(12 * dir) !(w * 0.42) F(l * 0.55) !(0.008) F(l * 0.30) EndGC
-  when j == 2 ->
-    +(9 * dir) &(5)
-    WoodRootSeg(l, w, w * 0.76, dir)
-    (* Heavy lower-half anchor bifurcation gripping the deeper subsoil *)
-    [ +(32 * dir) /(44) &(10) ?P(0, 0, 0) SubSoilFork(0, l * 0.82, w * 0.58, -dir, dfrac) ]
-    [ -(28 * dir) /(142) &(14) ?P(0, 0, 0) SubSoilTwig(0, l * 0.72, w * 0.42, dir, dfrac) ]
-    /(56) ?P(0, 0, 0) SinkerStake(j + 1, l * 0.90, w * 0.76, -dir, dfrac)
+    /(48) ?P(0, 0, 0) DeepRoot(1, j + 1, l * 0.86, w * 0.76, -dir, dfrac)
   else ->
-    +(10 * dir) &(4)
-    WoodRootSeg(l, w, w * 0.78, dir)
-    [ -(34 * dir) /(88) &(18) ?P(0, 0, 0) SubSoilTwig(1, l * 0.66, w * 0.42, dir, dfrac) ]
-    /(52) ?P(0, 0, 0) SinkerStake(j + 1, l * 0.90, w * 0.78, -dir, dfrac);
-
-WoodRootSeg(l, w0, w1, dir) as
-  '(2) ContourSides(8) ContourCircle
-  !(w0) StartGC
-  +(6 * dir) !(lerp(w0, w1, 0.52)) F(l * 0.52)
-  -(5 * dir) !(w1)                 F(l * 0.48)
-  EndGC;
-
-?P(_, y, _) < SubSoilFork(j, l, w, dir, dfrac) :
-  when j >= 4 || y <= -(max_depth * dfrac) || w < 0.012 ->
-    '(2) !(w * 0.45) F(l * 0.50)
-  else ->
-    +(14 * dir) &(8)
-    WoodRootSeg(l, w, w * 0.74, dir)
-    [ +(34 * dir) /(62) ?P(0, 0, 0) SubSoilTwig(1, l * 0.68, w * 0.50, -dir, dfrac) ]
-    /(52) ?P(0, 0, 0) SubSoilFork(j + 1, l * 0.84, w * 0.74, -dir, dfrac);
+    +(lerp(9, 14, kind == 3) * dir) &(lerp(5, 8, kind == 3)) WoodRootSeg(l, w, w * 0.76, dir)
+    [ -(34 * dir) /(lerp(137.5 * j, 80, kind >= 2)) &(lerp(46, 16, kind >= 2)) ?P(0, 0, 0) SubSoilTwig(kind >= 2, l * 0.67, w * 0.42, -dir, dfrac) ]
+    /(lerp(110, 52, kind >= 2)) ?P(0, 0, 0) DeepRoot(kind, j + 1, l * lerp(0.90, 0.84, kind == 3), w * 0.76, -dir, dfrac);
 
 ?P(_, y, _) < SubSoilTwig(j, l, w, dir, dfrac) :
-  when j >= 4 || y <= -(max_depth * dfrac) || w < 0.008 ->
-    '(2) !(w * 0.45) F(l * 0.45)
+  when j >= 4 || y <= -(max_depth * dfrac) || w < 0.008 -> '(2) !(w * 0.45) F(l * 0.45)
   else ->
-    '(2) +(16 * dir) &(8) !(w) F(l)
-    [ -(34 * dir) /(78) ?P(0, 0, 0) SubSoilTwig(j + 2, l * 0.64, w * 0.56, -dir, dfrac) ]
+    '(2) +(16 * dir) &(8) !(w) F(l) [ -(34 * dir) /(78) ?P(0, 0, 0) SubSoilTwig(j + 2, l * 0.64, w * 0.56, -dir, dfrac) ]
     /(48) ?P(0, 0, 0) SubSoilTwig(j + 1, l * 0.78, w * 0.72, -dir, dfrac);
 
-(* Shallow, snaking forest-floor surface roots branching HORIZONTALLY/OBLIQUELY
-   through the top nutrient mat (ZERO vertical comb-teeth curtain below!) *)
+(* Shallow sideways-snaking topsoil surface roots + litter feeders *)
 ?P(_, y, _) ?H(_, hy, _) < SurfRoot(k, l, w, dir, id) :
-  when k >= 7 || w < 0.022 ->
-    '(2) ContourSides(8) ContourCircle
-    !(w) StartGC
-    +(12 * dir) &(8) !(w * 0.48) F(l * 0.55)
-    !(0.01) F(l * 0.28)
-    EndGC
-  when y > 0.06 && hy > -0.15 ->
-    &(16) +(20 * dir * (0.72 + 0.38 * sin(id * 59 + k * 43)))
-    SurfSeg(l, w, w * 0.82, dir)
-    SurfBranch(k, l, w, dir, id)
-    $ ?P(0, 0, 0) ?H(0, 0, 0) SurfRoot(k + 1, l * 0.89, w * 0.81, -dir, id + 1)
-  when y < -0.18 && hy < 0.05 ->
-    ^(16) +(20 * dir * (0.72 + 0.38 * sin(id * 59 + k * 43)))
-    SurfSeg(l, w, w * 0.82, dir)
-    SurfBranch(k, l, w, dir, id)
-    $ ?P(0, 0, 0) ?H(0, 0, 0) SurfRoot(k + 1, l * 0.89, w * 0.81, -dir, id + 1)
+  when k >= 7 || w < 0.022 -> RootTip(l, w, dir, 0)
   else ->
-    +(22 * dir * (0.70 + 0.42 * sin(id * 59 + k * 43)))
-    SurfSeg(l, w, w * 0.82, dir)
-    SurfBranch(k, l, w, dir, id)
+    &(surf_pitch(y, hy)) +(21 * dir * (0.71 + 0.40 * sin(id * 59 + k * 43)))
+    SurfSeg(l, w, w * 0.82, dir) SurfBranch(k, l, w, dir, id)
     $ ?P(0, 0, 0) ?H(0, 0, 0) SurfRoot(k + 1, l * 0.89, w * 0.81, -dir, id + 1);
 
-SurfSeg(l, w0, w1, dir) as
-  '(2) ContourSides(8) ContourCircle
-  ScaleContour(0.86, 1.24)
-  !(w0) StartGC
-  +(7 * dir) !(lerp(w0, w1, 0.5)) F(l * 0.52)
-  -(5 * dir) !(w1)                F(l * 0.48)
-  EndGC;
-
-(* Sideways-spreading shallow topsoil forks + fine horizontal litter feeder roots *)
 SurfBranch(k, l, w, dir, id) :
   when k == 1 || k == 3 ->
-    [ +(40 * dir) $ &(6)  ?P(0, 0, 0) ?H(0, 0, 0) SurfRoot(k + 2, l * 0.80, w * 0.64, -dir, id + 4) ]
+    [ +(40 * dir) $ &(6) ?P(0, 0, 0) ?H(0, 0, 0) SurfRoot(k + 2, l * 0.80, w * 0.64, -dir, id + 4) ]
     [ -(48 * dir) $ &(14) ?P(0, 0, 0) TopsoilFeeder(0, l * 0.66, w * 0.34, dir) ]
-  when k == 2 || k == 4 ->
-    [ +(46 * dir) $ &(12) ?P(0, 0, 0) TopsoilFeeder(0, l * 0.62, w * 0.30, -dir) ]
-  else ->
-    empty;
+  when k == 2 || k == 4 -> [ +(46 * dir) $ &(12) ?P(0, 0, 0) TopsoilFeeder(0, l * 0.62, w * 0.30, -dir) ]
+  else -> empty;
 
-(* Shallow horizontal/oblique topsoil nutrient-mat feeder twigs (staying above y = -0.55) *)
 ?P(_, y, _) < TopsoilFeeder(j, l, w, dir) :
-  when j >= 4 || y <= -0.55 || w < 0.008 ->
-    '(2) !(w * 0.45) F(l * 0.45)
+  when j >= 4 || y <= -0.55 || w < 0.008 -> '(2) !(w * 0.45) F(l * 0.45)
   else ->
-    '(2) +(22 * dir) &(6) !(w) F(l)
-    [ -(38 * dir) &(8) ?P(0, 0, 0) TopsoilFeeder(j + 2, l * 0.68, w * 0.56, -dir) ]
+    '(2) +(22 * dir) &(6) !(w) F(l) [ -(38 * dir) &(8) ?P(0, 0, 0) TopsoilFeeder(j + 2, l * 0.68, w * 0.56, -dir) ]
     ?P(0, 0, 0) TopsoilFeeder(j + 1, l * 0.78, w * 0.70, -dir);
 
-?P(_, _, _) -> empty;
-?H(_, _, _) -> empty;
+SecondaryBough(s, dir) as '(2) ContourSides(10) ContourCircle !(trunk_radius * 0.70 * s) StartGC +(6 * dir) &(6) !(trunk_radius * 0.48 * s) F(0.42 * s) -(5 * dir) &(8) !(trunk_radius * 0.26 * s) F(0.38 * s) !(0.01) F(0.06) EndGC;
+WoodRootSeg(l, w0, w1, dir) as '(2) ContourSides(8) ContourCircle !(w0) StartGC +(6 * dir) !(lerp(w0, w1, 0.52)) F(l * 0.52) -(5 * dir) !(w1) F(l * 0.48) EndGC;
+SurfSeg(l, w0, w1, dir) as '(2) ContourSides(8) ContourCircle ScaleContour(0.86, 1.24) !(w0) StartGC +(7 * dir) !(lerp(w0, w1, 0.5)) F(l * 0.52) -(5 * dir) !(w1) F(l * 0.48) EndGC;
+RootTip(l, w, dir, thin) :
+  when thin == 1 as '(2) !(w * 0.45) F(l * 0.50)
+  else           as '(2) ContourSides(8) ContourCircle !(w) StartGC +(12 * dir) &(6) !(w * 0.44) F(l * 0.55) !(0.008) F(l * 0.28) EndGC;
+
+?P(_, _, _) -> empty; ?H(_, _, _) -> empty;

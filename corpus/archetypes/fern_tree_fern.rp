@@ -1,147 +1,85 @@
-(* Hero Soft Tree Fern (Dicksonia antarctica) — v2.
-   Prehistoric Tasmanian rainforest tree fern with a thick, shaggy, fibrous
-   root-matted smooth-GC caudex (wide spongy base tapering softly to a fuzzy
-   brown crown apex, y_min = 0.000), a weathered collar of drooping dead-brown
-   frond stubs beneath the crown, 7 fuzzy rusty-brown coiled central crown
-   croziers, and a lush 28-frond arching shuttlecock umbrella of deeply lobed
-   lacy bipinnate fronds. *)
+(* Hero Soft Tree Fern (Dicksonia antarctica):
+   Thick shaggy fibrous caudex with drooping dead-frond collar, coiled rusty
+   central crown croziers, and a lush arching shuttlecock umbrella of lacy fronds. *)
 
-let trunk_h = 7.4;
-let trunk_w = 1.16;
-let frond_n = 28;
-let frond_len = 7.2;
+let trunk_h       = 7.4;
+let trunk_w       = 1.16;
+let frond_n       = 28;
+let frond_len     = 7.2;
 let shuttle_angle = 42.0;
-let frond_droop = 64.0;
-let pinna_len = 1.28;
+let frond_droop   = 64.0;
+let pinna_len     = 1.28;
 
-settings {
-  derivations = 54;
-  elasticity = 0;
-  width_scale = 1;
-}
+settings { derivations = 54; elasticity = 0; width_scale = 1; }
 
-let trunk_segs = 14;
-let rachis_segs = 22;
+let trunk_segs   = 14;
+let rachis_segs  = 22;
+let total_fronds = max(6, round(frond_n));
 
-fn frac(v) = v - floor(v);
-
-fn trunk_taper(t) =
-  trunk_w
-  * lerp(1.40, 0.96, smoothstep(0.0, 0.32, clamp(t, 0, 1)))
-  * lerp(1.00, 0.82, smoothstep(0.32, 0.88, clamp(t, 0, 1)))
-  * lerp(1.00, 1.14, smoothstep(0.86, 1.00, clamp(t, 0, 1)));
-
-fn tree_pinna_env(t) =
-  lerp(0.28, 1.00, smoothstep(0.08, 0.34, clamp(t, 0, 1)))
-  * lerp(1.00, 0.10, smoothstep(0.38, 1.00, clamp(t, 0, 1)) ^ 1.20);
+fn frac(v)        = v - floor(v);
+fn frond_u(i)     = i / max(1, total_fronds - 1);
+fn trunk_taper(t) = trunk_w * lerp(1.40, 0.96, smoothstep(0.0, 0.32, clamp(t, 0, 1))) * lerp(1.00, 0.82, smoothstep(0.32, 0.88, clamp(t, 0, 1))) * lerp(1.00, 1.14, smoothstep(0.86, 1.00, clamp(t, 0, 1)));
+fn pinna_env(t)   = lerp(0.28, 1.00, smoothstep(0.08, 0.34, clamp(t, 0, 1))) * lerp(1.00, 0.10, smoothstep(0.38, 1.00, clamp(t, 0, 1)) ^ 1.20);
 
 axiom:
   [ '(2) ContourSides(12) ContourCircle !(trunk_taper(0.0)) StartGC FibrousTrunk(0) ]
-  [ ShagRange(0, 120) ];
+  [ Span(0, 0, 120) ];
 
 FibrousTrunk(k) :
   when k < trunk_segs ->
-    +(lerp(0.5, -0.4, k / trunk_segs))
-    !(trunk_taper((k + 1) / trunk_segs))
-    F(trunk_h / trunk_segs)
-    FibrousTrunk(k + 1)
+    +(lerp(0.5, -0.4, k / trunk_segs)) !(trunk_taper((k + 1) / trunk_segs)) F(trunk_h / trunk_segs) FibrousTrunk(k + 1)
   else ->
     !(trunk_w * 0.94) F(0.24) EndGC
-    DeadSkirtRange(0, 12)
-    CrownCrozierRange(0, 7)
-    FrondRange(0, max(6, round(frond_n)));
+    Span(1, 0, 12) Span(2, 0, 7) Span(3, 0, total_fronds);
 
-ShagRange(a, b) :
-  when b - a > 1 ->
-    [ ShagRange(a, floor((a + b) / 2)) ]
-    ShagRange(floor((a + b) / 2), b)
-  else ->
-    PlaceShag(a, (a + 0.5) / 120.0);
-
-PlaceShag(i, u) ->
-  /(i * 137.507764)
-  f(0.88 + u * (trunk_h - 1.12))
-  &(90) f(trunk_taper(u) * 0.48) ^(90)
-  &(lerp(154, 140, u) + (frac(i * 0.618) - 0.5) * 14.0)
-  '(2) FiberShag(lerp(0.72, 0.94, u));
-
-DeadSkirtRange(a, b) :
-  when b - a > 1 ->
-    DeadSkirtRange(a, floor((a + b) / 2))
-    DeadSkirtRange(floor((a + b) / 2), b)
-  else ->
-    [ /(a * 30.0 + 15.0) &(136 + frac(a * 0.618) * 18.0) $
-      '(2) ContourSides(6) ContourCircle !(0.13) StartGC
-      F(0.75) &(14) !(0.09) F(0.80) &(10) !(0.04) F(0.60) EndGC ];
-
-CrownCrozierRange(a, b) :
-  when b - a > 1 ->
-    CrownCrozierRange(a, floor((a + b) / 2))
-    CrownCrozierRange(floor((a + b) / 2), b)
-  else ->
+(* Binary-split emitter: 0=trunk shag, 1=dead skirt stubs, 2=crown croziers, 3=canopy fronds *)
+Span(kind, a, b) :
+  when b - a > 1 -> Span(kind, a, floor((a + b) / 2)) Span(kind, floor((a + b) / 2), b)
+  when kind == 0 ->
+    [ /(a * 137.507764) f(0.88 + ((a + 0.5) / 120.0) * (trunk_h - 1.12))
+      &(90) f(trunk_taper((a + 0.5) / 120.0) * 0.48) ^(90)
+      &(lerp(154, 140, (a + 0.5) / 120.0) + (frac(a * 0.618) - 0.5) * 14.0) '(2) FiberShag(lerp(0.72, 0.94, (a + 0.5) / 120.0)) ]
+  when kind == 1 -> DeadStub(a)
+  when kind == 2 ->
     [ /(a * 137.508 + 12) &(lerp(6, 22, a / 6.0)) $
-      '(2) ContourSides(7) ContourCircle !(0.15) StartGC
-      F(0.45 + frac(a * 0.618) * 0.42) &(12) !(0.13) F(0.32)
-      TreeCrozierCoil(0, 0.13, 0.14) ];
+      '(2) ContourSides(7) ContourCircle !(0.15) StartGC F(0.45 + frac(a * 0.618) * 0.42) &(12) !(0.13) F(0.32) TreeCrozierCoil(0, 0.13, 0.14) ]
+  else ->
+    [ /(a * 137.507764 + (frac(a * 0.31415) - 0.5) * 8.0)
+      &(lerp(shuttle_angle + 22.0, shuttle_angle * 0.42, frond_u(a) ^ 0.90)) $
+      '(2) ContourSides(6) ContourCircle !(0.13) StartGC TreeRachis(0, frond_len * lerp(1.06, 0.72, frond_u(a)), frond_u(a)) ];
+
+DeadStub(a) as
+  [ /(a * 30.0 + 15.0) &(136 + frac(a * 0.618) * 18.0) $
+    '(2) ContourSides(6) ContourCircle !(0.13) StartGC F(0.75) &(14) !(0.09) F(0.80) &(10) !(0.04) F(0.60) EndGC ];
 
 TreeCrozierCoil(k, w0, st) :
   when k < 16 ->
     &(38 + k * 2.5) !(w0 * (1.0 - 0.052 * k)) F(st * (0.87 ^ k))
-    [ /(35) ^(14) '(2) FiberShag(w0 * 1.45) ]
-    [ \(35) ^(14) '(2) FiberShag(w0 * 1.45) ]
-    TreeCrozierCoil(k + 1, w0, st)
-  else ->
-    &(44) !(0) F(st * 0.25) EndGC;
-
-FrondRange(a, b) :
-  when b - a > 1 ->
-    FrondRange(a, floor((a + b) / 2))
-    FrondRange(floor((a + b) / 2), b)
-  else ->
-    MakeTreeFrond(a, max(6, round(frond_n)));
-
-MakeTreeFrond(idx, total) ->
-  [ /(idx * 137.507764 + (frac(idx * 0.31415) - 0.5) * 8.0)
-    &(lerp(shuttle_angle + 22.0, shuttle_angle * 0.42, (idx / max(1, total - 1)) ^ 0.90))
-    $
-    '(2) ContourSides(6) ContourCircle !(0.13) StartGC
-    TreeRachis(0, frond_len * lerp(1.06, 0.72, idx / max(1, total - 1)), idx / max(1, total - 1)) ];
+    [ /(35) ^(14) '(2) FiberShag(w0 * 1.45) ] [ \(35) ^(14) '(2) FiberShag(w0 * 1.45) ] TreeCrozierCoil(k + 1, w0, st)
+  else -> &(44) !(0) F(st * 0.25) EndGC;
 
 TreeRachis(k, len, u) :
   when k < 2 ->
-    &(frond_droop * 0.42 / rachis_segs * lerp(1.18, 0.72, u))
-    !(0.13 * (1.0 - 0.12 * k))
-    F(len / rachis_segs)
-    [ +(28) '(2) FiberShag(0.28) ]
-    [ -(28) '(2) FiberShag(0.28) ]
-    TreeRachis(k + 1, len, u)
+    &(frond_droop * 0.42 / rachis_segs * lerp(1.18, 0.72, u)) !(0.13 * (1.0 - 0.12 * k)) F(len / rachis_segs)
+    [ +(28) '(2) FiberShag(0.28) ] [ -(28) '(2) FiberShag(0.28) ] TreeRachis(k + 1, len, u)
   when k == 2 ->
-    EndGC
-    '(1) ContourSides(6) ContourCircle !(0.10) StartGC
-    &(frond_droop * 0.75 / rachis_segs * lerp(1.18, 0.72, u))
-    F(len / rachis_segs)
-    TreePinnaPair((k + 0.5) / rachis_segs, u)
-    TreeRachis(k + 1, len, u)
+    EndGC '(1) ContourSides(6) ContourCircle !(0.10) StartGC
+    &(frond_droop * 0.75 / rachis_segs * lerp(1.18, 0.72, u)) F(len / rachis_segs)
+    TreePinnaPair((k + 0.5) / rachis_segs, u) TreeRachis(k + 1, len, u)
   when k < rachis_segs ->
     &(frond_droop / rachis_segs * lerp(0.62, 1.48, k / rachis_segs) * lerp(1.15, 0.70, u))
-    !(0.10 * (1.0 - 0.84 * k / rachis_segs))
-    F(len / rachis_segs)
-    TreePinnaPair((k + 0.5) / rachis_segs, u)
-    TreeRachis(k + 1, len, u)
-  else ->
-    !(0) F(len * 0.04) EndGC
-    '(1) LacyPinna(pinna_len * 0.28);
+    !(0.10 * (1.0 - 0.84 * k / rachis_segs)) F(len / rachis_segs)
+    TreePinnaPair((k + 0.5) / rachis_segs, u) TreeRachis(k + 1, len, u)
+  else -> !(0) F(len * 0.04) EndGC '(1) LacyPinna(pinna_len * 0.28);
 
 TreePinnaPair(t, u) :
   when t > 0.09 && t < 0.98 ->
-    [ +(lerp(76, 58, t)) ^(10) /(12)
-      '(1) LacyPinna(pinna_len * tree_pinna_env(t) * lerp(1.04, 0.76, u)) ]
-    [ -(lerp(76, 58, t)) ^(10) \(12)
-      '(1) LacyPinna(pinna_len * tree_pinna_env(t) * lerp(1.04, 0.76, u)) ]
+    [ +(lerp(76, 58, t)) ^(10) /(12) '(1) LacyPinna(pinna_len * pinna_env(t) * lerp(1.04, 0.76, u)) ]
+    [ -(lerp(76, 58, t)) ^(10) \(12) '(1) LacyPinna(pinna_len * pinna_env(t) * lerp(1.04, 0.76, u)) ]
   else -> empty;
 
-LacyPinna(s) ->
+LacyPinna(s) as
   { . +(54.0) f(s * 0.068) +(16.0) f(s * 0.176) -(130.8) f(s * 0.143) +(120.5) f(s * 0.139) -(120.5) f(s * 0.143) +(114.7) f(s * 0.136) -(113.3) f(s * 0.137) +(110.1) f(s * 0.127) -(107.8) f(s * 0.129) +(101.3) f(s * 0.112) -(97.0) f(s * 0.116) +(85.8) f(s * 0.095) -(81.6) f(s * 0.091) +(25.8) f(s * 0.108) -(134.4) f(s * 0.108) +(25.8) f(s * 0.091) -(81.6) f(s * 0.095) +(85.8) f(s * 0.116) -(97.0) f(s * 0.112) +(101.3) f(s * 0.129) -(107.8) f(s * 0.127) +(110.1) f(s * 0.137) -(113.3) f(s * 0.136) +(114.7) f(s * 0.143) -(120.5) f(s * 0.139) +(120.5) f(s * 0.143) -(130.8) f(s * 0.176) +(16.0) f(s * 0.068) };
 
-FiberShag(s) ->
+FiberShag(s) as
   { . +(48.8) f(s * 0.213) -(42.1) f(s * 0.342) -(21.5) f(s * 0.352) -(16.6) f(s * 0.211) -(117.1) f(s * 0.211) -(16.6) f(s * 0.352) -(21.5) f(s * 0.342) -(42.1) f(s * 0.213) };

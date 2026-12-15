@@ -1,13 +1,7 @@
-(* Hero Weeping Forsythia (Forsythia suspensa) v6:
-   Authentic multi-stem arching deciduous fountain shrub matching Wikimedia Commons
-   Forsythia suspensa references (Morris Arboretum & Nymans): 24 smooth-GC woody canes
-   erupting directly from a natural ground-level root-clump (y = 0, no lollipop stem)
-   in 4 staggered tiers — with 4 tall criss-crossing central crown canes peaking right
-   over the center (~2.6 x 4.6) into a lush convex golden fountain dome from every POV —
-   cascading outward in supple weeping whips (?P/?H-halted cleanly at y_min = 0.000).
-   Clothed in ~1,200 decussate 3D 4-petal golden-yellow cupped bell flowers (warm
-   orange-amber throat, dark calyx, nodding green pedicels) plus emerging opposite simple
-   and trifoliate coarsely-serrated ovate-lanceolate green leaves along inner canes. *)
+(* Hero Weeping Forsythia (Forsythia suspensa):
+   Multi-stem arching fountain shrub of 24 smooth-GC woody canes erupting from
+   a ground-level root clump in 4 staggered tiers (?P/?H-halted above y = 0),
+   clothed in 3D 4-petal golden bell flowers and emerging serrated/trifoliate leaves. *)
 
 let cane_step    = 0.35;
 let cane_pitch   = 18.0;
@@ -18,268 +12,119 @@ let flower_size  = 0.142;
 let leaf_size    = 0.22;
 let ground_clear = 0.22;
 
-settings {
-  derivations = 22;
-  width_scale = 1;
-  tropism = (0, -1, 0);
-  elasticity = 0.0;
-}
+settings { derivations = 28; width_scale = 1; tropism = (0, -1, 0); elasticity = 0.0; }
+
+fn wob(i) = sin(i * 97.0 + 13.0);
+
+(* Per-tier arch-droop, taper, and floor-width curves for kind=0 crown, 1 main, 2 low *)
+fn c_d1(k, t) =
+  lerp(lerp(lerp(0.62, 0.68, k >= 4), lerp(0.24, 0.08, k >= 9), k >= 7),
+       lerp(lerp(0.51, 0.59, k >= 5), 0.19, k >= 9), t >= 1) * (t < 2)
+  + lerp(0.48, 0.62, k >= 6) * (t >= 2);
+fn c_d2(k, t) =
+  lerp(lerp(lerp(0.56, 0.72, k >= 4), lerp(0.28, 0.08, k >= 9), k >= 7),
+       lerp(lerp(0.47, 0.61, k >= 5), 0.21, k >= 9), t >= 1) * (t < 2)
+  + lerp(0.44, 0.60, k >= 6) * (t >= 2);
+fn c_wt(k, t) =
+  lerp(lerp(lerp(0.85, 0.87, k >= 4), lerp(0.89, 0.91, k >= 9), k >= 7),
+       lerp(lerp(0.85, 0.87, k >= 5), 0.90, k >= 9), t >= 1) * (t < 2)
+  + lerp(0.85, 0.88, k >= 6) * (t >= 2);
+fn c_wmin(k, t) =
+  lerp(lerp(lerp(0.008, 0.011, k >= 4), lerp(0.013, 0.015, k >= 9), k >= 7),
+       lerp(lerp(0.008, 0.012, k >= 5), 0.014, k >= 9), t >= 1) * (t < 2)
+  + lerp(0.007, 0.010, k >= 6) * (t >= 2);
+fn c_lt(k, t) = lerp(0.96, 0.98, (t < 2 && k >= 9) || (t == 0 && k >= 7));
+fn c_yaw(k, t) = lerp(2.5, 3.8, (t == 0 && k >= 4 && k < 7) || (t == 1 && k >= 5 && k < 9) || (t == 2 && k >= 6));
 
 axiom:
   '(2)
-  (* Ground-level multi-stem root-clump: every cane emerges directly from soil y = 0 *)
-  (* Tier 0: 4 tall criss-crossing central crown canes — step out 0.36 then turn /(180)
-     and rise steeply 5 steps before arching over so their crests peak RIGHT OVER (0, 0)! *)
-  [ /(40)  &(90) f(0.36) ^(90) /(180) &(cane_pitch * 0.42) ?P(0, 0, 0) ?H(0, 0, 0) CrownCane(cane_step * 1.06, cane_w * 0.94, 11,  1) ]
-  [ /(130) &(90) f(0.34) ^(90) /(180) &(cane_pitch * 0.48) ?P(0, 0, 0) ?H(0, 0, 0) CrownCane(cane_step * 1.02, cane_w * 0.92, 11, -1) ]
-  [ /(220) &(90) f(0.36) ^(90) /(180) &(cane_pitch * 0.40) ?P(0, 0, 0) ?H(0, 0, 0) CrownCane(cane_step * 1.08, cane_w * 0.94, 11,  1) ]
-  [ /(310) &(90) f(0.34) ^(90) /(180) &(cane_pitch * 0.46) ?P(0, 0, 0) ?H(0, 0, 0) CrownCane(cane_step * 1.04, cane_w * 0.92, 11, -1) ]
-  (* Tier 1: Inner upright-arching fountain core (6 tall canes framing the upper dome) *)
-  [ /(12)  &(90) f(0.14) ^(90) &(cane_pitch * 0.88) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step * 1.02, cane_w * 0.92, 11,  1) ]
-  [ /(72)  &(90) f(0.16) ^(90) &(cane_pitch * 0.96) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step * 0.98, cane_w * 0.88, 11, -1) ]
-  [ /(132) &(90) f(0.14) ^(90) &(cane_pitch * 0.84) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step * 1.04, cane_w * 0.92, 11,  1) ]
-  [ /(192) &(90) f(0.16) ^(90) &(cane_pitch * 0.94) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step * 1.00, cane_w * 0.90, 11, -1) ]
-  [ /(252) &(90) f(0.14) ^(90) &(cane_pitch * 0.88) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step * 1.02, cane_w * 0.92, 11,  1) ]
-  [ /(312) &(90) f(0.16) ^(90) &(cane_pitch * 0.92) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step * 0.98, cane_w * 0.88, 11, -1) ]
-  (* Tier 2: Mid main cascading ring (7 broad sweeping canes draping down to ground level) *)
-  [ /(0)   &(90) f(0.20) ^(90) &(cane_pitch * 1.48) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step * 0.98, cane_w * 0.88, 10,  1) ]
-  [ /(51)  &(90) f(0.22) ^(90) &(cane_pitch * 1.58) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step * 0.94, cane_w * 0.84, 10, -1) ]
-  [ /(103) &(90) f(0.20) ^(90) &(cane_pitch * 1.44) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step * 1.00, cane_w * 0.88, 10,  1) ]
-  [ /(154) &(90) f(0.22) ^(90) &(cane_pitch * 1.54) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step * 0.96, cane_w * 0.84, 10, -1) ]
-  [ /(206) &(90) f(0.20) ^(90) &(cane_pitch * 1.50) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step * 0.98, cane_w * 0.88, 10,  1) ]
-  [ /(257) &(90) f(0.22) ^(90) &(cane_pitch * 1.56) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step * 0.94, cane_w * 0.84, 10, -1) ]
-  [ /(309) &(90) f(0.20) ^(90) &(cane_pitch * 1.46) ?P(0, 0, 0) ?H(0, 0, 0) Cane(cane_step * 1.00, cane_w * 0.88, 10,  1) ]
-  (* Tier 3: Outer ground-skimming skirt (7 spreading canes cascading right down to soil) *)
-  [ /(25)  &(90) f(0.26) ^(90) &(cane_pitch * 2.10) ?P(0, 0, 0) ?H(0, 0, 0) LowCane(cane_step * 0.92, cane_w * 0.76, 9,  1) ]
-  [ /(77)  &(90) f(0.26) ^(90) &(cane_pitch * 2.20) ?P(0, 0, 0) ?H(0, 0, 0) LowCane(cane_step * 0.88, cane_w * 0.74, 9, -1) ]
-  [ /(128) &(90) f(0.26) ^(90) &(cane_pitch * 2.06) ?P(0, 0, 0) ?H(0, 0, 0) LowCane(cane_step * 0.92, cane_w * 0.76, 9,  1) ]
-  [ /(180) &(90) f(0.26) ^(90) &(cane_pitch * 2.18) ?P(0, 0, 0) ?H(0, 0, 0) LowCane(cane_step * 0.88, cane_w * 0.74, 9, -1) ]
-  [ /(231) &(90) f(0.26) ^(90) &(cane_pitch * 2.12) ?P(0, 0, 0) ?H(0, 0, 0) LowCane(cane_step * 0.92, cane_w * 0.76, 9,  1) ]
-  [ /(283) &(90) f(0.26) ^(90) &(cane_pitch * 2.20) ?P(0, 0, 0) ?H(0, 0, 0) LowCane(cane_step * 0.88, cane_w * 0.74, 9, -1) ]
-  [ /(334) &(90) f(0.26) ^(90) &(cane_pitch * 2.08) ?P(0, 0, 0) ?H(0, 0, 0) LowCane(cane_step * 0.92, cane_w * 0.76, 9,  1) ];
+  (* 4 tiers from ground root clump: crown criss-cross, inner fountain, mid cascade, outer skirt *)
+  CaneRing(0, 4, 40.0, 0.35, 180.0, cane_pitch * 0.44, cane_step * 1.05, cane_w * 0.93, 11, 0)
+  CaneRing(0, 6, 12.0, 0.15,   0.0, cane_pitch * 0.90, cane_step * 1.01, cane_w * 0.90, 11, 1)
+  CaneRing(0, 7,  0.0, 0.21,   0.0, cane_pitch * 1.51, cane_step * 0.97, cane_w * 0.86, 10, 1)
+  CaneRing(0, 7, 25.0, 0.26,   0.0, cane_pitch * 2.13, cane_step * 0.90, cane_w * 0.75,  9, 2);
 
-(* Central criss-crossing crown cane: rises tall & upright for 5 steps (k >= 7) right across
-   (x=0, z=0) before arching outward into a billowing convex golden dome peak! *)
-?P(_, y, _) ?H(_, hy, _) < CrownCane(l, w, k, sgn) :
-  when y <= ground_clear && hy < 0 ->
-    empty
+CaneRing(i, m, a0, rad, flip, pitch, l, w, k, kind) :
+  when i < m ->
+    [ /(a0 + i * (360.0 / m)) &(90) f(rad + wob(i + a0) * 0.01) ^(90) /(flip)
+      &(pitch * (1.0 + wob(i * 3.0 + a0) * 0.03)) ?P(0, 0, 0) ?H(0, 0, 0)
+      Cane(l * (1.0 + wob(i * 5.0 + a0) * 0.025), w * (1.0 + wob(i * 7.0 + a0) * 0.02), k, 1 - 2 * (i % 2), kind) ]
+    CaneRing(i + 1, m, a0, rad, flip, pitch, l, w, k, kind)
+  else -> empty;
+
+(* Floor-guarded smooth-GC arching cane across all 3 tiers *)
+?P(_, y, _) ?H(_, hy, _) < Cane(l, w, k, sgn, kind) :
+  when y <= ground_clear && hy < 0 -> empty
   when k <= 0 || (y <= ground_clear + 0.36 && hy < 0) ->
-    CaneTip(leaf_size * 0.82, flower_size * 0.96)
-  when k >= 9 ->
-    '(2) !(w)
-    ContourSides(6) StartGC
-      F(l * 0.52) +(2.0 * sgn)
-      !(max(0.015, w * 0.91)) &(arch_droop * 0.08) F(l * 0.48)
+    CaneTip(leaf_size * 0.82, flower_size * 0.94)
+  else ->
+    '(2) !(w) ContourSides(lerp(5, 6, (kind == 0 && k >= 4) || (kind == 1 && k >= 5))) StartGC
+      F(l * 0.52) YawJit(c_yaw(k, kind) * sgn)
+      !(max(c_wmin(k, kind), w * c_wt(k, kind))) &(arch_droop * c_d1(k, kind)) F(l * 0.48)
     EndGC
+    CaneNode(w, k, sgn, kind)
+    &(arch_droop * c_d2(k, kind))
+    ?P(0, 0, 0) ?H(0, 0, 0)
+    Cane(l * c_lt(k, kind), max(c_wmin(k, kind), w * c_wt(k, kind)), k - 1, -sgn, kind);
+
+(* Nodal opposite foliage, lateral weeping whips & decussate golden bell flowers *)
+CaneNode(w, k, sgn, kind) :
+  when kind == 0 && k >= 9 ->
     [ +(62 * sgn) &(18) ForsythiaTrifoliate(leaf_size * 0.88) ]
     [ -(62 * sgn) &(18) ForsythiaFlower(flower_size) ]
     [ /(90) +(58) &(20) ForsythiaFlower(flower_size) ]
-    &(arch_droop * 0.08)
-    ?P(0, 0, 0) ?H(0, 0, 0) CrownCane(l * 0.98, max(0.015, w * 0.91), k - 1, -sgn)
-  when k >= 7 ->
-    '(2) !(w)
-    ContourSides(6) StartGC
-      F(l * 0.52) -(2.5 * sgn)
-      !(max(0.013, w * 0.89)) &(arch_droop * 0.24) F(l * 0.48)
-    EndGC
-    [ +(52 * sgn) $ &(24) ?P(0, 0, 0) ?H(0, 0, 0) WeepWhip(twig_len * 0.92, max(0.009, w * 0.54), 4,  1) ]
-    [ +(66) &(20) ForsythiaFlower(flower_size * 1.04) ]
-    [ -(66) &(20) ForsythiaFlower(flower_size * 1.04) ]
-    [ /(90) +(56) &(18) ForsythiaFlower(flower_size) ]
-    &(arch_droop * 0.28)
-    ?P(0, 0, 0) ?H(0, 0, 0) CrownCane(l * 0.97, max(0.013, w * 0.89), k - 1, -sgn)
-  when k >= 4 ->
-    '(2) !(w)
-    ContourSides(6) StartGC
-      F(l * 0.52) +(3.5 * sgn)
-      !(max(0.011, w * 0.87)) &(arch_droop * 0.68) F(l * 0.48)
-    EndGC
-    [ +(48 * sgn) $ &(34) ?P(0, 0, 0) ?H(0, 0, 0) WeepWhip(twig_len * 0.94, max(0.008, w * 0.54), 4, -1) ]
-    [ +(66) &(20) ForsythiaFlower(flower_size * 1.04) ]
-    [ -(66) &(20) ForsythiaFlower(flower_size * 1.04) ]
-    [ /(90) -(56) &(18) ForsythiaFlower(flower_size) ]
-    &(arch_droop * 0.72)
-    ?P(0, 0, 0) ?H(0, 0, 0) CrownCane(l * 0.96, max(0.011, w * 0.87), k - 1, -sgn)
-  else ->
-    '(2) !(w)
-    ContourSides(5) StartGC
-      F(l * 0.52) -(2.5 * sgn)
-      !(max(0.008, w * 0.85)) &(arch_droop * 0.62) F(l * 0.48)
-    EndGC
-    [ +(68) &(18) ForsythiaFlower(flower_size * 1.02) ]
-    [ -(68) &(18) ForsythiaFlower(flower_size * 1.02) ]
-    [ /(90) +(60) &(20) ForsythiaFlower(flower_size * 0.98) ]
-    &(arch_droop * 0.56)
-    ?P(0, 0, 0) ?H(0, 0, 0) CrownCane(l * 0.96, max(0.008, w * 0.85), k - 1, -sgn);
-
-(* Primary smooth-GC arching cane:
-   - Lower rising nodes (k >= 9): vigorous upright sweep with opposite serrated & trifoliate leaves
-   - Arching crest (k = 5..8): smooth parabolic overturn forking into weeping downward whips
-   - Cascading outer tail (k < 5): plunges gracefully down toward ground_clear clothed in golden bells *)
-?P(_, y, _) ?H(_, hy, _) < Cane(l, w, k, sgn) :
-  when y <= ground_clear && hy < 0 weight 1.0 ->
-    empty
-  when (k <= 0 || (y > ground_clear && y <= ground_clear + 0.36 && hy < 0)) weight 1.0 ->
-    CaneTip(leaf_size * 0.84, flower_size * 0.94)
-  when k >= 9 && (y > ground_clear + 0.36 || hy >= 0) weight 0.52 ->
-    '(2) !(w)
-    ContourSides(6) StartGC
-      F(l * 0.52) +(2.5 * sgn)
-      !(max(0.014, w * 0.90)) &(arch_droop * 0.18) F(l * 0.48)
-    EndGC
-    [ +(62 * sgn) &(18) ForsythiaTrifoliate(leaf_size * 0.94) ]
-    [ -(62 * sgn) &(18) ForsythiaLeaf(leaf_size * 0.96) ]
-    [ /(90) +(58) &(22) ForsythiaFlower(flower_size * 0.96) ]
-    &(arch_droop * 0.22)
-    ?P(0, 0, 0) ?H(0, 0, 0) Cane(l * 0.98, max(0.014, w * 0.90), k - 1, -sgn)
-  when k >= 9 && (y > ground_clear + 0.36 || hy >= 0) weight 0.48 ->
-    '(2) !(w)
-    ContourSides(6) StartGC
-      F(l * 0.50) -(2.5 * sgn)
-      !(max(0.014, w * 0.90)) &(arch_droop * 0.20) F(l * 0.48)
-    EndGC
-    [ -(62 * sgn) &(18) ForsythiaTrifoliate(leaf_size * 0.92) ]
-    [ +(62 * sgn) &(18) ForsythiaLeaf(leaf_size * 0.98) ]
-    [ /(90) -(58) &(22) ForsythiaFlower(flower_size * 0.96) ]
-    &(arch_droop * 0.20)
-    ?P(0, 0, 0) ?H(0, 0, 0) Cane(l * 0.98, max(0.014, w * 0.90), k - 1, sgn)
-  when k >= 5 && k < 9 && (y > ground_clear + 0.36 || hy >= 0) weight 0.52 ->
-    '(2) !(w)
-    ContourSides(6) StartGC
-      F(l * 0.52) +(4.0 * sgn)
-      !(max(0.012, w * 0.87)) &(arch_droop * 0.60) F(l * 0.48)
-    EndGC
-    [ +(44 * sgn) $ &(36) ?P(0, 0, 0) ?H(0, 0, 0) WeepWhip(twig_len, max(0.009, w * 0.56), 5,  1) ]
-    [ +(66) &(20) ForsythiaFlower(flower_size) ]
-    [ -(66) &(20) ForsythiaFlower(flower_size) ]
-    [ /(90) +(56) &(16) ForsythiaLeaf(leaf_size * 0.80) ]
-    &(arch_droop * 0.62)
-    ?P(0, 0, 0) ?H(0, 0, 0) Cane(l * 0.96, max(0.012, w * 0.87), k - 1, -sgn)
-  when k >= 5 && k < 9 && (y > ground_clear + 0.36 || hy >= 0) weight 0.48 ->
-    '(2) !(w)
-    ContourSides(6) StartGC
-      F(l * 0.50) -(4.0 * sgn)
-      !(max(0.012, w * 0.87)) &(arch_droop * 0.58) F(l * 0.48)
-    EndGC
-    [ -(44 * sgn) $ &(36) ?P(0, 0, 0) ?H(0, 0, 0) WeepWhip(twig_len, max(0.009, w * 0.56), 5, -1) ]
-    [ +(66) &(20) ForsythiaFlower(flower_size) ]
-    [ -(66) &(20) ForsythiaFlower(flower_size) ]
-    [ /(90) -(56) &(16) ForsythiaLeaf(leaf_size * 0.80) ]
-    &(arch_droop * 0.60)
-    ?P(0, 0, 0) ?H(0, 0, 0) Cane(l * 0.96, max(0.012, w * 0.87), k - 1, sgn)
-  when k > 0 && k < 5 && (y > ground_clear + 0.36 || hy >= 0) weight 0.55 ->
-    '(2) !(w)
-    ContourSides(5) StartGC
-      F(l * 0.52) +(2.5 * sgn)
-      !(max(0.008, w * 0.85)) &(arch_droop * 0.52) F(l * 0.48)
-    EndGC
-    [ +(68) &(18) ForsythiaFlower(flower_size * 1.02) ]
-    [ -(68) &(18) ForsythiaFlower(flower_size * 1.02) ]
-    [ /(90) +(62) &(20) ForsythiaFlower(flower_size * 0.98) ]
-    &(arch_droop * 0.48)
-    ?P(0, 0, 0) ?H(0, 0, 0) Cane(l * 0.96, max(0.008, w * 0.85), k - 1, -sgn)
-  when k > 0 && k < 5 && (y > ground_clear + 0.36 || hy >= 0) weight 0.45 ->
-    '(2) !(w)
-    ContourSides(5) StartGC
-      F(l * 0.50) -(2.5 * sgn)
-      !(max(0.008, w * 0.85)) &(arch_droop * 0.50) F(l * 0.48)
-    EndGC
-    [ +(68) &(18) ForsythiaFlower(flower_size * 1.02) ]
-    [ -(68) &(18) ForsythiaFlower(flower_size * 1.02) ]
-    [ /(90) -(62) &(20) ForsythiaFlower(flower_size * 0.98) ]
-    &(arch_droop * 0.46)
-    ?P(0, 0, 0) ?H(0, 0, 0) Cane(l * 0.96, max(0.008, w * 0.85), k - 1, sgn);
-
-(* Lower perimeter cascading cane filling the outer skirt right down to ground_clear *)
-?P(_, y, _) ?H(_, hy, _) < LowCane(l, w, k, sgn) :
-  when y <= ground_clear && hy < 0 ->
-    empty
-  when k <= 0 || (y <= ground_clear + 0.36 && hy < 0) ->
-    CaneTip(leaf_size * 0.80, flower_size * 0.90)
-  when k >= 6 ->
-    '(2) !(w)
-    ContourSides(5) StartGC
-      F(l * 0.52) +(3.5 * sgn)
-      !(max(0.010, w * 0.88)) &(arch_droop * 0.62) F(l * 0.48)
-    EndGC
-    [ +(42 * sgn) $ &(38) ?P(0, 0, 0) ?H(0, 0, 0) WeepWhip(twig_len * 0.95, max(0.008, w * 0.56), 4,  1) ]
+  when kind == 0 && k >= 4 ->
+    [ +(lerp(48, 52, k >= 7) * sgn) $ &(lerp(34, 24, k >= 7)) ?P(0, 0, 0) ?H(0, 0, 0)
+      WeepWhip(twig_len * 0.93, max(0.008, w * 0.54), 4, lerp(-1, 1, k >= 7)) ]
+    BellTrio(flower_size * 1.04, 66, 56 * lerp(-1, 1, k >= 7))
+  when kind == 1 && k >= 9 ->
+    [ +(62 * sgn) &(18) ForsythiaTrifoliate(leaf_size * 0.93) ]
+    [ -(62 * sgn) &(18) ForsythiaLeaf(leaf_size * 0.97) ]
+    [ /(90) +(58 * sgn) &(22) ForsythiaFlower(flower_size * 0.96) ]
+  when kind == 1 && k >= 5 ->
+    [ +(44 * sgn) $ &(36) ?P(0, 0, 0) ?H(0, 0, 0) WeepWhip(twig_len, max(0.009, w * 0.56), 5, sgn) ]
+    [ +(66) &(20) ForsythiaFlower(flower_size) ] [ -(66) &(20) ForsythiaFlower(flower_size) ]
+    [ /(90) +(56 * sgn) &(16) ForsythiaLeaf(leaf_size * 0.80) ]
+  when kind == 2 && k >= 6 ->
+    [ +(42 * sgn) $ &(38) ?P(0, 0, 0) ?H(0, 0, 0) WeepWhip(twig_len * 0.95, max(0.008, w * 0.56), 4, 1) ]
     [ -(58 * sgn) &(18) ForsythiaLeaf(leaf_size * 0.90) ]
-    [ +(66) &(20) ForsythiaFlower(flower_size) ]
-    [ -(66) &(20) ForsythiaFlower(flower_size) ]
-    &(arch_droop * 0.60)
-    ?P(0, 0, 0) ?H(0, 0, 0) LowCane(l * 0.96, max(0.010, w * 0.88), k - 1, -sgn)
+    [ +(66) &(20) ForsythiaFlower(flower_size) ] [ -(66) &(20) ForsythiaFlower(flower_size) ]
   else ->
-    '(2) !(w)
-    ContourSides(5) StartGC
-      F(l * 0.52) -(3.0 * sgn)
-      !(max(0.007, w * 0.85)) &(arch_droop * 0.48) F(l * 0.48)
-    EndGC
-    [ +(68) &(18) ForsythiaFlower(flower_size) ]
-    [ -(68) &(18) ForsythiaFlower(flower_size) ]
-    [ /(90) +(60) &(18) ForsythiaFlower(flower_size * 0.96) ]
-    &(arch_droop * 0.44)
-    ?P(0, 0, 0) ?H(0, 0, 0) LowCane(l * 0.96, max(0.007, w * 0.85), k - 1, -sgn);
+    BellTrio(flower_size * 1.01, 68, 60 * sgn);
 
-(* Slender lateral cascading weeping whip drooping steeply downward with golden 4-petal bells!
-   Uses $ before &(arch_droop) so downward curvature stays aligned with gravity even after /(90) roll! *)
+(* Slender lateral weeping whip drooping steeply downward with decussate golden bells *)
 ?P(_, y, _) ?H(_, hy, _) < WeepWhip(l, w, n, sgn) :
-  when y <= ground_clear && hy < 0 weight 1.0 ->
-    empty
-  when (n <= 0 || (y > ground_clear && y <= ground_clear + 0.34 && hy < 0)) weight 1.0 ->
-    WhipTip(flower_size * 0.90)
-  when n > 0 && (y > ground_clear + 0.34 || hy >= 0) weight 0.55 ->
+  when y <= ground_clear && hy < 0 -> empty
+  when n <= 0 || (y <= ground_clear + 0.38 && hy < 0) ->
+    '(2) !(0.005) F(0.09) &(18) ForsythiaFlower(flower_size * 0.90)
+  else ->
     '(2) !(w) F(l)
-    [ +(68) &(18) ForsythiaFlower(flower_size * 0.98) ]
-    [ -(68) &(18) ForsythiaFlower(flower_size * 0.98) ]
-    $ &(arch_droop * 1.15) +(4.0 * sgn)
-    ?P(0, 0, 0) ?H(0, 0, 0) WeepWhip(l * 0.95, max(0.005, w * 0.88), n - 1, -sgn)
-  when n > 0 && (y > ground_clear + 0.34 || hy >= 0) weight 0.45 ->
-    '(2) !(w) F(l)
-    [ /(90) +(68) &(18) ForsythiaFlower(flower_size * 0.96) ]
-    [ /(90) -(68) &(18) ForsythiaFlower(flower_size * 0.96) ]
-    $ &(arch_droop * 1.10) -(4.0 * sgn)
-    ?P(0, 0, 0) ?H(0, 0, 0) WeepWhip(l * 0.95, max(0.005, w * 0.88), n - 1, sgn);
+    Roll90 [ +(68) &(18) ForsythiaFlower(flower_size * 0.97) ] [ -(68) &(18) ForsythiaFlower(flower_size * 0.97) ]
+    $ &(arch_droop * 1.15) YawJit(4.0 * sgn)
+    ?P(0, 0, 0) ?H(0, 0, 0) WeepWhip(l * 0.95, max(0.005, w * 0.88), n - 1, -sgn);
 
+YawJit(a) : weight 0.52 -> +(a) weight 0.48 -> -(a);
+Roll90    : weight 0.55 -> empty weight 0.45 -> /(90);
 ?P(_, _, _) -> empty;
 ?H(_, _, _) -> empty;
 
-(* Delicate primary cane tip with emerging opposite green serrated leaf pair + terminal golden bell *)
+BellTrio(fs, a1, a2) ->
+  [ +(a1) &(18) ForsythiaFlower(fs) ] [ -(a1) &(18) ForsythiaFlower(fs) ] [ /(90) +(a2) &(20) ForsythiaFlower(fs * 0.96) ];
+
 CaneTip(ls, fs) ->
-  '(2) !(0.007) F(0.10)
-  [ +(52) ForsythiaLeaf(ls * 0.82) ]
-  [ -(52) ForsythiaLeaf(ls * 0.82) ]
-  &(18) ForsythiaFlower(fs);
+  '(2) !(0.007) F(0.10) [ +(52) ForsythiaLeaf(ls * 0.82) ] [ -(52) ForsythiaLeaf(ls * 0.82) ] &(18) ForsythiaFlower(fs);
 
-(* Slender cascading lateral whip tip ending in a bright golden nodding bell *)
-WhipTip(fs) ->
-  '(2) !(0.005) F(0.09)
-  &(18) ForsythiaFlower(fs);
-
-(* Iconic 3D Forsythia suspensa 4-petal golden-yellow cupped bell flower:
-   slender nodding green pedicel, tiny dark brown calyx, golden flared bell base,
-   warm orange-amber central throat/stamen, and 4 symmetric rounded oblong strap petals! *)
 ForsythiaFlower(s) ->
-  '(1) !(s * 0.048) F(s * 0.22)
-  '(2) !(s * 0.085) F(s * 0.06)
-  '(3) !(s * 0.125) F(s * 0.10)
+  '(1) !(s * 0.048) F(s * 0.22) '(2) !(s * 0.085) F(s * 0.06) '(3) !(s * 0.125) F(s * 0.10)
   [ '(7) !(s * 0.068) F(s * 0.10) ]
-  [ &(56) ForsythiaPetal(s) ]
-  /(90) [ &(56) ForsythiaPetal(s) ]
-  /(90) [ &(56) ForsythiaPetal(s) ]
-  /(90) [ &(56) ForsythiaPetal(s) ];
+  [ &(56) ForsythiaPetal(s) ] /(90) [ &(56) ForsythiaPetal(s) ] /(90) [ &(56) ForsythiaPetal(s) ] /(90) [ &(56) ForsythiaPetal(s) ];
 
-(* Authentic Forsythia suspensa trifoliate leaf on vigorous lower shoots *)
 ForsythiaTrifoliate(s) ->
-  '(1) !(s * 0.032) F(s * 0.14)
-  [ +(50) ForsythiaLeaf(s * 0.56) ]
-  [ -(50) ForsythiaLeaf(s * 0.56) ]
-  ForsythiaLeaf(s * 0.92);
+  '(1) !(s * 0.032) F(s * 0.14) [ +(50) ForsythiaLeaf(s * 0.56) ] [ -(50) ForsythiaLeaf(s * 0.56) ] ForsythiaLeaf(s * 0.92);
 
-(* 8-vertex rounded oblong-strap golden-yellow petal (~2.2:1, inherits '(3) from bell base!) *)
 ForsythiaPetal(s) as
   { . +(29.4) f(s * 0.184) -(9.9) f(s * 0.361) -(22.8) f(s * 0.341) -(46.5) f(s * 0.248) -(80.2) f(s * 0.248) -(46.5) f(s * 0.341) -(22.8) f(s * 0.361) -(9.9) f(s * 0.184) };
 
-(* 16-vertex ovate-lanceolate leaf with smooth cuneate base & 3 sharp forward saw-teeth per side *)
 ForsythiaLeaf(s) as
   '(1) !(s * 0.030) F(s * 0.14)
   { . +(30.3) f(s * 0.278) -(9.0) f(s * 0.193) -(66.3) f(s * 0.042) +(51.7) f(s * 0.171) -(65.7) f(s * 0.058) +(55.0) f(s * 0.140) -(49.0) f(s * 0.050) +(24.1) f(s * 0.206) -(121.9) f(s * 0.206) +(24.1) f(s * 0.050) -(49.0) f(s * 0.140) +(55.0) f(s * 0.058) -(65.7) f(s * 0.171) +(51.7) f(s * 0.042) -(66.3) f(s * 0.193) -(9.0) f(s * 0.278) };

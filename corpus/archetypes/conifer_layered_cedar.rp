@@ -1,10 +1,6 @@
-(* Hero Cedar of Lebanon (Cedrus libani) — conifer_layered_cedar upgrade:
-   Stately monumental tabular conifer matching reference photos: stout smooth-GC
-   trunk with subtle organic sway, staggered asymmetric sweeping horizontal boughs
-   (reaching far out at low, mid, and broad flat-topped upper plateau tiers with
-   airy sky windows between shelves), flat $-leveled fan-forking twigs, and ~30k
-   true 3D short cedar needle rosettes carpeting the UPPER surface of every flat
-   horizontal shelf — all within 150k/80k CMA-ES budget. *)
+(* Hero Cedar of Lebanon (Cedrus libani):
+   Monumental tabular conifer with smooth-GC trunk, staggered horizontal shelf boughs,
+   broad flat-topped upper plateau, and 3D upper-surface cedar needle rosettes. *)
 
 let trunk_h      = 8.6;
 let trunk_w      = 0.74;
@@ -15,118 +11,73 @@ let fork_angle   = 36.0;
 let needle_len   = 0.36;
 let droop        = 0.012;
 
-settings {
-  derivations = 18;
-  width_scale = 1;
-  tropism = (0, -1, 0);
-  elasticity = droop;
-}
+settings { derivations = 24; width_scale = 1; tropism = (0, -1, 0); elasticity = droop; }
 
-(* Mature Cedrus libani width profile: broad sweeping lower-mid shelves + stately wide flat-topped crown *)
-fn cedar_reach(t) =
-  bough_reach * lerp(1.12, 0.72, smoothstep(0.05, 0.96, clamp(t, 0, 1)));
+fn wob(i) = sin(i * 97.0 + 11.0);
+fn cedar_reach(t) = bough_reach * lerp(1.12, 0.72, smoothstep(0.05, 0.96, clamp(t, 0, 1)));
 
 axiom:
-  '(2)
-  !(trunk_w * 1.24)
-  ContourSides(12) StartGC
-    F(trunk_h * 0.06) +(1.0)
-    !(trunk_w * 1.06) F(trunk_h * 0.12) -(0.8)
-    !(trunk_w * 0.96) F(trunk_h * 0.08)
+  '(2) !(trunk_w * 1.24) ContourSides(12) StartGC
+    F(trunk_h * 0.06) +(1.0) !(trunk_w * 1.06) F(trunk_h * 0.12) -(0.8) !(trunk_w * 0.96) F(trunk_h * 0.08)
   EndGC
-  (* Dramatic low sweeping asymmetric horizontal bough reaching far out right-front *)
-  [ /(18)  &(shelf_pitch + 2) $ CedarBough(bough_reach * 1.18, trunk_w * 0.34, 3, 1) ]
-  [ /(196) &(shelf_pitch)     $ CedarBough(bough_reach * 1.04, trunk_w * 0.32, 3, -1) ]
-  [ /(108) &(shelf_pitch + 1) $ CedarBough(bough_reach * 0.96, trunk_w * 0.30, 3, 1) ]
+  CedarRing(0, 3, 18.0, shelf_pitch + 1.0, bough_reach * 1.06, trunk_w * 0.32, 3)
   CedarTrunk(0, 7);
 
-(* 7 staggered, irregular tabular tiers rising into a grand flat-topped Cedrus libani plateau *)
+(* 7 staggered tabular tiers rising into a broad flat-topped cedar plateau *)
 CedarTrunk(k, n) :
-  when k < n && k < 5 weight 0.55 ->
-    '(2)
-    !(trunk_w * lerp(0.90, 0.32, k / n))
-    F(tier_step * lerp(1.06, 0.92, k / n)) +(1.8)
-    [ /(137.5 * k + 35)  &(shelf_pitch - 2) $ CedarBough(cedar_reach(k / n) * 1.12, trunk_w * 0.30 * lerp(1.0, 0.52, k / n), 3, 1) ]
-    [ /(137.5 * k + 158) &(shelf_pitch + 2) $ CedarBough(cedar_reach(k / n) * 0.94, trunk_w * 0.28 * lerp(1.0, 0.52, k / n), 3, -1) ]
-    [ /(137.5 * k + 266) &(shelf_pitch - 4) $ CedarBough(cedar_reach(k / n) * 1.06, trunk_w * 0.29 * lerp(1.0, 0.52, k / n), 3, 1) ]
+  when k < 5 ->
+    '(2) !(trunk_w * lerp(0.90, 0.32, k / n)) F(tier_step * lerp(1.08, 0.93, k / n)) Jit(1.9)
+    CedarRing(0, 3, 137.5 * k + 35.0 + 32.0 * (k % 2), shelf_pitch - 0.5, cedar_reach(k / n) * 1.02, trunk_w * 0.285 * lerp(1.0, 0.52, k / n), 3)
     CedarTrunk(k + 1, n)
-  when k < n && k < 5 weight 0.45 ->
-    '(2)
-    !(trunk_w * lerp(0.90, 0.32, k / n))
-    F(tier_step * lerp(1.12, 0.94, k / n)) -(2.0)
-    [ /(137.5 * k + 62)  &(shelf_pitch + 1) $ CedarBough(cedar_reach(k / n) * 1.16, trunk_w * 0.30 * lerp(1.0, 0.52, k / n), 3, -1) ]
-    [ /(137.5 * k + 194) &(shelf_pitch - 3) $ CedarBough(cedar_reach(k / n) * 0.98, trunk_w * 0.28 * lerp(1.0, 0.52, k / n), 3, 1) ]
-    [ /(137.5 * k + 305) &(shelf_pitch + 2) $ CedarBough(cedar_reach(k / n) * 0.88, trunk_w * 0.26 * lerp(1.0, 0.52, k / n), 2, -1) ]
+  when k < n ->
+    '(2) !(trunk_w * lerp(0.42, 0.20, (k - 5) / 2)) F(tier_step * 0.74) +(2.2)
+    CedarRing(0, 4, 137.5 * k + 18.0, shelf_pitch - 5.5, cedar_reach(k / n), trunk_w * 0.195, 3)
     CedarTrunk(k + 1, n)
-  when k < n && k >= 5 weight 1.0 ->
-    (* Broad upper crown scaffold flattening out into the iconic Cedrus libani flat table roof *)
-    '(2)
-    !(trunk_w * lerp(0.42, 0.20, (k - 5) / 2))
-    F(tier_step * 0.74) +(2.2)
-    [ /(137.5 * k + 18)  &(shelf_pitch - 6) $ CedarBough(cedar_reach(k / n) * 1.04, trunk_w * 0.20, 3, 1) ]
-    [ /(137.5 * k + 108) &(shelf_pitch - 4) $ CedarBough(cedar_reach(k / n) * 0.96, trunk_w * 0.19, 3, -1) ]
-    [ /(137.5 * k + 198) &(shelf_pitch - 8) $ CedarBough(cedar_reach(k / n) * 1.08, trunk_w * 0.20, 3, 1) ]
-    [ /(137.5 * k + 288) &(shelf_pitch - 5) $ CedarBough(cedar_reach(k / n) * 0.94, trunk_w * 0.19, 2, -1) ]
-    CedarTrunk(k + 1, n)
-  when k >= n weight 1.0 ->
-    (* Iconic broad flat-topped mature cedar crown cap (NOT a pointed spire!) *)
-    '(2) !(trunk_w * 0.18) F(tier_step * 0.52)
-    [ /(24)  &(84) $ CedarBough(bough_reach * 0.72, trunk_w * 0.14, 2, 1) ]
-    [ /(114) &(82) $ CedarBough(bough_reach * 0.68, trunk_w * 0.14, 2, -1) ]
-    [ /(204) &(86) $ CedarBough(bough_reach * 0.76, trunk_w * 0.14, 2, 1) ]
-    [ /(294) &(83) $ CedarBough(bough_reach * 0.66, trunk_w * 0.14, 2, -1) ]
-    !(trunk_w * 0.10) F(tier_step * 0.28)
-    [ /(65)  &(86) $ CedarFan(bough_reach * 0.44, 0.055, 1) ]
-    [ /(185) &(86) $ CedarFan(bough_reach * 0.46, 0.055, -1) ]
-    [ /(305) &(86) $ CedarFan(bough_reach * 0.42, 0.055, 1) ];
+  else ->
+    '(2) !(trunk_w * 0.18) F(tier_step * 0.52) CedarRing(0, 4, 24.0, 84.0, bough_reach * 0.70, trunk_w * 0.14, 2)
+    !(trunk_w * 0.10) F(tier_step * 0.28) CedarRing(0, 3, 65.0, 86.0, bough_reach * 0.44, 0.055, 0);
 
-(* Wide sweeping horizontal tabular cedar bough — bare rugged brown wood underneath, lacy horizontal shelves on top *)
+CedarRing(i, m, a0, pitch, r, w, rem) :
+  when i < m && rem > 0 ->
+    [ /(a0 + i * (360.0 / m) + wob(i + a0) * 10.0) &(pitch + wob(i * 3.0 + a0) * 2.5) $
+      CedarBough(r * (1.0 + wob(i * 5.0 + a0) * 0.11), w, rem - (i == m - 1 && m == 4), 1 - 2 * (i % 2)) ]
+    CedarRing(i + 1, m, a0, pitch, r, w, rem)
+  when i < m ->
+    [ /(a0 + i * (360.0 / m)) &(pitch) $ CedarFan(r * (1.0 + wob(i * 5.0) * 0.04), w, 1 - 2 * (i % 2)) ]
+    CedarRing(i + 1, m, a0, pitch, r, w, rem)
+  else -> empty;
+
+(* Sweeping horizontal tabular cedar bough with stochastic handedness *)
 CedarBough(l, w, rem, sgn) :
-  when rem > 1 weight 0.55 ->
-    '(2) !(w) $ F(l * 0.48) +(8 * sgn) ^(4)
-    [ +(fork_angle * 1.15) $ CedarShelf(l * 0.68, max(0.022, w * 0.58), 1, 1) ]
-    [ -(fork_angle * 1.05) $ CedarShelf(l * 0.62, max(0.022, w * 0.56), 1, -1) ]
-    CedarBough(l * 0.80, max(0.026, w * 0.68), rem - 1, -sgn)
-  when rem > 1 weight 0.45 ->
-    '(2) !(w) $ F(l * 0.44) -(9 * sgn) ^(5)
-    [ +(fork_angle * 1.05) $ CedarShelf(l * 0.62, max(0.022, w * 0.56), 1, -1) ]
-    [ -(fork_angle * 1.18) $ CedarShelf(l * 0.70, max(0.022, w * 0.58), 1, 1) ]
-    CedarBough(l * 0.78, max(0.026, w * 0.68), rem - 1, sgn)
-  when rem <= 1 weight 1.0 ->
+  when rem > 1 ->
+    '(2) !(w) $ F(l * 0.46) Jit(8.5 * sgn) ^(4.5)
+    [ +(fork_angle * 1.12) $ CedarShelf(l * 0.66, max(0.022, w * 0.57), sgn) ]
+    [ -(fork_angle * 1.10) $ CedarShelf(l * 0.65, max(0.022, w * 0.57), -sgn) ]
+    CedarBough(l * 0.79, max(0.026, w * 0.68), rem - 1, -sgn)
+  else ->
     '(2) !(w) $ ^(4) F(l * 0.42)
     [ +(fork_angle) $ CedarFan(l * 0.72, max(0.016, w * 0.54), 1) ]
     [ -(fork_angle) $ CedarFan(l * 0.70, max(0.016, w * 0.54), -1) ]
     $ CedarFan(l * 0.76, max(0.016, w * 0.52), sgn);
 
-(* Secondary horizontal fanning shelf sub-bough *)
-CedarShelf(l, w, rem, sgn) :
-  when rem > 0 ->
-    '(2) !(w) $ F(l * 0.46) +(9 * sgn) ^(2)
-    [ +(40) $ CedarFan(l * 0.68, max(0.014, w * 0.56), 1) ]
-    [ -(40) $ CedarFan(l * 0.66, max(0.014, w * 0.56), -1) ]
-    $ CedarFan(l * 0.70, max(0.014, w * 0.54), -sgn)
-  else ->
-    $ CedarFan(l * 0.66, max(0.013, w * 0.52), sgn);
+Jit(a) : weight 0.55 -> +(a) weight 0.45 -> -(a);
 
-(* Flat horizontal cedar twig fan carpeted along its UPPER surface with crisp 3D needle rosettes *)
+CedarShelf(l, w, sgn) ->
+  '(2) !(w) $ F(l * 0.46) +(9 * sgn) ^(2)
+  [ +(40) $ CedarFan(l * 0.68, max(0.014, w * 0.56), 1) ] [ -(40) $ CedarFan(l * 0.66, max(0.014, w * 0.56), -1) ]
+  $ CedarFan(l * 0.70, max(0.014, w * 0.54), -sgn);
+
 CedarFan(l, w, sgn) ->
   '(2) !(w) $ F(l * 0.34) +(8 * sgn)
-  [ +(46) ^(4) CedarNeedleMat(needle_len * 0.96) ]
-  [ -(46) ^(4) CedarNeedleMat(needle_len * 0.96) ]
+  [ +(46) ^(4) CedarNeedleMat(needle_len * 0.96) ] [ -(46) ^(4) CedarNeedleMat(needle_len * 0.96) ]
   !(max(0.010, w * 0.62)) F(l * 0.32) -(6 * sgn)
-  [ +(36) ^(4) CedarNeedleMat(needle_len * 1.02) ]
-  [ -(36) ^(4) CedarNeedleMat(needle_len * 1.02) ]
+  [ +(36) ^(4) CedarNeedleMat(needle_len * 1.02) ] [ -(36) ^(4) CedarNeedleMat(needle_len * 1.02) ]
   CedarNeedleMat(needle_len * 1.06);
 
-(* TRUE 3D Cedrus libani plush horizontal needle-rosette spray: flat bottom, velvety upward-bristling 3D cedar tufts *)
+(* 3D Cedrus libani horizontal needle-rosette spray *)
 CedarNeedleMat(s) as
-  '(1) !(0.024)
-  F(s * 0.28)
-  [ +(56) ^(24) F(s * 0.56) ] [ -(56) ^(24) F(s * 0.56) ] [ ^(54) F(s * 0.42) ]
-  F(s * 0.30)
-  [ +(50) ^(26) F(s * 0.60) ] [ -(50) ^(26) F(s * 0.60) ] [ ^(58) +(24) F(s * 0.44) ] [ ^(58) -(24) F(s * 0.44) ]
-  F(s * 0.28)
-  [ +(40) ^(24) F(s * 0.52) ] [ -(40) ^(24) F(s * 0.52) ]
-  F(s * 0.22)
-  [ +(24) ^(20) F(s * 0.42) ] [ -(24) ^(20) F(s * 0.42) ]
-  F(s * 0.30);
+  '(1) !(0.024) F(s * 0.28)
+  [ +(56) ^(24) F(s * 0.56) ] [ -(56) ^(24) F(s * 0.56) ] [ ^(54) F(s * 0.42) ] F(s * 0.30)
+  [ +(50) ^(26) F(s * 0.60) ] [ -(50) ^(26) F(s * 0.60) ] [ ^(58) +(24) F(s * 0.44) ] [ ^(58) -(24) F(s * 0.44) ] F(s * 0.28)
+  [ +(40) ^(24) F(s * 0.52) ] [ -(40) ^(24) F(s * 0.52) ] F(s * 0.22)
+  [ +(24) ^(20) F(s * 0.42) ] [ -(24) ^(20) F(s * 0.42) ] F(s * 0.30);

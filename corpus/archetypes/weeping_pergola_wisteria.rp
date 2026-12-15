@@ -1,13 +1,7 @@
-(* Hero Wisteria Pergola (Wisteria floribunda — weeping_pergola_wisteria) v3:
-   Architectural timber garden pergola (4 plumb corner posts with 45-deg knee braces,
-   overhanging girders, 6 cross-rafters, and 5 slender transverse roof purlins) with
-   4 smooth-GC woody wisteria lianas twining upward from y = 0. Roof canopy features
-   ~75 arching 9-leaflet odd-pinnate compound Wisteria leaves and 58 lush cascading
-   conical purple racemes distributed on a quasi-random 2D (X, Z) lattice so racemes
-   never line up in rows from FRONT, SIDE +90, 3/4 ISO, or TOP. Each raceme blooms
-   from base to tip with 3D papilionaceous pea-blossom florets (green pedicel, dark
-   calyx, upturned rounded purple banner, golden nectar guide, paired lower wing/keel
-   petals) tapering smoothly into half-open buds and dangling terminal teardrop buds. *)
+(* Hero Wisteria Pergola (Wisteria floribunda):
+   Timber pergola with 4 braced corner posts, overhanging girders, 6 rafters,
+   5 purlins, and 4 smooth-GC twining woody lianas supporting a quasi-random
+   roof canopy of odd-pinnate compound leaves and 58 conical purple racemes. *)
 
 let post_h      = 3.20;
 let span_x      = 3.10;
@@ -18,199 +12,121 @@ let raceme_step = 0.150;
 let floret_size = 0.155;
 let leaf_size   = 0.34;
 
-settings {
-  derivations = 22;
-  width_scale = 1;
-  tropism = (0, -1, 0);
-  elasticity = 0.0;
-}
+settings { derivations = 26; width_scale = 1; tropism = (0, -1, 0); elasticity = 0.0; }
 
 axiom:
-  (* Center pergola cleanly over origin (-span_x/2, 0, -span_z/2) *)
   [ -(90) f(span_x * 0.5) +(90) &(90) f(span_z * 0.5) ^(90)
-    PergolaFrame(0)
-    (* 58 quasi-random 2D-staggered (X, Z) racemes + roof canopy spanning rafters & eaves *)
+    PergolaFrame
     [ f(post_h + rafter_w * 0.90) CanopyRange(0, 58) ]
   ];
 
-PergolaFrame(k) :
-  when k == 0 ->
-    '(2)
-    (* Post 1: front-left (-x, -z) + 45-deg knee braces + smooth-GC climbing liana *)
-    [ !(post_w) F(post_h)
-      [ &(180) f(0.68) &(180) +(45) !(post_w * 0.62) F(0.96) ]
-      [ &(180) f(0.68) &(180) ^(45) !(post_w * 0.62) F(0.96) ]
-    ]
-    [ +(90) f(post_w * 0.68) -(90) ClimbVine(post_h * 0.125, 0.064, 8,  1) ]
-    (* Front girder beam along +X with overhanging eaves *)
-    [ f(post_h)
-      [ -(90) !(rafter_w * 1.15) F(0.48) ]
-      +(90) !(rafter_w * 1.15) F(span_x + 0.48)
-    ]
-    (* Post 2: front-right (+x, -z) + knee braces + smooth-GC climbing liana *)
-    [ +(90) f(span_x) -(90)
-      !(post_w) F(post_h)
-      [ &(180) f(0.68) &(180) -(45) !(post_w * 0.62) F(0.96) ]
-      [ &(180) f(0.68) &(180) ^(45) !(post_w * 0.62) F(0.96) ]
-    ]
-    [ +(90) f(span_x - post_w * 0.68) -(90) ClimbVine(post_h * 0.125, 0.060, 8, -1) ]
-    (* Post 3: back-left (-x, +z) + knee braces + smooth-GC climbing liana *)
-    [ ^(90) f(span_z) &(90)
-      !(post_w) F(post_h)
-      [ &(180) f(0.68) &(180) +(45) !(post_w * 0.62) F(0.96) ]
-      [ &(180) f(0.68) &(180) &(45) !(post_w * 0.62) F(0.96) ]
-    ]
-    [ +(90) f(post_w * 0.68) -(90) ^(90) f(span_z) &(90) ClimbVine(post_h * 0.125, 0.056, 8, -1) ]
-    (* Back girder beam along +X with overhanging eaves *)
-    [ ^(90) f(span_z) &(90) f(post_h)
-      [ -(90) !(rafter_w * 1.15) F(0.48) ]
-      +(90) !(rafter_w * 1.15) F(span_x + 0.48)
-    ]
-    (* Post 4: back-right (+x, +z) + knee braces + smooth-GC climbing liana *)
-    [ +(90) f(span_x) -(90) ^(90) f(span_z) &(90)
-      !(post_w) F(post_h)
-      [ &(180) f(0.68) &(180) -(45) !(post_w * 0.62) F(0.96) ]
-      [ &(180) f(0.68) &(180) &(45) !(post_w * 0.62) F(0.96) ]
-    ]
-    [ +(90) f(span_x + post_w * 0.68) -(90) ^(90) f(span_z) &(90) ClimbVine(post_h * 0.125, 0.058, 8,  1) ]
-    (* 6 cross-rafters along +Z + 5 slender transverse roof purlins along +X *)
-    [ f(post_h + rafter_w * 0.85) RafterRow(0, 6) ]
-    [ f(post_h + rafter_w * 1.45) PurlinRow(0, 5) ]
-  else ->
-    empty;
+PergolaFrame ->
+  '(2)
+  CornerPost(0.0,    0.0,     1,  1,  post_w * 0.68, 0.064,  1)
+  CornerPost(span_x, 0.0,    -1,  1, -post_w * 0.68, 0.060, -1)
+  CornerPost(0.0,    span_z,  1, -1,  post_w * 0.68, 0.056, -1)
+  CornerPost(span_x, span_z, -1, -1,  post_w * 0.68, 0.058,  1)
+  Girder(0.0) Girder(span_z)
+  [ f(post_h + rafter_w * 0.85) RafterRow(0, 6) ]
+  [ f(post_h + rafter_w * 1.45) PurlinRow(0, 5) ];
+
+CornerPost(dx, dz, bx, bz, vx, vw, sgn) ->
+  [ +(90) f(dx) -(90) ^(90) f(dz) &(90) !(post_w) F(post_h)
+    [ &(180) f(0.68) &(180) +(45 * bx) !(post_w * 0.62) F(0.96) ]
+    [ &(180) f(0.68) &(180) ^(45 * bz) !(post_w * 0.62) F(0.96) ] ]
+  [ +(90) f(dx + vx) -(90) ^(90) f(dz) &(90) ClimbVine(post_h * 0.125, vw, 8, sgn) ];
+
+Girder(dz) ->
+  [ ^(90) f(dz) &(90) f(post_h) [ -(90) !(rafter_w * 1.15) F(0.48) ] +(90) !(rafter_w * 1.15) F(span_x + 0.48) ];
 
 RafterRow(i, n) :
   when i < n ->
-    [ +(90) f((i / (n - 1)) * span_x) -(90)
-      [ &(90) '(2) !(rafter_w) F(0.46) ]
-      ^(90) '(2) !(rafter_w) F(span_z + 0.46)
-    ]
+    [ +(90) f((i / (n - 1)) * span_x) -(90) [ &(90) '(2) !(rafter_w) F(0.46) ] ^(90) '(2) !(rafter_w) F(span_z + 0.46) ]
     RafterRow(i + 1, n)
-  else ->
-    empty;
+  else -> empty;
 
 PurlinRow(j, m) :
   when j < m ->
-    [ ^(90) f((j / (m - 1)) * span_z) &(90)
-      [ -(90) '(2) !(rafter_w * 0.56) F(0.40) ]
-      +(90) '(2) !(rafter_w * 0.56) F(span_x + 0.40)
-    ]
+    [ ^(90) f((j / (m - 1)) * span_z) &(90) [ -(90) '(2) !(rafter_w * 0.56) F(0.40) ] +(90) '(2) !(rafter_w * 0.56) F(span_x + 0.40) ]
     PurlinRow(j + 1, m)
-  else ->
-    empty;
+  else -> empty;
 
-(* Binary divide-and-conquer spawner: expands all 58 stations in only 6 derivation steps! *)
+(* Binary divide-and-conquer spawner: 58 stations in 6 derivation steps *)
 CanopyRange(lo, hi) :
-  when hi - lo > 1 ->
-    CanopyRange(lo, floor((lo + hi) / 2))
-    CanopyRange(floor((lo + hi) / 2), hi)
-  else ->
-    CanopyNode(lo);
+  when hi - lo > 1 -> CanopyRange(lo, floor((lo + hi) / 2)) CanopyRange(floor((lo + hi) / 2), hi)
+  else -> CanopyNode(lo);
 
-(* True 2D low-discrepancy quasi-random placement for station idx:
-   gcd(37, 58) = 1 and gcd(23, 58) = 1 give every raceme a unique X and unique Z across
-   the entire roof & overhanging eaves — eliminating row alignment from BOTH FRONT and SIDE +90! *)
+(* 2D low-discrepancy quasi-random roof placement with stochastic variation *)
 CanopyNode(idx) :
-  weight 0.52 ->
-    [ +(90) f(-0.34 + (((idx * 37 + 11) % 58) / 57.0) * (span_x + 0.68)) -(90)
-      ^(90) f(-0.32 + (((idx * 23 + 7)  % 58) / 57.0) * (span_z + 0.64)) &(90)
-      (* Lush arching 9-leaflet odd-pinnate Wisteria foliage cresting the pergola roof *)
-      [ /(idx * 137.5)       ^(18) WisteriaLeaf(leaf_size * 1.06) ]
-      [ /(idx * 137.5 + 145) ^(14) WisteriaLeaf(leaf_size * 0.94) ]
-      (* Cascading conical papilionaceous purple raceme with varied organic drop length *)
-      [ /(idx * 73) &(180) +(3) Raceme(raceme_step * lerp(0.76, 1.22, ((idx * 17) % 11) / 10.0), 7 + ((idx * 13) % 6), 12) ]
-    ]
-  weight 0.48 ->
-    [ +(90) f(-0.30 + (((idx * 37 + 19) % 58) / 57.0) * (span_x + 0.60)) -(90)
-      ^(90) f(-0.28 + (((idx * 23 + 15) % 58) / 57.0) * (span_z + 0.56)) &(90)
-      [ /(idx * 137.5 + 40)  ^(16) WisteriaLeaf(leaf_size * 1.02) ]
-      [ /(idx * 137.5 + 215) ^(12) WisteriaLeaf(leaf_size * 0.90) ]
-      [ /(idx * 89) &(180) -(3) Raceme(raceme_step * lerp(0.74, 1.20, ((idx * 19) % 11) / 10.0), 6 + ((idx * 11) % 6), 11) ]
-    ];
+  weight 0.52 -> CanopyPlace(idx, 11,  7, 0.34, 0.32,  0, 145, 73,  3, 17, 7, 13, 12, 1.06, 0.94)
+  weight 0.48 -> CanopyPlace(idx, 19, 15, 0.30, 0.28, 40, 215, 89, -3, 19, 6, 11, 11, 1.02, 0.90);
 
-(* Smooth-GC woody wisteria liana twining up each corner post from y = 0 *)
+CanopyPlace(idx, ox, oz, ex, ez, a1, a2, ry, tilt, sm, lb, lm, tot, l1, l2) ->
+  [ +(90) f(-ex + (((idx * 37 + ox) % 58) / 57.0) * (span_x + 2.0 * ex)) -(90)
+    ^(90) f(-ez + (((idx * 23 + oz) % 58) / 57.0) * (span_z + 2.0 * ez)) &(90)
+    [ /(idx * 137.5 + a1) ^(17) WisteriaLeaf(leaf_size * l1) ]
+    [ /(idx * 137.5 + a2) ^(13) WisteriaLeaf(leaf_size * l2) ]
+    [ /(idx * ry) &(180) +(tilt) Raceme(raceme_step * lerp(0.75, 1.21, ((idx * sm) % 11) / 10.0), lb + ((idx * lm) % 6), tot) ] ];
+
+(* Smooth-GC woody wisteria liana twining up each corner post *)
 ClimbVine(ds, w, rem, sgn) :
   when rem > 1 ->
-    '(2) !(w)
-    ContourSides(6) StartGC
-      +(11 * sgn) F(ds * 0.52)
-      !(max(0.026, w * 0.92)) -(22 * sgn) F(ds * 0.50)
-    EndGC
-    +(11 * sgn)
-    [ /(rem * 83) +(48 * sgn) ^(18) WisteriaLeaf(leaf_size * 0.72) ]
+    '(2) !(w) ContourSides(6) StartGC +(11 * sgn) F(ds * 0.52) !(max(0.026, w * 0.92)) -(22 * sgn) F(ds * 0.50) EndGC
+    +(11 * sgn) [ /(rem * 83) +(48 * sgn) ^(18) WisteriaLeaf(leaf_size * 0.72) ]
     ClimbVine(ds, max(0.026, w * 0.92), rem - 1, -sgn)
   else ->
-    '(2) !(w)
-    ContourSides(6) StartGC
-      F(ds * 0.55) !(max(0.020, w * 0.80)) F(ds * 0.45)
-    EndGC
-    [ /(25)  WisteriaLeaf(leaf_size * 0.90) ]
-    [ /(145) WisteriaLeaf(leaf_size * 0.88) ]
-    [ /(265) WisteriaLeaf(leaf_size * 0.86) ];
+    '(2) !(w) ContourSides(6) StartGC F(ds * 0.55) !(max(0.020, w * 0.80)) F(ds * 0.45) EndGC
+    [ /(25) WisteriaLeaf(leaf_size * 0.90) ] [ /(145) WisteriaLeaf(leaf_size * 0.88) ] [ /(265) WisteriaLeaf(leaf_size * 0.86) ];
 
-(* Base-to-tip blooming conical Wisteria floribunda raceme:
-   upper 65% = wide-open 3D papilionaceous pea blossoms radiating 360° on slender green pedicels,
-   lower 25% = smaller half-open cupped florets, terminal tip = dangling unopened purple buds! *)
+(* Base-to-tip blooming conical purple raceme: open pea blossoms -> half-open -> terminal buds *)
 Raceme(ds, rem, tot) :
   when rem > 3 ->
     '(1) !(0.009) F(ds)
-    [ /(0)   &(66) WisteriaFloret(floret_size * lerp(0.62, 1.18, rem / tot)) ]
-    [ /(120) &(66) WisteriaFloret(floret_size * lerp(0.62, 1.18, rem / tot)) ]
-    [ /(240) &(66) WisteriaFloret(floret_size * lerp(0.62, 1.18, rem / tot)) ]
-    /(56)
-    Raceme(ds * 0.95, rem - 1, tot)
+    FloretWhorl(floret_size * lerp(0.62, 1.18, rem / tot), 66, 1)
+    /(56) Raceme(ds * 0.95, rem - 1, tot)
   when rem > 1 ->
     '(1) !(0.007) F(ds * 0.90)
-    [ /(0)   &(52) WisteriaBudFloret(floret_size * lerp(0.54, 0.88, rem / 4.0)) ]
-    [ /(120) &(52) WisteriaBudFloret(floret_size * lerp(0.54, 0.88, rem / 4.0)) ]
-    [ /(240) &(52) WisteriaBudFloret(floret_size * lerp(0.54, 0.88, rem / 4.0)) ]
-    /(66)
-    Raceme(ds * 0.92, rem - 1, tot)
+    FloretWhorl(floret_size * lerp(0.54, 0.88, rem / 4.0), 52, 0)
+    /(66) Raceme(ds * 0.92, rem - 1, tot)
   else ->
     '(1) !(0.005) F(ds * 0.72)
-    [ /(0)   &(32) WisteriaBud(floret_size * 0.62) ]
-    [ /(180) &(32) WisteriaBud(floret_size * 0.62) ]
+    [ /(0) &(32) WisteriaBud(floret_size * 0.62) ] [ /(180) &(32) WisteriaBud(floret_size * 0.62) ]
     WisteriaBud(floret_size * 0.56);
 
-(* 3D Papilionaceous Wisteria pea-blossom hanging from downward raceme:
-   slender green pedicel + dark calyx + golden-yellow nectar guide dot +
-   broad rounded purple standard banner flaring upward (&(56)) + paired lower wing/keel petals! *)
-WisteriaFloret(s) as
-  '(1) !(s * 0.045) F(s * 0.52)
-  '(2) !(s * 0.11) F(s * 0.11)
-  [ '(3) !(s * 0.055) F(s * 0.09) ]
-  '(6)
-  [ &(56) { . +(51.3) f(s * 0.384) -(43.2) f(s * 0.424) -(60.3) f(s * 0.456) -(75.7) f(s * 0.456) -(60.3) f(s * 0.424) -(43.2) f(s * 0.384) } ]
-  [ ^(18) +(22) /(36) { . +(32.5) f(s * 0.261) -(27.5) f(s * 0.462) -(37.7) f(s * 0.333) -(114.5) f(s * 0.333) -(37.7) f(s * 0.462) -(27.5) f(s * 0.261) } ]
-  [ ^(18) -(22) /(-36) { . +(32.5) f(s * 0.261) -(27.5) f(s * 0.462) -(37.7) f(s * 0.333) -(114.5) f(s * 0.333) -(37.7) f(s * 0.462) -(27.5) f(s * 0.261) } ];
+FloretWhorl(s, p, open) :
+  when open > 0 ->
+    [ /(0) &(p) WisteriaFloret(s) ] [ /(120) &(p) WisteriaFloret(s) ] [ /(240) &(p) WisteriaFloret(s) ]
+  else ->
+    [ /(0) &(p) WisteriaBudFloret(s) ] [ /(120) &(p) WisteriaBudFloret(s) ] [ /(240) &(p) WisteriaBudFloret(s) ];
 
-(* Half-open lower raceme floret *)
-WisteriaBudFloret(s) as
-  '(1) !(s * 0.04) F(s * 0.42)
-  '(2) !(s * 0.10) F(s * 0.09)
-  '(6)
-  [ &(26) { . +(51.3) f(s * 0.384) -(43.2) f(s * 0.424) -(60.3) f(s * 0.456) -(75.7) f(s * 0.456) -(60.3) f(s * 0.424) -(43.2) f(s * 0.384) } ]
-  [ ^(14) { . +(32.5) f(s * 0.261) -(27.5) f(s * 0.462) -(37.7) f(s * 0.333) -(114.5) f(s * 0.333) -(37.7) f(s * 0.462) -(27.5) f(s * 0.261) } ];
+(* 3D papilionaceous pea-blossom, half-open floret, bud & 9-leaflet compound leaf *)
+WisteriaFloret(s) ->
+  '(1) !(s * 0.045) F(s * 0.52) '(2) !(s * 0.11) F(s * 0.11) [ '(3) !(s * 0.055) F(s * 0.09) ] '(6)
+  [ &(56) WistBanner(s) ] [ ^(18) +(22) /(36) WistWing(s) ] [ ^(18) -(22) /(-36) WistWing(s) ];
 
-(* Closed terminal purple-green tear-drop bud *)
+WisteriaBudFloret(s) ->
+  '(1) !(s * 0.04) F(s * 0.42) '(2) !(s * 0.10) F(s * 0.09) '(6) [ &(26) WistBanner(s) ] [ ^(14) WistWing(s) ];
+
+WisteriaLeaf(s) ->
+  '(1) !(0.011) &(52) LeafRachis(s, 4);
+
+LeafRachis(s, k) :
+  when k > 0 ->
+    &(lerp(7, 0, k == 4)) F(s * lerp(0.26, 0.30, k >= 2))
+    [ +(lerp(52, 66, (k - 1) / 3.0)) ^(lerp(6, 10, k >= 3)) WisteriaLeaflet(s) ]
+    [ -(lerp(52, 66, (k - 1) / 3.0)) ^(lerp(6, 10, k >= 3)) WisteriaLeaflet(s) ]
+    LeafRachis(s, k - 1)
+  else -> &(6) F(s * 0.16) WisteriaLeaflet(s);
+
+WistBanner(s) as
+  { . +(51.3) f(s * 0.384) -(43.2) f(s * 0.424) -(60.3) f(s * 0.456) -(75.7) f(s * 0.456) -(60.3) f(s * 0.424) -(43.2) f(s * 0.384) };
+
+WistWing(s) as
+  { . +(32.5) f(s * 0.261) -(27.5) f(s * 0.462) -(37.7) f(s * 0.333) -(114.5) f(s * 0.333) -(37.7) f(s * 0.462) -(27.5) f(s * 0.261) };
+
 WisteriaBud(s) as
-  '(1) !(s * 0.038) F(s * 0.32)
-  '(2) !(s * 0.09) F(s * 0.08)
+  '(1) !(s * 0.038) F(s * 0.32) '(2) !(s * 0.09) F(s * 0.08)
   '(6) { . +(20.9) f(s * 0.449) -(40.0) f(s * 0.487) -(141.6) f(s * 0.487) -(40.0) f(s * 0.449) };
 
-(* Odd-pinnate compound Wisteria leaf: 9 sleek ovate-elliptic acuminate leaflets on arching green rachis *)
-WisteriaLeaf(s) as
-  '(1) !(0.011) &(52) F(s * 0.28)
-  [ +(66) ^(10) { . +(41.2) f(s * 0.213) -(29.1) f(s * 0.286) -(24.4) f(s * 0.328) -(16.1) f(s * 0.273) -(123.1) f(s * 0.273) -(16.1) f(s * 0.328) -(24.4) f(s * 0.286) -(29.1) f(s * 0.213) } ]
-  [ -(66) ^(10) { . +(41.2) f(s * 0.213) -(29.1) f(s * 0.286) -(24.4) f(s * 0.328) -(16.1) f(s * 0.273) -(123.1) f(s * 0.273) -(16.1) f(s * 0.328) -(24.4) f(s * 0.286) -(29.1) f(s * 0.213) } ]
-  &(7) F(s * 0.30)
-  [ +(64) ^(10) { . +(41.2) f(s * 0.213) -(29.1) f(s * 0.286) -(24.4) f(s * 0.328) -(16.1) f(s * 0.273) -(123.1) f(s * 0.273) -(16.1) f(s * 0.328) -(24.4) f(s * 0.286) -(29.1) f(s * 0.213) } ]
-  [ -(64) ^(10) { . +(41.2) f(s * 0.213) -(29.1) f(s * 0.286) -(24.4) f(s * 0.328) -(16.1) f(s * 0.273) -(123.1) f(s * 0.273) -(16.1) f(s * 0.328) -(24.4) f(s * 0.286) -(29.1) f(s * 0.213) } ]
-  &(7) F(s * 0.30)
-  [ +(60) ^(8)  { . +(41.2) f(s * 0.213) -(29.1) f(s * 0.286) -(24.4) f(s * 0.328) -(16.1) f(s * 0.273) -(123.1) f(s * 0.273) -(16.1) f(s * 0.328) -(24.4) f(s * 0.286) -(29.1) f(s * 0.213) } ]
-  [ -(60) ^(8)  { . +(41.2) f(s * 0.213) -(29.1) f(s * 0.286) -(24.4) f(s * 0.328) -(16.1) f(s * 0.273) -(123.1) f(s * 0.273) -(16.1) f(s * 0.328) -(24.4) f(s * 0.286) -(29.1) f(s * 0.213) } ]
-  &(7) F(s * 0.26)
-  [ +(52) ^(6)  { . +(41.2) f(s * 0.213) -(29.1) f(s * 0.286) -(24.4) f(s * 0.328) -(16.1) f(s * 0.273) -(123.1) f(s * 0.273) -(16.1) f(s * 0.328) -(24.4) f(s * 0.286) -(29.1) f(s * 0.213) } ]
-  [ -(52) ^(6)  { . +(41.2) f(s * 0.213) -(29.1) f(s * 0.286) -(24.4) f(s * 0.328) -(16.1) f(s * 0.273) -(123.1) f(s * 0.273) -(16.1) f(s * 0.328) -(24.4) f(s * 0.286) -(29.1) f(s * 0.213) } ]
-  &(6) F(s * 0.16)
+WisteriaLeaflet(s) as
   { . +(41.2) f(s * 0.213) -(29.1) f(s * 0.286) -(24.4) f(s * 0.328) -(16.1) f(s * 0.273) -(123.1) f(s * 0.273) -(16.1) f(s * 0.328) -(24.4) f(s * 0.286) -(29.1) f(s * 0.213) };

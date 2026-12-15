@@ -1,117 +1,62 @@
-(* Hero Sabal palmetto (Cabbage Fan Palm).
-   Stout gently-swaying smooth-GC trunk with flared root base and iconic woven
-   crisscross diamond 'boot' armor along the upper half, crowned by a full,
-   lush globular mop-head of 24 costapalmate fan fronds (23 deeply V-pleated
-   drooping-tip sword rays per fan radiating from a short central costa!).
-   Zero bald hole in TOP view; preserves round(frond_n) discrete param. *)
+(* Hero Sabal palmetto (Cabbage Fan Palm):
+   Stout gently swaying trunk with woven crisscross petiole boot collar below a
+   globular crown of costapalmate fan fronds with deeply V-pleated drooping rays. *)
 
-let trunk_h = 10.6;
-let trunk_w = 0.66;
-let frond_n = 24;
+let trunk_h     = 10.6;
+let trunk_w     = 0.66;
+let frond_n     = 24;
 let petiole_len = 3.2;
-let fan_len = 2.65;
-let fan_spread = 235.0;
+let fan_len     = 2.65;
+let fan_spread  = 235.0;
 let pleat_depth = 0.62;
 
-settings {
-  derivations = 42;
-  elasticity = 0;
-  width_scale = 1;
-}
+settings { derivations = 42; elasticity = 0; width_scale = 1; }
 
 let trunk_segs = 18;
-let pet_segs = 5;
-let fan_rays = 23;
+let pet_segs   = 5;
+let fan_rays   = 23;
 
-fn trunk_profile(t) =
-  trunk_w * lerp(1.42, 0.72, smoothstep(0.0, 0.25, clamp(t, 0, 1))) * lerp(1.0, 0.90, smoothstep(0.25, 0.98, clamp(t, 0, 1)));
-
-fn fan_ray_env(u) =
-  lerp(0.58, 1.0, sin(180 * clamp(u, 0, 1)) ^ 0.75);
+fn frond_u(i)       = i / max(1, max(4, round(frond_n)) - 1);
+fn ray_u(r)         = r / max(1, fan_rays - 1);
+fn trunk_profile(t) = trunk_w * lerp(1.42, 0.72, smoothstep(0.0, 0.25, clamp(t, 0, 1))) * lerp(1.0, 0.90, smoothstep(0.25, 0.98, clamp(t, 0, 1)));
+fn fan_ray_env(u)   = lerp(0.58, 1.0, sin(180 * clamp(u, 0, 1)) ^ 0.75);
 
 axiom:
-  (* Smooth-GC gently curving stout palmetto trunk *)
-  '(2) ContourSides(12) ContourCircle
-  !(trunk_profile(0.0) * 1.06) StartGC
-  TrunkStep(0);
+  '(2) ContourSides(12) ContourCircle !(trunk_profile(0.0) * 1.06) StartGC TrunkStep(0);
 
 TrunkStep(k) :
   when k < trunk_segs ->
-    &(0.38 * cos(180 * k / trunk_segs))
-    !(trunk_profile((k + 0.5) / trunk_segs))
-    F(trunk_h / trunk_segs)
+    &(0.38 * cos(180 * k / trunk_segs)) !(trunk_profile((k + 0.5) / trunk_segs)) F(trunk_h / trunk_segs)
     TrunkStep(k + 1)
   else ->
-    !(trunk_w * 0.68) F(0.32) EndGC
-    $
-    (* Woven crisscross diamond Sabal palmetto persistent petiole boot collar below crown *)
-    [ f(-trunk_h * 0.44) BootRange(0, 44) ]
-    (* Full lush globular costapalmate crown (from drooping skirt 106 deg to upright central spears 14 deg) *)
-    FrondRange(0, max(4, round(frond_n)));
+    !(trunk_w * 0.68) F(0.32) EndGC $
+    [ f(-trunk_h * 0.44) Span(0, 0, 44, 0) ]
+    Span(1, 0, max(4, round(frond_n)), 0);
 
-(* Woven crisscross split-V palmetto boot armor clinging along upper trunk *)
-BootRange(a, b) :
-  when b - a > 1 ->
-    BootRange(a, floor((a + b) / 2))
-    BootRange(floor((a + b) / 2), b)
+(* Binary-split emitter: 0=woven trunk boots, 1=crown fronds, 2=costapalmate fan rays *)
+Span(kind, a, b, u) :
+  when b - a > 1 -> Span(kind, a, floor((a + b) / 2), u) Span(kind, floor((a + b) / 2), b, u)
+  when kind == 0 ->
+    [ f((a / 44.0) * trunk_h * 0.44) /(a * 137.508) &(90) f(trunk_w * 0.34) ^(90)
+      [ BootHalf(26) ] [ BootHalf(-26) ] ]
+  when kind == 1 ->
+    [ /(a * 137.508) f(lerp(-0.10, 0.38, frond_u(a)))
+      &(lerp(106.0, 14.0, smoothstep(0.0, 1.0, frond_u(a)))) $ Petiole(0, frond_u(a)) ]
   else ->
-    MakeBoot(a / 44.0, a);
+    [ f(0.42 * sin(180 * ray_u(a)) ^ 1.5) +((ray_u(a) - 0.5) * fan_spread) ^((1 - 2 * (a % 2)) * 6.5)
+      FanRay(fan_len * fan_ray_env(ray_u(a)) * lerp(1.04, 0.84, u), 0.26 * fan_ray_env(ray_u(a))) ];
 
-MakeBoot(t, i) ->
-  [ f(t * trunk_h * 0.44)
-    /(i * 137.508)
-    &(90) f(trunk_w * 0.34) ^(90)
-    [ +(26) &(36) '(2) ContourSides(4) ContourV(0.50) !(0.16) StartGC F(0.34) !(0.10) F(0.28) !(0) F(0.18) EndGC ]
-    [ -(26) &(36) '(2) ContourSides(4) ContourV(0.50) !(0.16) StartGC F(0.34) !(0.10) F(0.28) !(0) F(0.18) EndGC ] ];
-
-FrondRange(a, b) :
-  when b - a > 1 ->
-    FrondRange(a, floor((a + b) / 2))
-    FrondRange(floor((a + b) / 2), b)
-  else ->
-    MakeFanFrond(a, max(4, round(frond_n)));
-
-MakeFanFrond(idx, total) ->
-  [ /(idx * 137.508)
-    f(lerp(-0.10, 0.38, idx / max(1, total - 1)))
-    &(lerp(106.0, 14.0, smoothstep(0.0, 1.0, idx / max(1, total - 1))))
-    $
-    Petiole(0, idx / max(1, total - 1)) ];
-
-(* Arching green palmetto petiole extending cleanly into a costapalmate central rib *)
 Petiole(k, u) :
   when k < pet_segs ->
-    &(lerp(6.5, 3.0, u))
-    '(1) !(trunk_w * 0.16 * lerp(1.0, 0.52, k / pet_segs))
-    F(petiole_len * lerp(1.06, 0.72, u) / pet_segs)
-    Petiole(k + 1, u)
+    &(lerp(6.5, 3.0, u)) '(1) !(trunk_w * 0.16 * lerp(1.0, 0.52, k / pet_segs))
+    F(petiole_len * lerp(1.06, 0.72, u) / pet_segs) Petiole(k + 1, u)
   else ->
-    '(1) !(trunk_w * 0.085) F(0.14)
-    (* Costapalmate fan rays radiating from the curved rib *)
-    RayRange(0, fan_rays, u);
+    '(1) !(trunk_w * 0.085) F(0.14) Span(2, 0, fan_rays, u);
 
-RayRange(a, b, u) :
-  when b - a > 1 ->
-    RayRange(a, floor((a + b) / 2), u)
-    RayRange(floor((a + b) / 2), b, u)
-  else ->
-    MakeRay(a, u);
+BootHalf(yaw) as
+  +(yaw) &(36) '(2) ContourSides(4) ContourV(0.50)
+  !(0.16) StartGC F(0.34) !(0.10) F(0.28) !(0) F(0.18) EndGC;
 
-MakeRay(r, u) ->
-  [ (* Advance slightly along central costa for center rays to capture true costapalmate V-base *)
-    f(0.42 * sin(180 * (r / max(1, fan_rays - 1))) ^ 1.5)
-    +((r / max(1, fan_rays - 1) - 0.5) * fan_spread)
-    ^((1 - 2 * (r - 2 * floor(r / 2))) * 6.5)
-    FanRay(
-      fan_len * fan_ray_env(r / max(1, fan_rays - 1)) * lerp(1.04, 0.84, u),
-      0.26 * fan_ray_env(r / max(1, fan_rays - 1))
-    ) ];
-
-(* Deeply V-pleated Sabal sword segment with characteristic breaking/drooping pointed tip *)
 FanRay(len, max_w) as
-  '(1) ContourSides(4) ContourV(pleat_depth)
-  !(0.05) StartGC
-  &(5)  !(max_w) F(len * 0.34)
-  &(14) !(max_w * 0.78) F(len * 0.34)
-  &(28) !(0) F(len * 0.34)
-  EndGC;
+  '(1) ContourSides(4) ContourV(pleat_depth) !(0.05) StartGC
+  &(5) !(max_w) F(len * 0.34) &(14) !(max_w * 0.78) F(len * 0.34) &(28) !(0) F(len * 0.34) EndGC;

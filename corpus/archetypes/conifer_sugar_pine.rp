@@ -1,8 +1,6 @@
-(* Hero Sugar Pine (Pinus lambertiana) v3:
-   Stately tall straight bare lower trunk with dead snag stub, open-tiered
-   irregular wide sweeping limbs, TRUE 3D long slender pine-needle fascicle
-   tufts (radiating 3D needle clusters), and signature pendulous brown sugar
-   pine cones dangling from outer limb tips — all within 150k/80k CMA-ES budget. *)
+(* Hero Sugar Pine (Pinus lambertiana):
+   Tall clear lower trunk with dead snag stub, open-tiered irregular sweeping limbs,
+   3D slender pine-needle fascicle tufts, and pendulous sugar pine cones at limb tips. *)
 
 let bare_trunk  = 2.95;
 let trunk_w     = 0.48;
@@ -13,135 +11,85 @@ let needle_len  = 0.46;
 let cone_len    = 0.38;
 let droop       = 0.024;
 
-settings {
-  derivations = 22;
-  width_scale = 1;
-  tropism = (0, -1, 0);
-  elasticity = droop;
-}
+settings { derivations = 26; width_scale = 1; tropism = (0, -1, 0); elasticity = droop; }
 
+fn wob(i) = sin(i * 97.0 + 17.0);
 fn pine_reach(t) =
   limb_reach * lerp(0.96, 0.22, smoothstep(0.10, 0.98, clamp(t, 0, 1)))
              * lerp(0.84, 1.08, smoothstep(0.0, 0.28, clamp(t, 0, 1)));
-
-fn pine_pitch(t) =
-  lerp(limb_pitch + 4.0, 42.0, smoothstep(0.12, 0.98, clamp(t, 0, 1)));
+fn pine_pitch(t) = lerp(limb_pitch + 4.0, 42.0, smoothstep(0.12, 0.98, clamp(t, 0, 1)));
 
 axiom:
-  '(2)
-  !(trunk_w * 1.18)
-  ContourSides(12) StartGC
-    F(bare_trunk * 0.16)
-    !(trunk_w * 1.02) F(bare_trunk * 0.26)
-    !(trunk_w * 0.92) F(bare_trunk * 0.28)
-    !(trunk_w * 0.84) F(bare_trunk * 0.30)
+  '(2) !(trunk_w * 1.18) ContourSides(12) StartGC
+    F(bare_trunk * 0.16) !(trunk_w * 1.02) F(bare_trunk * 0.26)
+    !(trunk_w * 0.92) F(bare_trunk * 0.28) !(trunk_w * 0.84) F(bare_trunk * 0.30)
   EndGC
-  (* Classic bare dead snag stub on the clear lower trunk *)
   [ &(180) f(bare_trunk * 0.36) &(180) /(42) &(84) !(trunk_w * 0.15) F(0.45) +(12) !(trunk_w * 0.09) F(0.26) ]
   CrownTier(0, 11);
 
 CrownTier(k, n) :
-  when k < n && k < 8 weight 0.55 ->
-    '(2)
-    !(trunk_w * lerp(0.78, 0.14, k / n))
-    F(crown_step * lerp(1.06, 0.78, k / n))
-    [ /(137.5 * k)       &(pine_pitch(k / n) + 4) $ PineLimb(pine_reach(k / n) * 1.08, trunk_w * 0.28 * lerp(1.0, 0.40, k / n), 3, k / n, 1) ]
-    [ /(137.5 * k + 112) &(pine_pitch(k / n) - 4) $ PineLimb(pine_reach(k / n) * 0.92, trunk_w * 0.26 * lerp(1.0, 0.40, k / n), 3, k / n, -1) ]
-    [ /(137.5 * k + 236) &(pine_pitch(k / n) + 2) $ PineLimb(pine_reach(k / n) * 1.00, trunk_w * 0.27 * lerp(1.0, 0.40, k / n), 2, k / n, 1) ]
+  when k < 8 ->
+    '(2) !(trunk_w * lerp(0.78, 0.14, k / n)) F(crown_step * lerp(1.08, 0.80, k / n))
+    PineRing(0, 3, 137.5 * k, pine_pitch(k / n), pine_reach(k / n), trunk_w * 0.27 * lerp(1.0, 0.40, k / n), k / n, 0)
     CrownTier(k + 1, n)
-  when k < n && k < 8 weight 0.45 ->
-    '(2)
-    !(trunk_w * lerp(0.78, 0.14, k / n))
-    F(crown_step * lerp(1.10, 0.82, k / n))
-    [ /(137.5 * k + 28)  &(pine_pitch(k / n) - 3) $ PineLimb(pine_reach(k / n) * 1.14, trunk_w * 0.28 * lerp(1.0, 0.40, k / n), 3, k / n, -1) ]
-    [ /(137.5 * k + 165) &(pine_pitch(k / n) + 5) $ PineLimb(pine_reach(k / n) * 0.88, trunk_w * 0.25 * lerp(1.0, 0.40, k / n), 2, k / n, 1) ]
-    [ /(137.5 * k + 280) &(pine_pitch(k / n) - 2) $ PineLimb(pine_reach(k / n) * 1.02, trunk_w * 0.27 * lerp(1.0, 0.40, k / n), 3, k / n, -1) ]
+  when k < n ->
+    '(2) !(trunk_w * lerp(0.78, 0.10, k / n)) F(crown_step * lerp(0.84, 0.62, k / n))
+    PineRing(0, 4, 137.5 * k, pine_pitch(k / n), pine_reach(k / n) * 1.05, max(0.024, trunk_w * 0.14), k / n, 1)
     CrownTier(k + 1, n)
-  when k < n && k >= 8 weight 1.0 ->
-    '(2)
-    !(trunk_w * lerp(0.78, 0.10, k / n))
-    F(crown_step * lerp(0.84, 0.62, k / n))
-    [ /(137.5 * k)       &(pine_pitch(k / n))     $ UpperPineBough(pine_reach(k / n) * 1.15, max(0.025, trunk_w * 0.14), 1) ]
-    [ /(137.5 * k + 92)  &(pine_pitch(k / n) + 4) $ UpperPineBough(pine_reach(k / n) * 1.00, max(0.024, trunk_w * 0.13), -1) ]
-    [ /(137.5 * k + 188) &(pine_pitch(k / n) - 3) $ UpperPineBough(pine_reach(k / n) * 1.08, max(0.025, trunk_w * 0.14), 1) ]
-    [ /(137.5 * k + 278) &(pine_pitch(k / n) + 3) $ UpperPineBough(pine_reach(k / n) * 0.96, max(0.024, trunk_w * 0.13), -1) ]
-    CrownTier(k + 1, n)
-  when k >= n weight 1.0 ->
-    '(2) !(0.052) F(crown_step * 0.56)
-    [ /(20)  &(36) $ PineBoughTip(0.45, 0.028, 1) ]
-    [ /(140) &(34) $ PineBoughTip(0.42, 0.026, -1) ]
-    [ /(260) &(38) $ PineBoughTip(0.44, 0.028, 1) ]
-    !(0.032) F(crown_step * 0.48)
-    [ /(80)  &(24) PineTuft(needle_len * 0.95) ]
-    [ /(210) &(22) PineTuft(needle_len * 0.92) ]
+  else ->
+    '(2) !(0.052) F(crown_step * 0.56) PineRing(0, 3, 20.0, 36.0, 0.44, 0.027, 1.0, 2)
+    !(0.032) F(crown_step * 0.48) [ /(80) &(24) PineTuft(needle_len * 0.95) ] [ /(210) &(22) PineTuft(needle_len * 0.92) ]
     PineTuft(needle_len * 1.05);
 
-PineLimb(l, w, rem, h_t, sgn) :
-  when rem > 1 weight 0.55 ->
-    '(2) !(w) F(l * 0.56) +(7 * sgn) ^(6)
-    [ +(40) ^(10) $ PineSub(l * 0.62, max(0.018, w * 0.62), 1) ]
-    [ -(42) ^(8)  $ PineSub(l * 0.58, max(0.018, w * 0.60), -1) ]
-    [ ^(24) +(12 * sgn) PineTuft(needle_len * lerp(1.04, 0.88, h_t)) ]
-    PineLimb(l * 0.84, max(0.020, w * 0.74), rem - 1, h_t, -sgn)
-  when rem > 1 weight 0.45 ->
-    '(2) !(w) F(l * 0.52) -(8 * sgn) ^(8)
-    [ +(44) ^(12) $ PineSub(l * 0.58, max(0.018, w * 0.60), -1) ]
-    [ -(38) ^(10) $ PineSub(l * 0.64, max(0.018, w * 0.62), 1) ]
-    [ ^(26) -(10 * sgn) PineTuft(needle_len * lerp(1.00, 0.86, h_t)) ]
-    PineLimb(l * 0.82, max(0.020, w * 0.74), rem - 1, h_t, sgn)
-  when rem <= 1 weight 1.0 ->
-    PineBoughTip(l, w, sgn);
+PineRing(i, m, a0, pitch, r, w, ht, kind) :
+  when i < m && kind == 0 ->
+    [ /(a0 + i * (360.0 / m) + wob(i + a0) * 12.0) &(pitch + wob(i * 3.0 + a0) * 4.0) $
+      PineLimb(r * (1.0 + wob(i * 5.0 + a0) * 0.14), w, 3 - (i == 2), ht, 1 - 2 * (i % 2)) ]
+    PineRing(i + 1, m, a0, pitch, r, w, ht, kind)
+  when i < m && kind == 1 ->
+    [ /(a0 + i * (360.0 / m)) &(pitch + wob(i + a0) * 3.5) $ UpperPineBough(r * (1.0 + wob(i * 5.0) * 0.08), w, 1 - 2 * (i % 2)) ]
+    PineRing(i + 1, m, a0, pitch, r, w, ht, kind)
+  when i < m ->
+    [ /(a0 + i * (360.0 / m)) &(pitch + wob(i) * 2.0) $ PineBoughTip(r, w, 1 - 2 * (i % 2)) ]
+    PineRing(i + 1, m, a0, pitch, r, w, ht, kind)
+  else -> empty;
+
+PineLimb(l, w, rem, ht, sgn) :
+  when rem > 1 ->
+    '(2) !(w) F(l * 0.55) Jit(7.5 * sgn) ^(7)
+    [ +(41) ^(10) $ PineSub(l * 0.61, max(0.018, w * 0.61), sgn) ]
+    [ -(41) ^(9)  $ PineSub(l * 0.60, max(0.018, w * 0.61), -sgn) ]
+    [ ^(25) Jit(11 * sgn) PineTuft(needle_len * lerp(1.02, 0.87, ht)) ]
+    PineLimb(l * 0.84, max(0.020, w * 0.74), rem - 1, ht, -sgn)
+  else -> PineBoughTip(l, w, sgn);
+
+Jit(a) : weight 0.55 -> +(a) weight 0.45 -> -(a);
 
 PineSub(l, w, sgn) ->
   '(2) !(w) F(l * 0.55) +(9 * sgn) ^(12)
-  [ +(36) ^(14) PineTuft(needle_len * 0.94) ]
-  [ -(38) ^(12) PineTuft(needle_len * 0.92) ]
-  [ ^(22) PineTuft(needle_len * 0.90) ]
-  ^(10) F(l * 0.34)
-  [ +(28) ^(12) PineTuft(needle_len * 0.88) ]
-  [ -(30) ^(12) PineTuft(needle_len * 0.88) ]
-  PineTuft(needle_len * 0.96);
+  [ +(36) ^(14) PineTuft(needle_len * 0.94) ] [ -(38) ^(12) PineTuft(needle_len * 0.92) ] [ ^(22) PineTuft(needle_len * 0.90) ]
+  ^(10) F(l * 0.34) [ +(28) ^(12) PineTuft(needle_len * 0.88) ] [ -(30) ^(12) PineTuft(needle_len * 0.88) ] PineTuft(needle_len * 0.96);
 
 UpperPineBough(l, w, sgn) ->
-  '(2) !(w) F(l * 0.56) +(8 * sgn) ^(14)
-  [ +(38) ^(14) PineTuft(needle_len * 0.94) ]
-  [ -(38) ^(14) PineTuft(needle_len * 0.92) ]
+  '(2) !(w) F(l * 0.56) +(8 * sgn) ^(14) [ +(38) ^(14) PineTuft(needle_len * 0.94) ] [ -(38) ^(14) PineTuft(needle_len * 0.92) ]
   PineBoughTip(l * 0.76, max(0.018, w * 0.75), -sgn);
 
-PineBoughTip(l, w, sgn) :
-  weight 0.58 ->
-    '(2) !(w) ^(10) F(l * 0.50)
-    [ +(36) ^(16) PineTuft(needle_len * 1.00) ]
-    [ -(38) ^(14) PineTuft(needle_len * 0.98) ]
-    [ ^(26) PineTuft(needle_len * 0.94) ]
-    [ &(88) PineCone(cone_len) ]
-    ^(14) PineTuft(needle_len * 1.06)
-  weight 0.42 ->
-    '(2) !(w) ^(12) F(l * 0.48) +(6 * sgn)
-    [ +(38) ^(14) PineTuft(needle_len * 0.98) ]
-    [ -(36) ^(16) PineTuft(needle_len * 0.96) ]
-    [ ^(24) PineTuft(needle_len * 0.92) ]
-    ^(12) PineTuft(needle_len * 1.04);
+PineBoughTip(l, w, sgn) ->
+  '(2) !(w) ^(11) F(l * 0.50) +(3 * sgn)
+  [ +(37) ^(15) PineTuft(needle_len * 0.99) ] [ -(37) ^(15) PineTuft(needle_len * 0.97) ] [ ^(25) PineTuft(needle_len * 0.93) ]
+  MaybeCone ^(13) PineTuft(needle_len * 1.05);
+
+MaybeCone : weight 0.58 -> [ &(88) PineCone(cone_len) ] weight 0.42 -> empty;
 
 PineCone(c) as
-  '(2) !(0.012) F(c * 0.16)
-  ContourSides(6) StartGC
-    !(0.008) F(c * 0.12)
-    !(c * 0.22) F(c * 0.28)
-    !(c * 0.26) F(c * 0.34)
-    !(c * 0.18) F(c * 0.20)
-    !(0.004)
+  '(2) !(0.012) F(c * 0.16) ContourSides(6) StartGC
+    !(0.008) F(c * 0.12) !(c * 0.22) F(c * 0.28) !(c * 0.26) F(c * 0.34) !(c * 0.18) F(c * 0.20) !(0.004)
   EndGC;
 
-(* TRUE 3D long slender pine-needle fascicle tuft: 18 radiating slender pine needles *)
+(* 3D slender pine-needle fascicle tuft *)
 PineTuft(s) as
-  '(2) !(0.016) F(s * 0.22)
-  '(1) !(0.016)
-  [ +(46) F(s * 0.62) ] /(72) [ +(44) F(s * 0.64) ] /(72) [ +(48) F(s * 0.60) ] /(72) [ +(42) F(s * 0.62) ] /(72) [ +(46) F(s * 0.64) ]
-  F(s * 0.18)
-  /(36) [ +(36) F(s * 0.66) ] /(72) [ +(38) F(s * 0.64) ] /(72) [ +(34) F(s * 0.68) ] /(72) [ +(38) F(s * 0.64) ] /(72) [ +(36) F(s * 0.66) ]
-  F(s * 0.16)
-  /(20) [ +(26) F(s * 0.58) ] /(90) [ +(24) F(s * 0.60) ] /(90) [ +(28) F(s * 0.56) ] /(90) [ +(24) F(s * 0.60) ]
-  F(s * 0.14)
-  /(45) [ +(14) F(s * 0.50) ] /(120) [ +(16) F(s * 0.48) ] /(120) [ +(14) F(s * 0.50) ]
-  F(s * 0.44);
+  '(2) !(0.016) F(s * 0.22) '(1) !(0.016)
+  [ +(46) F(s * 0.62) ] /(72) [ +(44) F(s * 0.64) ] /(72) [ +(48) F(s * 0.60) ] /(72) [ +(42) F(s * 0.62) ] /(72) [ +(46) F(s * 0.64) ] F(s * 0.18)
+  /(36) [ +(36) F(s * 0.66) ] /(72) [ +(38) F(s * 0.64) ] /(72) [ +(34) F(s * 0.68) ] /(72) [ +(38) F(s * 0.64) ] /(72) [ +(36) F(s * 0.66) ] F(s * 0.16)
+  /(20) [ +(26) F(s * 0.58) ] /(90) [ +(24) F(s * 0.60) ] /(90) [ +(28) F(s * 0.56) ] /(90) [ +(24) F(s * 0.60) ] F(s * 0.14)
+  /(45) [ +(14) F(s * 0.50) ] /(120) [ +(16) F(s * 0.48) ] /(120) [ +(14) F(s * 0.50) ] F(s * 0.44);

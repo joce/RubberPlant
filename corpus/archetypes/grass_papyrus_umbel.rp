@@ -1,124 +1,77 @@
-(* Hero Egyptian Papyrus (Cyperus papyrus) — v3.
-   Lush marsh stand of 13 tall staggered smooth triangular green stalks rising
-   symmetrically from clasping papery chestnut-brown basal sheaths, each crowned
-   by a compact brown papery involucre cup erupting into an opulent full-sphere
-   fireworks pom-pom umbel of 88 hair-fine arching emerald bract rays (spawned
-   via O(log N) binary ranges so the entire 360-degree weeping sphere expands
-   completely!) frosted with sunlit golden-tan spikelet clusters. *)
+(* Hero Egyptian Papyrus (Cyperus papyrus):
+   Marsh stand of 13 staggered triangular stalks from papery basal sheaths,
+   crowned by involucre cups erupting into full-sphere fireworks umbels. *)
 
-let stalk_count = 13;
+let stalk_count  = 13;
 let stalk_height = 5.6;
 let stalk_radius = 0.090;
-let ray_count = 88;
-let ray_len = 1.56;
-let ray_droop = 12.6;
-let bract_scale = 0.44;
+let ray_count    = 88;
+let ray_len      = 1.56;
+let ray_droop    = 12.6;
+let bract_scale  = 0.44;
 
-settings {
-  derivations = 46;
-  elasticity = 0;
-  width_scale = 1;
-}
+settings { derivations = 46; width_scale = 1; }
 
 fn frac(v) = v - floor(v);
-
-fn stalk_taper(t, r) =
-  r * lerp(1.12, 0.56, smoothstep(0.0, 1.0, clamp(t, 0, 1)));
+fn stalk_taper(t, r) = r * lerp(1.12, 0.56, smoothstep(0.0, 1.0, clamp(t, 0, 1)));
 
 axiom:
-  PapyrusStand;
-
-PapyrusStand ->
   '(2) ContourSides(10) ContourCircle !(0.38) StartGC F(0.06) !(0.30) F(0.05) !(0) F(0.03) EndGC
-  StalkRange(0, max(4, round(stalk_count)), max(4, round(stalk_count)));
+  Span(0, 0, max(4, round(stalk_count)), max(4, round(stalk_count)), 0);
 
-StalkRange(lo, hi, n) :
-  when hi - lo > 1 ->
-    StalkRange(lo, floor((lo + hi) / 2), n)
-    StalkRange(floor((lo + hi) / 2), hi, n)
-  when hi - lo == 1 ->
-    StalkOne(lo, n)
-  else -> empty;
+(* O(log N) range dispatcher: stalks (0) and umbel rays (1) *)
+Span(kind, lo, hi, n, p) :
+  when hi - lo > 1 -> Span(kind, lo, floor((lo + hi) / 2), n, p) Span(kind, floor((lo + hi) / 2), hi, n, p)
+  else -> Spawn(kind, lo, n, p);
 
-StalkOne(k, n) ->
-  [ /(137.508 * k + 18 * sin(57 * k))
-    &(90) f(0.10 + 0.66 * sqrt((k + 0.30) / max(1, n))) ^(90)
-    BasalSheaths(0, 4, stalk_radius * (0.90 + 0.22 * frac(k * 0.41)))
-    &(1.4 + 4.8 * sqrt((k + 0.3) / max(1, n)))
-    '(1) ContourSides(3) ContourCircle !(max(0.025, stalk_radius * 1.12)) StartGC
-    StalkSeg(
-      0,
-      stalk_height * (0.60 + 0.48 * frac(k * 0.61803 + 0.29)),
-      stalk_radius * (0.84 + 0.26 * frac(k * 0.47 + 0.17)),
-      0.38 + 0.80 * ((k + 0.4) / max(1, n)),
-      0.82 + 0.26 * frac(k * 0.71 + 0.11)
-    ) ];
+Spawn(kind, k, n, usc) :
+  when kind == 0 ->
+    [ /(137.508 * k + 18 * sin(57 * k)) &(90) f(0.10 + 0.66 * sqrt((k + 0.30) / max(1, n))) ^(90)
+      BasalSheaths(0, 4, stalk_radius * (0.90 + 0.22 * frac(k * 0.41)))
+      &(1.4 + 4.8 * sqrt((k + 0.3) / max(1, n)))
+      '(1) ContourSides(3) ContourCircle !(max(0.025, stalk_radius * 1.12)) StartGC
+      StalkSeg(0, stalk_height * (0.60 + 0.48 * frac(k * 0.61803 + 0.29)),
+               stalk_radius * (0.84 + 0.26 * frac(k * 0.47 + 0.17)),
+               0.38 + 0.80 * ((k + 0.4) / max(1, n)), 0.82 + 0.26 * frac(k * 0.71 + 0.11)) ]
+  else ->
+    [ /(137.508 * k) &(8 + 76 * sqrt((k + 0.25) / max(1, n)))
+      RaySeg(0, ray_len * usc * (0.74 + 0.34 * sin(180 * (k + 0.5) / max(1, n))),
+             ray_droop * (0.68 + 0.56 * ((k + 0.5) / max(1, n)))) ];
 
 BasalSheaths(b, n, sr) :
   when b < n ->
-    [ /(90 * b + 15)
-      &(2.5 + 2.2 * b)
-      '(2) ContourSides(5) ContourV(0.45) !(sr * 1.55) StartGC
-      &(1.5) !(sr * 1.48) F(0.34 + 0.14 * b)
-      &(3.5) !(sr * 0.88) F(0.28 + 0.10 * b)
-      &(6.0) !(0) F(0.22 + 0.06 * b) EndGC ]
+    [ /(90 * b + 15) &(2.5 + 2.2 * b) '(2) ContourSides(5) ContourV(0.45) !(sr * 1.55) StartGC
+      &(1.5) !(sr * 1.48) F(0.34 + 0.14 * b) &(3.5) !(sr * 0.88) F(0.28 + 0.10 * b) &(6.0) !(0) F(0.22 + 0.06 * b) EndGC ]
     BasalSheaths(b + 1, n, sr)
   else -> empty;
 
-StalkSeg(s, h, sr, sway, umbel_sc) :
+StalkSeg(s, h, sr, sway, usc) :
   when s < 10 ->
-    &(sway * (0.55 + 0.70 * s / 10))
-    !(max(0.020, stalk_taper(s / 10, sr)))
-    F(h / 10)
-    StalkSeg(s + 1, h, sr, sway, umbel_sc)
+    &(sway * (0.55 + 0.70 * s / 10)) !(max(0.020, stalk_taper(s / 10, sr))) F(h / 10)
+    StalkSeg(s + 1, h, sr, sway, usc)
   else ->
     !(max(0.020, sr * 0.56)) EndGC
-    PapyrusUmbel(umbel_sc);
+    '(2) ContourSides(10) ContourCircle !(0.088 * usc) StartGC F(0.04) !(0.068 * usc) F(0.04) !(0) F(0.03) EndGC
+    InvolucreCup(0, 6, bract_scale * usc)
+    Span(1, 0, max(28, round(ray_count)), max(28, round(ray_count)), usc);
 
-PapyrusUmbel(usc) ->
-  '(2) ContourSides(10) ContourCircle !(0.088 * usc) StartGC F(0.04) !(0.068 * usc) F(0.04) !(0) F(0.03) EndGC
-  InvolucreCup(0, 6, usc)
-  RayRange(0, max(28, round(ray_count)), max(28, round(ray_count)), usc);
-
-InvolucreCup(b, n, usc) :
+InvolucreCup(b, n, s) :
   when b < n ->
-    [ /(60 * b + 12)
-      &(76 + 10 * sin(b * 90))
-      '(2) ContourSides(4) ContourV(0.38) !(0.11 * bract_scale * usc) StartGC
-      &(8)  !(0.14 * bract_scale * usc) F(0.24 * bract_scale * usc)
-      &(12) !(0.08 * bract_scale * usc) F(0.26 * bract_scale * usc)
-      &(14) !(0) F(0.22 * bract_scale * usc) EndGC ]
-    InvolucreCup(b + 1, n, usc)
-  else -> empty;
-
-RayRange(lo, hi, n, usc) :
-  when hi - lo > 1 ->
-    RayRange(lo, floor((lo + hi) / 2), n, usc)
-    RayRange(floor((lo + hi) / 2), hi, n, usc)
-  when hi - lo == 1 ->
-    [ /(137.508 * lo)
-      &(8 + 76 * sqrt((lo + 0.25) / max(1, n)))
-      RaySeg(
-        0,
-        ray_len * usc * (0.74 + 0.34 * sin(180 * (lo + 0.5) / max(1, n))),
-        ray_droop * (0.68 + 0.56 * ((lo + 0.5) / max(1, n)))
-      ) ]
+    [ /(60 * b + 12) &(76 + 10 * sin(b * 90)) '(2) ContourSides(4) ContourV(0.38) !(0.11 * s) StartGC
+      &(8) !(0.14 * s) F(0.24 * s) &(12) !(0.08 * s) F(0.26 * s) &(14) !(0) F(0.22 * s) EndGC ]
+    InvolucreCup(b + 1, n, s)
   else -> empty;
 
 RaySeg(s, rlen, drp) :
   when s < 7 ->
-    '(1) &(drp * (0.62 + 0.72 * (s / 7) ^ 1.15))
-    !(max(0.0042, stalk_radius * 0.125 * (1.0 - 0.56 * s / 7)))
-    F(rlen / 7)
+    '(1) &(drp * (0.62 + 0.72 * ((s / 7) ^ 1.15))) !(max(0.0042, stalk_radius * 0.125 * (1.0 - 0.56 * s / 7))) F(rlen / 7)
     RaySeg(s + 1, rlen, drp)
-  else ->
-    SpikeletCluster(rlen);
+  else -> SpikeletCluster(rlen);
 
-SpikeletCluster(rlen) ->
+SpikeletCluster(rlen) as
   '(3)
   [ +(28) !(0.0062) F(rlen * 0.085) !(0.0025) F(rlen * 0.065) ]
   [ -(28) !(0.0062) F(rlen * 0.085) !(0.0025) F(rlen * 0.065) ]
   [ /(60) +(24) '(7) !(0.0056) F(rlen * 0.075) '(3) !(0.0022) F(rlen * 0.055) ]
   [ /(60) -(24) '(3) !(0.0056) F(rlen * 0.075) !(0.0022) F(rlen * 0.055) ]
-  [ ^(22) '(1) !(0.0034) F(rlen * 0.14) ]
-  '(3) !(0.0058) F(rlen * 0.095) !(0.0022) F(rlen * 0.070);
+  [ ^(22) '(1) !(0.0034) F(rlen * 0.14) ] '(3) !(0.0058) F(rlen * 0.095) !(0.0022) F(rlen * 0.070);

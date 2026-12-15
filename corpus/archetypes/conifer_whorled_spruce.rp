@@ -1,8 +1,6 @@
-(* Hero Colorado Blue Spruce (conifer_whorled_spruce upgrade) v3:
-   Full-to-the-ground shaggy pyramidal conifer with TRUE 3D cylindrical
-   bottle-brush needles bristling radially around every upturned branchlet,
-   17 tightly-stacked irregular whorls, ground-hugging basal skirt, and
-   plump conical silhouette — all within 150k/80k CMA-ES budget. *)
+(* Hero Colorado Blue Spruce (Picea pungens):
+   Full-to-the-ground shaggy pyramidal conifer with 17 irregular whorls, basal skirt,
+   and 3D cylindrical bottle-brush needle shoots. *)
 
 let trunk_step  = 0.40;
 let trunk_w     = 0.36;
@@ -13,134 +11,78 @@ let tip_upturn  = 26.0;
 let brush_len   = 0.36;
 let droop       = 0.024;
 
-settings {
-  derivations = 22;
-  width_scale = 1;
-  tropism = (0, -1, 0);
-  elasticity = droop;
-}
+settings { derivations = 27; width_scale = 1; tropism = (0, -1, 0); elasticity = droop; }
 
-fn tier_reach(t) =
-  base_reach * (lerp(1.06, 0.20, clamp(t, 0, 1) ^ 1.05) ^ crown_taper);
-
-fn tier_pitch(t) =
-  lerp(whorl_pitch + 10.0, 26.0, smoothstep(0.0, 0.98, clamp(t, 0, 1)));
-
-fn tier_segs(t) =
-  max(1, round(lerp(3.5, 1.0, smoothstep(0.08, 0.92, clamp(t, 0, 1)))));
+fn wob(i) = sin(i * 97.0 + 13.0);
+fn tier_reach(t) = base_reach * (lerp(1.06, 0.20, clamp(t, 0, 1) ^ 1.05) ^ crown_taper);
+fn tier_pitch(t) = lerp(whorl_pitch + 10.0, 26.0, smoothstep(0.0, 0.98, clamp(t, 0, 1)));
+fn tier_segs(t)  = max(1, round(lerp(3.5, 1.0, smoothstep(0.08, 0.92, clamp(t, 0, 1)))));
 
 axiom:
-  '(2)
-  !(trunk_w) F(trunk_step * 0.26)
-  (* Ground-hugging basal skirt whorl *)
-  [ /(22)  &(78) $ SkirtBough(base_reach * 0.94, trunk_w * 0.30, 1) ]
-  [ /(96)  &(76) $ SkirtBough(base_reach * 0.90, trunk_w * 0.30, -1) ]
-  [ /(168) &(79) $ SkirtBough(base_reach * 0.96, trunk_w * 0.30, 1) ]
-  [ /(242) &(75) $ SkirtBough(base_reach * 0.92, trunk_w * 0.30, -1) ]
-  [ /(314) &(77) $ SkirtBough(base_reach * 0.94, trunk_w * 0.30, 1) ]
+  '(2) !(trunk_w) F(trunk_step * 0.26)
+  SpruceRing(0, 5, 22.0, 77.0, base_reach * 0.93, trunk_w * 0.30, 0.0, 0)
   Leader(0, 16);
 
-SkirtBough(l, w, sgn) ->
-  '(2) !(w) ^(10) F(l * 0.56) +(8 * sgn) ^(18)
-  [ +(42) ^(24) $ SideShoot(l * 0.56, max(0.014, w * 0.62), 1) ]
-  [ -(44) ^(24) $ SideShoot(l * 0.54, max(0.014, w * 0.62), -1) ]
-  [ ^(48) SpruceBrush(brush_len * 1.12) ]
-  F(l * 0.50) ^(24)
-  [ +(36) ^(28) SpruceBrush(brush_len * 1.08) ]
-  [ -(38) ^(26) SpruceBrush(brush_len * 1.05) ]
-  [ ^(42) SpruceBrush(brush_len * 1.02) ]
-  ^(16) SpruceBrush(brush_len * 1.15);
-
 Leader(k, n) :
-  when k < n && k < 13 weight 0.55 ->
-    '(2)
-    !(trunk_w * lerp(0.92, 0.09, k / n))
-    F(trunk_step * lerp(0.94, 0.74, k / n))
-    [ /(137.5 * k)       &(tier_pitch(k / n) + 3)  $ Bough(tier_reach(k / n) * 1.06, trunk_w * 0.34 * lerp(1.0, 0.32, k / n), tier_segs(k / n), k / n, 1) ]
-    [ /(137.5 * k + 72)  &(tier_pitch(k / n) - 4)  $ Bough(tier_reach(k / n) * 0.96, trunk_w * 0.32 * lerp(1.0, 0.32, k / n), tier_segs(k / n), k / n, -1) ]
-    [ /(137.5 * k + 146) &(tier_pitch(k / n) + 2)  $ Bough(tier_reach(k / n) * 1.08, trunk_w * 0.34 * lerp(1.0, 0.32, k / n), tier_segs(k / n), k / n, 1) ]
-    [ /(137.5 * k + 220) &(tier_pitch(k / n) - 3)  $ Bough(tier_reach(k / n) * 0.98, trunk_w * 0.32 * lerp(1.0, 0.32, k / n), tier_segs(k / n), k / n, -1) ]
-    [ /(137.5 * k + 294) &(tier_pitch(k / n) + 4)  $ Bough(tier_reach(k / n) * 1.02, trunk_w * 0.33 * lerp(1.0, 0.32, k / n), tier_segs(k / n), k / n, 1) ]
+  when k < 13 ->
+    '(2) !(trunk_w * lerp(0.92, 0.09, k / n)) F(trunk_step * lerp(0.95, 0.75, k / n))
+    SpruceTier(k, k / n) Leader(k + 1, n)
+  when k < n ->
+    '(2) !(trunk_w * lerp(0.92, 0.07, k / n)) F(trunk_step * lerp(0.84, 0.64, k / n))
+    SpruceRing(0, 5, 137.5 * k, tier_pitch(k / n), tier_reach(k / n) * 1.18, max(0.016, trunk_w * 0.16), k / n, 2)
     Leader(k + 1, n)
-  when k < n && k < 13 weight 0.45 ->
-    '(2)
-    !(trunk_w * lerp(0.92, 0.09, k / n))
-    F(trunk_step * lerp(0.96, 0.76, k / n))
-    [ /(137.5 * k + 20)  &(tier_pitch(k / n) - 2)  $ Bough(tier_reach(k / n) * 1.12, trunk_w * 0.34 * lerp(1.0, 0.32, k / n), tier_segs(k / n), k / n, -1) ]
-    [ /(137.5 * k + 108) &(tier_pitch(k / n) + 4)  $ Bough(tier_reach(k / n) * 0.94, trunk_w * 0.32 * lerp(1.0, 0.32, k / n), tier_segs(k / n), k / n, 1) ]
-    [ /(137.5 * k + 196) &(tier_pitch(k / n) - 3)  $ Bough(tier_reach(k / n) * 1.04, trunk_w * 0.33 * lerp(1.0, 0.32, k / n), tier_segs(k / n), k / n, -1) ]
-    [ /(137.5 * k + 282) &(tier_pitch(k / n) + 2)  $ Bough(tier_reach(k / n) * 1.00, trunk_w * 0.33 * lerp(1.0, 0.32, k / n), tier_segs(k / n), k / n, 1) ]
-    Leader(k + 1, n)
-  when k < n && k >= 13 weight 1.0 ->
-    '(2)
-    !(trunk_w * lerp(0.92, 0.07, k / n))
-    F(trunk_step * lerp(0.84, 0.64, k / n))
-    [ /(137.5 * k)       &(tier_pitch(k / n))     $ UpperTwig(tier_reach(k / n) * 1.25, max(0.016, trunk_w * 0.16)) ]
-    [ /(137.5 * k + 75)  &(tier_pitch(k / n) + 3) $ UpperTwig(tier_reach(k / n) * 1.15, max(0.016, trunk_w * 0.16)) ]
-    [ /(137.5 * k + 150) &(tier_pitch(k / n) - 3) $ UpperTwig(tier_reach(k / n) * 1.20, max(0.016, trunk_w * 0.16)) ]
-    [ /(137.5 * k + 225) &(tier_pitch(k / n) + 2) $ UpperTwig(tier_reach(k / n) * 1.12, max(0.016, trunk_w * 0.16)) ]
-    [ /(137.5 * k + 300) &(tier_pitch(k / n) - 2) $ UpperTwig(tier_reach(k / n) * 1.18, max(0.016, trunk_w * 0.16)) ]
-    Leader(k + 1, n)
-  when k >= n weight 1.0 ->
-    '(2) !(0.036) F(trunk_step * 0.56)
-    [ /(18)  &(30) SpruceBrush(brush_len * 0.96) ]
-    [ /(108) &(28) SpruceBrush(brush_len * 0.94) ]
-    [ /(198) &(32) SpruceBrush(brush_len * 0.96) ]
-    [ /(288) &(26) SpruceBrush(brush_len * 0.92) ]
-    '(2) !(0.024) F(trunk_step * 0.44)
-    [ /(65)  &(22) SpruceBrush(brush_len * 0.82) ]
-    [ /(185) &(20) SpruceBrush(brush_len * 0.80) ]
-    [ /(305) &(24) SpruceBrush(brush_len * 0.82) ]
+  else ->
+    '(2) !(0.036) F(trunk_step * 0.56) SpruceRing(0, 4, 18.0, 29.0, brush_len * 0.95, 0.0, 1.0, 3)
+    !(0.024) F(trunk_step * 0.44) SpruceRing(0, 3, 65.0, 22.0, brush_len * 0.81, 0.0, 1.0, 3)
     SpruceBrush(brush_len * 1.08);
 
-Bough(l, w, rem, h_t, sgn) :
-  when rem > 1 weight 0.55 ->
-    '(2) !(w) F(l * 0.52) +(6 * sgn) ^(tip_upturn * 0.30)
-    [ +(44) ^(20) $ SideShoot(l * 0.56, max(0.014, w * 0.62), 1) ]
-    [ -(46) ^(18) $ SideShoot(l * 0.54, max(0.014, w * 0.62), -1) ]
-    [ ^(46) +(10 * sgn) SpruceBrush(brush_len * lerp(1.06, 0.88, h_t)) ]
-    Bough(l * 0.85, max(0.016, w * 0.78), rem - 1, h_t, -sgn)
-  when rem > 1 weight 0.45 ->
-    '(2) !(w) F(l * 0.48) -(7 * sgn) ^(tip_upturn * 0.34)
-    [ +(48) ^(22) $ SideShoot(l * 0.54, max(0.014, w * 0.60), -1) ]
-    [ -(42) ^(20) $ SideShoot(l * 0.58, max(0.014, w * 0.60), 1) ]
-    [ ^(48) -(12 * sgn) SpruceBrush(brush_len * lerp(1.04, 0.86, h_t)) ]
-    Bough(l * 0.84, max(0.016, w * 0.78), rem - 1, h_t, sgn)
-  when rem <= 1 weight 1.0 ->
-    '(2) !(w) ^(tip_upturn * 0.56) F(l * 0.44)
-    [ +(36) ^(26) SpruceBrush(brush_len * lerp(1.08, 0.90, h_t)) ]
-    [ -(38) ^(24) SpruceBrush(brush_len * lerp(1.06, 0.88, h_t)) ]
-    [ ^(44) SpruceBrush(brush_len * lerp(0.98, 0.84, h_t)) ]
-    ^(tip_upturn * 0.42)
-    SpruceBrush(brush_len * lerp(1.14, 0.94, h_t));
+SpruceTier(k, t) :
+  weight 0.55 -> SpruceRing(0, 5, 137.5 * k,        tier_pitch(t), tier_reach(t) * 1.02, trunk_w * 0.33 * lerp(1.0, 0.32, t), t, 1)
+  weight 0.45 -> SpruceRing(0, 4, 137.5 * k + 20.0, tier_pitch(t), tier_reach(t) * 1.02, trunk_w * 0.33 * lerp(1.0, 0.32, t), t, 1);
 
-SideShoot(l, w, sgn) ->
-  '(2) !(w) F(l * 0.50) +(8 * sgn) ^(18)
-  [ +(38) ^(22) SpruceBrush(brush_len * 0.94) ]
-  [ -(40) ^(20) SpruceBrush(brush_len * 0.92) ]
-  ^(16)
-  SpruceBrush(brush_len * 1.00);
+SpruceRing(i, m, a0, pitch, r, w, ht, kind) :
+  when i < m && kind == 0 ->
+    [ /(a0 + i * (360.0 / m)) &(pitch + wob(i) * 2.0) $ ^(10) Bough(r * (1.0 + wob(i * 5.0) * 0.04), w, 2, 0.0, 1 - 2 * (i % 2)) ]
+    SpruceRing(i + 1, m, a0, pitch, r, w, ht, kind)
+  when i < m && kind == 1 ->
+    [ /(a0 + i * (360.0 / m) + wob(i + a0) * 6.0) &(pitch + wob(i * 3.0 + a0) * 3.5) $
+      Bough(r * (1.0 + wob(i * 5.0 + a0) * 0.08), w, tier_segs(ht), ht, 1 - 2 * (i % 2)) ]
+    SpruceRing(i + 1, m, a0, pitch, r, w, ht, kind)
+  when i < m && kind == 2 ->
+    [ /(a0 + i * (360.0 / m)) &(pitch + wob(i + a0) * 3.0) $ SpruceShoot(r * (1.0 + wob(i * 5.0) * 0.05), w, 0, 0.93) ]
+    SpruceRing(i + 1, m, a0, pitch, r, w, ht, kind)
+  when i < m ->
+    [ /(a0 + i * (360.0 / m)) &(pitch + wob(i) * 2.5) SpruceBrush(r) ]
+    SpruceRing(i + 1, m, a0, pitch, r, w, ht, kind)
+  else -> empty;
 
-UpperTwig(l, w) ->
-  '(2) !(w) F(l * 0.52) ^(18)
-  [ +(36) ^(22) SpruceBrush(brush_len * 0.90) ]
-  [ -(36) ^(20) SpruceBrush(brush_len * 0.88) ]
-  ^(14)
-  SpruceBrush(brush_len * 0.96);
+Bough(l, w, rem, ht, sgn) :
+  when rem > 1 ->
+    '(2) !(w) F(l * 0.51) Jit(6.5 * sgn) ^(tip_upturn * 0.32)
+    [ +(45) ^(21) $ SpruceShoot(l * 0.55, max(0.014, w * 0.61), sgn, 0.96) ]
+    [ -(45) ^(19) $ SpruceShoot(l * 0.56, max(0.014, w * 0.61), -sgn, 0.96) ]
+    [ ^(47) Jit(11 * sgn) SpruceBrush(brush_len * lerp(1.06, 0.87, ht)) ]
+    Bough(l * 0.85, max(0.016, w * 0.78), rem - 1, ht, -sgn)
+  else ->
+    '(2) !(w) ^(tip_upturn * 0.56) F(l * 0.46)
+    [ +(37) ^(26) SpruceBrush(brush_len * lerp(1.08, 0.90, ht)) ]
+    [ -(38) ^(24) SpruceBrush(brush_len * lerp(1.06, 0.88, ht)) ]
+    [ ^(44) SpruceBrush(brush_len * lerp(0.99, 0.84, ht)) ]
+    ^(tip_upturn * 0.42) SpruceBrush(brush_len * lerp(1.14, 0.94, ht));
 
-(* TRUE 3D cylindrical bottle-brush spruce shoot: 18 stiff radial needles wrapped 360 deg *)
+Jit(a) : weight 0.55 -> +(a) weight 0.45 -> -(a);
+
+SpruceShoot(l, w, sgn, sc) ->
+  '(2) !(w) F(l * 0.51) +(8 * sgn) ^(18)
+  [ +(37) ^(22) SpruceBrush(brush_len * sc * 0.97) ] [ -(38) ^(20) SpruceBrush(brush_len * sc * 0.95) ]
+  ^(15) SpruceBrush(brush_len * sc * 1.03);
+
+(* 3D cylindrical bottle-brush spruce shoot *)
 SpruceBrush(s) as
-  '(1) !(0.020)
-  F(s * 0.16)
-  [ +(52) F(s * 0.44) ] /(120) [ +(52) F(s * 0.44) ] /(120) [ +(52) F(s * 0.44) ]
-  F(s * 0.16)
-  /(60) [ +(50) F(s * 0.46) ] /(120) [ +(50) F(s * 0.46) ] /(120) [ +(50) F(s * 0.46) ]
-  F(s * 0.16)
-  /(60) [ +(48) F(s * 0.46) ] /(120) [ +(48) F(s * 0.46) ] /(120) [ +(48) F(s * 0.46) ]
-  F(s * 0.16)
-  /(60) [ +(44) F(s * 0.42) ] /(120) [ +(44) F(s * 0.42) ] /(120) [ +(44) F(s * 0.42) ]
-  F(s * 0.16)
-  /(60) [ +(38) F(s * 0.36) ] /(120) [ +(38) F(s * 0.36) ] /(120) [ +(38) F(s * 0.36) ]
-  F(s * 0.14)
-  /(60) [ +(26) F(s * 0.30) ] /(120) [ +(26) F(s * 0.30) ] /(120) [ +(26) F(s * 0.30) ]
-  F(s * 0.22);
+  '(1) !(0.020) F(s * 0.16)
+  [ +(52) F(s * 0.44) ] /(120) [ +(52) F(s * 0.44) ] /(120) [ +(52) F(s * 0.44) ] F(s * 0.16)
+  /(60) [ +(50) F(s * 0.46) ] /(120) [ +(50) F(s * 0.46) ] /(120) [ +(50) F(s * 0.46) ] F(s * 0.16)
+  /(60) [ +(48) F(s * 0.46) ] /(120) [ +(48) F(s * 0.46) ] /(120) [ +(48) F(s * 0.46) ] F(s * 0.16)
+  /(60) [ +(44) F(s * 0.42) ] /(120) [ +(44) F(s * 0.42) ] /(120) [ +(44) F(s * 0.42) ] F(s * 0.16)
+  /(60) [ +(38) F(s * 0.36) ] /(120) [ +(38) F(s * 0.36) ] /(120) [ +(38) F(s * 0.36) ] F(s * 0.14)
+  /(60) [ +(26) F(s * 0.30) ] /(120) [ +(26) F(s * 0.30) ] /(120) [ +(26) F(s * 0.30) ] F(s * 0.22);

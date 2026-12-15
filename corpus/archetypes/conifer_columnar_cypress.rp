@@ -1,10 +1,6 @@
-(* Hero Italian Columnar Cypress (Cupressus sempervirens) v2:
-   Plush, velvety Tuscan flame-column silhouette (h ~8.5, w ~1.5, ar ~5.6)
-   matching reference photos: short bare woody ankle, full tufted lower skirt,
-   24 tightly-stacked stochastic whorls of steep fastigiate limbs arching out
-   and straight up into organic flame-like vertical lobes, and ~32k dense
-   forked 3D Cupressaceae scale-foliage spriglets tapering smoothly to a crisp
-   feathery apex — all within 150k/80k CMA-ES budget. *)
+(* Hero Italian Columnar Cypress (Cupressus sempervirens):
+   Plush Tuscan flame-column silhouette with short bare ankle, tufted lower skirt,
+   24 tightly-stacked stochastic fastigiate whorls, and 3D Cupressaceae scale sprays. *)
 
 let bare_base    = 0.46;
 let tier_step    = 0.34;
@@ -15,114 +11,73 @@ let tuft_len     = 0.44;
 let flame_taper  = 0.78;
 let upward_pull  = 0.16;
 
-settings {
-  derivations = 28;
-  width_scale = 1;
-  tropism = (0, 1, 0);
-  elasticity = upward_pull;
-}
+settings { derivations = 34; width_scale = 1; tropism = (0, 1, 0); elasticity = upward_pull; }
 
-(* Plush Tuscan flame-column profile: full rounded ankle rising into a tapering feathery flame *)
+fn wob(i) = sin(i * 97.0 + 19.0);
 fn cypress_rad(t) =
-  column_rad
-  * lerp(0.82, 1.06, smoothstep(0.0, 0.14, clamp(t, 0, 1)))
-  * ((1.0 - smoothstep(0.22, 1.0, clamp(t, 0, 1)) * 0.84) ^ flame_taper);
+  column_rad * lerp(0.84, 1.06, smoothstep(0.0, 0.14, clamp(t, 0, 1)))
+  * ((1.0 - smoothstep(0.24, 1.0, clamp(t, 0, 1)) * 0.84) ^ flame_taper);
 
 axiom:
-  '(2)
-  !(trunk_w * 1.12)
-  ContourSides(10) StartGC
-    F(bare_base * 0.50)
-    !(trunk_w * 0.96) F(bare_base * 0.50)
-  EndGC
-  (* Full rounded lower cypress skirt wrapping seamlessly around the top of the bare ankle *)
-  [ /(15)  &(58) $ FastigiateLimb(column_rad * 0.74, tuft_len * 1.02, 1) ]
-  [ /(87)  &(56) $ FastigiateLimb(column_rad * 0.70, tuft_len * 0.98, -1) ]
-  [ /(159) &(60) $ FastigiateLimb(column_rad * 0.76, tuft_len * 1.04, 1) ]
-  [ /(231) &(54) $ FastigiateLimb(column_rad * 0.72, tuft_len * 0.98, -1) ]
-  [ /(303) &(58) $ FastigiateLimb(column_rad * 0.74, tuft_len * 1.00, 1) ]
+  '(2) !(trunk_w * 1.12) ContourSides(10) StartGC F(bare_base * 0.50) !(trunk_w * 0.96) F(bare_base * 0.50) EndGC
+  CypressRing(0, 5, 15.0, 57.0, column_rad * 0.74, tuft_len, 0)
   CypressStem(0, 24);
 
-(* 24 tightly-stacked stochastic whorls forming lush irregular vertical flame lobes *)
+(* 24 stacked whorls: 20 stochastic fastigiate tiers + 4 tapering apex tiers + crown tip *)
 CypressStem(k, n) :
-  when k < n && k < 20 weight 0.55 ->
-    '(2)
-    !(trunk_w * lerp(0.84, 0.08, k / n))
-    F(tier_step * lerp(0.96, 0.72, k / n))
-    [ /(137.5 * k)       &(lerp(limb_angle + 4, 24, k / n)) $ FastigiateLimb(cypress_rad(k / n) * 1.12, tuft_len * lerp(1.06, 0.74, k / n), 1) ]
-    [ /(137.5 * k + 72)  &(lerp(limb_angle - 4, 20, k / n)) $ FastigiateLimb(cypress_rad(k / n) * 0.90, tuft_len * lerp(1.00, 0.72, k / n), -1) ]
-    [ /(137.5 * k + 148) &(lerp(limb_angle + 6, 26, k / n)) $ FastigiateLimb(cypress_rad(k / n) * 1.16, tuft_len * lerp(1.08, 0.76, k / n), 1) ]
-    [ /(137.5 * k + 220) &(lerp(limb_angle - 2, 22, k / n)) $ FastigiateLimb(cypress_rad(k / n) * 0.96, tuft_len * lerp(0.98, 0.70, k / n), -1) ]
-    [ /(137.5 * k + 292) &(lerp(limb_angle + 2, 24, k / n)) $ FastigiateLimb(cypress_rad(k / n) * 1.04, tuft_len * lerp(1.02, 0.74, k / n), 1) ]
+  when k < 20 ->
+    '(2) !(trunk_w * lerp(0.84, 0.08, k / n)) F(tier_step * lerp(0.97, 0.74, k / n))
+    TierWhorl(k, k / n) CypressStem(k + 1, n)
+  when k < n ->
+    '(2) !(trunk_w * lerp(0.18, 0.05, (k - 20) / 4)) F(tier_step * 0.52)
+    CypressRing(0, 4, 137.5 * k, lerp(23.0, 13.0, (k - 20) / 4), 0.0, tuft_len * lerp(0.74, 0.50, (k - 20) / 4), 1)
     CypressStem(k + 1, n)
-  when k < n && k < 20 weight 0.45 ->
-    '(2)
-    !(trunk_w * lerp(0.84, 0.08, k / n))
-    F(tier_step * lerp(0.98, 0.76, k / n))
-    [ /(137.5 * k + 26)  &(lerp(limb_angle + 6, 26, k / n)) $ FastigiateLimb(cypress_rad(k / n) * 1.18, tuft_len * lerp(1.08, 0.76, k / n), -1) ]
-    [ /(137.5 * k + 114) &(lerp(limb_angle - 3, 20, k / n)) $ FastigiateLimb(cypress_rad(k / n) * 0.88, tuft_len * lerp(0.96, 0.70, k / n), 1) ]
-    [ /(137.5 * k + 206) &(lerp(limb_angle + 4, 24, k / n)) $ FastigiateLimb(cypress_rad(k / n) * 1.08, tuft_len * lerp(1.04, 0.74, k / n), -1) ]
-    [ /(137.5 * k + 298) &(lerp(limb_angle,     22, k / n)) $ FastigiateLimb(cypress_rad(k / n) * 0.96, tuft_len * lerp(1.00, 0.72, k / n), 1) ]
-    CypressStem(k + 1, n)
-  when k < n && k >= 20 weight 1.0 ->
-    (* Closely overlapping upper spire tufts tapering smoothly into a velvety flame point *)
-    '(2)
-    !(trunk_w * lerp(0.18, 0.05, (k - 20) / 4))
-    F(tier_step * 0.52)
-    [ /(137.5 * k)       &(lerp(24, 14, (k - 20) / 4)) $ ApexTuft(tuft_len * lerp(0.76, 0.52, (k - 20) / 4)) ]
-    [ /(137.5 * k + 90)  &(lerp(22, 12, (k - 20) / 4)) $ ApexTuft(tuft_len * lerp(0.72, 0.50, (k - 20) / 4)) ]
-    [ /(137.5 * k + 180) &(lerp(26, 14, (k - 20) / 4)) $ ApexTuft(tuft_len * lerp(0.74, 0.52, (k - 20) / 4)) ]
-    [ /(137.5 * k + 270) &(lerp(20, 12, (k - 20) / 4)) $ ApexTuft(tuft_len * lerp(0.70, 0.48, (k - 20) / 4)) ]
-    CypressStem(k + 1, n)
-  when k >= n weight 1.0 ->
-    '(1) !(0.028) F(tier_step * 0.34)
-    [ /(30)  &(14) CypressSpray(tuft_len * 0.58) ]
-    [ /(150) &(14) CypressSpray(tuft_len * 0.56) ]
-    [ /(270) &(14) CypressSpray(tuft_len * 0.58) ]
-    F(tier_step * 0.28)
-    CypressSpray(tuft_len * 0.62);
+  else ->
+    '(1) !(0.028) F(tier_step * 0.34) CypressRing(0, 3, 30.0, 14.0, 0.0, tuft_len * 0.57, 2)
+    F(tier_step * 0.28) CypressSpray(tuft_len * 0.62);
 
-(* Arching-out then steeply-ascending cypress branchlet cloaked in plush tufted scale-plumes *)
-FastigiateLimb(r, s, sgn) :
-  weight 0.58 ->
-    '(2) !(0.028) F(r * 0.46) ^(18) +(6 * sgn)
-    [ +(28 * sgn) ^(12) CypressPlume(s * 0.94, 1) ]
-    [ -(24 * sgn) ^(14) CypressPlume(s * 0.90, -1) ]
-    !(0.020) F(r * 0.42) ^(18)
-    [ +(20 * sgn) ^(10) CypressPlume(s * 1.06, -1) ]
-    [ -(22 * sgn) ^(12) CypressPlume(s * 1.02, 1) ]
-    ^(14) CypressPlume(s * 1.14, sgn)
-  weight 0.42 ->
-    '(2) !(0.028) F(r * 0.52) ^(20) -(7 * sgn)
-    [ -(30 * sgn) ^(10) CypressPlume(s * 0.98, -1) ]
-    [ +(22 * sgn) ^(14) CypressPlume(s * 0.92, 1) ]
-    !(0.020) F(r * 0.44) ^(16)
-    [ +(24 * sgn) ^(12) CypressPlume(s * 1.08, 1) ]
-    ^(14) CypressPlume(s * 1.18, -sgn);
+TierWhorl(k, t) :
+  weight 0.55 -> CypressRing(0, 5, 137.5 * k,        lerp(limb_angle + 1.0, 23.0, t), cypress_rad(t) * 1.05, tuft_len * lerp(1.03, 0.73, t), 0)
+  weight 0.45 -> CypressRing(0, 4, 137.5 * k + 26.0, lerp(limb_angle + 2.0, 23.0, t), cypress_rad(t) * 1.04, tuft_len * lerp(1.02, 0.73, t), 0);
+
+CypressRing(i, m, a0, pitch, r, s, kind) :
+  when i < m && kind == 0 ->
+    [ /(a0 + i * (360.0 / m) + wob(i + a0) * 6.0) &(pitch + wob(i * 3.0 + a0) * 3.5) $
+      FastigiateLimb(r * (1.0 + wob(i * 5.0 + a0) * 0.12), s * (1.0 + wob(i * 7.0 + a0) * 0.05), 1 - 2 * (i % 2)) ]
+    CypressRing(i + 1, m, a0, pitch, r, s, kind)
+  when i < m && kind == 1 ->
+    [ /(a0 + i * (360.0 / m)) &(pitch + wob(i + a0) * 2.5) $ ApexTuft(s * (1.0 + wob(i * 5.0 + a0) * 0.04)) ]
+    CypressRing(i + 1, m, a0, pitch, r, s, kind)
+  when i < m ->
+    [ /(a0 + i * (360.0 / m)) &(pitch) CypressSpray(s) ]
+    CypressRing(i + 1, m, a0, pitch, r, s, kind)
+  else -> empty;
+
+(* Arching-out then steeply-ascending cypress branchlet with stochastic jitter & spray *)
+FastigiateLimb(r, s, sgn) ->
+  '(2) !(0.028) F(r * 0.49) ^(19) Jit(6.5 * sgn)
+  [ +(29 * sgn) ^(11) CypressPlume(s * 0.96, sgn) ] [ -(23 * sgn) ^(14) CypressPlume(s * 0.91, -sgn) ]
+  !(0.020) F(r * 0.43) ^(17)
+  [ +(22 * sgn) ^(11) CypressPlume(s * 1.07, -sgn) ] MaybePlume(s, sgn)
+  ^(14) CypressPlume(s * 1.16, sgn);
+
+Jit(a) : weight 0.55 -> +(a) weight 0.45 -> -(a);
+MaybePlume(s, sgn) : weight 0.58 -> [ -(22 * sgn) ^(12) CypressPlume(s * 1.02, sgn) ] weight 0.42 -> empty;
 
 ApexTuft(s) ->
-  '(1) !(0.026) F(s * 0.38) ^(10)
-  [ +(22) CypressSpray(s * 0.84) ]
-  [ -(22) CypressSpray(s * 0.82) ]
-  CypressSpray(s * 0.96);
+  '(1) !(0.026) F(s * 0.38) ^(10) [ +(22) CypressSpray(s * 0.84) ] [ -(22) CypressSpray(s * 0.82) ] CypressSpray(s * 0.96);
 
 CypressPlume(s, sgn) ->
   '(1) !(0.028) F(s * 0.24)
-  [ /(30 * sgn)  +(24) CypressSpray(s * 0.90) ]
-  [ /(150 * sgn) +(22) CypressSpray(s * 0.86) ]
-  [ /(270 * sgn) +(26) CypressSpray(s * 0.88) ]
-  F(s * 0.22)
-  CypressSpray(s * 0.98);
+  [ /(30 * sgn) +(24) CypressSpray(s * 0.90) ] [ /(150 * sgn) +(22) CypressSpray(s * 0.86) ] [ /(270 * sgn) +(26) CypressSpray(s * 0.88) ]
+  F(s * 0.22) CypressSpray(s * 0.98);
 
-(* True Cupressaceae feathery scale-foliage spray: tightly forked mossy green cord-fans *)
+(* 3D Cupressaceae feathery scale-foliage spray *)
 CypressSpray(s) as
-  '(1) !(0.028)
-  F(s * 0.22)
+  '(1) !(0.028) F(s * 0.22)
   [ +(28) F(s * 0.26) [ +(22) F(s * 0.18) ] [ -(20) F(s * 0.18) ] ]
   [ -(28) F(s * 0.26) [ +(20) F(s * 0.18) ] [ -(22) F(s * 0.18) ] ]
   /(70) F(s * 0.22)
   [ +(26) F(s * 0.24) [ +(20) F(s * 0.16) ] [ -(20) F(s * 0.16) ] ]
   [ -(26) F(s * 0.24) [ +(20) F(s * 0.16) ] [ -(20) F(s * 0.16) ] ]
-  /(70) F(s * 0.20)
-  [ +(22) F(s * 0.18) ] [ -(22) F(s * 0.18) ]
-  F(s * 0.20);
+  /(70) F(s * 0.20) [ +(22) F(s * 0.18) ] [ -(22) F(s * 0.18) ] F(s * 0.20);

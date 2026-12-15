@@ -1,13 +1,6 @@
 (* Hero Root #58: Taraxacum / Asteraceae deep subterranean taproot below y = 0
-   with continuous sinuous lenticel-ringed smooth-GC storage axis (zero bowling-pin
-   blob), subordinate deep fork, depth-stratified crooked multi-order lateral feeder
-   roots (?P/?H subterranean), and authentic runcinate-lobed dandelion basal rosette. *)
-settings {
-  derivations = 22;
-  width_scale = 1;
-  tropism = (0, -0.85, 0);
-  elasticity = 0.05;
-}
+   with sinuous lenticel-ringed GC storage axis, subordinate deep fork, depth-
+   stratified crooked lateral feeder roots (?P/?H), and runcinate dandelion rosette. *)
 
 let crown_radius = 0.28;
 let crown_len = 1.45;
@@ -20,22 +13,23 @@ let collar_height = 0.44;
 fn soil_depth(y) = clamp(-y / max_depth, 0, 1);
 fn lat_ang(d) = lerp(lat_spread, 28, smoothstep(0.04, 0.86, d));
 fn lat_step(d) = lerp(lat_len, lat_len * 0.38, smoothstep(0.06, 0.90, d));
-
+fn sub_ang(y, a, b) = lerp(a, b, smoothstep(0.08, 0.85, soil_depth(y)));
 fn crown_w(t) =
-  2.0 * crown_radius
-  * lerp(0.86, 0.34, smoothstep(0.06, 1.0, clamp(t, 0, 1)))
-  * (1.0 + 0.07 * sin(1080 * clamp(t, 0, 1)));
+  2.0 * crown_radius * lerp(0.86, 0.34, smoothstep(0.06, 1.0, clamp(t, 0, 1))) * (1.0 + 0.07 * sin(1080 * clamp(t, 0, 1)));
+fn sgn_alt(i) = 1.0 - 2.0 * (i % 2);
+
+settings {
+  derivations = 22;
+  width_scale = 1;
+  tropism = (0, -0.85, 0);
+  elasticity = 0.05;
+}
 
 axiom:
-  [ '(2) ContourSides(10) ContourCircle
-    !(crown_radius * 1.42) StartGC
-    !(crown_radius * 1.05) F(collar_height * 0.16)
-    '(1) !(crown_radius * 0.68) F(collar_height * 0.24)
-    !(0.02) F(collar_height * 0.10) EndGC ]
-  [ f(collar_height * 0.14) DandelionRosette(collar_height * 1.95) ]
-  |
-  '(2)
-  TapCrown(0, 10, crown_len / 10);
+  [ '(2) ContourSides(10) ContourCircle !(crown_radius * 1.42) StartGC
+    !(crown_radius * 1.05) F(collar_height * 0.16) '(1) !(crown_radius * 0.68) F(collar_height * 0.24) !(0.02) F(collar_height * 0.10) EndGC ]
+  [ f(collar_height * 0.14) RosetteRing(0, 10, collar_height * 1.95) ]
+  | '(2) TapCrown(0, 10, crown_len / 10);
 
 TapCrown(i, n, ds) :
   when i < n ->
@@ -43,121 +37,66 @@ TapCrown(i, n, ds) :
     CrownSeg(crown_w(i / n), crown_w((i + 1) / n), ds)
     CrownLat(i, crown_w((i + 1) / n))
     TapCrown(i + 1, n, ds)
-  else ->
-    ?P(0, 0, 0) ?H(0, 0, 0)
-    Tap(0.46, crown_w(1.0), 0, 1);
-
-CrownSeg(w0, w1, ds) as
-  '(2) ContourSides(12) ContourCircle
-  !(w0) StartGC
-  !(lerp(w0, w1, 0.5) * 1.04) F(ds * 0.50)
-  !(w1)                       F(ds * 0.50)
-  EndGC;
+  else -> ?P(0, 0, 0) ?H(0, 0, 0) TapAxis(0.46, crown_w(1.0), 0, 1, 1);
 
 CrownLat(i, w) :
-  when i == 1 ->
-    [ /(28)  &(lat_spread * 1.02) ?P(0, 0, 0) ?H(0, 0, 0) Lat(lat_len * 0.96, w * 0.24, 1, 1) ]
-    [ /(206) &(lat_spread * 0.95) ?P(0, 0, 0) ?H(0, 0, 0) Lat(lat_len * 0.84, w * 0.21, 1, -1) ]
-  when i == 3 ->
-    [ /(118) &(lat_spread * 0.98) ?P(0, 0, 0) ?H(0, 0, 0) Lat(lat_len * 0.92, w * 0.26, 1, -1) ]
-    [ /(296) &(lat_spread * 0.90) ?P(0, 0, 0) ?H(0, 0, 0) Lat(lat_len * 0.80, w * 0.22, 1, 1) ]
-  when i == 5 ->
-    [ /(66)  &(lat_spread * 0.86) ?P(0, 0, 0) ?H(0, 0, 0) Lat(lat_len * 0.86, w * 0.28, 1, 1) ]
-    [ /(248) &(lat_spread * 0.82) ?P(0, 0, 0) ?H(0, 0, 0) Lat(lat_len * 0.78, w * 0.24, 1, -1) ]
-  when i == 7 ->
-    [ /(154) &(lat_spread * 0.78) ?P(0, 0, 0) ?H(0, 0, 0) Lat(lat_len * 0.80, w * 0.30, 1, -1) ]
-    [ /(342) &(lat_spread * 0.74) ?P(0, 0, 0) ?H(0, 0, 0) Lat(lat_len * 0.72, w * 0.25, 1, 1) ]
+  when i % 2 == 1 && i < 9 ->
+    [ /(28 + i * 45)  &(lat_spread * lerp(1.02, 0.78, (i - 1) / 6.0)) ?P(0, 0, 0) ?H(0, 0, 0)
+      Lat(lat_len * lerp(0.96, 0.80, (i - 1) / 6.0), w * lerp(0.24, 0.30, (i - 1) / 6.0), 1, sgn_alt((i - 1) / 2)) ]
+    [ /(206 + i * 45) &(lat_spread * lerp(0.95, 0.74, (i - 1) / 6.0)) ?P(0, 0, 0) ?H(0, 0, 0)
+      Lat(lat_len * lerp(0.84, 0.72, (i - 1) / 6.0), w * lerp(0.21, 0.25, (i - 1) / 6.0), 1, -sgn_alt((i - 1) / 2)) ]
   when i == 9 ->
-    [ /(92)  &(lat_spread * 0.72) ?P(0, 0, 0) ?H(0, 0, 0) Lat(lat_len * 0.74, w * 0.34, 1, 1) ]
-  else ->
-    empty;
+    [ /(92) &(lat_spread * 0.72) ?P(0, 0, 0) ?H(0, 0, 0) Lat(lat_len * 0.74, w * 0.34, 1, 1) ]
+  else -> empty;
 
-?P(_, y, _) ?H(_, _, _) < Tap(l, w, k, dir) :
-  when y <= -max_depth || w < 0.012 ->
-    '(2) ContourSides(8) ContourCircle
-    !(w) StartGC
-    +(10 * dir) !(w * 0.45) F(l * 0.55)
-    !(0.006) F(l * 0.35) EndGC
-  when k == 2 ->
-    +(8 * dir) &(5)
-    TapSeg(l, w, w * tap_taper)
-    [ /(148) &(32) ?P(0, 0, 0) ?H(0, 0, 0) SubTap(l * 0.86, w * 0.56, 0, -dir) ]
-    [ /(22)  &(lat_ang(soil_depth(y))) ?P(0, 0, 0) ?H(0, 0, 0) Lat(lat_step(soil_depth(y)), w * 0.42, 1, dir) ]
-    /(137.5)
-    ?P(0, 0, 0) ?H(0, 0, 0)
-    Tap(l * 0.94, w * tap_taper, k + 1, -dir)
+(* Unified primary taproot (main=1) and deep subordinate fork (main=0) *)
+?P(_, y, _) ?H(_, _, _) < TapAxis(l, w, k, dir, main) :
+  when y <= -max_depth || w < lerp(0.010, 0.012, main) || (main == 0 && k >= 7) ->
+    TapTip(l, w, dir, main)
+  when main == 1 && k == 2 ->
+    +(8 * dir) &(5) TapSeg(l, w, w * tap_taper)
+    [ /(148) &(32) ?P(0, 0, 0) ?H(0, 0, 0) TapAxis(l * 0.86, w * 0.56, 0, -dir, 0) ]
+    [ /(22) &(lat_ang(soil_depth(y))) ?P(0, 0, 0) ?H(0, 0, 0) Lat(lat_step(soil_depth(y)), w * 0.42, 1, dir) ]
+    /(137.5) ?P(0, 0, 0) ?H(0, 0, 0) TapAxis(l * 0.94, w * tap_taper, k + 1, -dir, 1)
+  when main == 1 ->
+    +(6.5 * dir) &(4) TapSeg(l, w, w * tap_taper)
+    [ /(137.5 * k + 18)  &(lat_ang(soil_depth(y)))        ?P(0, 0, 0) ?H(0, 0, 0) Lat(lat_step(soil_depth(y)),        w * 0.46, 1,  dir) ]
+    [ /(137.5 * k + 205) &(lat_ang(soil_depth(y)) * 0.88) ?P(0, 0, 0) ?H(0, 0, 0) Lat(lat_step(soil_depth(y)) * 0.82, w * 0.38, 1, -dir) ]
+    /(137.5) ?P(0, 0, 0) ?H(0, 0, 0) TapAxis(l * 0.94, w * tap_taper, k + 1, -dir, 1)
   else ->
-    +(6.5 * dir) &(4)
-    TapSeg(l, w, w * tap_taper)
-    [ /(137.5 * k + 18) &(lat_ang(soil_depth(y)))
-      ?P(0, 0, 0) ?H(0, 0, 0)
-      Lat(lat_step(soil_depth(y)), w * 0.46, 1, dir) ]
-    [ /(137.5 * k + 205) &(lat_ang(soil_depth(y)) * 0.88)
-      ?P(0, 0, 0) ?H(0, 0, 0)
-      Lat(lat_step(soil_depth(y)) * 0.82, w * 0.38, 1, -dir) ]
-    /(137.5)
-    ?P(0, 0, 0) ?H(0, 0, 0)
-    Tap(l * 0.94, w * tap_taper, k + 1, -dir);
-
-TapSeg(l, w0, w1) as
-  '(2) ContourSides(10) ContourCircle
-  !(w0) StartGC
-  +(3) !(lerp(w0, w1, 0.5)) F(l * 0.52)
-  -(2) !(w1)                F(l * 0.48)
-  EndGC;
-
-?P(_, y, _) ?H(_, _, _) < SubTap(l, w, k, dir) :
-  when y <= -max_depth || w < 0.010 || k >= 7 ->
-    '(2) !(w * 0.45) F(l * 0.50)
-  else ->
-    +(9 * dir) &(6)
-    TapSeg(l, w, w * 0.80)
-    [ /(137.5 * k + 40) &(lat_ang(soil_depth(y)) * 0.85)
-      ?P(0, 0, 0) ?H(0, 0, 0)
-      Lat(lat_step(soil_depth(y)) * 0.76, w * 0.48, 2, dir) ]
-    /(137.5)
-    ?P(0, 0, 0) ?H(0, 0, 0)
-    SubTap(l * 0.92, w * 0.80, k + 1, -dir);
+    +(9 * dir) &(6) TapSeg(l, w, w * 0.80)
+    [ /(137.5 * k + 40) &(lat_ang(soil_depth(y)) * 0.85) ?P(0, 0, 0) ?H(0, 0, 0) Lat(lat_step(soil_depth(y)) * 0.76, w * 0.48, 2, dir) ]
+    /(137.5) ?P(0, 0, 0) ?H(0, 0, 0) TapAxis(l * 0.92, w * 0.80, k + 1, -dir, 0);
 
 ?P(_, y, _) ?H(_, hy, _) < Lat(l, w, order, dir) :
-  when y >= -0.08 && hy > -0.06 ->
-    empty
-  when y <= -max_depth || w < 0.006 ->
-    '(2) !(w * 0.45) F(l * 0.45)
+  when y >= -0.08 && hy > -0.06 -> empty
+  when y <= -max_depth || w < 0.006 -> '(2) !(w * 0.45) F(l * 0.45)
   when order <= 2 ->
-    '(2)
-    +(14 * dir) &(5) !(w) F(l * 0.54)
-    -(11 * dir) &(4) !(w * 0.88) F(l * 0.46)
-    [ +(lerp(46, 26, smoothstep(0.08, 0.85, soil_depth(y))))
-      /(42) ?P(0, 0, 0) ?H(0, 0, 0)
-      Lat(l * 0.66, w * 0.58, order + 1, -dir) ]
-    [ -(lerp(40, 22, smoothstep(0.08, 0.85, soil_depth(y))))
-      /(122) ?P(0, 0, 0) ?H(0, 0, 0)
-      Lat(l * 0.58, w * 0.52, order + 1, dir) ]
-    /(56) &(lerp(6, 12, smoothstep(0.0, 0.8, soil_depth(y))))
-    ?P(0, 0, 0) ?H(0, 0, 0)
-    Lat(l * 0.78, w * 0.74, order, -dir)
+    '(2) +(14 * dir) &(5) !(w) F(l * 0.54) -(11 * dir) &(4) !(w * 0.88) F(l * 0.46)
+    [ +(sub_ang(y, 46, 26)) /(42)  ?P(0, 0, 0) ?H(0, 0, 0) Lat(l * 0.66, w * 0.58, order + 1, -dir) ]
+    [ -(sub_ang(y, 40, 22)) /(122) ?P(0, 0, 0) ?H(0, 0, 0) Lat(l * 0.58, w * 0.52, order + 1,  dir) ]
+    /(56) &(lerp(6, 12, smoothstep(0.0, 0.8, soil_depth(y)))) ?P(0, 0, 0) ?H(0, 0, 0) Lat(l * 0.78, w * 0.74, order, -dir)
   else ->
     '(2) +(16 * dir) &(7) !(w) F(l)
     [ +(32 * dir) /(74) ?P(0, 0, 0) ?H(0, 0, 0) Lat(l * 0.58, w * 0.55, order + 1, -dir) ]
-    /(48) ?P(0, 0, 0) ?H(0, 0, 0)
-    Lat(l * 0.72, w * 0.68, order, -dir);
+    /(48) ?P(0, 0, 0) ?H(0, 0, 0) Lat(l * 0.72, w * 0.68, order, -dir);
 
-DandelionRosette(s) ->
-  [ /(12)  &(66) DandelionLeaf(s * 1.06) ]
-  [ /(149) &(68) DandelionLeaf(s * 1.00) ]
-  [ /(287) &(64) DandelionLeaf(s * 1.04) ]
-  [ /(64)  &(58) DandelionLeaf(s * 0.94) ]
-  [ /(202) &(60) DandelionLeaf(s * 0.92) ]
-  [ /(339) &(56) DandelionLeaf(s * 0.96) ]
-  [ /(116) &(46) DandelionLeaf(s * 0.78) ]
-  [ /(254) &(44) DandelionLeaf(s * 0.74) ]
-  [ /(32)  &(34) DandelionLeaf(s * 0.60) ]
-  [ /(178) &(32) DandelionLeaf(s * 0.56) ];
+RosetteRing(i, n, s) :
+  when i < n ->
+    [ /(12 + i * 137.5) &(lerp(68, 32, i / n)) DandelionLeaf(s * lerp(1.06, 0.56, i / n)) ]
+    RosetteRing(i + 1, n, s)
+  else -> empty;
 
+CrownSeg(w0, w1, ds) as
+  '(2) ContourSides(12) ContourCircle !(w0) StartGC !(lerp(w0, w1, 0.5) * 1.04) F(ds * 0.50) !(w1) F(ds * 0.50) EndGC;
+TapSeg(l, w0, w1) as
+  '(2) ContourSides(10) ContourCircle !(w0) StartGC +(3) !(lerp(w0, w1, 0.5)) F(l * 0.52) -(2) !(w1) F(l * 0.48) EndGC;
+TapTip(l, w, dir, main) :
+  when main == 1 as '(2) ContourSides(8) ContourCircle !(w) StartGC +(10 * dir) !(w * 0.45) F(l * 0.55) !(0.006) F(l * 0.35) EndGC
+  else           as '(2) !(w * 0.45) F(l * 0.50);
 DandelionLeaf(ls) as
-  '(1) !(max(0.008, ls * 0.025)) F(ls * 0.08)
-  &(8) { . +(12.4) f(ls * 0.102) -(2.0) f(ls * 0.122) +(98.8) f(ls * 0.091) -(142.1) f(ls * 0.155) +(137.0) f(ls * 0.123) -(136.8) f(ls * 0.202) +(134.8) f(ls * 0.142) -(139.8) f(ls * 0.215) +(141.5) f(ls * 0.125) -(137.5) f(ls * 0.204) +(131.4) f(ls * 0.074) -(121.9) f(ls * 0.164) -(9.0) f(ls * 0.143) -(114.0) f(ls * 0.143) -(9.0) f(ls * 0.164) -(121.9) f(ls * 0.074) +(131.4) f(ls * 0.204) -(137.5) f(ls * 0.125) +(141.5) f(ls * 0.215) -(139.8) f(ls * 0.142) +(134.8) f(ls * 0.202) -(136.8) f(ls * 0.123) +(137.0) f(ls * 0.155) -(142.1) f(ls * 0.091) +(98.8) f(ls * 0.122) -(2.0) f(ls * 0.102) };
+  '(1) !(max(0.008, ls * 0.025)) F(ls * 0.08) &(8)
+  { . +(12.4) f(ls * 0.102) -(2.0) f(ls * 0.122) +(98.8) f(ls * 0.091) -(142.1) f(ls * 0.155) +(137.0) f(ls * 0.123) -(136.8) f(ls * 0.202) +(134.8) f(ls * 0.142) -(139.8) f(ls * 0.215) +(141.5) f(ls * 0.125) -(137.5) f(ls * 0.204) +(131.4) f(ls * 0.074) -(121.9) f(ls * 0.164) -(9.0) f(ls * 0.143) -(114.0) f(ls * 0.143) -(9.0) f(ls * 0.164) -(121.9) f(ls * 0.074) +(131.4) f(ls * 0.204) -(137.5) f(ls * 0.125) +(141.5) f(ls * 0.215) -(139.8) f(ls * 0.142) +(134.8) f(ls * 0.202) -(136.8) f(ls * 0.123) +(137.0) f(ls * 0.155) -(142.1) f(ls * 0.091) +(98.8) f(ls * 0.122) -(2.0) f(ls * 0.102) };
 
 ?P(_, _, _) -> empty;
 ?H(_, _, _) -> empty;

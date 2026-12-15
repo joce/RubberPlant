@@ -1,10 +1,6 @@
-(* Hero Prickly Pear Cactus (Opuntia ficus-indica) v3:
-   Lush full-3D multi-stemmed stochastic Opuntia bush anchored squarely on
-   y = 0.000 (10/10 stochastic seeds) with a low gnarled corky-woody basal stem,
-   broad-shouldered rounded-top obovate paddle cladodes (zero pointy diamonds!),
-   flush staggered quincunx areole spine tufts across both faces and rim, plump
-   crimson & ripening-orange tuna prickly pear fruits, and proportionately dainty
-   bright-golden two-whorl cup-shaped Opuntia cactus flowers! *)
+(* Prickly Pear Cactus (Opuntia ficus-indica): stochastic multi-stemmed Opuntia
+   bush on a corky basal stem with broad obovate cladodes, quincunx spine areoles,
+   crimson & orange tuna fruits, and golden two-whorl cup cactus flowers. *)
 
 let pad_len      = 1.46;
 let pad_width    = 1.04;
@@ -14,167 +10,87 @@ let pad_twist    = 40.0;
 let spine_len    = 0.13;
 let fruit_scale  = 1.02;
 
-(* Broad-shouldered rounded-top obovate Opuntia paddle width profile:
-   narrow neck -> plump rounded belly -> broad rounded semicircular crown dome! *)
 fn obovate_w(t, wsc) =
   pad_width * wsc *
-  sqrt(max(0.0, 1.0 - (1.88 * clamp(t, 0.0, 1.0) - 1.05) * (1.88 * clamp(t, 0.0, 1.0) - 1.05))) *
+  sqrt(max(0.0, 1.0 - (1.88 * clamp(t, 0.0, 1.0) - 1.05) ^ 2)) *
   lerp(0.62, 1.06, smoothstep(0.0, 0.56, clamp(t, 0.0, 1.0)));
+fn pad_t(i) = sin(i * 9.0);
 
-fn pad_h(lsc) = pad_len * lsc / 10.0;
-
-settings {
-  derivations = 12;
-  width_scale = 1;
-}
+settings { derivations = 20; width_scale = 1; }
 
 axiom:
-  (* Low gnarled corky semi-cylindrical basal stem rooted squarely at y = 0.000 *)
   [ BasalTrunkStem(0.76, 0.72) ]
-  (* 3 well-separated 3D basal pad clusters + 1 low sprawling skirt pad for organic desert volume *)
-  [ f(pad_len * 0.42) /(12)  &(26) +(14)  PadUnit(0, 1.04, 1.04, 1) ]
-  [ f(pad_len * 0.40) /(128) &(30) -(16)  PadUnit(0, 1.00, 1.00, -1) ]
-  [ f(pad_len * 0.44) /(246) &(24) +(12)  PadUnit(0, 1.02, 1.02, 1) ]
-  [ f(pad_len * 0.24) /(70)  &(42) +(8)   PadUnit(1, 0.90, 0.92, -1) ];
+  [ f(pad_len * 0.42) /(12)  &(26) +(14) PadUnit(0, 1.04, 1.04, 1) ]
+  [ f(pad_len * 0.40) /(128) &(30) -(16) PadUnit(0, 1.00, 1.00, -1) ]
+  [ f(pad_len * 0.44) /(246) &(24) +(12) PadUnit(0, 1.02, 1.02, 1) ]
+  [ f(pad_len * 0.24) /(70)  &(42) +(8)  PadUnit(1, 0.90, 0.92, -1) ];
 
 BasalTrunkStem(lsc, wsc) ->
-  '(2) ContourSides(12) ContourCircle ScaleContour(1.0, 0.78)
-  !(pad_width * wsc * 0.62) StartGC
-    !(pad_width * wsc * 0.56) F(pad_h(lsc) * 1.6)
-    !(pad_width * wsc * 0.64) F(pad_h(lsc) * 2.0)
-    !(pad_width * wsc * 0.68) F(pad_h(lsc) * 2.0)
-    !(pad_width * wsc * 0.50) F(pad_h(lsc) * 1.4)
-    !(0.01) F(pad_h(lsc) * 0.6)
-  EndGC ScaleContour(1, 1);
+  '(2) ContourSides(12) ContourCircle ScaleContour(1.0, 0.78) !(pad_width * wsc * 0.62) StartGC
+    !(pad_width * wsc * 0.56) F(pad_len * lsc * 0.16) !(pad_width * wsc * 0.64) F(pad_len * lsc * 0.20)
+    !(pad_width * wsc * 0.68) F(pad_len * lsc * 0.20) !(pad_width * wsc * 0.50) F(pad_len * lsc * 0.14)
+    !(0.01) F(pad_len * lsc * 0.06) EndGC ScaleContour(1, 1);
 
+(* Broad-shouldered obovate cladode swept via cosine-spaced GC sections *)
 PadUnit(ord, lsc, wsc, sgn) ->
-  [ PadBody(lsc, wsc) ]
-  [ PadAreoleGrid(lsc, wsc) ]
-  ?P(0, 0, 0) PadRimBranch(ord, lsc, wsc, sgn);
+  [ '(1) ContourSides(16) ContourCircle ScaleContour(1.0, pad_flatness) !(pad_width * wsc * 0.22) StartGC PadSeg(0, lsc, wsc) EndGC ScaleContour(1, 1) ]
+  [ AreoleRow(0, lsc, wsc) ] ?P(0, 0, 0) PadRimBranch(ord, lsc, wsc, sgn);
+PadSeg(i, lsc, wsc) :
+  when i < 9 -> !(obovate_w(pad_t(i + 1), wsc)) F(pad_len * lsc * (pad_t(i + 1) - pad_t(i))) PadSeg(i + 1, lsc, wsc)
+  else -> !(0.01) F(pad_len * lsc * (1.0 - pad_t(9)));
 
-(* Smooth broad-shouldered rounded-dome obovate green cladode (exact match to Opuntia!) *)
-PadBody(lsc, wsc) ->
-  '(1) ContourSides(16) ContourCircle
-  ScaleContour(1.0, pad_flatness)
-  !(pad_width * wsc * 0.22) StartGC
-    !(obovate_w(0.10, wsc)) F(pad_h(lsc) * 1.0)
-    !(obovate_w(0.22, wsc)) F(pad_h(lsc) * 1.2)
-    !(obovate_w(0.36, wsc)) F(pad_h(lsc) * 1.4)
-    !(obovate_w(0.52, wsc)) F(pad_h(lsc) * 1.5)
-    !(obovate_w(0.68, wsc)) F(pad_h(lsc) * 1.5)
-    !(obovate_w(0.80, wsc)) F(pad_h(lsc) * 1.2)
-    !(obovate_w(0.89, wsc)) F(pad_h(lsc) * 0.9)
-    !(obovate_w(0.95, wsc)) F(pad_h(lsc) * 0.6)
-    !(obovate_w(0.99, wsc)) F(pad_h(lsc) * 0.4)
-    !(0.01) F(pad_h(lsc) * 0.3)
-  EndGC ScaleContour(1, 1);
-
-(* Flush staggered diagonal quincunx areole spine tufts seated right on skin & rim *)
-PadAreoleGrid(lsc, wsc) ->
-  f(pad_len * lsc * 0.22)
-  FaceAreole(obovate_w(0.22, wsc) * 0.48 * pad_flatness, 0.0)
-  RimAreoles(obovate_w(0.22, wsc) * 0.46)
-  f(pad_len * lsc * 0.18)
-  FaceAreole(obovate_w(0.40, wsc) * 0.45 * pad_flatness, obovate_w(0.40, wsc) * 0.22)
-  FaceAreole(obovate_w(0.40, wsc) * 0.45 * pad_flatness, -obovate_w(0.40, wsc) * 0.22)
-  f(pad_len * lsc * 0.18)
-  FaceAreole(obovate_w(0.58, wsc) * 0.48 * pad_flatness, 0.0)
-  FaceAreole(obovate_w(0.58, wsc) * 0.40 * pad_flatness, obovate_w(0.58, wsc) * 0.27)
-  FaceAreole(obovate_w(0.58, wsc) * 0.40 * pad_flatness, -obovate_w(0.58, wsc) * 0.27)
-  RimAreoles(obovate_w(0.58, wsc) * 0.46)
-  f(pad_len * lsc * 0.18)
-  FaceAreole(obovate_w(0.76, wsc) * 0.44 * pad_flatness, obovate_w(0.76, wsc) * 0.21)
-  FaceAreole(obovate_w(0.76, wsc) * 0.44 * pad_flatness, -obovate_w(0.76, wsc) * 0.21)
-  RimAreoles(obovate_w(0.76, wsc) * 0.46)
-  f(pad_len * lsc * 0.14)
-  FaceAreole(obovate_w(0.90, wsc) * 0.45 * pad_flatness, 0.0);
-
-FaceAreole(thick_off, lat_off) ->
-  [ +(90) f(abs(lat_off)) -(90) &(90) f(thick_off) AreoleSpineTuft ]
-  [ -(90) f(abs(lat_off)) +(90) ^(90) f(thick_off) AreoleSpineTuft ];
-
-RimAreoles(w_off) ->
-  [ +(90) f(w_off) AreoleSpineTuft ]
-  [ -(90) f(w_off) AreoleSpineTuft ];
-
+(* Staggered diagonal quincunx spine areole grid across both faces & rim *)
+AreoleRow(i, lsc, wsc) :
+  when i < 5 -> f(pad_len * lsc * (0.18 + 0.04 * (i == 0) - 0.04 * (i == 4))) AreoleTier(i, obovate_w(0.22 + i * 0.175, wsc)) AreoleRow(i + 1, lsc, wsc)
+  else -> empty;
+AreoleTier(i, w) :
+  when i == 2 -> FaceAreole(w * 0.48 * pad_flatness, 0.0) FaceAreole(w * 0.40 * pad_flatness, w * 0.27) FaceAreole(w * 0.40 * pad_flatness, -w * 0.27) RimAreoles(w * 0.46)
+  when i == 0 -> FaceAreole(w * 0.48 * pad_flatness, 0.0) RimAreoles(w * 0.46)
+  when i == 4 -> FaceAreole(w * 0.45 * pad_flatness, 0.0)
+  when i == 3 -> FaceAreole(w * 0.44 * pad_flatness, w * 0.21) FaceAreole(w * 0.44 * pad_flatness, -w * 0.21) RimAreoles(w * 0.46)
+  else        -> FaceAreole(w * 0.45 * pad_flatness, w * 0.22) FaceAreole(w * 0.45 * pad_flatness, -w * 0.22);
+FaceAreole(th, lat) ->
+  [ +(90) f(abs(lat)) -(90) &(90) f(th) AreoleSpineTuft ] [ -(90) f(abs(lat)) +(90) ^(90) f(th) AreoleSpineTuft ];
+RimAreoles(w_off) -> [ +(90) f(w_off) AreoleSpineTuft ] [ -(90) f(w_off) AreoleSpineTuft ];
 AreoleSpineTuft as
-  '(2) !(0.022) F(0.012)
-  '(3) !(0.010)
-  [ +(28) &(14) F(spine_len) ]
-  [ -(28) &(14) F(spine_len * 0.90) ]
-  [ ^(22)       F(spine_len * 0.78) ];
+  '(2) !(0.022) F(0.012) '(3) !(0.010) [ +(28) &(14) F(spine_len) ] [ -(28) &(14) F(spine_len * 0.90) ] [ ^(22) F(spine_len * 0.78) ];
 
-(* Floor-guarded stochastic 3D branching; realistic proportion of fruits (majority) + dainty blooms *)
+(* Floor-guarded stochastic 3D cladode branching, fruiting tunas, and golden blooms *)
 ?P(_, y, _) < PadRimBranch(ord, lsc, wsc, sgn) :
-  when ord < 2 && y > 0.35 weight 0.44 ->
-    [ f(pad_len * lsc * 0.86) +(branch_angle * 0.86) /(pad_twist * 1.15 * sgn)  &(10) PadUnit(ord + 1, lsc * 0.88, wsc * 0.88, -sgn) ]
-    [ f(pad_len * lsc * 0.82) -(branch_angle * 0.92) /(-pad_twist * 1.05 * sgn) ^(8)  PadUnit(ord + 1, lsc * 0.84, wsc * 0.86, sgn) ]
-  when ord < 2 && y > 0.35 weight 0.34 ->
-    [ f(pad_len * lsc * 0.84) +(branch_angle * 0.98) /(pad_twist * 1.20 * sgn)  &(12) PadUnit(ord + 1, lsc * 0.84, wsc * 0.86, sgn) ]
-    [ f(pad_len * lsc * 0.96) +(6 * sgn) /(-pad_twist * 0.75 * sgn) PadUnit(ord + 1, lsc * 0.86, wsc * 0.88, -sgn) ]
-    [ f(pad_len * lsc * 0.80) -(branch_angle * 0.94) /(-pad_twist * 1.10 * sgn) ^(10) PadUnit(ord + 1, lsc * 0.80, wsc * 0.84, sgn) ]
-  when ord < 2 && y > 0.35 weight 0.22 ->
-    [ f(pad_len * lsc * 0.92) +(12 * sgn) /(pad_twist * 0.90 * sgn) &(8) PadUnit(ord + 1, lsc * 0.88, wsc * 0.88, -sgn) ]
-    [ f(pad_len * lsc * 0.82) -(branch_angle * 0.88) /(-pad_twist * 1.15 * sgn) ^(12) PadUnit(ord + 1, lsc * 0.82, wsc * 0.84, sgn) ]
-  when ord >= 2 weight 0.38 ->
-    (* Dainty golden cactus flower + twin crimson & orange prickly pear tunas *)
-    [ f(pad_len * lsc * 0.86) +(branch_angle * 0.80) TunaFruit(fruit_scale * 1.02, 4) ]
-    [ f(pad_len * lsc * 0.98) +(4 * sgn) OpuntiaFlower(fruit_scale * 0.30) ]
-    [ f(pad_len * lsc * 0.84) -(branch_angle * 0.84) TunaFruit(fruit_scale * 0.94, 7) ]
+  when ord < 2 && y > 0.35 ->
+    [ f(pad_len * lsc * 0.85) PadJit(sgn)  +(branch_angle * 0.90) /(pad_twist * 1.14 * sgn)  &(11) PadUnit(ord + 1, lsc * 0.86, wsc * 0.87, -sgn) ]
+    [ f(pad_len * lsc * 0.81) PadJit(-sgn) -(branch_angle * 0.92) /(-pad_twist * 1.09 * sgn) ^(9)  PadUnit(ord + 1, lsc * 0.82, wsc * 0.85, sgn) ]
+    MaybeMidPad(ord + 1, lsc, wsc, sgn)
   else ->
-    (* Trio of plump glowing crimson & ripening-orange prickly pear tunas *)
-    [ f(pad_len * lsc * 0.86) +(branch_angle * 0.76) TunaFruit(fruit_scale * 1.00, 4) ]
-    [ f(pad_len * lsc * 0.98) -(4 * sgn) TunaFruit(fruit_scale * 1.06, 4) ]
-    [ f(pad_len * lsc * 0.84) -(branch_angle * 0.78) TunaFruit(fruit_scale * 0.92, 7) ];
-
+    [ f(pad_len * lsc * 0.86) +(branch_angle * 0.78) TunaFruit(fruit_scale * 1.01, 4) ]
+    [ f(pad_len * lsc * 0.98) +(4 * sgn)             PadCrownTop(ord >= 2, fruit_scale) ]
+    [ f(pad_len * lsc * 0.84) -(branch_angle * 0.82) TunaFruit(fruit_scale * 0.93, 7) ];
+MaybeMidPad(ord, lsc, wsc, sgn) :
+  weight 0.34 -> [ f(pad_len * lsc * 0.96) +(6 * sgn) /(-pad_twist * 0.75 * sgn) PadUnit(ord, lsc * 0.86, wsc * 0.88, -sgn) ]
+  weight 0.66 -> empty;
+PadJit(sgn) :
+  weight 0.55 -> +(4 * sgn)
+  weight 0.45 -> -(14 * sgn);
+PadCrownTop(mature, sc) :
+  when mature weight 0.78 -> OpuntiaFlower(sc * 0.30)
+  when mature weight 0.22 -> TunaFruit(sc * 1.06, 4)
+  else -> TunaFruit(sc * 1.06, 4);
 ?P(_, _, _) -> empty;
 
-TunaFruit(sc, col) :
-  when col == 4 ->
-    '(4) ContourSides(10) ContourCircle ScaleContour(1.0, 0.94)
-    !(0.05 * sc) StartGC
-      !(0.16 * sc) F(0.08 * sc)
-      !(0.24 * sc) F(0.11 * sc)
-      !(0.26 * sc) F(0.11 * sc)
-      !(0.22 * sc) F(0.08 * sc)
-      !(0.12 * sc) F(0.04 * sc)
-      !(0.01) F(0.02 * sc)
-    EndGC ScaleContour(1, 1)
-    '(2) !(0.045 * sc) F(0.015 * sc)
-  else ->
-    '(7) ContourSides(10) ContourCircle ScaleContour(1.0, 0.94)
-    !(0.05 * sc) StartGC
-      !(0.16 * sc) F(0.08 * sc)
-      !(0.24 * sc) F(0.11 * sc)
-      !(0.26 * sc) F(0.11 * sc)
-      !(0.22 * sc) F(0.08 * sc)
-      !(0.12 * sc) F(0.04 * sc)
-      !(0.01) F(0.02 * sc)
-    EndGC ScaleContour(1, 1)
-    '(2) !(0.045 * sc) F(0.015 * sc);
+(* Crimson & orange prickly pear tunas and two-whorl waxy golden cactus flowers *)
+TunaFruit(sc, col) ->
+  '(col) ContourSides(10) ContourCircle ScaleContour(1.0, 0.94) !(0.05 * sc) StartGC
+    !(0.16 * sc) F(0.08 * sc) !(0.24 * sc) F(0.11 * sc) !(0.26 * sc) F(0.11 * sc)
+    !(0.22 * sc) F(0.08 * sc) !(0.12 * sc) F(0.04 * sc) !(0.01) F(0.02 * sc)
+  EndGC ScaleContour(1, 1) '(2) !(0.045 * sc) F(0.015 * sc);
 
-(* Bright two-whorl waxy golden Opuntia cactus flower with smooth upward-lit petals *)
 OpuntiaFlower(s) ->
-  '(1) ContourSides(10) ContourCircle !(0.14 * s) StartGC
-    !(0.30 * s) F(0.24 * s) !(0.38 * s) F(0.20 * s)
-  EndGC
-  (* Outer whorl of 6 golden waxy cup petals *)
-  [ /(0)   &(64) '(3) OpuntiaPetal(s * 0.92) ]
-  [ /(60)  &(64) '(3) OpuntiaPetal(s * 0.92) ]
-  [ /(120) &(64) '(3) OpuntiaPetal(s * 0.92) ]
-  [ /(180) &(64) '(3) OpuntiaPetal(s * 0.92) ]
-  [ /(240) &(64) '(3) OpuntiaPetal(s * 0.92) ]
-  [ /(300) &(64) '(3) OpuntiaPetal(s * 0.92) ]
-  (* Inner concentric whorl using smooth ContourCup(0.24) petals -> bright glowing yellow! *)
-  f(0.05 * s)
-  [ /(30)  &(40) '(3) ContourCup(0.24) ContourSides(6) !(0.10 * s) StartGC ^(6) !(0.36 * s) F(0.32 * s) ^(8) !(0.38 * s) F(0.28 * s) !(0.01) F(0.14 * s) EndGC ContourCircle ]
-  [ /(90)  &(40) '(3) ContourCup(0.24) ContourSides(6) !(0.10 * s) StartGC ^(6) !(0.36 * s) F(0.32 * s) ^(8) !(0.38 * s) F(0.28 * s) !(0.01) F(0.14 * s) EndGC ContourCircle ]
-  [ /(150) &(40) '(3) ContourCup(0.24) ContourSides(6) !(0.10 * s) StartGC ^(6) !(0.36 * s) F(0.32 * s) ^(8) !(0.38 * s) F(0.28 * s) !(0.01) F(0.14 * s) EndGC ContourCircle ]
-  [ /(210) &(40) '(3) ContourCup(0.24) ContourSides(6) !(0.10 * s) StartGC ^(6) !(0.36 * s) F(0.32 * s) ^(8) !(0.38 * s) F(0.28 * s) !(0.01) F(0.14 * s) EndGC ContourCircle ]
-  [ /(270) &(40) '(3) ContourCup(0.24) ContourSides(6) !(0.10 * s) StartGC ^(6) !(0.36 * s) F(0.32 * s) ^(8) !(0.38 * s) F(0.28 * s) !(0.01) F(0.14 * s) EndGC ContourCircle ]
-  [ /(330) &(40) '(3) ContourCup(0.24) ContourSides(6) !(0.10 * s) StartGC ^(6) !(0.36 * s) F(0.32 * s) ^(8) !(0.38 * s) F(0.28 * s) !(0.01) F(0.14 * s) EndGC ContourCircle ]
-  '(7) ContourSides(8) ContourCircle !(0.22 * s) StartGC
-    F(0.18 * s) !(0.34 * s) F(0.12 * s) !(0.14 * s) F(0.08 * s) !(0.01) F(0.02 * s)
-  EndGC;
-
+  '(1) ContourSides(10) ContourCircle !(0.14 * s) StartGC !(0.30 * s) F(0.24 * s) !(0.38 * s) F(0.20 * s) EndGC
+  FlowerRing(0, s)
+  '(7) ContourSides(8) ContourCircle !(0.22 * s) StartGC F(0.18 * s) !(0.34 * s) F(0.12 * s) !(0.14 * s) F(0.08 * s) !(0.01) F(0.02 * s) EndGC;
+FlowerRing(i, s) :
+  when i < 6 -> [ /(i * 60.0) &(64) '(3) OpuntiaPetal(s * 0.92) ] [ f(0.05 * s) /(i * 60.0 + 30.0) &(40) InnerPetal(s) ] FlowerRing(i + 1, s)
+  else -> empty;
+InnerPetal(s) as
+  '(3) ContourCup(0.24) ContourSides(6) !(0.10 * s) StartGC ^(6) !(0.36 * s) F(0.32 * s) ^(8) !(0.38 * s) F(0.28 * s) !(0.01) F(0.14 * s) EndGC ContourCircle;
 OpuntiaPetal(s) as { . +(45.0) f(s * 0.141) -(4.8) f(s * 0.341) -(19.7) f(s * 0.342) -(39.0) f(s * 0.253) -(49.8) f(s * 0.215) -(35.8) f(s * 0.165) +(28.1) f(s * 0.165) -(35.8) f(s * 0.215) -(49.8) f(s * 0.253) -(39.0) f(s * 0.342) -(19.7) f(s * 0.341) -(4.8) f(s * 0.141) };

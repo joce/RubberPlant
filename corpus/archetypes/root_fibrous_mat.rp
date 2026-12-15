@@ -1,13 +1,6 @@
 (* Hero Root #59: Poaceae monocot dense shallow stochastic fibrous root mat
-   strictly below y = 0 (?P/?H subterranean, NO central taproot, zero pinwheel
-   symmetry) with 30 fine multi-tier adventitious crown roots and a crisp compact
-   arching grass-blade tussock staying cleanly above y = 0. *)
-settings {
-  derivations = 17;
-  width_scale = 1;
-  tropism = (0, -0.44, 0);
-  elasticity = 0.045;
-}
+   below y = 0 (?P/?H subterranean, no taproot) with 30 multi-tier adventitious
+   crown roots and a compact arching grass-blade tussock cleanly above y = 0. *)
 
 let max_depth = 2.4;
 let spread_angle = 74;
@@ -20,99 +13,61 @@ let fork_scale = 0.74;
 fn blade_w(t) =
   0.050 * sin(180 * clamp(t, 0, 1)) * lerp(1.18, 0.16, smoothstep(0.25, 1.0, clamp(t, 0, 1)));
 
-axiom:
-  [ '(2) ContourSides(8) ContourCircle
-    !(base_width * 2.8) StartGC !(base_width * 1.9) F(0.08) !(0.01) F(0.02) EndGC ]
-  [ f(0.05) GrassCrown(0, 20) ]
-  | f(0.04)
-  '(2)
-  OuterRing(0, 12)
-  MidRing(0, 10)
-  InnerCore(0, 8);
+settings {
+  derivations = 17;
+  width_scale = 1;
+  tropism = (0, -0.44, 0);
+  elasticity = 0.045;
+}
 
-(* Compact arching grass tussock — all blade tips stay gracefully ABOVE y = 0 *)
+axiom:
+  [ '(2) ContourSides(8) ContourCircle !(base_width * 2.8) StartGC !(base_width * 1.9) F(0.08) !(0.01) F(0.02) EndGC ]
+  [ f(0.05) GrassCrown(0, 20) ]
+  | f(0.04) '(2)
+  RootRing(0, 12,  0, 0.94, 0.11,  1)
+  RootRing(0, 10, 63, 0.56, 0.18, -1)
+  RootRing(0,  8, 29, 0.18, 0.20,  1);
+
 GrassCrown(i, n) :
   when i < n ->
-    [ /(i * 137.508 + 17)
-      &(lerp(12, 44, (i / n)))
-      GrassBlade(lerp(0.56, 0.98, sin(180 * ((i + 1) / (n + 1))))) ]
+    [ /(i * 137.508 + 17) &(lerp(12, 44, i / n)) GrassBlade(lerp(0.56, 0.98, sin(180 * ((i + 1) / (n + 1))))) ]
     GrassCrown(i + 1, n)
-  else ->
-    empty;
+  else -> empty;
 
 GrassBlade(s) as
-  '(1) ContourSides(5) ContourV(0.16) ScaleContour(1.0, 0.34)
-  !(blade_w(0.06) * s) StartGC
-  &(7)  !(blade_w(0.28) * s) F(0.24 * s)
-  &(10) !(blade_w(0.54) * s) F(0.26 * s)
-  &(12) !(blade_w(0.80) * s) F(0.24 * s)
-  &(13) !(0.004)             F(0.18 * s)
+  '(1) ContourSides(5) ContourV(0.16) ScaleContour(1.0, 0.34) !(blade_w(0.06) * s) StartGC
+    &(7) !(blade_w(0.28) * s) F(0.24 * s) &(10) !(blade_w(0.54) * s) F(0.26 * s)
+    &(12) !(blade_w(0.80) * s) F(0.24 * s) &(13) !(0.004) F(0.18 * s)
   EndGC;
 
-OuterRing(i, n) :
+(* Unified outer, mid, and inner adventitious crown root tiers *)
+RootRing(i, n, ph, p0, pamp, dir) :
   when i < n ->
-    [ /(i * 137.508 + 11 * sin(i * 53))
-      &(spread_angle * (0.94 + 0.11 * sin(i * 71)))
+    [ /(i * 137.508 + ph + 14 * sin(i * 53 + ph))
+      &(spread_angle * (p0 + pamp * sin(i * 71 + ph)))
       ?P(0, 0, 0) ?H(0, 0, 0)
-      FibRoot(root_step * (0.90 + 0.16 * cos(i * 41)), base_width * (0.84 + 0.18 * sin(i * 67)), 1, 1) ]
-    OuterRing(i + 1, n)
-  else ->
-    empty;
-
-MidRing(i, n) :
-  when i < n ->
-    [ /(i * 137.508 + 63 + 14 * cos(i * 47))
-      &(spread_angle * (0.56 + 0.18 * sin(i * 83)))
-      ?P(0, 0, 0) ?H(0, 0, 0)
-      FibRoot(root_step * (0.92 + 0.14 * sin(i * 59)), base_width * (0.86 + 0.16 * cos(i * 37)), 1, -1) ]
-    MidRing(i + 1, n)
-  else ->
-    empty;
-
-InnerCore(i, n) :
-  when i < n ->
-    [ /(i * 137.508 + 29 + 18 * sin(i * 61))
-      &(spread_angle * (0.18 + 0.20 * cos(i * 73)))
-      ?P(0, 0, 0) ?H(0, 0, 0)
-      FibRoot(root_step * (0.88 + 0.18 * cos(i * 43)), base_width * (0.82 + 0.16 * sin(i * 53)), 1, 1) ]
-    InnerCore(i + 1, n)
-  else ->
-    empty;
+      FibRoot(root_step * (0.90 + 0.16 * cos(i * 41 + ph)), base_width * (0.84 + 0.17 * sin(i * 67 + ph)), 1, dir) ]
+    RootRing(i + 1, n, ph, p0, pamp, dir)
+  else -> empty;
 
 ?P(_, y, _) ?H(_, hy, _) < FibRoot(l, w, order, dir) :
-  when y >= -0.04 && hy > -0.04 ->
-    empty
-  when y <= -max_depth || w < 0.0045 ->
-    '(2) !(w * 0.45) F(l * 0.45)
-  when order <= 2 ->
-    '(2)
-    FibStep(l, w, dir)
-    FibFork(l, w, order, -dir)
-  else ->
-    '(2)
-    +(14 * dir) &(7) !(w) F(l)
-    /(52) ?P(0, 0, 0) ?H(0, 0, 0)
-    FibRoot(l * 0.78, w * 0.74, order, -dir);
+  when y >= -0.04 && hy > -0.04 -> empty
+  when y <= -max_depth || w < 0.0045 -> '(2) !(w * 0.45) F(l * 0.45)
+  when order <= 2 -> '(2) FibStep(l, w, dir) FibFork(l, w, order, -dir)
+  else -> '(2) +(14 * dir) &(7) !(w) F(l) /(52) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(l * 0.78, w * 0.74, order, -dir);
 
 FibStep(l, w, dir) :
-  weight 0.55 ->
-    +(13 * dir) &(5) !(w) F(l * 0.54)
-    -(10 * dir) &(4) !(w * 0.90) F(l * 0.46)
-  weight 0.45 ->
-    -(11 * dir) &(6) !(w) F(l * 0.50)
-    +(14 * dir) &(5) !(w * 0.88) F(l * 0.50);
+  weight 0.55 -> +(13 * dir) &(5) !(w) F(l * 0.54) -(10 * dir) &(4) !(w * 0.90) F(l * 0.46)
+  weight 0.45 -> -(11 * dir) &(6) !(w) F(l * 0.50) +(14 * dir) &(5) !(w * 0.88) F(l * 0.50);
 
 FibFork(l, w, order, dir) :
   weight 0.34 ->
     [ +(branch_angle * 1.05 * dir) /(54)  ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(l * fork_scale, w * taper_rate, order + 1, -dir) ]
     [ -(branch_angle * 0.88 * dir) /(136) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(l * fork_scale * 0.90, w * taper_rate * 0.92, order + 1, dir) ]
     /(42) &(5) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(l * 0.85, w * 0.82, order, dir)
-  weight 0.28 ->
-    [ +(branch_angle * 1.18 * dir) /(88)  ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(l * fork_scale * 0.96, w * taper_rate, order + 1, dir) ]
-    -(branch_angle * 0.34 * dir) /(48) &(6) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(l * 0.88, w * 0.82, order, -dir)
-  weight 0.22 ->
-    [ -(branch_angle * 1.12 * dir) /(112) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(l * fork_scale * 0.94, w * taper_rate * 0.95, order + 1, -dir) ]
-    +(branch_angle * 0.30 * dir) /(64) &(5) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(l * 0.86, w * 0.80, order, dir)
+  weight 0.50 ->
+    [ +(branch_angle * 1.15 * dir) /(96)  ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(l * fork_scale * 0.95, w * taper_rate * 0.98, order + 1, dir) ]
+    -(branch_angle * 0.32 * dir) /(54) &(6) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(l * 0.87, w * 0.81, order, -dir)
   weight 0.16 ->
     [ +(branch_angle * 0.82 * dir) /(38)  ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(l * fork_scale * 0.88, w * taper_rate * 0.90, order + 1, dir) ]
     [ -(branch_angle * 0.78 * dir) /(152) ?P(0, 0, 0) ?H(0, 0, 0) FibRoot(l * fork_scale * 0.84, w * taper_rate * 0.88, order + 1, -dir) ]

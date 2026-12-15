@@ -1,11 +1,6 @@
-(* Hero Open-Grown Mature Field Oak (Quercus robur / Quercus alba — broadleaf_spreading_oak upgrade) v6:
-   Stout root-flared sinuous seamless smooth-GC trunk (~25% of height) rising into
-   3-tier asymmetrical gnarled smooth-GC scaffold limbs (low wide flanking boughs +
-   mid-crown shoulders + towering central dome, ZERO stepped cylinder ledges!),
-   clothed in authentic terminal rosette clusters of ~2,300 botanically sculpted
-   24-vertex deeply-lobed rounded Quercus oak leaves (narrow cuneate base, 3 pairs
-   of rounded thumb lobes, deep sinuses, rounded apical lobe) — 100% flat & warp-free,
-   cleanly above y = 0, and passing 150k/80k CMA-ES budget deterministically across all seeds. *)
+(* Hero Open-Grown Mature Field Oak (Quercus robur / Quercus alba):
+   Root-flared sinuous smooth-GC trunk rising into 3-tier asymmetric gnarled scaffold
+   boughs and terminal leaf rosettes of 24-vertex deeply-lobed rounded oak leaves. *)
 
 let trunk_h      = 2.15;
 let trunk_w      = 0.64;
@@ -16,179 +11,76 @@ let width_decay  = 0.67;
 let gnarled      = 15.0;
 let leaf_size    = 0.56;
 
-settings {
-  derivations = 9;
-  width_scale = 1;
-}
+settings { derivations = 10; width_scale = 1; }
 
-fn trunk_profile(t) =
-  trunk_w * (lerp(1.0, 0.74, clamp(t, 0, 1))
-             + 0.48 * (1.0 - smoothstep(0.0, 0.36, clamp(t, 0, 1))) ^ 2.0);
-
-fn bough_w(w, t) =
-  w * lerp(1.0, width_decay, clamp(t, 0, 1));
+fn trunk_profile(t) = trunk_w * (lerp(1.0, 0.74, clamp(t, 0, 1)) + 0.48 * (1.0 - smoothstep(0.0, 0.36, clamp(t, 0, 1))) ^ 2.0);
+fn bough_w(w, t)    = w * lerp(1.0, width_decay, clamp(t, 0, 1));
 
 axiom:
-  '(2)
-  (* Seamless root-flared gnarled oak trunk sitting flat on y = 0 *)
-  !(trunk_profile(0.00))
-  ContourSides(12) StartGC
-    F(trunk_h * 0.16) +(2.4) &(1.2)
-    !(trunk_profile(0.24)) F(trunk_h * 0.22) -(2.0) &(1.0)
-    !(trunk_profile(0.50)) F(trunk_h * 0.22) +(1.8) ^(1.0)
-    !(trunk_profile(0.76)) F(trunk_h * 0.18) -(1.8)
+  '(2) !(trunk_profile(0.00)) ContourSides(12) StartGC
+    F(trunk_h * 0.16) +(2.4) &(1.2) !(trunk_profile(0.24)) F(trunk_h * 0.22) -(2.0) &(1.0)
+    !(trunk_profile(0.50)) F(trunk_h * 0.22) +(1.8) ^(1.0) !(trunk_profile(0.76)) F(trunk_h * 0.18) -(1.8)
   EndGC
-  (* Tier 1: low wide-reaching flanking boughs anchoring the deep lower oak crown *)
   [ /(18)  &(crown_spread + 20) OakLimb(limb_len * 0.96, trunk_w * 0.40, 4,  1) ]
   [ /(198) &(crown_spread + 18) OakLimb(limb_len * 0.98, trunk_w * 0.41, 4, -1) ]
-  (* Seamless chained upper trunk crotch: starts at exact trunk_profile(0.76)! *)
-  !(trunk_profile(0.76))
-  ContourSides(12) StartGC
-    F(trunk_h * 0.12) +(1.4)
-    !(trunk_profile(1.00)) F(trunk_h * 0.14)
-  EndGC
-  (* Tier 2: mid-crown ascending shoulder boughs bridging smoothly into the upper dome *)
+  !(trunk_profile(0.76)) ContourSides(12) StartGC F(trunk_h * 0.12) +(1.4) !(trunk_profile(1.00)) F(trunk_h * 0.14) EndGC
   [ /(96)  &(crown_spread + 4)    OakLimb(limb_len * 1.06, trunk_w * 0.46, 4, -1) ]
   [ /(282) &(crown_spread + 6)    OakLimb(limb_len * 1.04, trunk_w * 0.45, 4,  1) ]
   [ /(148) &(crown_spread - 10)   OakLimb(limb_len * 1.12, trunk_w * 0.46, 4, -1) ]
   [ /(332) &(crown_spread - 8)    OakLimb(limb_len * 1.08, trunk_w * 0.44, 4,  1) ]
-  (* Tier 3: towering central dome leaders rising steeply into a rounded billowy crown *)
-  [ /(54)  &(crown_spread * 0.24) OakCrown(limb_len * 1.24, trunk_w * 0.47, 4, -1) ]
-  [ /(236) &(crown_spread * 0.30) OakCrown(limb_len * 1.20, trunk_w * 0.45, 4,  1) ];
+  [ /(54)  &(crown_spread * 0.24) OakCrown(limb_len * 1.24, trunk_w * 0.47, -1) ]
+  [ /(236) &(crown_spread * 0.30) OakCrown(limb_len * 1.20, trunk_w * 0.45,  1) ];
 
-(* Steep ascending upper-dome smooth-GC leader creating a tall rounded cauliflower crown *)
-OakCrown(l, w, d, sgn) :
-  when d == 4 ->
-    '(2)
-    !(w)
-    ContourSides(8) StartGC
-      F(l * 0.36) +(gnarled * sgn * 0.45) ^(4)
-      !(bough_w(w, 0.48)) F(l * 0.36) -(gnarled * sgn * 0.40) ^(4)
-      !(w * width_decay) F(l * 0.28)
-    EndGC
-    [ /(40 * sgn)  &(24) $ OakLimb(l * len_decay * 0.98, w * width_decay, 3, -sgn) ]
-    [ /(-75 * sgn) &(28) $ OakLimb(l * len_decay * 0.94, w * width_decay * 0.96, 3, sgn) ]
-    [ /(155 * sgn) &(16)   OakLimb(l * len_decay * 1.04, w * width_decay * 0.94, 3, -sgn) ]
-  else ->
-    OakLimb(l, w, d, sgn);
+(* Steep ascending upper-dome smooth-GC leader *)
+OakCrown(l, w, sgn) ->
+  '(2) !(w) ContourSides(8) StartGC
+    F(l * 0.36) +(gnarled * sgn * 0.45) ^(4) !(bough_w(w, 0.48)) F(l * 0.36) -(gnarled * sgn * 0.40) ^(4) !(w * width_decay) F(l * 0.28)
+  EndGC
+  [ /(40 * sgn)  &(24) $ OakLimb(l * len_decay * 0.98, w * width_decay, 3, -sgn) ]
+  [ /(-75 * sgn) &(28) $ OakLimb(l * len_decay * 0.94, w * width_decay * 0.96, 3, sgn) ]
+  [ /(155 * sgn) &(16)   OakLimb(l * len_decay * 1.04, w * width_decay * 0.94, 3, -sgn) ];
 
-(* Orders 1-4: crooked dark seamless smooth-GC woody skeleton with balanced deterministic leaf count across seeds *)
+(* Orders 4..1 gnarled smooth-GC woody skeleton *)
 OakLimb(l, w, d, sgn) :
-  when d == 4 weight 0.55 ->
-    '(2)
-    !(w)
-    ContourSides(8) StartGC
-      F(l * 0.36) +(gnarled * sgn * 0.65) &(gnarled * 0.16)
-      !(bough_w(w, 0.48)) F(l * 0.34) -(gnarled * sgn * 0.55) ^(gnarled * 0.68)
+  when d == 4 ->
+    '(2) !(w) ContourSides(8) StartGC
+      F(l * 0.35) Jit(gnarled * sgn * 0.62) &(gnarled * 0.17)
+      !(bough_w(w, 0.48)) F(l * 0.35) Jit(gnarled * sgn * 0.60) ^(gnarled * 0.66)
       !(w * width_decay) F(l * 0.30)
     EndGC
-    [ /(52 * sgn)  &(28) $ OakLimb(l * len_decay * 0.98, w * width_decay, 3, -sgn) ]
-    [ /(-72 * sgn) &(34) $ OakLimb(l * len_decay * 0.92, w * width_decay * 0.96, 3, sgn) ]
-  when d == 4 weight 0.45 ->
-    '(2)
-    !(w)
-    ContourSides(8) StartGC
-      F(l * 0.34) -(gnarled * sgn * 0.58) &(gnarled * 0.18)
-      !(bough_w(w, 0.48)) F(l * 0.36) +(gnarled * sgn * 0.68) ^(gnarled * 0.64)
-      !(w * width_decay) F(l * 0.30)
+    [ /(46 * sgn)  &(29) $ OakLimb(l * len_decay * 1.00, w * width_decay, 3, -sgn) ]
+    [ /(-78 * sgn) &(32) $ OakLimb(l * len_decay * 0.93, w * width_decay * 0.95, 3, sgn) ]
+  when d > 1 ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(l * 0.50) Jit(gnarled * sgn * lerp(0.60, 0.69, d == 3)) ^(gnarled * lerp(0.43, 0.50, d == 3)) !(w * width_decay) F(l * 0.50)
     EndGC
-    [ /(38 * sgn)  &(30) $ OakLimb(l * len_decay * 1.02, w * width_decay, 3, sgn) ]
-    [ /(-84 * sgn) &(30) $ OakLimb(l * len_decay * 0.94, w * width_decay * 0.94, 3, -sgn) ]
-  when d == 3 weight 0.55 ->
-    '(2)
-    !(w)
-    ContourSides(6) StartGC
-      F(l * 0.50) +(gnarled * sgn * 0.68) ^(gnarled * 0.56)
-      !(w * width_decay) F(l * 0.50)
-    EndGC
-    [ /(120 * sgn) &(26) $ OakTwig(l * 0.62, max(0.015, w * 0.44), sgn) ]
-    [ /(46 * sgn)  &(24) $ OakLimb(l * len_decay * 0.98, w * width_decay, 2, -sgn) ]
-    [ /(-62 * sgn) &(30) $ OakLimb(l * len_decay * 0.92, w * width_decay * 0.96, 2, sgn) ]
-  when d == 3 weight 0.45 ->
-    '(2)
-    !(w)
-    ContourSides(6) StartGC
-      F(l * 0.48) -(gnarled * sgn * 0.70) ^(gnarled * 0.44)
-      !(w * width_decay) F(l * 0.52)
-    EndGC
-    [ /(-118 * sgn) &(28) $ OakTwig(l * 0.60, max(0.015, w * 0.44), -sgn) ]
-    [ /(58 * sgn)   &(28) $ OakLimb(l * len_decay * 0.96, w * width_decay, 2, sgn) ]
-    [ /(-52 * sgn)  &(24) $ OakLimb(l * len_decay * 0.92, w * width_decay * 0.94, 2, -sgn) ]
-  when d == 2 weight 0.55 ->
-    '(2)
-    !(w)
-    ContourSides(6) StartGC
-      F(l * 0.52) +(gnarled * sgn * 0.62) ^(gnarled * 0.46)
-      !(w * width_decay) F(l * 0.48)
-    EndGC
-    [ /(110 * sgn) +(28) OakTwig(l * 0.68, max(0.014, w * 0.52), -sgn) ]
-    [ /(42 * sgn)  &(26) $ OakLimb(l * len_decay * 0.96, w * width_decay, 1, -sgn) ]
-    [ /(-66 * sgn) &(30) $ OakLimb(l * len_decay * 0.90, w * width_decay * 0.94, 1, sgn) ]
-  when d == 2 weight 0.45 ->
-    '(2)
-    !(w)
-    ContourSides(6) StartGC
-      F(l * 0.50) -(gnarled * sgn * 0.58) ^(gnarled * 0.40)
-      !(w * width_decay) F(l * 0.50)
-    EndGC
-    [ /(-106 * sgn) -(28) OakTwig(l * 0.66, max(0.014, w * 0.52), sgn) ]
-    [ /(56 * sgn)   &(28) $ OakLimb(l * len_decay * 0.94, w * width_decay, 1, sgn) ]
-    [ /(-52 * sgn)  &(24) $ OakLimb(l * len_decay * 0.88, w * width_decay * 0.94, 1, -sgn) ]
-  when d == 1 weight 0.55 ->
-    '(2)
-    !(w)
-    ContourSides(6) StartGC
-      F(l * 0.50) +(gnarled * sgn * 0.52) ^(8)
-      !(max(0.015, w * 0.68)) F(l * 0.50)
-    EndGC
-    [ /(45 * sgn)  &(26) $ OakTwig(l * 0.74, max(0.014, w * 0.62), -sgn) ]
-    [ /(-65 * sgn) &(30) $ OakTwig(l * 0.70, max(0.014, w * 0.60), sgn) ]
-    OakTwig(l * 0.76, max(0.014, w * 0.58), sgn)
+    [ /(114 * sgn) &(27) $ OakTwig(l * lerp(0.67, 0.61, d == 3), max(0.014, w * lerp(0.52, 0.44, d == 3)), sgn) ]
+    [ /(50 * sgn)  &(26) $ OakLimb(l * len_decay * 0.96, w * width_decay, d - 1, -sgn) ]
+    [ /(-58 * sgn) &(27) $ OakLimb(l * len_decay * 0.91, w * width_decay * 0.95, d - 1, sgn) ]
   else ->
-    '(2)
-    !(w)
-    ContourSides(6) StartGC
-      F(l * 0.48) -(gnarled * sgn * 0.54) ^(8)
-      !(max(0.015, w * 0.68)) F(l * 0.52)
-    EndGC
-    [ /(60 * sgn)  &(28) $ OakTwig(l * 0.72, max(0.014, w * 0.62), sgn) ]
-    [ /(-52 * sgn) &(24) $ OakTwig(l * 0.68, max(0.014, w * 0.58), -sgn) ]
-    OakTwig(l * 0.78, max(0.014, w * 0.58), -sgn);
+    '(2) !(w) ContourSides(6) StartGC F(l * 0.49) Jit(gnarled * sgn * 0.53) ^(8) !(max(0.015, w * 0.68)) F(l * 0.51) EndGC
+    [ /(52 * sgn)  &(27) $ OakTwig(l * 0.73, max(0.014, w * 0.62), -sgn) ]
+    [ /(-58 * sgn) &(27) $ OakTwig(l * 0.69, max(0.014, w * 0.59),  sgn) ]
+    OakTwig(l * 0.77, max(0.014, w * 0.58), sgn);
 
-(* Fine woody oak shoot fanning into authentic 3D terminal oak leaf rosettes (8 deeply-lobed oak leaves per twig!) *)
-OakTwig(l, w, sgn) :
-  weight 0.55 ->
-    '(2) !(w) F(l * 0.44) +(16 * sgn)
-    [ /(32 * sgn)  +(54) ^(10) OakRosette3(leaf_size * 0.96,  1) ]
-    [ /(-38 * sgn) -(52) ^(8)  OakLeaf(leaf_size * 0.94) ]
-    !(max(0.009, w * 0.64)) F(l * 0.48) -(12 * sgn)
-    OakRosette4(leaf_size * 1.04, -sgn)
-  weight 0.45 ->
-    '(2) !(w) F(l * 0.42) -(16 * sgn)
-    [ /(-34 * sgn) -(54) ^(10) OakRosette3(leaf_size * 0.96, -1) ]
-    [ /(40 * sgn)  +(52) ^(8)  OakLeaf(leaf_size * 0.94) ]
-    !(max(0.009, w * 0.64)) F(l * 0.50) +(12 * sgn)
-    OakRosette4(leaf_size * 1.04, sgn);
+Jit(a) : weight 0.55 -> +(a) weight 0.45 -> -(a);
 
-(* Lateral 3-leaf oak spur fan *)
+(* Fine woody oak shoot fanning into terminal oak leaf rosettes *)
+OakTwig(l, w, sgn) ->
+  '(2) !(w) F(l * 0.43) Jit(16 * sgn)
+  [ /(33 * sgn)  +(54) ^(10) OakRosette3(leaf_size * 0.96,  sgn) ]
+  [ /(-39 * sgn) -(52) ^(8)  OakLeaf(leaf_size * 0.94) ]
+  !(max(0.009, w * 0.64)) F(l * 0.49) Jit(12 * sgn) OakRosette5(leaf_size * 1.04, -sgn);
+
 OakRosette3(s, dir) ->
-  '(2) !(0.009) F(s * 0.34)
-  [ /(26 * dir)  +(56) ^(8)  OakLeaf(s * 0.94) ]
-  [ /(-28 * dir) -(56) &(6)  OakLeaf(s * 0.96) ]
-  ^(6) OakLeaf(s * 1.00);
+  '(2) !(0.009) F(s * 0.34) [ /(26 * dir) +(56) ^(8) OakLeaf(s * 0.94) ] [ /(-28 * dir) -(56) &(6) OakLeaf(s * 0.96) ] ^(6) OakLeaf(s);
 
-(* Iconic Photo-3 5-leaf terminal oak rosette radiating from the twig tip *)
-OakRosette4(s, dir) ->
+OakRosette5(s, dir) ->
   '(2) !(0.009) F(s * 0.28)
-  [ /(24 * dir)  +(72) ^(10) OakLeaf(s * 0.96) ]
-  [ /(-26 * dir) -(72) &(6)  OakLeaf(s * 0.98) ]
-  [ /(74 * dir)  +(32) ^(16) OakLeaf(s * 1.04) ]
-  [ /(-76 * dir) -(30) &(8)  OakLeaf(s * 1.02) ]
-  ^(4) OakLeaf(s * 1.00);
+  [ /(24 * dir) +(72) ^(10) OakLeaf(s * 0.96) ] [ /(-26 * dir) -(72) &(6) OakLeaf(s * 0.98) ]
+  [ /(74 * dir) +(32) ^(16) OakLeaf(s * 1.04) ] [ /(-76 * dir) -(30) &(8) OakLeaf(s * 1.02) ] ^(4) OakLeaf(s);
 
-(* 24-vertex botanically accurate Quercus robur / Quercus alba (English/White Oak) leaf:
-   narrow cuneate wedge base, 3 pairs of smooth rounded thumb-shaped lobes separated by
-   deep classic oak sinuses, and broad rounded apical lobe — 100% ear-clipped & warp-free! *)
+(* 24-vertex deeply-lobed rounded Quercus robur / alba leaf *)
 OakLeaf(s) as
   '(1) F(s * 0.14)
   { . +(25.2) f(s * 0.188) +(27.4) f(s * 0.214) -(83.6) f(s * 0.058) -(59.0) f(s * 0.110) +(145.9) f(s * 0.374) -(91.4) f(s * 0.086) -(66.7) f(s * 0.235) +(147.3) f(s * 0.297) -(94.4) f(s * 0.092) -(58.0) f(s * 0.168) +(103.8) f(s * 0.160) -(50.4) f(s * 0.136) -(72.1) f(s * 0.136) -(50.4) f(s * 0.160) +(103.8) f(s * 0.168) -(58.0) f(s * 0.092) -(94.4) f(s * 0.297) +(147.3) f(s * 0.235) -(66.7) f(s * 0.086) -(91.4) f(s * 0.374) +(145.9) f(s * 0.110) -(59.0) f(s * 0.058) -(83.6) f(s * 0.214) };
