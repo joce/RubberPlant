@@ -1,11 +1,12 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
 name = "rubberplant-ai"
 version = "0.1.0"
 description = "Zero-training AI harness, batch --json worker bridge, and optimization tools for RubberPlant."
+license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
     "httpx>=0.27",

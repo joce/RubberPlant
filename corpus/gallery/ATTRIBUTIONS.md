@@ -4,7 +4,7 @@ Every botanical reference contact plate in [`corpus/gallery/refs/`](./refs/) is 
 
 ## Licensing Note
 
-- **RubberPlant source code, `.rp` L-system archetypes (`corpus/archetypes/`), and synthetic renders (`corpus/gallery/4pov/`, `corpus/gallery/detail/`)** are original works of the RubberPlant project.
+- **RubberPlant source code, `.rp` L-system archetypes (`corpus/archetypes/`), and synthetic renders (`corpus/gallery/4pov/`, `corpus/gallery/detail/`)** are original works of the RubberPlant project, licensed under the [MIT License](../../LICENSE).
 - **Composite botanical reference plates (`corpus/gallery/refs/*.webp`)** incorporate third-party photographs under their respective free licenses listed below (CC0 / Public Domain, CC BY, and CC BY-SA). Where a composite plate includes one or more ShareAlike (`CC BY-SA`) images, that composite plate is shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) with full attribution to each contributing author below. Modifications made to source photographs: resizing, center/aspect cropping, and assembly into labeled multi-panel reference plates.
 
 Total plates: **67** · Total attributed Wikimedia Commons photographs: **203**.

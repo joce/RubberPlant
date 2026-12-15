@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/joce/RubberPlant/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/joce/RubberPlant/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/github/v/release/joce/RubberPlant?label=version)](https://github.com/joce/RubberPlant/releases/latest)
+[![License](https://img.shields.io/github/license/joce/RubberPlant)](LICENSE)
 
 An L-system modeling tool, following *The Algorithmic Beauty of Plants* (ABOP).
 The language is specified in [`docs/language.md`](docs/language.md).
@@ -173,3 +174,12 @@ The pipeline:
 source → Parser → AST → Checker → Model → Derivation (seeded) → derived string
        → interpretation (as rules) → drawing string → Turtle → Geometry → backend
 ```
+
+## License
+
+RubberPlant is licensed under the [MIT License](LICENSE), except for the third-party assets noted below.
+
+Third-party notices:
+
+- Composite botanical reference plates in `corpus/gallery/refs/` incorporate Wikimedia Commons photographs under their respective free licenses (Public Domain, CC0, CC BY, CC BY-SA) and are shared under their respective licenses / CC BY-SA 4.0 rather than MIT; see [`corpus/gallery/ATTRIBUTIONS.md`](corpus/gallery/ATTRIBUTIONS.md).
+- `src/RubberPlant.Core/Builtins.fs` includes polynomial coefficients and kernel structure derived from `fdlibm` (Sun Microsystems, Inc., permissive notice preserved inline).
