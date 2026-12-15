@@ -1,14 +1,7 @@
-(* Hero Blossoming Cherry Tree (Prunus x yedoensis / Yoshino Sakura) v6:
-   Peak full-bloom sakura matching botanical morphology & user reference photo:
-   slender dark-bark seamless smooth-GC trunk opening into wide asymmetrical
-   smooth-GC spreading umbrella limbs (wider than tall, ZERO stepped cylinder
-   joints!), enveloped in billowy cotton-candy clouds of ~1,200 complete 3D
-   5-notched-petal sakura blossoms (authentic cleft/emarginate petal tips,
-   slender pedicels, dark calyx cups, and radiating golden-yellow stamens)
-   borne in congested 2-3 flower umbels along wispy flowering perimeter shoots,
-   with sparse small emerging finely-serrated young green leaves peeking subtly
-   at inner twig forks — 100% warp-free, cleanly above y = 0, and passing
-   150k/80k CMA-ES budget deterministically across all seeds. *)
+(* Hero Blossoming Cherry Tree (Prunus x yedoensis / Yoshino Sakura):
+   Slender dark-bark seamless smooth-GC trunk opening into wide asymmetrical
+   umbrella limbs, enveloped in billowy clouds of 3D 5-notched-petal sakura
+   blossoms in 2-3 flower umbels with sparse emerging serrated young leaves. *)
 
 let trunk_h      = 2.25;
 let trunk_w      = 0.34;
@@ -19,146 +12,92 @@ let len_decay    = 0.80;
 let bloom_size   = 0.26;
 let droop        = 0.022;
 
-settings {
-  derivations = 14;
-  width_scale = 1;
-}
+settings { derivations = 22; width_scale = 1; }
+
+fn wob(i) = sin(i * 73.0 + 13.0);
 
 axiom:
-  '(0)
-  (* Clean slender dark-bark seamless smooth-GC cherry trunk sitting flat on y = 0 *)
-  !(trunk_w * 1.16)
-  ContourSides(12) StartGC
-    F(trunk_h * 0.24) +(1.4)
-    !(trunk_w * 0.98) F(trunk_h * 0.38) -(1.8)
-    !(trunk_w * 0.82) F(trunk_h * 0.38)
+  '(0) !(trunk_w * 1.16) ContourSides(12) StartGC
+    F(trunk_h * 0.24) +(1.4) !(trunk_w * 0.98) F(trunk_h * 0.38) -(1.8) !(trunk_w * 0.82) F(trunk_h * 0.38)
   EndGC
-  (* Wide low spreading horizontal smooth-GC boughs draped in blossom umbels *)
-  [ /(8)   &(spread_angle + 6)    $ SakuraLimb(limb_len * 1.16, trunk_w * 0.32, 3,  1) ]
-  [ /(80)  &(spread_angle + 2)    $ SakuraLimb(limb_len * 1.08, trunk_w * 0.30, 3, -1) ]
-  [ /(152) &(spread_angle + 8)    $ SakuraLimb(limb_len * 1.18, trunk_w * 0.32, 3,  1) ]
-  [ /(224) &(spread_angle + 4)    $ SakuraLimb(limb_len * 1.10, trunk_w * 0.30, 3, -1) ]
-  [ /(296) &(spread_angle)        $ SakuraLimb(limb_len * 1.12, trunk_w * 0.30, 3,  1) ]
-  (* Seamless chained mid-trunk continuation *)
-  !(trunk_w * 0.82)
-  ContourSides(10) StartGC
-    F(trunk_h * 0.11) +(2.6)
-    !(trunk_w * 0.48) F(trunk_h * 0.11)
-  EndGC
-  [ /(44)  &(spread_angle * 0.74) $ SakuraLimb(limb_len * 1.06, trunk_w * 0.26, 3, -1) ]
-  [ /(116) &(spread_angle * 0.70) $ SakuraLimb(limb_len * 1.02, trunk_w * 0.26, 3,  1) ]
-  [ /(188) &(spread_angle * 0.76) $ SakuraLimb(limb_len * 1.08, trunk_w * 0.26, 3, -1) ]
-  [ /(260) &(spread_angle * 0.68) $ SakuraLimb(limb_len * 1.00, trunk_w * 0.26, 3,  1) ]
-  [ /(332) &(spread_angle * 0.72) $ SakuraLimb(limb_len * 1.04, trunk_w * 0.26, 3, -1) ]
-  (* Seamless chained upper-dome continuation *)
-  !(trunk_w * 0.48)
-  ContourSides(8) StartGC
-    F(trunk_h * 0.12) -(2.4)
-    !(trunk_w * 0.26) F(trunk_h * 0.12)
-  EndGC
-  [ /(22)  &(spread_angle * 0.48) $ SakuraLimb(limb_len * 0.90, trunk_w * 0.18, 2,  1) ]
-  [ /(112) &(spread_angle * 0.52) $ SakuraLimb(limb_len * 0.88, trunk_w * 0.18, 2, -1) ]
-  [ /(202) &(spread_angle * 0.46) $ SakuraLimb(limb_len * 0.92, trunk_w * 0.18, 2,  1) ]
-  [ /(292) &(spread_angle * 0.50) $ SakuraLimb(limb_len * 0.86, trunk_w * 0.18, 2, -1) ]
-  !(trunk_w * 0.26)
-  ContourSides(6) StartGC
-    F(trunk_h * 0.11)
-    !(trunk_w * 0.12) F(trunk_h * 0.11)
-  EndGC
-  [ /(60)  &(24) $ BlossomWhip(limb_len * 0.62, 0.016, 3,  1) ]
-  [ /(180) &(28) $ BlossomWhip(limb_len * 0.58, 0.016, 3, -1) ]
-  [ /(300) &(22) $ BlossomWhip(limb_len * 0.64, 0.016, 3,  1) ];
+  SakuraRing(0, 5,  8.0, spread_angle + 4.0,  limb_len * 1.13, trunk_w * 0.31, 3,  1, 0)
+  !(trunk_w * 0.82) ContourSides(10) StartGC F(trunk_h * 0.11) +(2.6) !(trunk_w * 0.48) F(trunk_h * 0.11) EndGC
+  SakuraRing(0, 5, 44.0, spread_angle * 0.72, limb_len * 1.04, trunk_w * 0.26, 3, -1, 0)
+  !(trunk_w * 0.48) ContourSides(8) StartGC  F(trunk_h * 0.12) -(2.4) !(trunk_w * 0.26) F(trunk_h * 0.12) EndGC
+  SakuraRing(0, 4, 22.0, spread_angle * 0.49, limb_len * 0.89, trunk_w * 0.18, 2,  1, 0)
+  !(trunk_w * 0.26) ContourSides(6) StartGC  F(trunk_h * 0.11) !(trunk_w * 0.12) F(trunk_h * 0.11) EndGC
+  SakuraRing(0, 3, 60.0, 25.0,                limb_len * 0.61, 0.016,          3,  1, 1);
+
+SakuraRing(i, m, a0, pitch, l, w, rem, s0, kind) :
+  when i < m && kind == 0 ->
+    [ /(a0 + i * (360.0 / m)) &(pitch + wob(i + a0) * 3.5) $
+      SakuraLimb(l * (1.0 + wob(i * 3.0 + a0) * 0.045), w, rem, s0 * (1 - 2 * (i % 2))) ]
+    SakuraRing(i + 1, m, a0, pitch, l, w, rem, s0, kind)
+  when i < m ->
+    [ /(a0 + i * (360.0 / m)) &(pitch + wob(i + a0) * 3.0) $
+      BlossomWhip(l * (1.0 + wob(i * 3.0 + a0) * 0.05), w, rem, s0 * (1 - 2 * (i % 2))) ]
+    SakuraRing(i + 1, m, a0, pitch, l, w, rem, s0, kind)
+  else -> empty;
 
 (* Seamless smooth-GC crooked spreading cherry scaffold limbs *)
 SakuraLimb(l, w, rem, sgn) :
-  when rem > 1 weight 0.55 ->
-    '(0)
-    !(w)
-    ContourSides(6) StartGC
-      F(l * 0.28) +(11 * sgn) ^(4 - droop * 140)
-      !(max(0.016, w * 0.64)) F(l * 0.26)
-    EndGC
-    [ +(fork_angle * 1.15) ^(8)  $ SakuraTwig(l * len_decay * 0.86, max(0.015, w * 0.56),  1) ]
-    [ -(fork_angle * 1.10) &(4)  $ SakuraTwig(l * len_decay * 0.82, max(0.015, w * 0.56), -1) ]
-    [ ^(24) +(14 * sgn) SakuraPair(bloom_size * 1.00, sgn) ]
-    SakuraLimb(l * len_decay, max(0.016, w * 0.64), rem - 1, -sgn)
-  when rem > 1 weight 0.45 ->
-    '(0)
-    !(w)
-    ContourSides(6) StartGC
-      F(l * 0.26) -(12 * sgn) ^(5 - droop * 140)
-      !(max(0.016, w * 0.64)) F(l * 0.26)
-    EndGC
-    [ +(fork_angle * 1.10) &(2)  $ SakuraTwig(l * len_decay * 0.82, max(0.015, w * 0.56), -1) ]
-    [ -(fork_angle * 1.20) ^(10) $ SakuraTwig(l * len_decay * 0.88, max(0.015, w * 0.56),  1) ]
-    [ ^(22) -(14 * sgn) SakuraPair(bloom_size * 0.98, -sgn) ]
-    SakuraLimb(l * len_decay, max(0.016, w * 0.64), rem - 1, sgn)
-  when rem <= 1 weight 1.0 ->
-    SakuraTwig(l, w, sgn);
+  when rem > 1 weight 0.55 -> SakuraLimbStep(l, w, rem,  sgn)
+  when rem > 1 weight 0.45 -> SakuraLimbStep(l, w, rem, -sgn)
+  when rem <= 1 weight 1.0 -> SakuraTwig(l, w, sgn);
 
-(* Secondary dark flowering cherry twig bearing wispy perimeter whips, umbels & sparse emerging young leaves *)
+SakuraLimbStep(l, w, rem, sgn) ->
+  '(0) !(w) ContourSides(6) StartGC
+    F(l * 0.27) +(11.5 * sgn) ^(4.5 - droop * 140) !(max(0.016, w * 0.64)) F(l * 0.26)
+  EndGC
+  [ +(fork_angle * 1.17 * sgn) ^(9) $ SakuraTwig(l * len_decay * 0.87, max(0.015, w * 0.56),  sgn) ]
+  [ -(fork_angle * 1.10 * sgn) &(3) $ SakuraTwig(l * len_decay * 0.82, max(0.015, w * 0.56), -sgn) ]
+  [ ^(23) +(14 * sgn) SakuraUmbel(bloom_size * 0.99, sgn, 2) ]
+  SakuraLimb(l * len_decay, max(0.016, w * 0.64), rem - 1, -sgn);
+
+(* Secondary flowering cherry twig with perimeter whips, umbels & sparse young leaves *)
 SakuraTwig(l, w, sgn) :
-  weight 0.55 ->
-    '(0) !(w) F(l * 0.46) +(12 * sgn) ^(5 - droop * 120)
-    [ +(40) ^(8)  BlossomWhip(l * 0.72, max(0.010, w * 0.54), 2,  1) ]
-    [ -(40) &(4)  BlossomWhip(l * 0.68, max(0.010, w * 0.54), 2, -1) ]
-    (* Subtle emerging young finely-serrated green cherry leaves unfurling at peak bloom *)
-    [ /(55 * sgn) +(58) &(10) SakuraYoungLeaf(bloom_size * 1.18) ]
-    [ /(-55 * sgn) -(56) &(12) SakuraYoungLeaf(bloom_size * 1.10) ]
-    SakuraPair(bloom_size * 1.02, sgn)
-    !(max(0.012, w * 0.66)) F(l * 0.42) -(8 * sgn)
-    BlossomWhip(l * 0.86, max(0.010, w * 0.58), 3, -sgn)
-  weight 0.45 ->
-    '(0) !(w) F(l * 0.44) -(12 * sgn) ^(6 - droop * 120)
-    [ +(42) &(2)  BlossomWhip(l * 0.68, max(0.010, w * 0.54), 2, -1) ]
-    [ -(38) ^(10) BlossomWhip(l * 0.74, max(0.010, w * 0.54), 2,  1) ]
-    [ /(-52 * sgn) -(58) &(10) SakuraYoungLeaf(bloom_size * 1.18) ]
-    [ /(52 * sgn)  +(56) &(12) SakuraYoungLeaf(bloom_size * 1.10) ]
-    SakuraPair(bloom_size * 1.00, -sgn)
-    !(max(0.012, w * 0.66)) F(l * 0.42) +(8 * sgn)
-    BlossomWhip(l * 0.84, max(0.010, w * 0.58), 3, sgn);
+  weight 0.55 -> SakuraTwigStep(l, w,  sgn)
+  weight 0.45 -> SakuraTwigStep(l, w, -sgn);
 
-(* Wispy flowering outer sakura shoots lined with congested 2-3 flower umbels *)
+SakuraTwigStep(l, w, sgn) ->
+  '(0) !(w) F(l * 0.45) +(12 * sgn) ^(5.5 - droop * 120)
+  [ +(39 * sgn) ^(9) BlossomWhip(l * 0.73, max(0.010, w * 0.54), 2,  sgn) ]
+  [ -(41 * sgn) &(3) BlossomWhip(l * 0.68, max(0.010, w * 0.54), 2, -sgn) ]
+  [ /(54 * sgn)  +(58 * sgn) &(10) SakuraYoungLeaf(bloom_size * 1.18) ]
+  [ /(-54 * sgn) -(56 * sgn) &(12) SakuraYoungLeaf(bloom_size * 1.10) ]
+  SakuraUmbel(bloom_size * 1.01, sgn, 2)
+  !(max(0.012, w * 0.66)) F(l * 0.42) -(8 * sgn)
+  BlossomWhip(l * 0.85, max(0.010, w * 0.58), 3, -sgn);
+
+(* Wispy flowering outer shoots lined with 2-3 flower umbels *)
 BlossomWhip(l, w, rem, sgn) :
-  when rem >= 3 ->
-    '(0) !(w) F(l * 0.36) +(7 * sgn) ^(4 - droop * 140)
-    SakuraUmbel(bloom_size * 1.04, sgn)
-    BlossomWhip(l * 0.84, max(0.008, w * 0.76), 2, -sgn)
-  when rem == 2 ->
-    '(0) !(w) F(l * 0.34) -(7 * sgn) &(droop * 140)
-    SakuraPair(bloom_size * 1.02, sgn)
-    BlossomWhip(l * 0.84, max(0.008, w * 0.76), 1, -sgn)
+  when rem > 1 ->
+    '(0) !(w) F(l * lerp(0.34, 0.36, rem >= 3)) +(7 * sgn) ^(lerp(-droop * 140, 4 - droop * 140, rem >= 3))
+    SakuraUmbel(bloom_size * lerp(1.02, 1.04, rem >= 3), sgn, rem)
+    BlossomWhip(l * 0.84, max(0.008, w * 0.76), rem - 1, -sgn)
   else ->
-    '(0) !(0.008) F(l * 0.30) &(droop * 120)
-    SakuraPair(bloom_size * 0.96, sgn);
+    '(0) !(0.008) F(l * 0.30) &(droop * 120) SakuraUmbel(bloom_size * 0.96, sgn, 2);
 
-(* Congested 3-blossom Yoshino cherry umbel/corymb radiating on slender pedicels *)
-SakuraUmbel(s, sgn) ->
-  [ /(24 * sgn)  +(54) ^(14) SakuraFlower(s * 1.02) ]
-  [ /(-30 * sgn) -(54) &(8)  SakuraFlower(s * 0.98) ]
-  [ /(88 * sgn)  ^(38)       SakuraFlower(s * 0.96) ];
+(* Congested 2-3 blossom Yoshino cherry umbel on slender pedicels *)
+SakuraUmbel(s, sgn, n) :
+  when n >= 3 ->
+    [ /(24 * sgn) +(54) ^(14) SakuraFlower(s * 1.02) ]
+    [ /(-30 * sgn) -(54) &(8) SakuraFlower(s * 0.98) ]
+    [ /(88 * sgn) ^(38)       SakuraFlower(s * 0.96) ]
+  else ->
+    [ /(32 * sgn) +(52) ^(12) SakuraFlower(s * 1.00) ]
+    [ /(-36 * sgn) -(50) &(10) SakuraFlower(s * 0.96) ];
 
-(* Compact 2-blossom sakura umbel pair *)
-SakuraPair(s, sgn) ->
-  [ /(32 * sgn)  +(52) ^(12) SakuraFlower(s * 1.00) ]
-  [ /(-36 * sgn) -(50) &(10) SakuraFlower(s * 0.96) ];
+(* 3D 5-notched-petal Yoshino Sakura blossom with pedicel, calyx & golden stamens *)
+SakuraFlower(s) ->
+  '(2) !(0.007) F(s * 0.44) '(0) !(0.022) F(s * 0.06) '(4)
+  [ &(74) SakuraPetal(s) ] /(72) [ &(74) SakuraPetal(s) ] /(72) [ &(74) SakuraPetal(s) ]
+  /(72) [ &(74) SakuraPetal(s) ] /(72) [ &(74) SakuraPetal(s) ]
+  '(3) !(0.007) [ &(24) F(s * 0.34) ] /(120) [ &(24) F(s * 0.34) ] /(120) [ &(24) F(s * 0.34) ];
 
-(* Authentic 5-petal notched Yoshino Sakura blossom (Prunus x yedoensis):
-   slender pedicel, dark calyx cup, 5 flat-cupped obovate petals each with iconic central
-   V-notch (sakura-kire / emarginate tip!), and 3D golden-yellow radiating stamens! *)
-SakuraFlower(s) as
-  '(2) !(0.007) F(s * 0.44)
-  '(0) !(0.022) F(s * 0.06)
-  '(4)
-  [ &(74) { . +(32.9) f(s * 0.810) -(67.4) f(s * 0.388) -(97.8) f(s * 0.297) +(84.5) f(s * 0.297) -(97.8) f(s * 0.388) } ]
-  /(72) [ &(74) { . +(32.9) f(s * 0.810) -(67.4) f(s * 0.388) -(97.8) f(s * 0.297) +(84.5) f(s * 0.297) -(97.8) f(s * 0.388) } ]
-  /(72) [ &(74) { . +(32.9) f(s * 0.810) -(67.4) f(s * 0.388) -(97.8) f(s * 0.297) +(84.5) f(s * 0.297) -(97.8) f(s * 0.388) } ]
-  /(72) [ &(74) { . +(32.9) f(s * 0.810) -(67.4) f(s * 0.388) -(97.8) f(s * 0.297) +(84.5) f(s * 0.297) -(97.8) f(s * 0.388) } ]
-  /(72) [ &(74) { . +(32.9) f(s * 0.810) -(67.4) f(s * 0.388) -(97.8) f(s * 0.297) +(84.5) f(s * 0.297) -(97.8) f(s * 0.388) } ]
-  '(3) !(0.007)
-  [ &(24) F(s * 0.34) ] /(120) [ &(24) F(s * 0.34) ] /(120) [ &(24) F(s * 0.34) ];
+SakuraPetal(s) as
+  { . +(32.9) f(s * 0.810) -(67.4) f(s * 0.388) -(97.8) f(s * 0.297) +(84.5) f(s * 0.297) -(97.8) f(s * 0.388) };
 
-(* Emerging finely-serrated ovate-elliptic young cherry leaf with acuminate drip-tip *)
 SakuraYoungLeaf(s) as
   '(1) !(0.006) F(s * 0.24)
   { . +(43.8) f(s * 0.332) -(115.3) f(s * 0.032) +(97.1) f(s * 0.255) -(99.6) f(s * 0.036) +(67.9) f(s * 0.231) -(83.8) f(s * 0.045) +(58.2) f(s * 0.388) -(116.3) f(s * 0.388) +(58.2) f(s * 0.045) -(83.8) f(s * 0.231) +(67.9) f(s * 0.036) -(99.6) f(s * 0.255) +(97.1) f(s * 0.032) };

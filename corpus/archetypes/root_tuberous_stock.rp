@@ -1,14 +1,7 @@
 (* Hero Root #60: Dahlia pinnata clustered tuberous rootstock below y = 0 —
-   sturdy multi-stem woody collar with sprouting opposite Dahlia basal shoots above
-   y = 0, gnarled crown caudex radiating 13 distinct separated plump bulbous &
-   curved spindle storage tubers on slender constricted necks (ZERO fused cone
-   or orange carrot star!), and rich ?P-bounded absorptive fibrous root tails. *)
-settings {
-  derivations = 20;
-  width_scale = 1;
-  tropism = (0, -0.34, 0);
-  elasticity = 0.04;
-}
+   multi-stem woody collar with sprouting basal shoots above y = 0, gnarled crown
+   caudex radiating 13 distinct plump bulbous storage tubers on slender necks,
+   and ?P-bounded absorptive fibrous root tails. *)
 
 let tuber_len = 1.45;
 let tuber_radius = 0.24;
@@ -18,141 +11,87 @@ let absorptive_len = 0.38;
 let max_depth = 3.2;
 let collar_height = 0.46;
 
-(* Authentic plump potato/dahlia oval-spindle profile: narrow neck -> rapid rounded
-   bulbous shoulder -> full plump body from t=0.22..0.76 -> abrupt rounded distal nose *)
-fn pow_dome(u) =
-  sqrt(clamp(sin(180 * clamp(u, 0, 1)), 0, 1))
-  * lerp(0.84, 1.08, smoothstep(0.15, 0.55, u))
-  * lerp(1.0, 0.72, smoothstep(0.76, 1.0, u));
-
+fn wob(i) = sin(i * 73.0 + 13.0);
+fn sgn_alt(i) = 1.0 - 2.0 * (i % 2);
 fn tuber_w(t, fat) =
-  2.0 * tuber_radius * fat
-  * pow_dome(clamp(t, 0, 1))
-  * (1.0 + 0.05 * sin(900 * clamp(t, 0, 1)));
+  2.0 * tuber_radius * fat * sqrt(clamp(sin(180 * clamp(t, 0, 1)), 0, 1))
+  * lerp(0.84, 1.08, smoothstep(0.15, 0.55, clamp(t, 0, 1)))
+  * lerp(1.0, 0.72, smoothstep(0.76, 1.0, clamp(t, 0, 1))) * (1.0 + 0.05 * sin(900 * clamp(t, 0, 1)));
+
+settings { derivations = 22; width_scale = 1; tropism = (0, -0.34, 0); elasticity = 0.04; }
 
 axiom:
-  (* Above y = 0: sturdy woody Dahlia multi-stem basal collar + two green shoots *)
-  [ '(2) ContourSides(10) ContourCircle
-    !(0.20) StartGC
-    +(8) &(12) !(0.16) F(collar_height * 0.52)
-    -(5) &(8)  !(0.12) F(collar_height * 0.48)
-    '(0) !(0.10) F(collar_height * 0.16)
-    !(0.01) F(0.03) EndGC ]
-  [ /(132) &(26) '(2) ContourSides(10) ContourCircle
-    !(0.17) StartGC
-    -(6) &(8) !(0.13) F(collar_height * 0.50)
-    +(6) &(8) !(0.09) F(collar_height * 0.42)
-    '(0) !(0.07) F(collar_height * 0.12)
-    !(0.01) F(0.03) EndGC ]
-  [ /(244) &(20) '(2) ContourSides(8) ContourCircle
-    !(0.12) StartGC !(0.08) F(collar_height * 0.58) !(0.01) F(0.03) EndGC ]
-  [ /(296) &(16) '(1) !(0.055) F(collar_height * 0.52)
-    [ /(20)  &(44) DahliaLeaf(collar_height * 0.92) ]
-    [ /(200) &(48) DahliaLeaf(collar_height * 0.86) ]
-    +(8) !(0.040) F(collar_height * 0.44)
-    [ /(110) &(38) DahliaLeaf(collar_height * 0.78) ]
-    [ /(290) &(40) DahliaLeaf(collar_height * 0.74) ]
-    !(0.024) F(collar_height * 0.24)
-    &(24) DahliaLeaf(collar_height * 0.62) ]
-  [ /(68) &(22) '(1) !(0.044) F(collar_height * 0.42)
-    [ /(30)  &(46) DahliaLeaf(collar_height * 0.72) ]
-    [ /(210) &(42) DahliaLeaf(collar_height * 0.66) ]
-    !(0.022) F(collar_height * 0.22)
-    &(22) DahliaLeaf(collar_height * 0.54) ]
-  (* Knobby central woody crown caudex descending from y=0 to y=-0.36 *)
-  |
-  '(2) ContourSides(12) ContourCircle
-  !(0.22) StartGC
-  !(0.28) F(0.14)
-  !(0.24) F(0.14)
-  !(0.12) F(0.10)
-  EndGC
-  (* Tier 1: 7 DISTINCT plump bulbous/curved primary tubers on clear slender necks! *)
-  [ /(12)  &(tuber_pitch * 1.24) TuberArm(0.96, 1.02, 1, 1.35) ]
-  [ /(66)  &(tuber_pitch * 0.74) TuberArm(0.76, 1.18, -1, 1.20) ]
-  [ /(122) &(tuber_pitch * 1.18) TuberArm(1.06, 0.88, 1, 1.45) ]
-  [ /(178) &(tuber_pitch * 0.86) TuberArm(0.84, 1.12, -1, 1.28) ]
-  [ /(234) &(tuber_pitch * 1.28) TuberArm(1.02, 0.94, 1, 1.38) ]
-  [ /(286) &(tuber_pitch * 0.64) TuberArm(0.72, 1.22, -1, 1.18) ]
-  [ /(334) &(tuber_pitch * 1.08) TuberArm(0.92, 0.96, 1, 1.30) ]
-  (* Tier 2: 6 distinct smaller oval daughter tubers tucked steeper & shallower *)
-  [ /(40)  &(tuber_pitch * 1.46) SmallTuber(0.58, 0.78, -1, 1.25) ]
-  [ /(96)  &(tuber_pitch * 0.44) SmallTuber(0.64, 0.86, 1, 1.32) ]
-  [ /(150) &(tuber_pitch * 1.42) SmallTuber(0.54, 0.74, -1, 1.22) ]
-  [ /(206) &(tuber_pitch * 0.36) SmallTuber(0.62, 0.88, 1, 1.28) ]
-  [ /(260) &(tuber_pitch * 1.44) SmallTuber(0.56, 0.76, -1, 1.24) ]
-  [ /(312) &(tuber_pitch * 0.32) SmallTuber(0.60, 0.84, 1, 1.26) ]
-  (* Fine crown-neck fibrous rootlets radiating around the caudex *)
-  [ /(32)  &(tuber_pitch * 0.82) ?P(0, 0, 0) ?H(0, 0, 0) AbsRoot(absorptive_len * 0.95, 0.028, 1, 1) ]
-  [ /(144) &(tuber_pitch * 0.74) ?P(0, 0, 0) ?H(0, 0, 0) AbsRoot(absorptive_len * 0.90, 0.026, 1, -1) ]
-  [ /(266) &(tuber_pitch * 0.78) ?P(0, 0, 0) ?H(0, 0, 0) AbsRoot(absorptive_len * 0.92, 0.026, 1, 1) ]
-  [ /(348) &(tuber_pitch * 0.46) ?P(0, 0, 0) ?H(0, 0, 0) AbsRoot(absorptive_len * 0.88, 0.024, 1, -1) ];
+  [ CollarStub(0.20, 1.00, 1) ] [ /(132) &(26) CollarStub(0.17, 0.90, -1) ]
+  [ /(244) &(20) '(2) ContourSides(8) ContourCircle !(0.12) StartGC !(0.08) F(collar_height * 0.58) !(0.01) F(0.03) EndGC ]
+  [ /(296) &(16) BasalShoot(2, 1.00) ] [ /(68) &(22) BasalShoot(1, 0.78) ]
+  | '(2) ContourSides(12) ContourCircle !(0.22) StartGC !(0.28) F(0.14) !(0.24) F(0.14) !(0.12) F(0.10) EndGC
+  TuberRing(0, 7, 1) TuberRing(0, 6, 0) CrownRootRing(0, 4);
 
-(* Primary plump bulbous curved storage tuber separated cleanly by its slender woody neck *)
-TuberArm(slen, fat, sw, nscale) ->
-  '(2) ContourSides(8) ContourCircle
-  !(0.068) StartGC
-  +(6 * sw) !(0.052) F(neck_len * nscale * 0.62)
-  '(0) !(0.062) F(neck_len * nscale * 0.22)
-  '(2) !(0.072) F(neck_len * nscale * 0.16)
-  EndGC
-  '(2) ContourSides(14) ContourCircle
-  ScaleContour(1.06, 0.88)
-  !(0.065) StartGC
-  +(4.0 * sw) &(3.0) !(tuber_w(0.10, fat)) F(tuber_len * slen * 0.09)
-  +(5.0 * sw) &(3.5) !(tuber_w(0.22, fat)) F(tuber_len * slen * 0.11)
-  +(3.5 * sw) &(4.0) !(tuber_w(0.36, fat)) F(tuber_len * slen * 0.14)
-  -(2.5 * sw) &(4.5) !(tuber_w(0.50, fat)) F(tuber_len * slen * 0.15)
-  -(4.0 * sw) &(4.5) !(tuber_w(0.64, fat)) F(tuber_len * slen * 0.15)
-  -(3.0 * sw) &(4.0) !(tuber_w(0.76, fat)) F(tuber_len * slen * 0.13)
-  +(2.0 * sw) &(3.5) !(tuber_w(0.88, fat)) F(tuber_len * slen * 0.11)
-  +(2.5 * sw) &(3.0) !(tuber_w(0.96, fat)) F(tuber_len * slen * 0.07)
-  !(0.028) F(tuber_len * slen * 0.05)
-  EndGC
-  [ +(30 * sw) /(42)  ?P(0, 0, 0) ?H(0, 0, 0) AbsRoot(absorptive_len * slen * 0.86, 0.024, 1, -sw) ]
-  [ -(26 * sw) /(138) ?P(0, 0, 0) ?H(0, 0, 0) AbsRoot(absorptive_len * slen * 0.78, 0.022, 2, sw) ]
-  ?P(0, 0, 0) ?H(0, 0, 0)
-  AbsRoot(absorptive_len * slen * 1.05, 0.032, 1, sw);
+BasalShoot(tiers, sc) :
+  when tiers > 0 ->
+    '(1) !(0.052 * sc) F(collar_height * 0.52 * sc)
+    [ /(20 + 90 * (tiers == 1)) &(44) DahliaLeaf(collar_height * 0.90 * sc) ]
+    [ /(200 + 90 * (tiers == 1)) &(46) DahliaLeaf(collar_height * 0.84 * sc) ]
+    +(6 * (tiers > 1)) BasalShoot(tiers - 1, sc * 0.84)
+  else -> '(1) !(0.024 * sc) F(collar_height * 0.26 * sc) &(24) DahliaLeaf(collar_height * 0.66 * sc);
 
-SmallTuber(slen, fat, sw, nscale) ->
-  '(2) !(0.042) F(neck_len * nscale * 0.85)
-  ContourSides(12) ContourCircle
-  ScaleContour(1.05, 0.90)
-  !(0.048) StartGC
-  +(5 * sw) &(3) !(tuber_w(0.18, fat)) F(tuber_len * slen * 0.18)
-  +(4 * sw) &(4) !(tuber_w(0.42, fat)) F(tuber_len * slen * 0.24)
-  -(3 * sw) &(4) !(tuber_w(0.66, fat)) F(tuber_len * slen * 0.24)
-  -(2 * sw) &(3) !(tuber_w(0.86, fat)) F(tuber_len * slen * 0.20)
-  !(0.020) F(tuber_len * slen * 0.14)
-  EndGC
-  ?P(0, 0, 0) ?H(0, 0, 0)
-  AbsRoot(absorptive_len * slen * 0.95, 0.024, 1, -sw);
+(* Alternating wide/steep tiers of 7 primary (big=1) and 6 daughter (big=0) storage tubers *)
+TuberRing(i, n, big) :
+  when i < n && big == 1 ->
+    [ /(12 + i * (360.0 / n)) &(tuber_pitch * (0.94 + 0.21 * sgn_alt(i) + 0.04 * wob(i) - 0.08 * (i == 6)))
+      Tuber(0.86 + 0.10 * sgn_alt(i) + 0.03 * wob(i + 1), 1.04 - 0.12 * sgn_alt(i) + 0.05 * wob(i * 3), sgn_alt(i), 1.26 + 0.08 * sgn_alt(i), 1) ]
+    TuberRing(i + 1, n, big)
+  when i < n ->
+    [ /(40 + i * (360.0 / n)) &(tuber_pitch * (0.88 - 0.50 * sgn_alt(i) + 0.04 * wob(i)))
+      Tuber(0.58 - 0.03 * sgn_alt(i) + 0.02 * wob(i), 0.81 - 0.05 * sgn_alt(i), -sgn_alt(i), 1.22, 0) ]
+    TuberRing(i + 1, n, big)
+  else -> empty;
+
+CrownRootRing(i, n) :
+  when i < n ->
+    [ /(32 + i * (360.0 / n)) &(tuber_pitch * (0.70 + 0.14 * cos(i * 65))) ?P(0, 0, 0) ?H(0, 0, 0)
+      AbsRoot(absorptive_len * (0.91 + 0.03 * wob(i)), 0.026, 1, sgn_alt(i)) ]
+    CrownRootRing(i + 1, n)
+  else -> empty;
+
+Tuber(slen, fat, sw, nscale, big) :
+  when big == 1 ->
+    TuberBody(slen, fat, sw, nscale, 1)
+    [ +(30 * sw) /(42)  ?P(0, 0, 0) ?H(0, 0, 0) AbsRoot(absorptive_len * slen * 0.86, 0.024, 1, -sw) ]
+    [ -(26 * sw) /(138) ?P(0, 0, 0) ?H(0, 0, 0) AbsRoot(absorptive_len * slen * 0.78, 0.022, 2,  sw) ]
+    ?P(0, 0, 0) ?H(0, 0, 0) AbsRoot(absorptive_len * slen * 1.05, 0.032, 1, sw)
+  else ->
+    TuberBody(slen, fat, sw, nscale, 0) ?P(0, 0, 0) ?H(0, 0, 0) AbsRoot(absorptive_len * slen * 0.95, 0.024, 1, -sw);
 
 ?P(_, y, _) ?H(_, hy, _) < AbsRoot(l, w, order, dir) :
-  when y >= -0.08 && hy > -0.08 ->
-    empty
-  when y <= -max_depth || w < 0.006 ->
-    '(2) !(w * 0.45) F(l * 0.45)
+  when y >= -0.08 && hy > -0.08 -> empty
+  when y <= -max_depth || w < 0.006 -> '(2) !(w * 0.45) F(l * 0.45)
   when order <= 2 ->
-    '(2)
-    +(14 * dir) &(5) !(w) F(l * 0.54)
-    -(11 * dir) &(4) !(w * 0.88) F(l * 0.46)
+    '(2) +(14 * dir) &(5) !(w) F(l * 0.54) -(11 * dir) &(4) !(w * 0.88) F(l * 0.46)
     [ +(36 * dir) /(52)  ?P(0, 0, 0) ?H(0, 0, 0) AbsRoot(l * 0.66, w * 0.60, order + 1, -dir) ]
-    [ -(32 * dir) /(128) ?P(0, 0, 0) ?H(0, 0, 0) AbsRoot(l * 0.60, w * 0.54, order + 1, dir) ]
+    [ -(32 * dir) /(128) ?P(0, 0, 0) ?H(0, 0, 0) AbsRoot(l * 0.60, w * 0.54, order + 1,  dir) ]
     /(48) &(8) ?P(0, 0, 0) ?H(0, 0, 0) AbsRoot(l * 0.80, w * 0.74, order, -dir)
-  else ->
-    '(2) +(15 * dir) &(9) !(w) F(l)
-    /(44) ?P(0, 0, 0) ?H(0, 0, 0) AbsRoot(l * 0.72, w * 0.68, order, -dir);
+  else -> '(2) +(15 * dir) &(9) !(w) F(l) /(44) ?P(0, 0, 0) ?H(0, 0, 0) AbsRoot(l * 0.72, w * 0.68, order, -dir);
 
 DahliaLeaf(ls) ->
-  '(1) !(max(0.008, ls * 0.032)) F(ls * 0.24)
-  [ +(54) &(10) DahliaLeaflet(ls * 0.54) ]
-  [ -(54) &(10) DahliaLeaflet(ls * 0.54) ]
-  !(max(0.006, ls * 0.024)) F(ls * 0.14)
-  &(12) DahliaLeaflet(ls * 0.72);
+  '(1) !(max(0.008, ls * 0.032)) F(ls * 0.24) [ +(54) &(10) DahliaLeaflet(ls * 0.54) ] [ -(54) &(10) DahliaLeaflet(ls * 0.54) ]
+  !(max(0.006, ls * 0.024)) F(ls * 0.14) &(12) DahliaLeaflet(ls * 0.72);
+
+CollarStub(w0, hm, sgn) as
+  '(2) ContourSides(10) ContourCircle !(w0) StartGC +(7 * sgn) &(10) !(w0 * 0.78) F(collar_height * 0.51 * hm)
+  -(5 * sgn) &(8) !(w0 * 0.56) F(collar_height * 0.45 * hm) '(0) !(w0 * 0.45) F(collar_height * 0.14 * hm) !(0.01) F(0.03) EndGC;
+
+TuberBody(slen, fat, sw, nscale, big) as
+  '(2) ContourSides(8) ContourCircle !(lerp(0.042, 0.068, big)) StartGC
+    +(6 * sw * big) !(lerp(0.042, 0.052, big)) F(neck_len * nscale * 0.62) '(0) !(lerp(0.046, 0.062, big)) F(neck_len * nscale * 0.22) '(2) !(lerp(0.048, 0.072, big)) F(neck_len * nscale * 0.16) EndGC
+  '(2) ContourSides(lerp(12, 14, big)) ContourCircle ScaleContour(1.06, 0.89) !(lerp(0.048, 0.065, big)) StartGC
+    +(4.0 * sw) &(3.0) !(tuber_w(0.10, fat)) F(tuber_len * slen * 0.09) +(5.0 * sw) &(3.5) !(tuber_w(0.22, fat)) F(tuber_len * slen * 0.11)
+    +(3.5 * sw) &(4.0) !(tuber_w(0.36, fat)) F(tuber_len * slen * 0.14) -(2.5 * sw) &(4.5) !(tuber_w(0.50, fat)) F(tuber_len * slen * 0.15)
+    -(4.0 * sw) &(4.5) !(tuber_w(0.64, fat)) F(tuber_len * slen * 0.15) -(3.0 * sw) &(4.0) !(tuber_w(0.76, fat)) F(tuber_len * slen * 0.13)
+    +(2.0 * sw) &(3.5) !(tuber_w(0.88, fat)) F(tuber_len * slen * 0.11) +(2.5 * sw) &(3.0) !(tuber_w(0.96, fat)) F(tuber_len * slen * 0.07)
+    !(lerp(0.020, 0.028, big)) F(tuber_len * slen * 0.05) EndGC;
 
 DahliaLeaflet(ls) as
   '(1) { . +(23.6) f(ls * 0.087) +(14.5) f(ls * 0.178) -(8.4) f(ls * 0.161) -(52.4) f(ls * 0.065) +(43.2) f(ls * 0.128) -(55.1) f(ls * 0.097) +(45.8) f(ls * 0.102) -(43.3) f(ls * 0.142) -(5.9) f(ls * 0.114) -(5.0) f(ls * 0.096) -(94.2) f(ls * 0.096) -(5.0) f(ls * 0.114) -(5.9) f(ls * 0.142) -(43.3) f(ls * 0.102) +(45.8) f(ls * 0.097) -(55.1) f(ls * 0.128) +(43.2) f(ls * 0.065) -(52.4) f(ls * 0.161) -(8.4) f(ls * 0.178) +(14.5) f(ls * 0.087) };
 
-?P(_, _, _) -> empty;
-?H(_, _, _) -> empty;
+?P(_, _, _) -> empty; ?H(_, _, _) -> empty;

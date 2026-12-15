@@ -1,14 +1,7 @@
-(* Hero Multi-Stem Black Alder (Alnus glutinosa — broadleaf_multistem_alder upgrade) v3:
-   Rugged, lush, low-branched wetland/meadow alder inspired by user reference photos:
-   3 tightly-bundled unequal root-flared seamless smooth-GC dark trunks rising
-   directly from y = 0 with gentle phototropic curve, low horizontal-to-ascending
-   sturdy limbs starting near ground level (~10% bare), irregular craggy
-   broad-pyramidal crown with bold projecting leafy lobes, occasional bare weathered
-   outer twig tips, tiny dark woody alder strobile cones, and ~2,700 botanically
-   authentic alternate 20-vertex scalloped emarginate obovate Alnus glutinosa leaves
-   (cuneate base, broad rounded obovate blade, scalloped margins, iconic notched
-   emarginate apex, slender green petiole — 100% flat & warp-free!) cleanly above
-   y = 0 and passing 150k/80k CMA-ES budget across all seeds. *)
+(* Hero Multi-Stem Black Alder (Alnus glutinosa):
+   3 bundled root-flared smooth-GC dark trunks with low horizontal-to-ascending limbs,
+   occasional weathered outer snags, tiny woody alder strobile cones, and scalloped
+   emarginate obovate alder leaves. *)
 
 let collar_spread = 9.0;
 let stem_w        = 0.34;
@@ -19,217 +12,101 @@ let tip_lift      = 16.0;
 let leaf_size     = 0.295;
 let crown_up      = 0.030;
 
-settings {
-  derivations = 20;
-  width_scale = 1;
-}
+settings { derivations = 24; width_scale = 1; }
 
-(* Broad rugged pyramidal alder envelope — wide near base, craggy stepped taper to peaked top *)
-fn alder_reach(t) =
-  bough_len * ((1.0 - clamp(t, 0, 1) * 0.78) ^ 0.75);
-
-(* Lower limbs sweep out near horizontal (74 deg), mid limbs ~58 deg, upper limbs ascend ~34 deg *)
-fn alder_pitch(t) =
-  lerp(limb_pitch + 2.0, 34.0, smoothstep(0.05, 0.94, clamp(t, 0, 1))) - crown_up * 80.0;
-
-(* Continuous seamless trunk width taper *)
-fn stem_at(w0, t) =
-  w0 * lerp(0.92, 0.12, clamp(t, 0, 1) ^ 0.86);
+fn wob(i)          = sin(i * 97.0 + 17.0);
+fn alder_reach(t)  = bough_len * ((1.0 - clamp(t, 0, 1) * 0.78) ^ 0.75);
+fn alder_pitch(t)  = lerp(limb_pitch + 2.0, 34.0, smoothstep(0.05, 0.94, clamp(t, 0, 1))) - crown_up * 80.0;
+fn stem_at(w0, t)  = w0 * lerp(0.92, 0.12, clamp(t, 0, 1) ^ 0.86);
 
 axiom:
   '(2)
-  (* STEM A: Dominant central-leaning root-flared smooth-GC alder trunk (h ~9.6) *)
-  [ &(collar_spread * 0.35)
-    !(stem_w * 1.28)
-    ContourSides(12) StartGC
-      F(0.24)
-      !(stem_w * 1.06) F(0.32)
-      !(stem_at(stem_w, 0.0)) F(0.26)
-    EndGC
-    AlderLeader(0, 10, stem_w, 1.04, 1)
-  ]
-  (* STEM B: Strong co-dominant bundled companion trunk rising right beside Stem A (h ~8.0) *)
-  [ /(118) +(90) f(0.24) -(90) &(collar_spread * 0.85)
-    !(stem_w * 1.06)
-    ContourSides(10) StartGC
-      F(0.24)
-      !(stem_w * 0.88) F(0.32)
-      !(stem_at(stem_w * 0.84, 0.0)) F(0.26)
-    EndGC
-    AlderCompanion(0, 8, stem_w * 0.84, 0.96, -1)
-  ]
-  (* STEM C: Secondary flanking bundled trunk on opposite side (h ~6.2) *)
-  [ /(246) +(90) f(0.22) -(90) &(collar_spread * 1.10)
-    !(stem_w * 0.88)
-    ContourSides(10) StartGC
-      F(0.22)
-      !(stem_w * 0.74) F(0.30)
-      !(stem_at(stem_w * 0.70, 0.0)) F(0.24)
-    EndGC
-    AlderCompanion(0, 6, stem_w * 0.70, 0.88, 1)
-  ];
+  [ &(collar_spread * 0.35) AlderBase(stem_w, 10, 1.04, 1, 1) ]
+  [ /(118) +(90) f(0.24) -(90) &(collar_spread * 0.85) AlderBase(stem_w * 0.84, 8, 0.96, -1, 0) ]
+  [ /(246) +(90) f(0.22) -(90) &(collar_spread * 1.10) AlderBase(stem_w * 0.70, 6, 0.88,  1, 0) ];
 
-(* Dominant central alder stem: 10 staggered irregular tiers building the tall rugged pyramidal crown *)
-AlderLeader(k, n, w0, sc, sgn) :
-  when k < 8 weight 0.55 ->
-    '(2)
-    !(stem_at(w0, k / n))
-    ContourSides(10) StartGC
-      F(tier_step * lerp(0.54, 0.44, k / n)) +(2.2 * sgn) ^(crown_up * 18.0)
-      !(stem_at(w0, (k + 1) / n)) F(tier_step * lerp(0.54, 0.44, k / n))
-    EndGC
-    [ /(113.0 * k)       &(alder_pitch(k / n) + 5) $ AlderBough(alder_reach(k / n) * sc * 1.18, stem_at(w0, k / n) * 0.36, 2, k / n,  1) ]
-    [ /(113.0 * k + 124) &(alder_pitch(k / n) - 4) $ AlderBough(alder_reach(k / n) * sc * 0.88, stem_at(w0, k / n) * 0.32, 2, k / n, -1) ]
-    [ /(113.0 * k + 242) &(alder_pitch(k / n) + 2) $ AlderUpper(alder_reach(k / n) * sc * 1.02, stem_at(w0, k / n) * 0.34,  1) ]
-    AlderLeader(k + 1, n, w0, sc, -sgn)
-  when k < 8 weight 0.45 ->
-    '(2)
-    !(stem_at(w0, k / n))
-    ContourSides(10) StartGC
-      F(tier_step * lerp(0.54, 0.44, k / n)) -(2.2 * sgn) ^(crown_up * 18.0)
-      !(stem_at(w0, (k + 1) / n)) F(tier_step * lerp(0.54, 0.44, k / n))
-    EndGC
-    [ /(113.0 * k + 38)  &(alder_pitch(k / n) - 3) $ AlderBough(alder_reach(k / n) * sc * 1.22, stem_at(w0, k / n) * 0.37, 2, k / n, -1) ]
-    [ /(113.0 * k + 162) &(alder_pitch(k / n) + 4) $ AlderBough(alder_reach(k / n) * sc * 0.96, stem_at(w0, k / n) * 0.33, 2, k / n,  1) ]
-    [ /(113.0 * k + 278) &(alder_pitch(k / n) + 1) $ AlderUpper(alder_reach(k / n) * sc * 0.98, stem_at(w0, k / n) * 0.32, -1) ]
-    AlderLeader(k + 1, n, w0, sc, sgn)
-  when k >= 8 && k < n weight 1.0 ->
-    '(2)
-    !(stem_at(w0, k / n))
-    ContourSides(8) StartGC
-      F(tier_step * 0.42)
-      !(stem_at(w0, (k + 1) / n)) F(tier_step * 0.42)
-    EndGC
-    [ /(113.0 * k)       &(alder_pitch(k / n))     $ AlderUpper(alder_reach(k / n) * sc * 1.14, max(0.014, stem_at(w0, k / n) * 0.42),  1) ]
-    [ /(113.0 * k + 120) &(alder_pitch(k / n) + 4) $ AlderUpper(alder_reach(k / n) * sc * 0.98, max(0.014, stem_at(w0, k / n) * 0.40), -1) ]
-    [ /(113.0 * k + 240) &(alder_pitch(k / n) - 4) $ AlderUpper(alder_reach(k / n) * sc * 1.06, max(0.014, stem_at(w0, k / n) * 0.40),  1) ]
-    AlderLeader(k + 1, n, w0, sc, -sgn)
-  (* Rugged leafy pyramidal alder summit *)
-  when k >= n weight 1.0 ->
-    '(2)
-    !(stem_at(w0, 1.0))
-    ContourSides(6) StartGC
-      F(tier_step * 0.44)
-      !(0.018) F(tier_step * 0.42)
-    EndGC
-    [ /(30)  &(36) $ AlderTwig(0.56, 0.016,  1) ]
-    [ /(150) &(38) $ AlderTwig(0.52, 0.016, -1) ]
-    [ /(270) &(34) $ AlderTwig(0.54, 0.016,  1) ]
-    '(2) !(0.014) F(tier_step * 0.42)
-    [ /(90)  &(28) AlderSpray(leaf_size * 0.96) ]
-    [ /(210) &(28) AlderSpray(leaf_size * 0.94) ]
-    [ /(330) &(28) AlderSpray(leaf_size * 0.94) ]
-    AlderSpray(leaf_size * 1.00);
+AlderBase(w0, n, sc, sgn, main) ->
+  !(w0 * 1.27) ContourSides(lerp(10, 12, main)) StartGC
+    F(0.23) !(w0 * 1.05) F(0.31) !(stem_at(w0, 0.0)) F(0.25)
+  EndGC
+  AlderStem(0, n, w0, sc, sgn, main);
 
-(* Companion bundled alder trunks: face outward from Stem A, building bold asymmetric side lobes *)
-AlderCompanion(k, n, w0, sc, sgn) :
-  when k < n - 1 weight 0.55 ->
-    '(2)
-    !(stem_at(w0, k / n))
-    ContourSides(8) StartGC
-      F(tier_step * lerp(0.52, 0.42, k / n)) +(1.8 * sgn) ^(crown_up * 26.0)
+(* Unified dominant (main=1) and companion (main=0) bundled alder trunks *)
+AlderStem(k, n, w0, sc, sgn, main) :
+  when main == 1 && k < n ->
+    '(2) !(stem_at(w0, k / n)) ContourSides(lerp(10, 8, k >= 8)) StartGC
+      F(tier_step * lerp(0.54, 0.42, k / n)) Jit(2.2 * sgn * (k < 8)) ^(crown_up * 18.0 * (k < 8))
+      !(stem_at(w0, (k + 1) / n)) F(tier_step * lerp(0.54, 0.42, k / n))
+    EndGC
+    AlderRing(0, 3, 113.0 * k + 18.0 * (k % 2), alder_pitch(k / n), alder_reach(k / n) * sc, stem_at(w0, k / n), k / n, k >= 8)
+    AlderStem(k + 1, n, w0, sc, -sgn, 1)
+  when main == 1 ->
+    '(2) !(stem_at(w0, 1.0)) ContourSides(6) StartGC F(tier_step * 0.44) !(0.018) F(tier_step * 0.42) EndGC
+    AlderTopRing(0, 3, 30.0, 36.0, 0.54, 0)
+    '(2) !(0.014) F(tier_step * 0.42) AlderTopRing(0, 3, 90.0, 28.0, leaf_size * 0.95, 1) AlderSpray(leaf_size)
+  when k < n - 1 ->
+    '(2) !(stem_at(w0, k / n)) ContourSides(8) StartGC
+      F(tier_step * lerp(0.52, 0.42, k / n)) Jit(1.8 * sgn) ^(crown_up * 26.0)
       !(stem_at(w0, (k + 1) / n)) F(tier_step * lerp(0.52, 0.42, k / n))
     EndGC
-    [ /(42 * sgn)  &(alder_pitch(k / n) + 4) $ AlderBough(alder_reach(k / n) * sc * 1.12, stem_at(w0, k / n) * 0.36, 2, k / n,  sgn) ]
-    [ /(-56 * sgn) &(alder_pitch(k / n) - 2) $ AlderUpper(alder_reach(k / n) * sc * 0.94, stem_at(w0, k / n) * 0.34, -sgn) ]
-    AlderCompanion(k + 1, n, w0, sc, -sgn)
-  when k < n - 1 weight 0.45 ->
-    '(2)
-    !(stem_at(w0, k / n))
-    ContourSides(8) StartGC
-      F(tier_step * lerp(0.52, 0.42, k / n)) -(1.8 * sgn) ^(crown_up * 26.0)
-      !(stem_at(w0, (k + 1) / n)) F(tier_step * lerp(0.52, 0.42, k / n))
-    EndGC
-    [ /(-38 * sgn) &(alder_pitch(k / n) + 3) $ AlderBough(alder_reach(k / n) * sc * 1.14, stem_at(w0, k / n) * 0.36, 2, k / n, -sgn) ]
-    [ /(66 * sgn)  &(alder_pitch(k / n) - 4) $ AlderUpper(alder_reach(k / n) * sc * 0.92, stem_at(w0, k / n) * 0.32,  sgn) ]
-    AlderCompanion(k + 1, n, w0, sc, sgn)
-  when k >= n - 1 weight 1.0 ->
-    '(2)
-    !(stem_at(w0, 0.92))
-    ContourSides(6) StartGC
-      F(tier_step * 0.42)
-      !(0.016) F(tier_step * 0.42)
-    EndGC
-    [ +(36) $ AlderTwig(0.58, 0.015,  1) ]
-    [ -(36) $ AlderTwig(0.56, 0.015, -1) ]
-    [ /(90) +(28) AlderTwig(0.52, 0.014, sgn) ]
-    AlderTwig(0.60, 0.015, -sgn);
+    [ /(40 * sgn)  &(alder_pitch(k / n) + 3.5) $ AlderBough(alder_reach(k / n) * sc * 1.13, stem_at(w0, k / n) * 0.36, 2, sgn) ]
+    [ /(-60 * sgn) &(alder_pitch(k / n) - 3.0) $ AlderBough(alder_reach(k / n) * sc * 0.93, stem_at(w0, k / n) * 0.33, 1, -sgn) ]
+    AlderStem(k + 1, n, w0, sc, -sgn, 0)
+  else ->
+    '(2) !(stem_at(w0, 0.92)) ContourSides(6) StartGC F(tier_step * 0.42) !(0.016) F(tier_step * 0.42) EndGC
+    [ +(36) $ AlderTwig(0.58, 0.015, 1) ] [ -(36) $ AlderTwig(0.56, 0.015, -1) ]
+    [ /(90) +(28) AlderTwig(0.52, 0.014, sgn) ] AlderTwig(0.60, 0.015, -sgn);
 
-(* Sturdy rugged smooth-GC alder bough with rich mid-bough leafy shoots + occasional weathered bare outer twigs *)
-AlderBough(l, w, d, h_t, sgn) :
-  when d == 2 weight 0.46 ->
-    '(2)
-    !(w)
-    ContourSides(6) StartGC
-      F(l * 0.46) +(10 * sgn) ^(tip_lift * 0.32 + crown_up * 60.0)
-      !(max(0.015, w * 0.72)) F(l * 0.44)
+AlderRing(i, m, a0, pitch, r, sw, ht, upper) :
+  when i < m ->
+    [ /(a0 + i * (360.0 / m) + wob(i + a0) * 8.0) &(pitch + wob(i * 3.0 + a0) * 4.0) $
+      AlderBough(r * (1.0 + wob(i * 5.0 + a0) * 0.14), max(0.014, sw * lerp(0.35, 0.41, upper)), 2 - (upper || i == 2), 1 - 2 * (i % 2)) ]
+    AlderRing(i + 1, m, a0, pitch, r, sw, ht, upper)
+  else -> empty;
+
+AlderTopRing(i, m, a0, pitch, sz, spray) :
+  when i < m && spray == 0 ->
+    [ /(a0 + i * (360.0 / m)) &(pitch) $ AlderTwig(sz, 0.016, 1 - 2 * (i % 2)) ] AlderTopRing(i + 1, m, a0, pitch, sz, 0)
+  when i < m ->
+    [ /(a0 + i * (360.0 / m)) &(pitch) AlderSpray(sz) ] AlderTopRing(i + 1, m, a0, pitch, sz, 1)
+  else -> empty;
+
+(* Sturdy smooth-GC alder bough with 10% weathered outer snag tips *)
+AlderBough(l, w, d, sgn) :
+  when d > 1 ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(l * 0.46) Jit(10 * sgn) ^(tip_lift * 0.32 + crown_up * 60.0) !(max(0.014, w * 0.72)) F(l * 0.45)
     EndGC
-    [ +(52 * sgn) ^(tip_lift * 0.42) $ AlderTwig(l * 0.62, max(0.012, w * 0.56), -sgn) ]
-    [ -(52 * sgn) ^(tip_lift * 0.38) $ AlderTwig(l * 0.58, max(0.012, w * 0.54),  sgn) ]
-    [ -(38 * sgn) ^(tip_lift * 0.34) $ AlderBough(l * 0.78, max(0.013, w * 0.68), 1, h_t,  sgn) ]
-    ^(tip_lift * 0.40)
-    AlderBough(l * 0.84, max(0.013, w * 0.70), 1, h_t, -sgn)
-  when d == 2 weight 0.44 ->
-    '(2)
-    !(w)
-    ContourSides(6) StartGC
-      F(l * 0.44) -(11 * sgn) ^(tip_lift * 0.34 + crown_up * 60.0)
-      !(max(0.015, w * 0.72)) F(l * 0.46)
-    EndGC
-    [ -(52 * sgn) ^(tip_lift * 0.42) $ AlderTwig(l * 0.62, max(0.012, w * 0.56),  sgn) ]
-    [ +(52 * sgn) ^(tip_lift * 0.38) $ AlderTwig(l * 0.58, max(0.012, w * 0.54), -sgn) ]
-    [ +(38 * sgn) ^(tip_lift * 0.34) $ AlderBough(l * 0.80, max(0.013, w * 0.68), 1, h_t, -sgn) ]
-    ^(tip_lift * 0.40)
-    AlderBough(l * 0.82, max(0.013, w * 0.70), 1, h_t,  sgn)
-  (* Authentic 10% weathered lower/outer bare alder snag shoot *)
-  when d == 2 weight 0.10 ->
-    '(2)
-    !(w)
-    ContourSides(6) StartGC
-      F(l * 0.48) +(9 * sgn) ^(tip_lift * 0.25 + crown_up * 50.0)
-      !(max(0.014, w * 0.72)) F(l * 0.46)
-    EndGC
-    [ +(40 * sgn) ^(tip_lift * 0.42) $ AlderTwig(l * 0.68, max(0.012, w * 0.56), -sgn) ]
-    [ -(38 * sgn) ^(tip_lift * 0.38) $ AlderTwig(l * 0.64, max(0.012, w * 0.54),  sgn) ]
+    [ +(48 * sgn) ^(tip_lift * 0.42) $ AlderTwig(l * 0.63, max(0.012, w * 0.56), -sgn) ]
+    [ -(48 * sgn) ^(tip_lift * 0.38) $ AlderTwig(l * 0.59, max(0.012, w * 0.54),  sgn) ]
+    AlderBoughEnd(l, w, sgn)
+  else ->
+    '(2) !(w) ^(tip_lift * 0.44) F(l * 0.47) +(9 * sgn)
+    [ +(43 * sgn) ^(15) $ AlderTwig(l * 0.64, max(0.011, w * 0.61), -sgn) ]
+    [ -(43 * sgn) ^(14) $ AlderTwig(l * 0.62, max(0.011, w * 0.59),  sgn) ]
+    !(max(0.011, w * 0.68)) ^(tip_lift * 0.47) F(l * 0.41) AlderTwig(l * 0.70, max(0.011, w * 0.58), sgn);
+
+AlderBoughEnd(l, w, sgn) :
+  weight 0.90 ->
+    [ -(38 * sgn) ^(tip_lift * 0.34) $ AlderBough(l * 0.79, max(0.013, w * 0.68), 1, sgn) ]
+    ^(tip_lift * 0.40) AlderBough(l * 0.83, max(0.013, w * 0.70), 1, -sgn)
+  weight 0.10 ->
     !(max(0.011, w * 0.50)) F(l * 0.38) +(14 * sgn) ^(12)
     [ -(28 * sgn) !(0.007) F(l * 0.32) +(12 * sgn) !(0.004) F(l * 0.24) ]
-    !(0.008) F(l * 0.34) -(10 * sgn) ^(10) !(0.004) F(l * 0.26)
-  when d <= 1 weight 1.0 ->
-    '(2) !(w) ^(tip_lift * 0.46) F(l * 0.46) +(10 * sgn)
-    [ +(44 * sgn) ^(14) $ AlderTwig(l * 0.66, max(0.011, w * 0.60), -sgn) ]
-    [ -(44 * sgn) ^(14) $ AlderTwig(l * 0.64, max(0.011, w * 0.58),  sgn) ]
-    !(max(0.011, w * 0.68)) ^(tip_lift * 0.48) F(l * 0.42)
-    AlderTwig(l * 0.72, max(0.011, w * 0.58), sgn);
+    !(0.008) F(l * 0.34) -(10 * sgn) ^(10) !(0.004) F(l * 0.26);
 
-AlderUpper(l, w, sgn) ->
-  '(2) !(w) ^(tip_lift * 0.42) F(l * 0.48) +(8 * sgn)
-  [ +(42 * sgn) ^(16) $ AlderTwig(l * 0.62, max(0.011, w * 0.62), -sgn) ]
-  [ -(42 * sgn) ^(14) $ AlderTwig(l * 0.60, max(0.011, w * 0.60),  sgn) ]
-  !(max(0.011, w * 0.68)) ^(tip_lift * 0.46) F(l * 0.40)
-  AlderTwig(l * 0.68, max(0.011, w * 0.58), sgn);
+Jit(a) : weight 0.55 -> +(a) weight 0.45 -> -(a);
 
-(* Sturdy woody alder twig carrying 3 alternate sprays of scalloped emarginate leaves + dark woody alder cone *)
 AlderTwig(l, w, sgn) ->
   '(2) !(w) F(l * 0.44) +(12 * sgn) ^(8)
-  [ +(46 * sgn) /(28 * sgn)  AlderSpray(leaf_size * 0.98) ]
-  [ -(46 * sgn) /(-28 * sgn) AlderSpray(leaf_size * 0.96) ]
-  (* Authentic dark woody Alnus glutinosa strobile cone tucked beneath the twig *)
+  [ +(46 * sgn) /(28 * sgn) AlderSpray(leaf_size * 0.98) ] [ -(46 * sgn) /(-28 * sgn) AlderSpray(leaf_size * 0.96) ]
   [ &(52) '(0) !(0.022) F(0.055) ]
-  '(2) !(max(0.008, w * 0.64)) /(86 * sgn) F(l * 0.44) -(8 * sgn) ^(10)
-  AlderSpray(leaf_size * 1.04);
+  '(2) !(max(0.008, w * 0.64)) /(86 * sgn) F(l * 0.44) -(8 * sgn) ^(10) AlderSpray(leaf_size * 1.04);
 
-(* Botanically authentic ALTERNATE Black Alder leafy shoot (3 scalloped emarginate leaves) *)
 AlderSpray(s) ->
-  '(2) !(0.008) F(s * 0.34)
-  [ +(50) ^(14) AlderLeaf(s * 1.02) ]
-  /(76) '(2) F(s * 0.34)
-  [ -(50) ^(12) AlderLeaf(s * 0.98) ]
-  /(78) '(2) F(s * 0.24)
-  ^(8) AlderLeaf(s * 0.96);
+  '(2) !(0.008) F(s * 0.34) [ +(50) ^(14) AlderLeaf(s * 1.02) ] /(76) '(2) F(s * 0.34) [ -(50) ^(12) AlderLeaf(s * 0.98) ] /(78) '(2) F(s * 0.24) ^(8) AlderLeaf(s * 0.96);
 
-(* 20-vertex botanically accurate Alnus glutinosa (European Black Alder) leaf with slender petiole:
-   smooth cuneate wedge base, broad rounded obovate upper blade, fine scalloped margins, and
-   iconic indented emarginate apical notch — 100% ear-clipped, flat, symmetric, and warp-free! *)
+(* 20-vertex scalloped emarginate obovate Alnus glutinosa leaf *)
 AlderLeaf(s) as
   '(1) F(s * 0.24)
   { . +(48.8) f(s * 0.213) -(3.8) f(s * 0.255) -(96.3) f(s * 0.032) +(81.2) f(s * 0.231) -(86.2) f(s * 0.036) +(59.2) f(s * 0.200) -(76.9) f(s * 0.036) +(37.2) f(s * 0.225) -(28.4) f(s * 0.143) -(60.8) f(s * 0.136) +(72.1) f(s * 0.136) -(60.8) f(s * 0.143) -(28.4) f(s * 0.225) +(37.2) f(s * 0.036) -(76.9) f(s * 0.200) +(59.2) f(s * 0.036) -(86.2) f(s * 0.231) +(81.2) f(s * 0.032) -(96.3) f(s * 0.255) };

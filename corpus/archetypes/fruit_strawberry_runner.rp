@@ -1,12 +1,6 @@
-(* Hero Strawberry Runner (Fragaria x ananassa / F. vesca) v5:
-   Organic, naturally irregular clonal strawberry clump (exact y_min = 0.000):
-   spiral-phyllotaxis varied-age foliage mound with large drooping mature outer
-   leaves, tilted mid-canopy trifoliates, and tight upright young heart leaves
-   eliminating all bicycle-spoke regularity; elevated fruiting scapes draping
-   plump heart-conical crimson berries with 3 flush rings of golden achenes &
-   7-point star calyxes; dainty 5-petal blooms; and 3 asymmetrically spaced,
-   varied-length exact symmetric-arch stolon runners rooting flush at y = 0.000
-   into organically distinct daughter plantlets (mature, mid, and young budding). *)
+(* Hero Strawberry Runner (Fragaria x ananassa): organically irregular clonal clump
+   with multi-age trifoliate foliage mound, crimson berries studded with flush golden
+   achenes, dainty 5-petal flowers, and 3 symmetric-arch stolon runners rooting at y=0. *)
 
 let petiole_len    = 0.62;
 let rosette_spread = 36.0;
@@ -16,230 +10,113 @@ let runner_step    = 0.38;
 let berry_scale    = 1.04;
 let flower_scale   = 0.18;
 
+fn wob(i) = sin(i * 97.0 + 13.0);
+fn sgn_alt(i) = 1.0 - 2.0 * (i % 2);
+
 settings {
-  derivations = 16;
+  derivations = 18;
   width_scale = 1;
   elasticity = 0;
 }
 
 axiom:
-  (* Mother plant: lush, naturally irregular varied-age strawberry clump at y = 0.000 *)
   MotherCrown(1.0)
-  (* 3 asymmetrically angled, organically varied-length exact symmetric-arch runners:
-     1) Long sprawling runner -> established fruiting daughter + secondary runner tip
-     2) Medium meandering runner -> mid leafy daughter with bloom & berry
-     3) Short young runner -> compact newly-rooted baby plantlet *)
-  [ /(16)  StolonRunner(runner_step * 1.24, 0.80, 1, 2) ]
+  [ /(16)  StolonRunner(runner_step * 1.24, 0.80,  1, 2) ]
   [ /(122) StolonRunner(runner_step * 0.96, 0.68, -1, 1) ]
-  [ /(246) StolonRunner(runner_step * 0.72, 0.54, 1, 0) ];
+  [ /(246) StolonRunner(runner_step * 0.72, 0.54,  1, 0) ];
 
 MotherCrown(sc) ->
-  '(2) ContourCircle ContourSides(8)
-  !(0.15 * sc) StartGC F(0.04 * sc) !(0.12 * sc) F(0.03 * sc) EndGC
-  (* Spiral golden-angle (137.5 deg) varied-age foliage:
-     Outer older leaves flop low & wide on sinuous curved petioles;
-     Mid leaves tilt & roll organically to overlap into a lush ruffled mound;
-     Young inner heart leaves stand upright tight over the crown hiding all spokes! *)
-  (* Outer sprawling mature leaves — asymmetric lengths & gentle arches resting cleanly above y = 0 *)
-  [ /(11)  &(rosette_spread + 16) OrganicPetiole(petiole_len * 1.12 * sc, leaflet_len * 1.08 * sc, leaflet_width * sc, 14,  18, 1) ]
-  [ /(64)  &(rosette_spread + 12) OrganicPetiole(petiole_len * 0.94 * sc, leaflet_len * 0.96 * sc, leaflet_width * sc, -12, -14, -1) ]
-  [ /(112) &(rosette_spread + 17) OrganicPetiole(petiole_len * 1.14 * sc, leaflet_len * 1.06 * sc, leaflet_width * sc, 16,  12, 1) ]
-  [ /(169) &(rosette_spread + 14) OrganicPetiole(petiole_len * 1.02 * sc, leaflet_len * 0.98 * sc, leaflet_width * sc, -15, -18, -1) ]
-  [ /(218) &(rosette_spread + 15) OrganicPetiole(petiole_len * 1.08 * sc, leaflet_len * 1.04 * sc, leaflet_width * sc, 11,  16, 1) ]
-  [ /(276) &(rosette_spread + 12) OrganicPetiole(petiole_len * 0.96 * sc, leaflet_len * 0.94 * sc, leaflet_width * sc, -14, -14, -1) ]
-  [ /(323) &(rosette_spread + 16) OrganicPetiole(petiole_len * 1.06 * sc, leaflet_len * 1.02 * sc, leaflet_width * sc, 13,  20, 1) ]
-  (* Mid-layer shingled varied-age leaves bridging outer skirt & crown *)
-  [ /(38)  &(rosette_spread + 2)  OrganicPetiole(petiole_len * 0.94 * sc, leaflet_len * 0.96 * sc, leaflet_width * sc, -10, 20, -1) ]
-  [ /(92)  &(rosette_spread - 5)  OrganicPetiole(petiole_len * 0.88 * sc, leaflet_len * 0.90 * sc, leaflet_width * sc, 12, -16, 1) ]
-  [ /(145) &(rosette_spread + 4)  OrganicPetiole(petiole_len * 0.96 * sc, leaflet_len * 0.94 * sc, leaflet_width * sc, -14, 16, -1) ]
-  [ /(202) &(rosette_spread - 3)  OrganicPetiole(petiole_len * 0.90 * sc, leaflet_len * 0.92 * sc, leaflet_width * sc, 10, -20, 1) ]
-  [ /(256) &(rosette_spread + 3)  OrganicPetiole(petiole_len * 0.92 * sc, leaflet_len * 0.90 * sc, leaflet_width * sc, -11, 18, -1) ]
-  [ /(304) &(rosette_spread - 6)  OrganicPetiole(petiole_len * 0.86 * sc, leaflet_len * 0.88 * sc, leaflet_width * sc, 14, -14, 1) ]
-  (* Tight upright young emerging heart leaves completely masking the central stem hub! *)
-  [ /(24)  &(rosette_spread - 22) OrganicPetiole(petiole_len * 0.62 * sc, leaflet_len * 0.72 * sc, leaflet_width * sc, 8,  -16, 1) ]
-  [ /(134) &(rosette_spread - 24) OrganicPetiole(petiole_len * 0.56 * sc, leaflet_len * 0.68 * sc, leaflet_width * sc, -9,  18, -1) ]
-  [ /(238) &(rosette_spread - 20) OrganicPetiole(petiole_len * 0.66 * sc, leaflet_len * 0.76 * sc, leaflet_width * sc, 7,  -18, 1) ]
-  [ /(336) &(rosette_spread - 25) OrganicPetiole(petiole_len * 0.52 * sc, leaflet_len * 0.64 * sc, leaflet_width * sc, -8,  14, -1) ]
-  [ /(80)  &(10)                  OrganicPetiole(petiole_len * 0.34 * sc, leaflet_len * 0.58 * sc, leaflet_width * sc, 6,  -12, 1) ]
-  [ /(265) &(12)                  OrganicPetiole(petiole_len * 0.38 * sc, leaflet_len * 0.60 * sc, leaflet_width * sc, -6,  14, -1) ]
-  (* 5 irregularly grouped perimeter fruiting scapes draping crimson strawberries cleanly above y = 0 *)
-  [ /(5)   BerryScape(petiole_len * 1.18 * sc, berry_scale * 1.06 * sc, 1) ]
-  [ /(78)  BerryScape(petiole_len * 1.04 * sc, berry_scale * 0.94 * sc, -1) ]
-  [ /(152) BerryScape(petiole_len * 1.16 * sc, berry_scale * 1.08 * sc, 1) ]
-  [ /(228) BerryScape(petiole_len * 1.08 * sc, berry_scale * 0.98 * sc, -1) ]
-  [ /(296) BerryScape(petiole_len * 1.12 * sc, berry_scale * 1.02 * sc, 1) ]
-  (* 4 irregularly placed dainty flowering cymes rising softly among the leaves *)
-  [ /(46)  FlowerScape(petiole_len * 1.08 * sc, flower_scale * 1.04 * sc, 1) ]
-  [ /(136) FlowerScape(petiole_len * 0.94 * sc, flower_scale * 0.96 * sc, -1) ]
-  [ /(210) FlowerScape(petiole_len * 1.06 * sc, flower_scale * 1.02 * sc, 1) ]
-  [ /(312) FlowerScape(petiole_len * 0.96 * sc, flower_scale * 0.94 * sc, -1) ];
+  '(2) ContourCircle ContourSides(8) !(0.15 * sc) StartGC F(0.04 * sc) !(0.12 * sc) F(0.03 * sc) EndGC
+  LeafRing(0, 7, 11, rosette_spread + 15, 2.5, 1.04, 1.01, sc, 15)
+  LeafRing(0, 6, 38, rosette_spread - 1,  4.0, 0.91, 0.92, sc, 12)
+  LeafRing(0, 4, 24, rosette_spread - 22, 2.5, 0.59, 0.70, sc,  8)
+  LeafRing(0, 2, 80, 11,                  1.0, 0.36, 0.59, sc,  6)
+  ScapeRing(0, 5, 5, 0, sc) ScapeRing(0, 4, 46, 1, sc);
 
-(* Organically curved, gently twisted petiole carrying 3 asymmetrically tilted serrated leaflets *)
+LeafRing(i, n, a0, pitch, pj, pm, lm, sc, ym) :
+  when i < n ->
+    [ /(a0 + i * (360.0 / n) + 6 * wob(i + a0)) &(pitch + pj * wob(i * 3 + a0))
+      OrganicPetiole(petiole_len * pm * (1.0 + 0.08 * wob(i * 5 + a0)) * sc,
+        leaflet_len * lm * (1.0 + 0.06 * wob(i * 7 + a0)) * sc, leaflet_width * sc,
+        ym * sgn_alt(i) * (0.85 + 0.2 * wob(i + n)), 16 * sgn_alt(i + 1) * (0.85 + 0.2 * wob(i * 2 + n)), sgn_alt(i)) ]
+    LeafRing(i + 1, n, a0, pitch, pj, pm, lm, sc, ym)
+  else -> empty;
+
+ScapeRing(i, n, a0, kind, sc) :
+  when i < n && kind == 0 ->
+    [ /(a0 + i * (360.0 / n) + 5 * wob(i))
+      BerryScape(petiole_len * (1.12 + 0.06 * wob(i * 3)) * sc, berry_scale * (1.02 + 0.06 * wob(i * 5)) * sc, sgn_alt(i)) ]
+    ScapeRing(i + 1, n, a0, kind, sc)
+  when i < n ->
+    [ /(a0 + i * (360.0 / n) + 6 * wob(i + 4))
+      FlowerScape(petiole_len * (1.01 + 0.06 * wob(i * 3)) * sc, flower_scale * (0.99 + 0.05 * wob(i * 5)) * sc, sgn_alt(i)) ]
+    ScapeRing(i + 1, n, a0, kind, sc)
+  else -> empty;
+
 OrganicPetiole(plen, llen, lwid, yaw, twist, sgn) ->
-  '(1) ContourCircle ContourSides(5)
-  !(0.023) StartGC
-    F(plen * 0.40) +(yaw * 0.45) &(9)
-    !(0.018) F(plen * 0.36) +(yaw * 0.55) &(10)
-    !(0.014) F(plen * 0.26)
-  EndGC
-  &(9) /(twist)
-  (* Central terminal serrated leaflet with natural slight tilt *)
+  '(1) ContourCircle ContourSides(5) !(0.023) StartGC
+    F(plen * 0.40) +(yaw * 0.45) &(9) !(0.018) F(plen * 0.36) +(yaw * 0.55) &(10) !(0.014) F(plen * 0.26) EndGC &(9) /(twist)
   [ !(0.011) F(llen * 0.09) &(7) +(4 * sgn) StrawberryLeaflet(llen) ]
-  (* Paired slightly asymmetric flanking lateral leaflets with subtle size & pitch variation *)
   [ +(52 + lwid * 26) &(6) /(14 * sgn)  !(0.010) F(llen * 0.08) StrawberryLeaflet(llen * (0.78 + lwid * 0.34)) ]
   [ -(56 + lwid * 26) &(4) /(-12 * sgn) !(0.010) F(llen * 0.07) StrawberryLeaflet(llen * (0.72 + lwid * 0.32)) ];
 
-(* Elevated outward arch so berries drape visibly around the skirt while clearing y = 0.000! *)
 BerryScape(slen, bs, sgn) ->
-  '(1) ContourCircle ContourSides(5)
-  &(34) !(0.020) StartGC
-    F(slen * 0.50) +(7 * sgn) &(24) !(0.017) F(slen * 0.46) &(30) !(0.015) F(slen * 0.34)
-  EndGC
+  '(1) ContourCircle ContourSides(5) &(34) !(0.020) StartGC F(slen * 0.50) +(7 * sgn) &(24) !(0.017) F(slen * 0.46) &(30) !(0.015) F(slen * 0.34) EndGC
   [ +(30 * sgn) &(44) !(0.013) F(0.11) &(48) StrawberryFruit(bs) ]
   [ -(32 * sgn) &(38) !(0.013) F(0.14) &(54) StrawberryFruit(bs * 0.86) ];
 
-(* Well-spaced dainty 2-bloom flowering cyme with natural asymmetry *)
 FlowerScape(slen, fs, sgn) ->
-  '(1) ContourCircle ContourSides(5)
-  &(24) !(0.017) StartGC
-    F(slen * 0.54) +(8 * sgn) &(10) !(0.013) F(slen * 0.42)
-  EndGC
-  [ +(40 * sgn) &(16) !(0.010) F(0.22) StrawberryFlower(fs) ]
-  [ -(42 * sgn) &(28) !(0.010) F(0.24) StrawberryFlower(fs * 0.88) ];
+  '(1) ContourCircle ContourSides(5) &(24) !(0.017) StartGC F(slen * 0.54) +(8 * sgn) &(10) !(0.013) F(slen * 0.42) EndGC
+  [ +(40 * sgn) &(16) !(0.010) F(0.22) StrawberryFlower(fs) ] [ -(42 * sgn) &(28) !(0.010) F(0.24) StrawberryFlower(fs * 0.88) ];
 
-(* Algebraically exact symmetric parabolic stolon arch -> DaughterCrown sits flush at y = 0.000! *)
+(* Symmetric parabolic stolon arch placing daughter crowns flush at y = 0.000 *)
 StolonRunner(rstep, dsc, sgn, stage) ->
-  '(2) ContourCircle ContourSides(5)
-  !(0.020) StartGC
-    &(56) F(rstep * 0.92)
-    &(20) F(rstep * 0.92)
-    &(14) +(11 * sgn) F(rstep * 0.72)
-    &(14) F(rstep * 0.92)
-    &(20) F(rstep * 0.92)
-  EndGC
-  ^(124)
-  DaughterByStage(dsc, sgn, stage);
+  '(2) ContourCircle ContourSides(5) !(0.020) StartGC
+    &(56) F(rstep * 0.92) &(20) F(rstep * 0.92) &(14) +(11 * sgn) F(rstep * 0.72) &(14) F(rstep * 0.92) &(20) F(rstep * 0.92)
+  EndGC ^(124) DaughterByStage(dsc, sgn, stage);
 
-(* Three distinct natural ages of daughter plantlets — zero identical clone wheels! *)
 DaughterByStage(sc, sgn, stage) :
-  when stage == 2 ->
-    (* Established daughter: dense 8-leaf organic tuft + bloom + berry + trailing baby stolon tip *)
-    DaughterBase(sc, sgn)
-    [ /(15)  &(rosette_spread + 14) OrganicPetiole(petiole_len * 0.90 * sc, leaflet_len * 0.90 * sc, leaflet_width * sc, 12,  16, sgn) ]
-    [ /(88)  &(rosette_spread + 10) OrganicPetiole(petiole_len * 0.82 * sc, leaflet_len * 0.84 * sc, leaflet_width * sc, -14, -18, -sgn) ]
-    [ /(158) &(rosette_spread + 15) OrganicPetiole(petiole_len * 0.88 * sc, leaflet_len * 0.88 * sc, leaflet_width * sc, 10,  14, sgn) ]
-    [ /(236) &(rosette_spread + 11) OrganicPetiole(petiole_len * 0.84 * sc, leaflet_len * 0.82 * sc, leaflet_width * sc, -12, -16, -sgn) ]
-    [ /(308) &(rosette_spread + 13) OrganicPetiole(petiole_len * 0.86 * sc, leaflet_len * 0.86 * sc, leaflet_width * sc, 14,  18, sgn) ]
-    [ /(52)  &(rosette_spread - 16) OrganicPetiole(petiole_len * 0.58 * sc, leaflet_len * 0.68 * sc, leaflet_width * sc, -8,  14, -sgn) ]
-    [ /(204) &(rosette_spread - 20) OrganicPetiole(petiole_len * 0.54 * sc, leaflet_len * 0.64 * sc, leaflet_width * sc, 9,  -14, sgn) ]
-    [ /(124) &(10)                  OrganicPetiole(petiole_len * 0.34 * sc, leaflet_len * 0.56 * sc, leaflet_width * sc, -5,  12, -sgn) ]
-    [ /(118) FlowerScape(petiole_len * 0.90 * sc, flower_scale * 0.92 * sc, sgn) ]
-    [ /(332) BerryScape(petiole_len * 1.00 * sc, berry_scale * 0.84 * sc, -sgn) ]
-    (* Short extending 2nd-order stolon tip reaching outward cleanly above ground *)
-    [ /(28) '(2) ContourCircle ContourSides(4) !(0.015) StartGC &(72) F(0.32) &(12) +(14 * sgn) !(0.011) F(0.28) ^(18) !(0.008) F(0.14) EndGC ]
-  when stage == 1 ->
-    (* Mid daughter: asymmetric 7-leaf lush tuft + bloom + berry *)
-    DaughterBase(sc, sgn)
-    [ /(22)  &(rosette_spread + 13) OrganicPetiole(petiole_len * 0.86 * sc, leaflet_len * 0.86 * sc, leaflet_width * sc, -11, 16, -sgn) ]
-    [ /(104) &(rosette_spread + 10) OrganicPetiole(petiole_len * 0.78 * sc, leaflet_len * 0.80 * sc, leaflet_width * sc, 13, -15, sgn) ]
-    [ /(186) &(rosette_spread + 14) OrganicPetiole(petiole_len * 0.84 * sc, leaflet_len * 0.84 * sc, leaflet_width * sc, -12, 14, -sgn) ]
-    [ /(274) &(rosette_spread + 11) OrganicPetiole(petiole_len * 0.80 * sc, leaflet_len * 0.82 * sc, leaflet_width * sc, 10, -18, sgn) ]
-    [ /(62)  &(rosette_spread - 18) OrganicPetiole(petiole_len * 0.56 * sc, leaflet_len * 0.66 * sc, leaflet_width * sc, 8,   15, sgn) ]
-    [ /(238) &(rosette_spread - 22) OrganicPetiole(petiole_len * 0.52 * sc, leaflet_len * 0.62 * sc, leaflet_width * sc, -9, -13, -sgn) ]
-    [ /(310) &(11)                  OrganicPetiole(petiole_len * 0.34 * sc, leaflet_len * 0.54 * sc, leaflet_width * sc, 6,  -12, sgn) ]
-    [ /(142) FlowerScape(petiole_len * 0.88 * sc, flower_scale * 0.90 * sc, -sgn) ]
-    [ /(318) BerryScape(petiole_len * 0.96 * sc, berry_scale * 0.80 * sc, sgn) ]
+  when stage >= 1 ->
+    DaughterBase(sc)
+    LeafRing(0, 3 + stage, 18, rosette_spread + 12, 2.5, 0.84, 0.84, sc, 12)
+    LeafRing(0, 2, 56, rosette_spread - 19, 2.0, 0.55, 0.65, sc, 8)
+    LeafRing(0, 1, 124 + stage * 60, 11, 0, 0.34, 0.55, sc, 6)
+    [ /(130) FlowerScape(petiole_len * 0.89 * sc, flower_scale * 0.91 * sc, sgn) ]
+    [ /(325) BerryScape(petiole_len * 0.98 * sc, berry_scale * (0.76 + 0.04 * stage) * sc, -sgn) ]
+    RunnerTip(stage, sgn)
   else ->
-    (* Young newly-rooted baby plantlet: tight 4-leaf upright tuft, no fruit yet *)
-    DaughterBase(sc, sgn)
-    [ /(18)  &(rosette_spread + 8)  OrganicPetiole(petiole_len * 0.76 * sc, leaflet_len * 0.78 * sc, leaflet_width * sc, 10,  14, sgn) ]
-    [ /(126) &(rosette_spread + 10) OrganicPetiole(petiole_len * 0.80 * sc, leaflet_len * 0.82 * sc, leaflet_width * sc, -12, -16, -sgn) ]
-    [ /(244) &(rosette_spread + 6)  OrganicPetiole(petiole_len * 0.72 * sc, leaflet_len * 0.74 * sc, leaflet_width * sc, 9,   16, sgn) ]
-    [ /(320) &(12)                  OrganicPetiole(petiole_len * 0.42 * sc, leaflet_len * 0.58 * sc, leaflet_width * sc, -7, -12, -sgn) ];
+    DaughterBase(sc) LeafRing(0, 3, 18, rosette_spread + 8, 2.0, 0.76, 0.78, sc, 10) LeafRing(0, 1, 320, 12, 0, 0.42, 0.58, sc, 7);
 
-DaughterBase(sc, sgn) ->
-  '(2) ContourCircle ContourSides(7)
-  !(0.11 * sc) StartGC F(0.03 * sc) !(0.09 * sc) F(0.025 * sc) EndGC
-  [ /(35)  &(88) !(0.012) F(0.12 * sc) ]
-  [ /(155) &(88) !(0.012) F(0.12 * sc) ]
-  [ /(275) &(88) !(0.012) F(0.12 * sc) ];
+RunnerTip(stage, sgn) :
+  when stage == 2 -> [ /(28) '(2) ContourCircle ContourSides(4) !(0.015) StartGC &(72) F(0.32) &(12) +(14 * sgn) !(0.011) F(0.28) ^(18) !(0.008) F(0.14) EndGC ]
+  else            -> empty;
 
-(* Plump broad-shouldered heart-conical true-diameter 2*R crimson strawberry
-   with 7-pointed star green calyx cap and surface-nested golden teardrop achenes! *)
+DaughterBase(sc) ->
+  '(2) ContourCircle ContourSides(7) !(0.11 * sc) StartGC F(0.03 * sc) !(0.09 * sc) F(0.025 * sc) EndGC
+  [ /(35) &(88) !(0.012) F(0.12 * sc) ] [ /(155) &(88) !(0.012) F(0.12 * sc) ] [ /(275) &(88) !(0.012) F(0.12 * sc) ];
+
 StrawberryFruit(bs) ->
-  BerryCalyx(bs * 0.24)
-  [
-    '(4) ContourCircle ContourSides(10) StartGC
-      !(0.02 * bs) F(0.025 * bs)
-      !(0.18 * bs) F(0.035 * bs)
-      !(0.23 * bs) F(0.055 * bs)
-      !(0.21 * bs) F(0.055 * bs)
-      !(0.16 * bs) F(0.048 * bs)
-      !(0.10 * bs) F(0.036 * bs)
-      !(0.04 * bs) F(0.020 * bs)
-      !(0.008)
-    EndGC
-  ]
-  (* Golden teardrop achenes seated FLUSH on all 3 staggered bands of the crimson berry! *)
-  [ f(0.095 * bs) AcheneRing8(0.112 * bs, 0.018 * bs) ]
-  [ f(0.155 * bs) /(30) AcheneRing6(0.100 * bs, 0.017 * bs) ]
-  [ f(0.212 * bs) /(15) AcheneRing4(0.072 * bs, 0.015 * bs) ];
+  WhorlRing(0, 7, 0, 77, 0, bs * 0.24)
+  [ '(4) ContourCircle ContourSides(10) StartGC !(0.02 * bs) F(0.025 * bs) !(0.18 * bs) F(0.035 * bs) !(0.23 * bs) F(0.055 * bs)
+      !(0.21 * bs) F(0.055 * bs) !(0.16 * bs) F(0.048 * bs) !(0.10 * bs) F(0.036 * bs) !(0.04 * bs) F(0.020 * bs) !(0.008) EndGC ]
+  [ f(0.095 * bs) AcheneRing(0, 8, 0.112 * bs, 78, 0.018 * bs) ]
+  [ f(0.155 * bs) /(30) AcheneRing(0, 6, 0.100 * bs, 70, 0.017 * bs) ]
+  [ f(0.212 * bs) /(15) AcheneRing(0, 4, 0.072 * bs, 62, 0.015 * bs) ];
 
-BerryCalyx(s) ->
-  '(1)
-  [ /(0)   &(76) SepalBlade(s) ]
-  [ /(51)  &(78) SepalBlade(s * 0.94) ]
-  [ /(103) &(76) SepalBlade(s) ]
-  [ /(154) &(78) SepalBlade(s * 0.94) ]
-  [ /(206) &(76) SepalBlade(s) ]
-  [ /(257) &(78) SepalBlade(s * 0.94) ]
-  [ /(309) &(76) SepalBlade(s) ];
+AcheneRing(i, n, rad, pitch, sz) :
+  when i < n -> [ /(i * (360.0 / n)) &(90) f(rad) ^(pitch) AcheneSeed(sz) ] AcheneRing(i + 1, n, rad, pitch, sz)
+  else       -> empty;
 
-(* Tiny flush teardrop golden seed speck lying smoothly along the crimson skin *)
-AcheneSeed(sz) as
-  '(3) { . +(26) f(sz * 0.65) -(52) f(sz * 0.65) -(128) f(sz * 0.65) -(52) f(sz * 0.65) };
+WhorlRing(i, n, a0, pitch, kind, s) :
+  when i < n && kind == 0 -> [ /(a0 + i * (360.0 / n)) &(pitch) '(1) SepalBlade(s * (0.97 + 0.03 * sgn_alt(i))) ] WhorlRing(i + 1, n, a0, pitch, kind, s)
+  when i < n              -> [ /(a0 + i * (360.0 / n)) &(pitch) '(3) StrawberryPetal(s) ] WhorlRing(i + 1, n, a0, pitch, kind, s)
+  else                    -> empty;
 
-AcheneRing8(rad, sz) ->
-  [ /(0)   &(90) f(rad) ^(78) AcheneSeed(sz) ]
-  [ /(45)  &(90) f(rad) ^(78) AcheneSeed(sz) ]
-  [ /(90)  &(90) f(rad) ^(78) AcheneSeed(sz) ]
-  [ /(135) &(90) f(rad) ^(78) AcheneSeed(sz) ]
-  [ /(180) &(90) f(rad) ^(78) AcheneSeed(sz) ]
-  [ /(225) &(90) f(rad) ^(78) AcheneSeed(sz) ]
-  [ /(270) &(90) f(rad) ^(78) AcheneSeed(sz) ]
-  [ /(315) &(90) f(rad) ^(78) AcheneSeed(sz) ];
-
-AcheneRing6(rad, sz) ->
-  [ /(0)   &(90) f(rad) ^(70) AcheneSeed(sz) ]
-  [ /(60)  &(90) f(rad) ^(70) AcheneSeed(sz) ]
-  [ /(120) &(90) f(rad) ^(70) AcheneSeed(sz) ]
-  [ /(180) &(90) f(rad) ^(70) AcheneSeed(sz) ]
-  [ /(240) &(90) f(rad) ^(70) AcheneSeed(sz) ]
-  [ /(300) &(90) f(rad) ^(70) AcheneSeed(sz) ];
-
-AcheneRing4(rad, sz) ->
-  [ /(0)   &(90) f(rad) ^(62) AcheneSeed(sz) ]
-  [ /(90)  &(90) f(rad) ^(62) AcheneSeed(sz) ]
-  [ /(180) &(90) f(rad) ^(62) AcheneSeed(sz) ]
-  [ /(270) &(90) f(rad) ^(62) AcheneSeed(sz) ];
-
-(* Crisp dainty 5-petal golden strawberry blossom with green sepal star & orange dome *)
 StrawberryFlower(s) ->
-  [ /(36)  &(88) '(1) SepalBlade(s * 0.86) ]
-  [ /(108) &(88) '(1) SepalBlade(s * 0.86) ]
-  [ /(180) &(88) '(1) SepalBlade(s * 0.86) ]
-  [ /(252) &(88) '(1) SepalBlade(s * 0.86) ]
-  [ /(324) &(88) '(1) SepalBlade(s * 0.86) ]
-  f(s * 0.04)
-  [ /(0)   &(74) '(3) StrawberryPetal(s * 0.94) ]
-  [ /(72)  &(74) '(3) StrawberryPetal(s * 0.94) ]
-  [ /(144) &(74) '(3) StrawberryPetal(s * 0.94) ]
-  [ /(216) &(74) '(3) StrawberryPetal(s * 0.94) ]
-  [ /(288) &(74) '(3) StrawberryPetal(s * 0.94) ]
-  '(7) ContourCircle ContourSides(8) StartGC
-    !(s * 0.16) F(s * 0.08) !(s * 0.30) F(s * 0.08) !(s * 0.22) F(s * 0.06) !(0.008)
-  EndGC;
+  WhorlRing(0, 5, 36, 88, 0, s * 0.86) f(s * 0.04) WhorlRing(0, 5, 0, 74, 1, s * 0.94)
+  '(7) ContourCircle ContourSides(8) StartGC !(s * 0.16) F(s * 0.08) !(s * 0.30) F(s * 0.08) !(s * 0.22) F(s * 0.06) !(0.008) EndGC;
 
+AcheneSeed(sz)       as '(3) { . +(26) f(sz * 0.65) -(52) f(sz * 0.65) -(128) f(sz * 0.65) -(52) f(sz * 0.65) };
 StrawberryLeaflet(s) as '(1) { . +(35.5) f(s * 0.172) +(18.9) f(s * 0.172) -(81.0) f(s * 0.067) +(77.9) f(s * 0.192) -(96.3) f(s * 0.085) +(85.6) f(s * 0.184) -(101.5) f(s * 0.103) +(82.0) f(s * 0.139) -(97.0) f(s * 0.124) +(65.7) f(s * 0.112) -(89.2) f(s * 0.122) +(43.2) f(s * 0.144) -(67.4) f(s * 0.144) +(43.2) f(s * 0.122) -(89.2) f(s * 0.112) +(65.7) f(s * 0.124) -(97.0) f(s * 0.139) +(82.0) f(s * 0.103) -(101.5) f(s * 0.184) +(85.6) f(s * 0.085) -(96.3) f(s * 0.192) +(77.9) f(s * 0.067) -(81.0) f(s * 0.172) +(18.9) f(s * 0.172) };
 StrawberryPetal(s)   as { . +(40.6) f(s * 0.184) -(1.9) f(s * 0.384) -(27.3) f(s * 0.306) -(48.6) f(s * 0.264) -(41.8) f(s * 0.265) -(21.8) f(s * 0.265) -(41.8) f(s * 0.264) -(48.6) f(s * 0.306) -(27.3) f(s * 0.384) -(1.9) f(s * 0.184) };
 SepalBlade(s)        as { . +(39.1) f(s * 0.206) -(40.7) f(s * 0.360) -(11.5) f(s * 0.308) -(2.4) f(s * 0.187) -(149.0) f(s * 0.187) -(2.4) f(s * 0.308) -(11.5) f(s * 0.360) -(40.7) f(s * 0.206) };

@@ -1,125 +1,78 @@
-(* Hero Common Bracken Fern (Pteridium aquilinum) — v6.
-   Woodland stand of 7 staggered creeping-rhizome bracken fronds rising on
-   stout smooth-GC upright olive-brown stipes before bending cleanly outward
-   into broad, horizontally-held triangular (deltoid) tripartite / bipinnate-
-   tripinnatifid lacy canopies with TRUE fractal L-system self-similarity:
-   5 pairs of tapering PrimaryPinna tiers along the lower rachis seamlessly
-   hand off straight ahead into a terminal PrimaryPinna forming the entire
-   upper frond apex — so the frond tip has the EXACT same lacy scalloped
-   self-similar geometry and crisp pointed taper as every primary pinna! *)
+(* Hero Common Bracken Fern (Pteridium aquilinum):
+   Woodland stand of 7 creeping-rhizome fronds rising on upright stipes into broad
+   deltoid bipinnate canopies with self-similar PrimaryPinna lateral tiers and apex. *)
 
-let stipe_h = 3.8;
-let blade_len = 5.6;
-let blade_tilt = 66.0;
-let pinna_span = 2.85;
+let stipe_h     = 3.8;
+let blade_len   = 5.6;
+let blade_tilt  = 66.0;
+let pinna_span  = 2.85;
 let pinnule_len = 0.86;
-let stipe_w = 0.14;
-let arch_deg = 24.0;
+let stipe_w     = 0.14;
+let arch_deg    = 24.0;
 
-settings {
-  derivations = 54;
-  elasticity = 0;
-  width_scale = 1;
-}
+settings { derivations = 54; elasticity = 0; width_scale = 1; }
 
-let stipe_segs = 5;
+let stipe_segs  = 5;
 let lower_tiers = 5;
 
-(* Linear deltoid span across the 5 lower primary-pinna pairs *)
-fn tier_span(t) =
-  pinna_span * lerp(1.00, 0.42, clamp(t, 0, 1));
+fn tier_span(i)   = pinna_span * lerp(1.00, 0.42, clamp(i / lower_tiers, 0, 1)) * lerp(1.0, 1.12, i == 0);
+fn tier_n(i)      = lerp(max(5, round(10.5 - i * 1.25)), 11, i == 0);
+fn tier_wt(i)     = lerp(lerp(0.84, 0.44, i / lower_tiers), 1.0, i == 0);
+fn tier_yaw(i)    = lerp(lerp(68, 60, i / lower_tiers), 66, i == 0);
+fn pinna_taper(u) = lerp(0.86, 1.00, smoothstep(0.0, 0.12, clamp(u, 0, 1))) * lerp(1.00, 0.22, smoothstep(0.12, 1.00, clamp(u, 0, 1)) ^ 0.94);
 
-(* Smooth monotonic taper along every PrimaryPinna (both lateral pinnae AND the terminal frond apex!) *)
-fn pinna_taper(u) =
-  lerp(0.86, 1.00, smoothstep(0.0, 0.12, clamp(u, 0, 1)))
-  * lerp(1.00, 0.22, smoothstep(0.12, 1.00, clamp(u, 0, 1)) ^ 0.94);
+axiom: FrondStand(0, 7);
 
-axiom:
-  [ PlaceFrond(0.00, 0.00, 0,   1.04, 5) ]
-  [ PlaceFrond(0.78, 0.44, 118, 0.96, 8) ]
-  [ PlaceFrond(-0.84, 0.38, 232, 0.92, 9) ]
-  [ PlaceFrond(0.32, -0.88, 58,  0.84, 11) ]
-  [ PlaceFrond(-0.56, -0.74, 178, 0.80, 12) ]
-  [ PlaceFrond(1.08, -0.36, 304, 0.72, 14) ]
-  [ PlaceFrond(-1.04, 0.92, 22,  0.66, 15) ];
-
-PlaceFrond(ox, oz, az, sc, lean) ->
-  [ &(90) f(ox) +(90) f(oz) -(90) ^(90)
-    /(az) &(lean) $
-    '(2) ContourSides(7) ContourCircle !(stipe_w * sc * 1.24) StartGC
-    Stipe(0, sc) ];
+(* Stagger stipe bases asymmetrically around heading so deltoid canopies cover center without shrinking span *)
+FrondStand(i, n) :
+  when i < n ->
+    [ /(i * 137.508 + lerp(70.0, -115.0, i % 2)) &(90) f((i > 0) * lerp(0.86, 1.34, max(0, i - 1) / 5.0)) ^(90)
+      /(-lerp(70.0, -115.0, i % 2)) &(lerp(5.0, 15.0, i / 6.0)) $
+      '(2) ContourSides(7) ContourCircle !(stipe_w * lerp(1.04, 0.66, i / 6.0) * 1.24) StartGC Stipe(0, lerp(1.04, 0.66, i / 6.0)) ]
+    FrondStand(i + 1, n)
+  else -> empty;
 
 Stipe(k, sc) :
   when k < stipe_segs ->
-    &(2.4)
-    !(stipe_w * sc * lerp(1.18, 0.76, k / stipe_segs))
-    F(stipe_h * sc / stipe_segs)
-    Stipe(k + 1, sc)
+    &(2.4) !(stipe_w * sc * lerp(1.18, 0.76, k / stipe_segs)) F(stipe_h * sc / stipe_segs) Stipe(k + 1, sc)
   else ->
-    EndGC
-    &(blade_tilt * 0.42)
-    '(1) ContourSides(6) ContourCircle !(stipe_w * sc * 0.74) StartGC
-    F(0.24 * sc)
-    &(blade_tilt * 0.58) $
-    BrackenRachis(0, sc);
+    EndGC &(blade_tilt * 0.42) '(1) ContourSides(6) ContourCircle !(stipe_w * sc * 0.74) StartGC
+    F(0.24 * sc) &(blade_tilt * 0.58) $ BrackenRachis(0, sc);
 
-(* 5 lateral PrimaryPinna pairs handing off directly into a self-similar terminal PrimaryPinna apex! *)
-BrackenRachis(t_idx, sc) :
-  when t_idx == 0 ->
-    &(arch_deg * 0.06)
-    !(stipe_w * sc * 0.68)
-    F(blade_len * sc * 0.07)
-    [ +(66) ^(7) /(8) PrimaryPinna(0, 11, tier_span(0.0) * sc * 1.12, 1.00, 1, sc) ]
-    [ -(66) ^(7) \(8) PrimaryPinna(0, 11, tier_span(0.0) * sc * 1.12, 1.00, -1, sc) ]
-    BrackenRachis(1, sc)
-  when t_idx < lower_tiers ->
-    &(arch_deg * 0.09)
-    !(stipe_w * sc * lerp(0.64, 0.34, t_idx / lower_tiers))
-    F(blade_len * sc * lerp(0.14, 0.095, t_idx / lower_tiers))
-    [ +(lerp(68, 60, t_idx / lower_tiers)) ^(6) /(6)
-      PrimaryPinna(0, max(5, round(10.5 - t_idx * 1.25)), tier_span(t_idx / lower_tiers) * sc, lerp(0.84, 0.44, t_idx / lower_tiers), 1, sc) ]
-    [ -(lerp(68, 60, t_idx / lower_tiers)) ^(6) \(6)
-      PrimaryPinna(0, max(5, round(10.5 - t_idx * 1.25)), tier_span(t_idx / lower_tiers) * sc, lerp(0.84, 0.44, t_idx / lower_tiers), -1, sc) ]
-    BrackenRachis(t_idx + 1, sc)
-  else ->
-    (* TRUE SELF-SIMILARITY: the upper frond apex IS literally a PrimaryPinna continuing straight ahead! *)
-    EndGC
-    PrimaryPinna(0, 10, blade_len * 0.48 * sc, 0.88, 0, sc);
+(* 5 tapering PrimaryPinna pairs handing off straight into a self-similar terminal PrimaryPinna apex *)
+BrackenRachis(i, sc) :
+  when i < lower_tiers ->
+    &(arch_deg * lerp(0.09, 0.06, i == 0)) !(stipe_w * sc * lerp(lerp(0.64, 0.34, i / lower_tiers), 0.68, i == 0))
+    F(blade_len * sc * lerp(lerp(0.14, 0.095, i / lower_tiers), 0.07, i == 0))
+    [ +(tier_yaw(i)) ^(lerp(6, 7, i == 0)) /(lerp(6, 8, i == 0)) PrimaryPinna(0, tier_n(i), tier_span(i) * sc, tier_wt(i), 1, sc) ]
+    [ -(tier_yaw(i)) ^(lerp(6, 7, i == 0)) \(lerp(6, 8, i == 0)) PrimaryPinna(0, tier_n(i), tier_span(i) * sc, tier_wt(i), -1, sc) ]
+    BrackenRachis(i + 1, sc)
+  else -> EndGC PrimaryPinna(0, 10, blade_len * 0.48 * sc, 0.88, 0, sc);
 
-(* Self-similar PrimaryPinna: used for BOTH lateral pinnae (side = +-1) AND the terminal frond apex (side = 0)! *)
-PrimaryPinna(j, n_segs, total_span, tier_wt, side, sc) :
+(* Omit ContourSides here because lateral PrimaryPinna runs inside an open BrackenRachis StartGC *)
+PrimaryPinna(j, n_segs, total_span, wt, side, sc) :
   when j == 0 ->
-    '(1) ContourCircle !(0.052 * sc * lerp(0.62, 1.0, tier_wt)) StartGC
-    &(1.8) F(total_span / n_segs * 0.85)
-    EmitSubPinnaPair(0.08, tier_wt, side, sc)
-    PrimaryPinna(1, n_segs, total_span, tier_wt, side, sc)
+    '(1) ContourCircle !(0.052 * sc * lerp(0.62, 1.0, wt)) StartGC &(1.8) F(total_span / n_segs * 0.85)
+    SubPinnaPair(0.08, wt, side, sc) PrimaryPinna(1, n_segs, total_span, wt, side, sc)
   when j < n_segs ->
-    &(2.0)
-    !(0.050 * sc * lerp(0.58, 1.0, tier_wt) * (1.0 - 0.86 * j / n_segs))
+    &(2.0) !(0.050 * sc * lerp(0.58, 1.0, wt) * (1.0 - 0.86 * j / n_segs))
     F(total_span / n_segs * lerp(1.12, 0.64, j / n_segs))
-    EmitSubPinnaPair((j + 0.4) / n_segs, tier_wt, side, sc)
-    PrimaryPinna(j + 1, n_segs, total_span, tier_wt, side, sc)
-  else ->
-    !(0) F(0.02 * sc) EndGC
-    TaperApex(pinnule_len * sc * tier_wt * 0.56);
+    SubPinnaPair((j + 0.4) / n_segs, wt, side, sc) PrimaryPinna(j + 1, n_segs, total_span, wt, side, sc)
+  else -> !(0) F(0.02 * sc) EndGC TaperApex(pinnule_len * sc * wt * 0.56);
 
-EmitSubPinnaPair(u, tier_wt, side, sc) :
+SubPinnaPair(u, wt, side, sc) :
   when u < 0.72 ->
-    [ +(lerp(74, 54, u)) ^(4) /(6)
-      ScallopedPinnule(pinnule_len * sc * tier_wt * pinna_taper(u) * lerp(1.00, 1.24, max(0, side) * (1.0 - u) * tier_wt)) ]
-    [ -(lerp(74, 54, u)) ^(4) \(6)
-      ScallopedPinnule(pinnule_len * sc * tier_wt * pinna_taper(u) * lerp(1.00, 1.24, max(0, -side) * (1.0 - u) * tier_wt)) ]
+    [ +(lerp(74, 54, u)) ^(4) /(6) ScallopedPinnule(pinnule_len * sc * wt * pinna_taper(u) * lerp(1.00, 1.24, max(0, side) * (1.0 - u) * wt)) ]
+    [ -(lerp(74, 54, u)) ^(4) \(6) ScallopedPinnule(pinnule_len * sc * wt * pinna_taper(u) * lerp(1.00, 1.24, max(0, -side) * (1.0 - u) * wt)) ]
   else ->
-    [ +(lerp(58, 42, u)) ^(3) /(4)
-      TongueLobe(pinnule_len * 0.88 * sc * tier_wt * pinna_taper(u)) ]
-    [ -(lerp(58, 42, u)) ^(3) \(4)
-      TongueLobe(pinnule_len * 0.88 * sc * tier_wt * pinna_taper(u)) ];
+    [ +(lerp(58, 42, u)) ^(3) /(4) TongueLobe(pinnule_len * 0.88 * sc * wt * pinna_taper(u)) ]
+    [ -(lerp(58, 42, u)) ^(3) \(4) TongueLobe(pinnule_len * 0.88 * sc * wt * pinna_taper(u)) ];
 
-ScallopedPinnule(s) ->
+ScallopedPinnule(s) as
   { . +(71.6) f(s * 0.063) -(0.6) f(s * 0.153) -(75.1) f(s * 0.070) -(67.5) f(s * 0.111) +(135.7) f(s * 0.103) -(69.1) f(s * 0.070) -(64.7) f(s * 0.100) +(129.6) f(s * 0.090) -(64.9) f(s * 0.070) -(61.5) f(s * 0.087) +(119.5) f(s * 0.075) -(60.1) f(s * 0.065) -(57.2) f(s * 0.069) +(105.8) f(s * 0.060) -(49.2) f(s * 0.061) -(51.6) f(s * 0.049) +(74.7) f(s * 0.067) -(28.0) f(s * 0.092) -(10.7) f(s * 0.076) -(19.8) f(s * 0.041) -(93.9) f(s * 0.041) -(19.8) f(s * 0.076) -(10.7) f(s * 0.092) -(28.0) f(s * 0.067) +(74.7) f(s * 0.049) -(51.6) f(s * 0.061) -(49.2) f(s * 0.060) +(105.8) f(s * 0.069) -(57.2) f(s * 0.065) -(60.1) f(s * 0.075) +(119.5) f(s * 0.087) -(61.5) f(s * 0.070) -(64.9) f(s * 0.090) +(129.6) f(s * 0.100) -(64.7) f(s * 0.070) -(69.1) f(s * 0.103) +(135.7) f(s * 0.111) -(67.5) f(s * 0.070) -(75.1) f(s * 0.153) -(0.6) f(s * 0.063) };
 
-TaperApex(s) ->
+TaperApex(s) as
   { . +(83.8) f(s * 0.186) -(88.6) f(s * 0.120) -(49.7) f(s * 0.086) +(82.7) f(s * 0.091) -(37.3) f(s * 0.101) -(35.9) f(s * 0.071) +(63.4) f(s * 0.095) -(28.1) f(s * 0.101) -(26.9) f(s * 0.062) +(44.8) f(s * 0.111) -(21.3) f(s * 0.133) -(10.8) f(s * 0.109) -(132.5) f(s * 0.109) -(10.8) f(s * 0.133) -(21.3) f(s * 0.111) +(44.8) f(s * 0.062) -(26.9) f(s * 0.101) -(28.1) f(s * 0.095) +(63.4) f(s * 0.071) -(35.9) f(s * 0.101) -(37.3) f(s * 0.091) +(82.7) f(s * 0.086) -(49.7) f(s * 0.120) -(88.6) f(s * 0.186) };
 
-TongueLobe(s) ->
+TongueLobe(s) as
   { . +(78.3) f(s * 0.148) -(74.1) f(s * 0.271) -(7.1) f(s * 0.340) -(8.9) f(s * 0.245) -(18.7) f(s * 0.104) -(25.8) f(s * 0.054) -(67.4) f(s * 0.054) -(25.8) f(s * 0.104) -(18.7) f(s * 0.245) -(8.9) f(s * 0.340) -(7.1) f(s * 0.271) -(74.1) f(s * 0.148) };

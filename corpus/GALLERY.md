@@ -29,7 +29,7 @@ Each family includes:
 
 ### #01 [`conifer_columnar_cypress`](./archetypes/conifer_columnar_cypress.rp) (`train`) — Hero Italian Columnar Cypress (Scale-Foliage Plumes)
 
-Plush Tuscan Italian cypress (*Cupressus sempervirens*) with short bare woody ankle, 24 tightly-stacked stochastic whorls of steep fastigiate limbs, and 34.2k densely forked 3D Cupressaceae scale-foliage spriglets forming soft flame-tufted vertical plumes tapering cleanly to a feathery apex.
+Plush Tuscan Italian cypress (*Cupressus sempervirens*) with short bare woody ankle, 24 tightly-stacked stochastic whorls of steep fastigiate limbs, and 33.4k densely forked 3D Cupressaceae scale-foliage spriglets forming soft flame-tufted vertical plumes tapering cleanly to a feathery apex.
 
 ![#01 conifer_columnar_cypress](./gallery/4pov/01_conifer_columnar_cypress.webp)
 
@@ -39,7 +39,7 @@ Plush Tuscan Italian cypress (*Cupressus sempervirens*) with short bare woody an
 
 ### #02 [`conifer_layered_cedar`](./archetypes/conifer_layered_cedar.rp) (`train`) — Hero Cedar of Lebanon (*Cedrus libani*, 3D Needle Shelves)
 
-Monumental tabular Cedar of Lebanon (*Cedrus libani*) with stout smooth-GC tapered trunk, staggered asymmetric sweeping horizontal boughs visible underneath, a broad flat-topped mature crown plateau (`9.12 × 10.79`), and 32.9k true 3D short upward-bristling cedar needle rosettes carpeting the upper surface of every horizontal shelf.
+Monumental tabular Cedar of Lebanon (*Cedrus libani*) with stout smooth-GC tapered trunk, staggered asymmetric sweeping horizontal boughs visible underneath, a broad flat-topped mature crown plateau (`9.15 × 10.03`), and 33.9k true 3D short upward-bristling cedar needle rosettes carpeting the upper surface of every horizontal shelf.
 
 ![#02 conifer_layered_cedar](./gallery/4pov/02_conifer_layered_cedar.webp)
 
@@ -79,7 +79,7 @@ Stately Sugar Pine (*Pinus lambertiana*) with tall smooth bare lower trunk, dead
 
 ### #06 [`conifer_drooping_larch`](./archetypes/conifer_drooping_larch.rp) (`val`) — Hero Golden Drooping Larch (*Larix decidua*, 3D Needle Rosettes)
 
-Iconic golden autumn European/Japanese larch (*Larix decidua* / *L. kaempferi*) with tall slender arrow-straight smooth-GC tapered trunk visible through airy golden lace, 18 asymmetric staggered whorls of horizontal-sweeping catenary boughs curling gracefully upward at their feathery outer tips, long wispy vertical pendulous golden curtains hanging beneath every bough via gravity tropism, and 22.3k true 3D golden-yellow & warm-amber brachyblast needle rosettes (`9.76 × 6.59`).
+Iconic golden autumn European/Japanese larch (*Larix decidua* / *L. kaempferi*) with tall slender arrow-straight smooth-GC tapered trunk visible through airy golden lace, 18 asymmetric staggered whorls of horizontal-sweeping catenary boughs curling gracefully upward at their feathery outer tips, long wispy vertical pendulous golden curtains hanging beneath every bough via gravity tropism, and 23.3k true 3D golden-yellow & warm-amber brachyblast needle rosettes (`9.69 × 6.98`).
 
 ![#06 conifer_drooping_larch](./gallery/4pov/06_conifer_drooping_larch.webp)
 
@@ -124,7 +124,7 @@ Iconic East African Serengeti Umbrella Thorn Acacia (*Vachellia* / *Acacia torti
 
 ### #10 [`broadleaf_slender_birch`](./archetypes/broadleaf_slender_birch.rp) (`train`) — Hero European Silver Birch (*Betula pendula*, Serrated Deltoid Leaves)
 
-Graceful, airy European Silver Birch (*Betula pendula*) with slender root-flared seamless smooth-GC trunk rising ~20% bare (`10.68 × 7.39`), 7 staggered asymmetric whorls of ascending limbs building an irregular multi-plumed ovoid-pyramidal spire, airy outward/upward leafy birch sprays combined with smoothly arching parabolic pendulous weeping tassels, and **2,889 botanically authentic alternate 18-vertex serrated *Betula pendula* leaves** (straight truncate-deltoid base, 4 sharp forward-pointing saw-teeth per side, drawn-out acuminate apex, and slender visible green petiole) on slender dark weeping twigs.
+Graceful, airy European Silver Birch (*Betula pendula*) with slender root-flared seamless smooth-GC trunk rising ~20% bare (`11.12 × 7.69`), 7 staggered asymmetric whorls of ascending limbs building a softly rounded multi-plumed ovoid crown, airy outward/upward leafy birch sprays combined with smoothly arching parabolic pendulous weeping tassels, and **2,889 botanically authentic alternate 18-vertex serrated *Betula pendula* leaves** (straight truncate-deltoid base, 4 sharp forward-pointing saw-teeth per side, drawn-out acuminate apex, and slender visible green petiole) on slender dark weeping twigs.
 
 ![#10 broadleaf_slender_birch](./gallery/4pov/10_broadleaf_slender_birch.webp)
 
@@ -199,7 +199,7 @@ Craftsman architectural garden ivy trellis (`2.96 × 4.01`) with plumb corner po
 
 ### #17 [`weeping_willow_canopy`](./archetypes/weeping_willow_canopy.rp) (`train`) — Hero Lakeside Weeping Willow (*Salix babylonica*, 3D Curved `ContourV` Lance Leaves)
 
-Mature lakeside weeping willow (`7.76 × 9.73`) with a sturdy root-flared, gravity-balanced smooth-GC S-curved trunk opening into a broad continuous rounded dome of smooth-GC vaulted scaffold boughs (`MainArch`, `SubVault`, `HighVault`, `ApexVault`), cascading into lush fountain crests and long flexible golden-tan pendulous whips (`?P`-halted cleanly at `y_min = 0.000` across all 10 seeds `0..9`) draped in **~9,350 alternate spiraling 3D gravity-curved `ContourV` linear-lanceolate willow leaves** (~6:1 narrow lance blade, cuneate base, V-midrib shading, long tapering acuminate tip).
+Mature lakeside weeping willow (`7.82 × 9.67`) with a sturdy root-flared, gravity-balanced smooth-GC S-curved trunk opening into a broad continuous rounded dome of smooth-GC vaulted scaffold boughs (`MainArch`, `Vault`), cascading into lush fountain crests and long flexible golden-tan pendulous whips (`?P`-halted cleanly at `y_min = 0.000` across all 10 seeds `0..9`) draped in **~9,500 alternate spiraling 3D gravity-curved `ContourV` linear-lanceolate willow leaves** (~6:1 narrow lance blade, cuneate base, V-midrib shading, long tapering acuminate tip).
 
 ![#17 weeping_willow_canopy](./gallery/4pov/17_weeping_willow_canopy.webp)
 
@@ -254,7 +254,7 @@ Ground-hugging formal sheared boxwood topiary cushion (`1.62 × 2.70`, zero bare
 
 ### #22 [`shrub_woody_bush`](./archetypes/shrub_woody_bush.rp) (`train`) — Hero Common Hazel Woody Bush (*Corylus avellana*)
 
-Wild multi-stem European hazel thicket (`2.72 × 3.78`, `y_min = 0.000`) rising from a broad ground-rooted **14-stem smooth-GC coppice stool + 4 low basal suckers** (`60` GCs) into stochastic billowing broadleaf tiers clothed in distichous twigs of **2,232 sculpted 24-vertex heart-notched cordate, doubly-serrated, abruptly acuminate hazel leaves** (`147,538` modules identically across 10/10 seeds).
+Wild multi-stem European hazel thicket (`2.73 × 3.91`, `y_min = 0.000`) rising from a broad ground-rooted **14-stem smooth-GC coppice stool + 4 low basal suckers** (`60` GCs) into stochastic billowing broadleaf tiers clothed in distichous twigs of **2,232 sculpted 24-vertex heart-notched cordate, doubly-serrated, abruptly acuminate hazel leaves** (`145k` modules across seeds).
 
 ![#22 shrub_woody_bush](./gallery/4pov/22_shrub_woody_bush.webp)
 
@@ -274,7 +274,7 @@ Unruly tangled thorny blackberry thicket (`1.85 × 5.51`, `y_min = 0.000`) built
 
 ### #24 [`shrub_prostrate_juniper`](./archetypes/shrub_prostrate_juniper.rp) (`val`) — Hero Prostrate Creeping Juniper (*Juniperus horizontalis*)
 
-True convex ground-hugging coastal juniper carpet (`0.60 × 3.06`, `aspect_ratio = 0.196 < 0.45`, `y_min = 0.000`, zero floating saucer stick!) built from **11 asymmetrical gnarled smooth-GC creeping woody leaders** (`$` roll-to-horizontal + `?P` floor guard) and 6 low mounding cushion arms, carpeted in **30.9k finely-forked 3D Cupressaceae scale-cord plumes** speckled with nestled glaucous blue `'(5)` juniper berries (`367` GCs, `144,488` modules across 10/10 seeds).
+True convex ground-hugging coastal juniper carpet (`0.57 × 2.97`, `aspect_ratio = 0.192 < 0.45`, `y_min = 0.000`, zero floating saucer stick!) built from **11 asymmetrical gnarled smooth-GC creeping woody leaders** (`$` roll-to-horizontal + `?P` floor guard) and 6 low mounding cushion arms, carpeted in **30.9k finely-forked 3D Cupressaceae scale-cord plumes** speckled with nestled glaucous blue `'(5)` juniper berries (`367` GCs).
 
 ![#24 shrub_prostrate_juniper](./gallery/4pov/24_shrub_prostrate_juniper.webp)
 
@@ -374,7 +374,7 @@ Exuberant upright-arching woodland shuttlecock fountain (`5.13 × 13.15`, `y_min
 
 ### #33 [`fern_bipinnate_bracken`](./archetypes/fern_bipinnate_bracken.rp) (`train`) — Hero Common Bracken Fern (*Pteridium aquilinum*)
 
-Layered woodland stand of **7 staggered creeping-rhizome bracken fronds** (`4.42 × 13.13`, `y_min = 0.000`) rising individually on stout upright smooth-GC olive-brown stipes before bending cleanly outward (`66°`) into overlapping broad **deltoid tripartite / bipinnate-tripinnatifid lacy canopies** with true fractal L-system self-similarity: 5 pairs of tapering `PrimaryPinna` tiers along the lower rachis hand off directly into a **terminal `PrimaryPinna` forming the entire upper frond apex**, so the frond tip mirrors the exact lacy scalloped progression (`ScallopedPinnule → TongueLobe → TaperApex`) and crisp triangular point of every lateral pinna (`100,905` modules, `1,365` sculpted polygons, `91` GCs across 10/10 seeds).
+Layered woodland stand of **7 staggered creeping-rhizome bracken fronds** (`4.42 × 12.58`, `y_min = 0.000`) rising individually on stout upright smooth-GC olive-brown stipes before bending cleanly outward (`66°`) into overlapping broad **deltoid tripartite / bipinnate-tripinnatifid lacy canopies** with true fractal L-system self-similarity: 5 pairs of tapering `PrimaryPinna` tiers along the lower rachis hand off directly into a **terminal `PrimaryPinna` forming the entire upper frond apex**, so the frond tip mirrors the exact lacy scalloped progression (`ScallopedPinnule → TongueLobe → TaperApex`) and crisp triangular point of every lateral pinna (`1,365` sculpted polygons, `91` GCs).
 
 ![#33 fern_bipinnate_bracken](./gallery/4pov/33_fern_bipinnate_bracken.webp)
 
@@ -634,7 +634,7 @@ Asymmetric horizontal creeping rhizome network (`3.16 × 6.10`, `y_min = -1.682`
 
 ### #57 [`root_buttress_surface`](./archetypes/root_buttress_surface.rp) (`train`) — Hero Tropical Plank-Buttress Trunk (*Ceiba pentandra* / *Ficus*)
 
-Sculpted rainforest lower bole (`6.58 × 9.46`, `y_min = -2.579`) rising into muscular forked upper scaffold boughs and flaring seamlessly through **7 staggered, asymmetric, strictly concave vertical `ScaleContour` plank-buttress walls** plus 3 tucked inter-buttress ribs (zero detached shoulder spikes or radial symmetry), grounded by a **biomechanically authentic Crook–Ennos–Banks (1997) subterranean system**: a gnarled oblique inner root-plate bowl & central tap-pivot beneath the trunk, **bold smooth-GC woody sinker stakes anchored specifically beneath each buttress foot at organically staggered depths** (`?P`-bounded by `-max_depth`), and genuinely shallow, sideways-branching snaking topsoil surface roots with zero dangling comb-curtain (`30.6k` modules, `3,538` segments, `475` GCs across 10/10 seeds).
+Sculpted rainforest lower bole (`6.41 × 9.72`, `y_min = -2.471`) rising into muscular forked upper scaffold boughs and flaring seamlessly through **7 staggered, asymmetric, strictly concave vertical `ScaleContour` plank-buttress walls** plus 3 tucked inter-buttress ribs (zero detached shoulder spikes or radial symmetry), grounded by a **biomechanically authentic Crook–Ennos–Banks (1997) subterranean system**: a gnarled oblique inner root-plate bowl & central tap-pivot beneath the trunk, **bold smooth-GC woody sinker stakes anchored specifically beneath each buttress foot at organically staggered depths** (`?P`-bounded by `-max_depth`), and genuinely shallow, sideways-branching snaking topsoil surface roots with zero dangling comb-curtain (`3,344` segments, `463` GCs).
 
 ![#57 root_buttress_surface](./gallery/4pov/57_root_buttress_surface.webp)
 
@@ -664,7 +664,7 @@ Dense shallow stochastic subterranean fibrous root cloud (`2.37–2.64 × 3.40�
 
 ### #60 [`root_tuberous_stock`](./archetypes/root_tuberous_stock.rp) (`val`) — Hero Clustered Tuberous Rootstock (*Dahlia pinnata*)
 
-Organic gardener's *Dahlia* rootstock clump (`2.85 × 4.90`, `y_min = -2.132`) with sturdy multi-stem woody basal stalks and sprouting serrated trifoliate *Dahlia* basal shoots above `y = 0`, descending into a knobby crown caudex radiating **13 distinct, individually sculpted plump bulbous and curved spindle earthy-brown storage tubers** on slender dark-collared necks across 2 tumbling asymmetric tiers, trailing rich `?P`-bounded crooked absorptive rootlets (`17.1k` modules, `2,474` root segments, `24` leaflets, `24` GCs across 10/10 seeds).
+Organic gardener's *Dahlia* rootstock clump (`2.80 × 5.01`, `y_min = -2.132`) with sturdy multi-stem woody basal stalks and sprouting serrated trifoliate *Dahlia* basal shoots above `y = 0`, descending into a knobby crown caudex radiating **13 distinct, individually sculpted plump bulbous and curved spindle earthy-brown storage tubers** on slender dark-collared necks across 2 tumbling asymmetric tiers, trailing rich `?P`-bounded crooked absorptive rootlets (`2,465` root segments, `24` leaflets, `30` GCs).
 
 ![#60 root_tuberous_stock](./gallery/4pov/60_root_tuberous_stock.webp)
 
@@ -739,7 +739,7 @@ Monumental 25-meter Madagascar baobab (*Adansonia grandidieri*) preserving our a
 
 ### #67 [`desert_gnarled_olive`](./archetypes/desert_gnarled_olive.rp) (`test`) — Hero Ancient Mediterranean Olive Tree (*Olea europaea*)
 
-Millennium-old Mediterranean olive tree (`y_min = 0.000` across 10/10 stochastic seeds) featuring a deeply fluted helically braided 5-strand ancient twisted trunk flaring into gnarled gripping buttress roots, 5 crooked spreading scaffold boughs forming a broad billowy sunlit umbrella dome (`H=4.67 W=5.15`), opposite decussate slender lanceolate olive leaves (`2,520` leaf polys), and dangling clusters of glossy black & ripening green olives.
+Millennium-old Mediterranean olive tree (`y_min = 0.000` across 10/10 stochastic seeds) featuring a deeply fluted helically braided 5-strand ancient twisted trunk flaring into gnarled gripping buttress roots, 5 crooked spreading scaffold boughs forming a broad billowy sunlit umbrella dome (`H=4.60 W=5.45`), opposite decussate slender lanceolate olive leaves (`2,520` leaf polys), and dangling clusters of glossy black & ripening green olives.
 
 ![#67 desert_gnarled_olive](./gallery/4pov/67_desert_gnarled_olive.webp)
 

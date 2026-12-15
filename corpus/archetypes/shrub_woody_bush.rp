@@ -1,112 +1,70 @@
-(* Wild multi-stem Common Hazel shrub (Corylus avellana).
-   Ground-rooted 14-stem woody coppice stool + 4 low basal suckers with
-   sinuous smooth-GC curving canes, stochastic broadleaf thicket branching,
-   and lush distichous twigs clothed in ~2,150 24-vertex cordate double-serrated
-   acuminate hazel leaves. *)
-let stem_len = 0.48;
-let stem_w = 0.064;
-let fork_angle = 31.0;
+(* Wild multi-stem Common Hazel shrub (Corylus avellana):
+   Ground-rooted 14-stem coppice stool + 4 basal suckers with sinuous smooth-GC
+   canes, stochastic thicket branching, and distichous cordate serrated leaves. *)
+
+let stem_len    = 0.48;
+let stem_w      = 0.064;
+let fork_angle  = 31.0;
 let fork_weight = 1.20;
-let leaf_size = 0.200;
-let arch_lift = 11.0;
+let leaf_size   = 0.200;
+let arch_lift   = 11.0;
 let taper_ratio = 0.74;
 
-settings {
-  derivations = 18;
-  elasticity = 0;
-  width_scale = 1;
-}
+settings { derivations = 26; elasticity = 0; width_scale = 1; }
+
+fn wob(i) = sin(i * 97.0 + 13.0);
 
 axiom:
-  (* Outer ring: 8 gracefully outward-curving coppice canes rooted across the basal stool at y = 0 *)
-  [ /(6)   &(90) f(0.24) ^(90) &(40) CoppiceBase(stem_len * 1.00, stem_w * 0.96, 4, 1) ]
-  [ /(52)  &(90) f(0.26) ^(90) &(46) CoppiceBase(stem_len * 0.94, stem_w * 0.90, 4, -1) ]
-  [ /(98)  &(90) f(0.22) ^(90) &(36) CoppiceBase(stem_len * 1.06, stem_w * 0.98, 4, 1) ]
-  [ /(144) &(90) f(0.27) ^(90) &(48) CoppiceBase(stem_len * 0.92, stem_w * 0.88, 4, -1) ]
-  [ /(190) &(90) f(0.23) ^(90) &(38) CoppiceBase(stem_len * 1.04, stem_w * 0.96, 4, 1) ]
-  [ /(236) &(90) f(0.26) ^(90) &(45) CoppiceBase(stem_len * 0.95, stem_w * 0.90, 4, -1) ]
-  [ /(282) &(90) f(0.21) ^(90) &(35) CoppiceBase(stem_len * 1.05, stem_w * 0.97, 4, 1) ]
-  [ /(326) &(90) f(0.25) ^(90) &(43) CoppiceBase(stem_len * 0.96, stem_w * 0.92, 4, -1) ]
-  (* Inner core: 6 taller sinuous upright coppice poles forming the billowing irregular crown *)
-  [ /(28)  &(90) f(0.10) ^(90) &(20) CoppiceBase(stem_len * 1.15, stem_w * 1.08, 4, -1) ]
-  [ /(88)  &(90) f(0.11) ^(90) &(24) CoppiceBase(stem_len * 1.10, stem_w * 1.04, 4, 1) ]
-  [ /(148) &(90) f(0.09) ^(90) &(17) CoppiceBase(stem_len * 1.18, stem_w * 1.10, 4, -1) ]
-  [ /(208) &(90) f(0.11) ^(90) &(23) CoppiceBase(stem_len * 1.12, stem_w * 1.05, 4, 1) ]
-  [ /(268) &(90) f(0.09) ^(90) &(18) CoppiceBase(stem_len * 1.16, stem_w * 1.08, 4, -1) ]
-  [ /(332) &(90) f(0.06) ^(90) &(10) CoppiceBase(stem_len * 1.20, stem_w * 1.12, 4, 1) ]
-  (* 4 low ground-rooted leafy basal suckers softening the skirt of the stool *)
-  [ /(30)  &(90) f(0.30) ^(90) &(54) BasalSucker(stem_len * 0.72, stem_w * 0.50, 1) ]
-  [ /(122) &(90) f(0.32) ^(90) &(56) BasalSucker(stem_len * 0.68, stem_w * 0.48, -1) ]
-  [ /(214) &(90) f(0.30) ^(90) &(52) BasalSucker(stem_len * 0.74, stem_w * 0.50, 1) ]
-  [ /(304) &(90) f(0.31) ^(90) &(55) BasalSucker(stem_len * 0.70, stem_w * 0.48, -1) ];
+  BushRing(0, 8,  6.0, 0.24, 39.5, stem_len * 0.99, stem_w * 0.93,  1, 0)
+  BushRing(0, 6, 28.0, 0.09, 16.0, stem_len * 1.15, stem_w * 1.08, -1, 0)
+  BushRing(0, 4, 30.0, 0.31, 54.5, stem_len * 0.71, stem_w * 0.49,  1, 1);
 
-(* Root-flared sinuous smooth-GC lower coppice cane rising cleanly from y = 0 *)
+BushRing(i, m, a0, rad, pitch, l, w, s0, kind) :
+  when i < m && kind == 0 ->
+    [ /(a0 + i * (360.0 / m)) &(90) f(rad + wob(i + a0) * 0.025) ^(90) &(pitch + wob(i * 3.0 + a0) * 5.0)
+      CoppiceBase(l * (1.0 + wob(i * 5.0 + a0) * 0.06), w * (1.0 + wob(i * 7.0 + a0) * 0.04), 4, s0 * (1 - 2 * (i % 2))) ]
+    BushRing(i + 1, m, a0, rad, pitch, l, w, s0, kind)
+  when i < m ->
+    [ /(a0 + i * (360.0 / m)) &(90) f(rad + wob(i + a0) * 0.01) ^(90) &(pitch + wob(i * 3.0 + a0) * 2.0)
+      BasalSucker(l * (1.0 + wob(i * 5.0 + a0) * 0.04), w, s0 * (1 - 2 * (i % 2))) ]
+    BushRing(i + 1, m, a0, rad, pitch, l, w, s0, kind)
+  else -> empty;
+
 CoppiceBase(l, w, k, d) ->
-  '(2) ContourSides(6) ContourCircle
-  !(w * 1.26) StartGC
-  F(l * 0.40)
-  +(d * 7) ^(arch_lift * 0.45) !(w * 1.04) F(l * 0.56)
-  -(d * 6) ^(arch_lift * 0.30) !(w * 0.88) F(l * 0.58)
-  EndGC
+  '(2) ContourSides(6) ContourCircle !(w * 1.26) StartGC
+    F(l * 0.40) +(d * 7) ^(arch_lift * 0.45) !(w * 1.04) F(l * 0.56) -(d * 6) ^(arch_lift * 0.30) !(w * 0.88) F(l * 0.58) EndGC
   [ /(78 * d)  &(46) LowerSprig(l * 0.64, max(0.011, w * 0.40)) ]
   [ /(238 * d) &(50) LowerSprig(l * 0.58, max(0.011, w * 0.38)) ]
   Stem(l * 0.88, w * 0.88, k, -d);
 
 BasalSucker(l, w, d) ->
-  '(2) ContourSides(6) ContourCircle
-  !(w * 1.18) StartGC F(l * 0.55) +(d * 8) ^(12) !(w * 0.78) F(l * 0.55) EndGC
-  [ +(36) HazelTwig(leaf_size * 0.96, 5, d) ]
-  [ -(36) HazelTwig(leaf_size * 0.94, 5, -d) ]
-  ^(10) HazelTwig(leaf_size * 1.00, 6, d);
+  '(2) ContourSides(6) ContourCircle !(w * 1.18) StartGC F(l * 0.55) +(d * 8) ^(12) !(w * 0.78) F(l * 0.55) EndGC
+  [ +(36) HazelTwig(leaf_size * 0.96, 5, d) ] [ -(36) HazelTwig(leaf_size * 0.94, 5, -d) ] ^(10) HazelTwig(leaf_size * 1.00, 6, d);
 
-(* Balanced stochastic woody branching — identical leaf budget across all 10 seeds *)
+(* Balanced stochastic woody branching preserving exact leaf budget across seeds *)
 Stem(l, w, k, d) :
-  when k <= 0 ->
-    HazelTwig(leaf_size, 5, d)
-  else ->
-    ForkStep(l, w, k, d);
+  when k <= 0 weight 1.0         -> HazelTwig(leaf_size, 3, d)
+  when k > 0  weight fork_weight -> ForkBody(l, w, k,  d, 1)
+  when k > 0  weight 0.90        -> ForkBody(l, w, k, -d, 0);
 
-ForkStep(l, w, k, d) :
+ForkBody(l, w, k, d, maj) :
   when k >= 3 ->
-    ForkMajor(l, w, k, d)
+    '(2) ContourSides(6) ContourCircle !(w) StartGC F(l * 0.49) +(d * 7.5) ^(arch_lift * lerp(0.25, 0.35, maj)) !(w * 0.85) F(l * 0.55) EndGC
+    [ +(fork_angle * lerp(1.04, 0.92, maj) * d) /(lerp(112,  52, maj)) Stem(l * 0.83, max(0.014, w * taper_ratio), k - 1, -d) ]
+    [ -(fork_angle * lerp(0.60, 0.78, maj) * d) /(lerp(248, 196, maj)) Stem(l * 0.83, max(0.014, w * taper_ratio), k - 1,  d) ]
+    [ /(lerp(32, 125, maj) * d) &(46) HazelTwig(leaf_size * 0.96, 5, d) ]
   else ->
-    ForkMinor(l, w, k, d);
-
-ForkMajor(l, w, k, d) :
-  weight fork_weight ->
-    '(2) ContourSides(6) ContourCircle
-    !(w) StartGC F(l * 0.50) +(d * 7) ^(arch_lift * 0.35) !(w * 0.84) F(l * 0.54) EndGC
-    [ +(fork_angle * 0.92) /(52)  Stem(l * 0.84, max(0.014, w * taper_ratio), k - 1, -d) ]
-    [ -(fork_angle * 0.78) /(196) Stem(l * 0.80, max(0.014, w * taper_ratio), k - 1, d) ]
-    [ /(125 * d) &(48) HazelTwig(leaf_size * 0.96, 5, d) ]
-  weight 0.90 ->
-    '(2) ContourSides(6) ContourCircle
-    !(w) StartGC F(l * 0.48) -(d * 8) ^(arch_lift * 0.25) !(w * 0.86) F(l * 0.56) EndGC
-    [ -(fork_angle * 1.04) /(112) Stem(l * 0.82, max(0.014, w * taper_ratio), k - 1, d) ]
-    [ +(fork_angle * 0.60) /(248) Stem(l * 0.86, max(0.014, w * taper_ratio), k - 1, -d) ]
-    [ /(32 * d)  &(44) HazelTwig(leaf_size * 0.96, 5, -d) ];
-
-ForkMinor(l, w, k, d) :
-  weight 1.0 ->
-    '(2) !(w) F(l * 0.52) +(d * 9) ^(arch_lift * 0.20) !(w * 0.82) F(l * 0.48)
-    [ +(fork_angle * 0.88) /(68)  Stem(l * 0.82, max(0.010, w * taper_ratio), k - 1, -d) ]
-    [ -(fork_angle * 0.76) /(215) Stem(l * 0.78, max(0.010, w * taper_ratio), k - 1, d) ]
-    [ /(145 * d) &(42) HazelTwig(leaf_size * 0.92, 3, d) ]
-  weight 0.85 ->
-    '(2) !(w) F(l * 0.48) -(d * 9) &(8) !(w * 0.82) F(l * 0.50)
-    [ -(fork_angle * 0.96) /(128) Stem(l * 0.80, max(0.010, w * taper_ratio), k - 1, d) ]
-    [ +(fork_angle * 0.66) /(282) Stem(l * 0.84, max(0.010, w * taper_ratio), k - 1, -d) ]
-    [ /(48 * d)  &(40) HazelTwig(leaf_size * 0.92, 3, -d) ];
+    '(2) !(w) F(l * 0.50) +(d * 9) ^(lerp(-8, arch_lift * 0.20, maj)) !(w * 0.82) F(l * 0.49)
+    [ +(fork_angle * lerp(0.96, 0.88, maj) * d) /(lerp(128,  68, maj)) Stem(l * 0.81, max(0.010, w * taper_ratio), k - 1, -d) ]
+    [ -(fork_angle * lerp(0.66, 0.76, maj) * d) /(lerp(282, 215, maj)) Stem(l * 0.81, max(0.010, w * taper_ratio), k - 1,  d) ]
+    [ /(lerp(48, 145, maj) * d) &(41) HazelTwig(leaf_size * 0.92, 3, d) ];
 
 LowerSprig(l, w) ->
   '(2) !(w) F(l * 0.55) &(12) !(w * 0.74) F(l * 0.46)
-  [ +(36) HazelTwig(leaf_size * 0.96, 5, 1) ]
-  [ -(36) HazelTwig(leaf_size * 0.92, 5, -1) ];
+  [ +(36) HazelTwig(leaf_size * 0.96, 5, 1) ] [ -(36) HazelTwig(leaf_size * 0.92, 5, -1) ];
 
-(* Distichous alternating leafy hazel shoot with slender petioles *)
 HazelTwig(s, rem, d) :
-  when rem <= 0 ->
-    '(1) !(0.007) F(s * 0.16) &(16) HazelLeaf(s * 1.06)
+  when rem <= 0 -> '(1) !(0.007) F(s * 0.16) &(16) HazelLeaf(s * 1.06)
   else ->
     $ '(2) !(0.008) +(d * 10) F(s * 0.44)
     [ +(d * 56) &(20) /(d * 30) '(1) !(0.006) F(s * 0.14) HazelLeaf(s * lerp(0.84, 1.08, rem / 6.0)) ]

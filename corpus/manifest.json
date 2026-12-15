@@ -4674,8 +4674,7 @@
         "gc",
         "query-position",
         "query-heading",
-        "fn-profile",
-        "as"
+        "fn-profile"
       ],
       "tunable_params": {
         "arch_len": {
@@ -4747,8 +4746,7 @@
       "features": [
         "gc",
         "query-heading",
-        "fn-profile",
-        "as"
+        "fn-profile"
       ],
       "tunable_params": {
         "trunk_len": {

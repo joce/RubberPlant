@@ -689,39 +689,32 @@ def test_adversarial_cheats_must_fail_and_valid_alternatives_must_pass() -> None
         assert all(o.passed for o in out_2way), out_2way
 
         # Valid branching-level stochastic fir also PASSES
+        fir_bough_body = (
+            "    '(2) !(w) F(l * lerp(0.48, 0.52, sgn > 0)) +(6.5 * sgn) ^(tip_curl * 0.24)\n"
+            "    [ +(lerp(52, 48, sgn > 0)) ^(13) $ "
+            "FirTwig(l * lerp(0.54, 0.56, sgn > 0), max(0.013, w * 0.60), sgn, 0.96) ]\n"
+            "    [ -(lerp(46, 50, sgn > 0)) ^(12) $ "
+            "FirTwig(l * lerp(0.58, 0.54, sgn > 0), max(0.013, w * 0.60), -sgn, 0.96) ]\n"
+            "    [ ^(43) +(10 * sgn) FirSpray(spray_len * lerp(0.93, 0.73, ht)) ]\n"
+            "    FirConeSlot(ht, rem)\n"
+            "    FirBough(l * 0.83, max(0.014, w * 0.74), rem - 1, ht, -sgn)\n"
+        )
         old_fir_bough = (
-            "FirBough(l, w, rem, h_t, sgn) :\n"
-            "  when rem > 1 && sgn > 0 ->\n"
-            "    '(2) !(w) F(l * 0.52) +(6 * sgn) ^(tip_curl * 0.22)\n"
-            "    [ +(48) ^(12) $ FirLateral(l * 0.56, max(0.013, w * 0.60), 1) ]\n"
-            "    [ -(50) ^(12) $ FirLateral(l * 0.54, max(0.013, w * 0.60), -1) ]\n"
-            "    [ ^(42) +(10 * sgn) FirSpray(spray_len * lerp(0.94, 0.74, h_t)) ]\n"
-            "    FirConeSlot(h_t, rem)\n"
-            "    FirBough(l * 0.84, max(0.014, w * 0.74), rem - 1, h_t, -sgn)\n"
+            "FirBough(l, w, rem, ht, sgn) :\n"
             "  when rem > 1 ->\n"
-            "    '(2) !(w) F(l * 0.48) -(7 * sgn) ^(tip_curl * 0.26)\n"
-            "    [ +(52) ^(14) $ FirLateral(l * 0.54, max(0.013, w * 0.58), -1) ]\n"
-            "    [ -(46) ^(12) $ FirLateral(l * 0.58, max(0.013, w * 0.60), 1) ]\n"
-            "    [ ^(44) -(10 * sgn) FirSpray(spray_len * lerp(0.92, 0.72, h_t)) ]\n"
-            "    FirConeSlot(h_t, rem)\n"
-            "    FirBough(l * 0.82, max(0.014, w * 0.74), rem - 1, h_t, sgn)\n"
+            f"{fir_bough_body}"
             "  else ->"
         )
         new_fir_bough = (
-            "FirBough(l, w, rem, h_t, sgn) :\n"
+            "FirBough(l, w, rem, ht, sgn) :\n"
             "  when rem > 1 weight 0.55 ->\n"
-            "    '(2) !(w) F(l * 0.52) +(6 * sgn) ^(tip_curl * 0.22)\n"
-            "    [ +(48) ^(12) $ FirLateral(l * 0.56, max(0.013, w * 0.60), 1) ]\n"
-            "    [ -(50) ^(12) $ FirLateral(l * 0.54, max(0.013, w * 0.60), -1) ]\n"
-            "    [ ^(42) +(10 * sgn) FirSpray(spray_len * lerp(0.94, 0.74, h_t)) ]\n"
-            "    FirConeSlot(h_t, rem)\n"
-            "    FirBough(l * 0.84, max(0.014, w * 0.74), rem - 1, h_t, -sgn)\n"
+            f"{fir_bough_body}"
             "  when rem > 1 weight 0.45 ->\n"
             "    '(2) !(w) F(l * 0.42) -(10 * sgn) ^(tip_curl * 0.34)\n"
-            "    [ +(54) ^(14) $ FirLateral(l * 0.48, max(0.013, w * 0.58), -1) ]\n"
-            "    [ ^(44) -(10 * sgn) FirSpray(spray_len * lerp(0.88, 0.70, h_t)) ]\n"
-            "    FirConeSlot(h_t, rem)\n"
-            "    FirBough(l * 0.76, max(0.014, w * 0.74), rem - 1, h_t, sgn)\n"
+            "    [ +(54) ^(14) $ FirTwig(l * 0.48, max(0.013, w * 0.58), -sgn, 0.96) ]\n"
+            "    [ ^(44) -(10 * sgn) FirSpray(spray_len * lerp(0.88, 0.70, ht)) ]\n"
+            "    FirConeSlot(ht, rem)\n"
+            "    FirBough(l * 0.76, max(0.014, w * 0.74), rem - 1, ht, sgn)\n"
             "  when rem <= 1 weight 1.0 ->"
         )
         assert old_fir_bough in fir_src

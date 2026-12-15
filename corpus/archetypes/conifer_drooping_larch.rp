@@ -1,12 +1,6 @@
-(* Hero Golden Drooping Larch (Larix decidua / Larix kaempferi) v4:
-   Iconic golden autumn European/Japanese larch inspired by user reference photos:
-   tall slender arrow-straight smooth-GC tapering trunk visible through airy
-   layered golden lace, graceful sweeping horizontal-to-catenary tiered boughs
-   that sag softly through mid-span then curl UPWARD at their feathery outer
-   tips, long wispy vertical pendulous golden curtains hanging beneath every
-   bough via gravity tropism, and ~24k luminous 3D golden-yellow & warm amber
-   brachyblast needle rosettes — cleanly above y = 0, full 360° round crown,
-   and huge CMA-ES budget headroom across all seeds. *)
+(* Hero Golden Drooping Larch (Larix decidua / Larix kaempferi):
+   Slender arrow-straight smooth-GC trunk, airy staggered catenary boughs curling upward
+   at feathery outer tips, long pendulous golden curtains, and 3D brachyblast rosettes. *)
 
 let bare_base   = 0.92;
 let tier_step   = 0.46;
@@ -18,267 +12,133 @@ let curtain_len = 0.285;
 let droop       = 0.22;
 let needle_len  = 0.21;
 
-settings {
-  derivations = 26;
-  width_scale = 1;
-  tropism = (0, -1, 0);
-  elasticity = droop;
-}
+settings { derivations = 32; width_scale = 1; tropism = (0, -1, 0); elasticity = droop; }
 
-(* Smooth linear-conical airy larch spire envelope — stays full into upper crown, crisp pointed tip *)
-fn larch_reach(t) =
-  bough_reach * ((1.0 - clamp(t, 0, 1) * 0.82) ^ 0.88);
-
-(* Real larches keep horizontal/sweeping boughs well into the upper crown — NO pinched candle neck! *)
-fn larch_pitch(t) =
-  lerp(limb_pitch, 62.0, smoothstep(0.05, 0.96, clamp(t, 0, 1)));
-
-(* Smooth continuous trunk width from flared ground base to fine spire leader *)
-fn trunk_at(t) =
-  trunk_w * lerp(0.92, 0.05, clamp(t, 0, 1) ^ 0.86);
-
-(* Bough segment count tapers gently so upper-mid tiers still sweep out gracefully *)
-fn bough_segs(t) =
-  max(1, round(lerp(3.5, 1.4, smoothstep(0.10, 0.92, clamp(t, 0, 1)))));
-
-(* Pendulous curtain depth peaks across lower-mid tiers, shortening gracefully toward spire *)
-fn curtain_steps(t) =
-  max(1, round(lerp(5.5, 1.6, smoothstep(0.12, 0.92, clamp(t, 0, 1)))));
+fn wob(i)           = sin(i * 97.0 + 17.0);
+fn larch_reach(t)   = bough_reach * ((1.0 - clamp(t, 0, 1) * 0.82) ^ 0.88);
+fn larch_pitch(t)   = lerp(limb_pitch, 62.0, smoothstep(0.05, 0.96, clamp(t, 0, 1)));
+fn trunk_at(t)      = trunk_w * lerp(0.92, 0.05, clamp(t, 0, 1) ^ 0.86);
+fn bough_segs(t)    = max(1, round(lerp(3.5, 1.4, smoothstep(0.10, 0.92, clamp(t, 0, 1)))));
+fn curtain_steps(t) = max(1, round(lerp(5.5, 1.6, smoothstep(0.12, 0.92, clamp(t, 0, 1)))));
 
 axiom:
-  '(2)
-  (* Smoothly flared slender trunk base sitting flat on y = 0; strictly vertical H=(0,1,0) *)
-  !(trunk_w * 1.24)
-  ContourSides(12) StartGC
-    F(bare_base * 0.42)
-    !(trunk_w * 1.02) F(bare_base * 0.54)
-    !(trunk_at(0.0))  F(bare_base * 0.04)
+  '(2) !(trunk_w * 1.24) ContourSides(12) StartGC
+    F(bare_base * 0.42) !(trunk_w * 1.02) F(bare_base * 0.54) !(trunk_at(0.0)) F(bare_base * 0.04)
   EndGC
-  LarchLeader(0, 18, 1);
+  LarchLeader(0, 18);
 
-(* 18 airy staggered irregular whorls along a straight seamless StartGC central leader.
-   Using 113 deg/tier (coprime to 90 & 360) produces an organic full-360° crown with zero X-spoking! *)
-LarchLeader(k, n, sgn) :
-  (* Lowest skirt whorl: sweeping outward cleanly with shorter fringe hovering gracefully above y = 0 *)
-  when k == 0 weight 1.0 ->
-    '(2)
-    !(trunk_at(0.0))
-    ContourSides(10) StartGC
-      F(tier_step * 0.50)
-      !(trunk_at(1.0 / n)) F(tier_step * 0.50)
+(* 18 staggered irregular whorls along a straight seamless StartGC central leader *)
+LarchLeader(k, n) :
+  when k < n ->
+    '(2) !(trunk_at(k / n)) ContourSides(lerp(10, 8, k >= 14)) StartGC
+      F(tier_step * lerp(lerp(0.52, 0.42, k / n), lerp(0.42, 0.32, max(0, k - 14) / 4), k >= 14))
+      !(trunk_at((k + 1) / n))
+      F(tier_step * lerp(lerp(0.52, 0.42, k / n), lerp(0.42, 0.32, max(0, k - 14) / 4), k >= 14))
     EndGC
-    [ /(14)  &(limb_pitch - 14) $ LarchBough(larch_reach(0.0) * 1.02, trunk_w * 0.25, 3, 2, 0.0,  1) ]
-    [ /(102) &(limb_pitch - 16) $ LarchBough(larch_reach(0.0) * 0.88, trunk_w * 0.23, 3, 2, 0.0, -1) ]
-    [ /(196) &(limb_pitch - 13) $ LarchBough(larch_reach(0.0) * 1.10, trunk_w * 0.25, 3, 2, 0.0,  1) ]
-    [ /(286) &(limb_pitch - 15) $ LarchBough(larch_reach(0.0) * 0.94, trunk_w * 0.23, 3, 2, 0.0, -1) ]
-    LarchLeader(1, n, -sgn)
-  (* Main airy staggered crown: 4-bough asymmetric sweeping whorl *)
-  when k > 0 && k < 14 weight 0.55 ->
-    '(2)
-    !(trunk_at(k / n))
-    ContourSides(10) StartGC
-      F(tier_step * lerp(0.52, 0.42, k / n))
-      !(trunk_at((k + 1) / n)) F(tier_step * lerp(0.52, 0.42, k / n))
-    EndGC
-    [ /(113.0 * k)       &(larch_pitch(k / n) + 3) $ LarchBough(larch_reach(k / n) * 1.20, trunk_at(k / n) * 0.29, bough_segs(k / n), curtain_steps(k / n), k / n,  1) ]
-    [ /(113.0 * k + 82)  &(larch_pitch(k / n) - 5) $ LarchBough(larch_reach(k / n) * 0.86, trunk_at(k / n) * 0.24, bough_segs(k / n), curtain_steps(k / n), k / n, -1) ]
-    [ /(113.0 * k + 174) &(larch_pitch(k / n) + 2) $ LarchBough(larch_reach(k / n) * 1.06, trunk_at(k / n) * 0.26, bough_segs(k / n), curtain_steps(k / n), k / n,  1) ]
-    [ /(113.0 * k + 268) &(larch_pitch(k / n) - 3) $ LarchBough(larch_reach(k / n) * 0.94, trunk_at(k / n) * 0.25, bough_segs(k / n), curtain_steps(k / n), k / n, -1) ]
-    LarchLeader(k + 1, n, -sgn)
-  (* Main airy staggered crown: 3-bough sculptural open whorl with long sweeping hero limbs *)
-  when k > 0 && k < 14 weight 0.45 ->
-    '(2)
-    !(trunk_at(k / n))
-    ContourSides(10) StartGC
-      F(tier_step * lerp(0.54, 0.44, k / n))
-      !(trunk_at((k + 1) / n)) F(tier_step * lerp(0.54, 0.44, k / n))
-    EndGC
-    [ /(113.0 * k + 28)  &(larch_pitch(k / n) - 4) $ LarchBough(larch_reach(k / n) * 1.24, trunk_at(k / n) * 0.30, bough_segs(k / n), curtain_steps(k / n), k / n, -1) ]
-    [ /(113.0 * k + 146) &(larch_pitch(k / n) + 4) $ LarchBough(larch_reach(k / n) * 0.96, trunk_at(k / n) * 0.25, bough_segs(k / n), curtain_steps(k / n), k / n,  1) ]
-    [ /(113.0 * k + 262) &(larch_pitch(k / n) - 1) $ LarchBough(larch_reach(k / n) * 1.10, trunk_at(k / n) * 0.27, bough_segs(k / n), curtain_steps(k / n), k / n, -1) ]
-    LarchLeader(k + 1, n, sgn)
-  (* Upper sweeping conical spire tiers — outward horizontal-to-upturned sweep, NOT hugging trunk! *)
-  when k >= 14 && k < n weight 1.0 ->
-    '(2)
-    !(trunk_at(k / n))
-    ContourSides(8) StartGC
-      F(tier_step * lerp(0.42, 0.32, (k - 14) / 4))
-      !(trunk_at((k + 1) / n)) F(tier_step * lerp(0.42, 0.32, (k - 14) / 4))
-    EndGC
-    [ /(113.0 * k)       &(lerp(72, 54, (k - 14) / 4)) $ UpperBough(larch_reach(k / n) * 1.28, max(0.012, trunk_at(k / n) * 0.34), (k - 14) / 4,  1) ]
-    [ /(113.0 * k + 86)  &(lerp(76, 56, (k - 14) / 4)) $ UpperBough(larch_reach(k / n) * 1.02, max(0.012, trunk_at(k / n) * 0.34), (k - 14) / 4, -1) ]
-    [ /(113.0 * k + 180) &(lerp(70, 52, (k - 14) / 4)) $ UpperBough(larch_reach(k / n) * 1.16, max(0.012, trunk_at(k / n) * 0.34), (k - 14) / 4,  1) ]
-    [ /(113.0 * k + 272) &(lerp(74, 55, (k - 14) / 4)) $ UpperBough(larch_reach(k / n) * 0.96, max(0.012, trunk_at(k / n) * 0.34), (k - 14) / 4, -1) ]
-    LarchLeader(k + 1, n, -sgn)
-  (* Delicate feathery golden spire apex (like misty European larch silhouette!) *)
-  when k >= n weight 1.0 ->
-    '(2)
-    !(trunk_at(1.0))
-    ContourSides(6) StartGC
-      F(tier_step * 0.56)
-      !(0.010) F(tier_step * 0.50)
-    EndGC
-    [ /(20)  &(56) $ TipShoot(needle_len * 1.75) ]
-    [ /(110) &(54) $ TipShoot(needle_len * 1.62) ]
-    [ /(200) &(58) $ TipShoot(needle_len * 1.70) ]
-    [ /(290) &(54) $ TipShoot(needle_len * 1.56) ]
-    '(2) !(0.009) F(tier_step * 0.46)
-    [ /(65)  &(46) $ TipShoot(needle_len * 1.38) ]
-    [ /(185) &(44) $ TipShoot(needle_len * 1.30) ]
-    [ /(305) &(48) $ TipShoot(needle_len * 1.34) ]
-    '(2) !(0.008) F(tier_step * 0.38)
-    [ /(15)  &(32) $ TipShoot(needle_len * 0.96) ]
-    [ /(195) &(32) $ TipShoot(needle_len * 0.92) ]
-    TipShoot(needle_len * 1.18);
+    LarchTier(k, k / n) LarchLeader(k + 1, n)
+  else ->
+    '(2) !(trunk_at(1.0)) ContourSides(6) StartGC F(tier_step * 0.56) !(0.010) F(tier_step * 0.50) EndGC
+    TipRing(0, 4, 20.0, 55.0, needle_len * 1.66)
+    '(2) !(0.009) F(tier_step * 0.46) TipRing(0, 3, 65.0, 46.0, needle_len * 1.34)
+    '(2) !(0.008) F(tier_step * 0.38) TipRing(0, 2, 15.0, 32.0, needle_len * 0.94) TipShoot(needle_len * 1.18);
 
-(* Swooping larch bough: gentle horizontal/catenary inner sweep -> graceful UPWARD ski-jump
-   outer tips, with long wispy vertical golden curtains hanging straight down beneath! *)
-LarchBough(l, w, rem, cn, h_t, sgn) :
-  when rem > 2 weight 0.55 ->
-    '(2)
-    !(w)
-    ContourSides(6) StartGC
-      ^(5) F(l * 0.28) +(4 * sgn)
-      !(max(0.013, w * 0.78)) ^(7) F(l * 0.28)
+LarchTier(k, t) :
+  when k == 0 weight 1.0 -> LarchRing(0, 4, 14.0, limb_pitch - 14.5, larch_reach(0.0), trunk_w * 0.24, 3, 2, 0.0, 0)
+  when k < 14 weight 0.55 -> LarchRing(0, 4, 113.0 * k,        larch_pitch(t), larch_reach(t) * 1.02, trunk_at(t) * 0.26, bough_segs(t), curtain_steps(t), t, 0)
+  when k < 14 weight 0.45 -> LarchRing(0, 3, 113.0 * k + 28.0, larch_pitch(t), larch_reach(t) * 1.10, trunk_at(t) * 0.27, bough_segs(t), curtain_steps(t), t, 0)
+  when k >= 14 weight 1.0 -> LarchRing(0, 4, 113.0 * k, lerp(73.0, 54.0, (k - 14) / 4), larch_reach(t) * 1.10, max(0.012, trunk_at(t) * 0.34), 0, 0, (k - 14) / 4, 1);
+
+LarchRing(i, m, a0, pitch, r, w, segs, cn, ht, upper) :
+  when i < m && upper == 0 ->
+    [ /(a0 + i * (360.0 / m) + wob(i + a0) * 8.0) &(pitch + wob(i * 3.0 + a0) * 3.5) $
+      LarchBough(r * (1.0 + wob(i * 5.0 + a0) * 0.12), w, segs, cn, ht, 1 - 2 * (i % 2)) ]
+    LarchRing(i + 1, m, a0, pitch, r, w, segs, cn, ht, upper)
+  when i < m ->
+    [ /(a0 + i * (360.0 / m)) &(pitch + wob(i + a0) * 2.5) $ UpperBough(r * (1.0 + wob(i * 5.0) * 0.12), w, ht, 1 - 2 * (i % 2)) ]
+    LarchRing(i + 1, m, a0, pitch, r, w, segs, cn, ht, upper)
+  else -> empty;
+
+TipRing(i, m, a0, pitch, s) :
+  when i < m -> [ /(a0 + i * (360.0 / m)) &(pitch + wob(i) * 2.0) $ TipShoot(s * (1.0 + wob(i * 5.0) * 0.05)) ] TipRing(i + 1, m, a0, pitch, s)
+  else -> empty;
+
+(* Swooping larch bough: catenary inner sweep -> upturned feathery tips + pendulous curtains *)
+LarchBough(l, w, rem, cn, ht, sgn) :
+  when rem > 1 ->
+    '(2) !(w) ContourSides(6) StartGC
+      ^(lerp(14, 5.5, rem > 2)) F(l * 0.275) Jit(4.2 * sgn)
+      !(max(0.011, w * lerp(0.74, 0.78, rem > 2))) ^(lerp(18, 7.5, rem > 2)) F(l * 0.275)
     EndGC
-    [ ^(18) BoughTuft(needle_len * 1.04) ]
-    [ +(42 * sgn) ^(12) $ LarchLateral(l * 0.64, max(0.011, w * 0.60), max(1, cn - 1), h_t, -sgn) ]
-    [ +(18) $ &(lerp(36, 52, h_t)) LarchCurtain(curtain_len * lerp(1.06, 0.80, h_t), cn,  1) ]
-    [ -(22) $ &(lerp(40, 56, h_t)) LarchCurtain(curtain_len * lerp(0.98, 0.76, h_t), max(1, cn - 1), -1) ]
-    LarchBough(l * 0.86, max(0.013, w * 0.78), rem - 1, max(1, cn - 1), h_t, -sgn)
-  when rem > 2 weight 0.45 ->
-    '(2)
-    !(w)
-    ContourSides(6) StartGC
-      ^(6) F(l * 0.27) -(5 * sgn)
-      !(max(0.013, w * 0.78)) ^(8) F(l * 0.27)
-    EndGC
-    [ ^(18) BoughTuft(needle_len * 1.04) ]
-    [ -(44 * sgn) ^(12) $ LarchLateral(l * 0.62, max(0.011, w * 0.60), max(1, cn - 1), h_t, sgn) ]
-    [ -(18) $ &(lerp(38, 54, h_t)) LarchCurtain(curtain_len * lerp(1.04, 0.78, h_t), cn, -1) ]
-    [ +(24) $ &(lerp(36, 52, h_t)) LarchCurtain(curtain_len * lerp(0.96, 0.74, h_t), max(1, cn - 1),  1) ]
-    LarchBough(l * 0.84, max(0.013, w * 0.78), rem - 1, max(1, cn - 1), h_t, sgn)
-  (* Mid-outer bough: levels cleanly out of the catenary sag and starts sweeping upward *)
-  when rem == 2 weight 1.0 ->
-    '(2)
-    !(w)
-    ContourSides(6) StartGC
-      ^(14) F(l * 0.27) +(4 * sgn)
-      !(max(0.011, w * 0.74)) ^(18) F(l * 0.27)
-    EndGC
-    [ ^(20) BoughTuft(needle_len * 1.06) ]
-    [ +(36 * sgn) ^(tip_curl * 0.56) $ LarchSubTip(l * 0.60, max(0.010, w * 0.56), max(1, cn - 2), h_t) ]
-    [ -(36 * sgn) ^(tip_curl * 0.52) $ LarchSubTip(l * 0.56, max(0.010, w * 0.54), max(1, cn - 2), h_t) ]
-    [ +(14) $ &(lerp(42, 58, h_t)) LarchCurtain(curtain_len * lerp(0.98, 0.76, h_t), max(1, cn),  1) ]
-    [ -(16) $ &(lerp(46, 60, h_t)) LarchCurtain(curtain_len * lerp(0.90, 0.72, h_t), max(1, cn - 1), -1) ]
-    LarchBough(l * 0.84, max(0.011, w * 0.74), 1, max(1, cn - 1), h_t, -sgn)
-  (* Classic upturned feathery outer larch tip — graceful sweeping upward flick! *)
-  when rem <= 1 weight 1.0 ->
+    [ ^(19) BoughTuft(needle_len * 1.05) ] LarchBoughSide(l, w, rem, cn, ht, sgn)
+    [ +(16) $ &(lerp(36, 52, ht)) LarchCurtain(curtain_len * lerp(1.00, 0.76, ht), max(1, min(cn, round(lerp(2.0, 5.0, smoothstep(0.0, 0.14, ht))))), sgn) ]
+    [ -(20) $ &(lerp(38, 54, ht)) LarchCurtain(curtain_len * lerp(0.92, 0.72, ht), max(1, min(cn - 1, round(lerp(2.0, 4.0, smoothstep(0.0, 0.14, ht))))), -sgn) ]
+    LarchBough(l * 0.85, max(0.011, w * lerp(0.74, 0.78, rem > 2)), rem - 1, max(1, cn - 1), ht, -sgn)
+  else ->
     '(2) !(w) ^(tip_curl * 0.80) F(l * 0.36)
-    [ +(28) ^(tip_curl * 0.48) TipShoot(needle_len * 1.62) ]
-    [ -(28) ^(tip_curl * 0.46) TipShoot(needle_len * 1.56) ]
+    [ +(28) ^(tip_curl * 0.48) TipShoot(needle_len * 1.62) ] [ -(28) ^(tip_curl * 0.46) TipShoot(needle_len * 1.56) ]
     [ $ &(52) LarchCurtain(curtain_len * 0.86, max(1, min(3, cn)), sgn) ]
-    '(2) !(max(0.009, w * 0.68)) ^(tip_curl * 0.72) F(l * 0.30)
-    TipShoot(needle_len * 1.84);
+    '(2) !(max(0.009, w * 0.68)) ^(tip_curl * 0.72) F(l * 0.30) TipShoot(needle_len * 1.84);
 
-(* Sweeping lateral sub-bough carrying secondary hanging golden fringe & upturned feathery tip *)
-LarchLateral(l, w, cn, h_t, sgn) ->
-  '(2) !(w) ^(12) F(l * 0.44) +(5 * sgn)
-  [ ^(18) BoughTuft(needle_len * 1.02) ]
-  [ +(18) $ &(lerp(42, 56, h_t)) LarchCurtain(curtain_len * 0.94, cn,  sgn) ]
-  [ -(22) $ &(lerp(46, 58, h_t)) LarchCurtain(curtain_len * 0.88, max(1, cn - 1), -sgn) ]
-  '(2) !(max(0.010, w * 0.68)) ^(tip_curl * 0.72) F(l * 0.40)
-  [ +(28) ^(tip_curl * 0.46) TipShoot(needle_len * 1.48) ]
-  [ -(28) ^(tip_curl * 0.44) TipShoot(needle_len * 1.44) ]
-  ^(tip_curl * 0.52)
-  TipShoot(needle_len * 1.66);
+Jit(a) : weight 0.55 -> +(a) weight 0.45 -> -(a);
 
-(* Mid-outer bough upturned feathery fork *)
-LarchSubTip(l, w, cn, h_t) ->
-  '(2) !(w) ^(tip_curl * 0.46) F(l * 0.42)
-  [ ^(18) BoughTuft(needle_len * 1.00) ]
-  [ $ &(lerp(46, 60, h_t)) LarchCurtain(curtain_len * 0.86, max(1, min(3, cn)), 1) ]
-  '(2) !(max(0.009, w * 0.66)) ^(tip_curl * 0.58) F(l * 0.32)
-  TipShoot(needle_len * 1.56);
+LarchBoughSide(l, w, rem, cn, ht, sgn) :
+  when rem > 2 ->
+    [ +(43 * sgn) ^(12) $ LarchLateral(l * 0.63, max(0.011, w * 0.60), max(1, cn - 1), ht, -sgn) ]
+  else ->
+    [ +(36 * sgn) ^(tip_curl * 0.56) $ LarchSubTip(l * 0.60, max(0.010, w * 0.56), max(1, cn - 2), ht) ]
+    [ -(36 * sgn) ^(tip_curl * 0.52) $ LarchSubTip(l * 0.56, max(0.010, w * 0.54), max(1, cn - 2), ht) ];
 
-(* Upper sweeping conical spire boughs — reach outward cleanly then curl gently upward at tips! *)
-UpperBough(l, w, u_t, sgn) ->
-  '(2) !(w) ^(8) F(l * 0.52) +(5 * sgn)
-  [ ^(16) BoughTuft(needle_len * 0.96) ]
-  [ +(36) ^(14) TipShoot(needle_len * lerp(1.52, 1.18, u_t)) ]
-  [ -(36) ^(14) TipShoot(needle_len * lerp(1.48, 1.14, u_t)) ]
-  [ $ &(54) LarchCurtain(curtain_len * lerp(0.84, 0.64, u_t), 2, sgn) ]
-  '(2) !(max(0.009, w * 0.68)) ^(tip_curl * 0.54) F(l * 0.42)
-  [ +(24) ^(16) TipShoot(needle_len * lerp(1.36, 1.04, u_t)) ]
-  [ -(24) ^(16) TipShoot(needle_len * lerp(1.32, 1.00, u_t)) ]
-  ^(14)
-  TipShoot(needle_len * lerp(1.66, 1.24, u_t));
+LarchLateral(l, w, cn, ht, sgn) ->
+  '(2) !(w) ^(12) F(l * 0.44) +(5 * sgn) [ ^(18) BoughTuft(needle_len * 1.02) ]
+  [ +(18) $ &(lerp(42, 56, ht)) LarchCurtain(curtain_len * 0.94, cn, sgn) ]
+  [ -(22) $ &(lerp(46, 58, ht)) LarchCurtain(curtain_len * 0.88, max(1, cn - 1), -sgn) ]
+  !(max(0.010, w * 0.68)) ^(tip_curl * 0.72) F(l * 0.40)
+  [ +(28) ^(tip_curl * 0.46) TipShoot(needle_len * 1.48) ] [ -(28) ^(tip_curl * 0.44) TipShoot(needle_len * 1.44) ]
+  ^(tip_curl * 0.52) TipShoot(needle_len * 1.66);
 
-(* Long wispy vertical golden pendulous curtain hanging straight down via gravity tropism *)
+LarchSubTip(l, w, cn, ht) ->
+  '(2) !(w) ^(tip_curl * 0.46) F(l * 0.42) [ ^(18) BoughTuft(needle_len * 1.00) ]
+  [ $ &(lerp(46, 60, ht)) LarchCurtain(curtain_len * 0.86, max(1, min(3, cn)), 1) ]
+  !(max(0.009, w * 0.66)) ^(tip_curl * 0.58) F(l * 0.32) TipShoot(needle_len * 1.56);
+
+UpperBough(l, w, ut, sgn) ->
+  '(2) !(w) ^(8) F(l * 0.52) +(5 * sgn) [ ^(16) BoughTuft(needle_len * 0.96) ]
+  [ +(36) ^(14) TipShoot(needle_len * lerp(1.52, 1.18, ut)) ] [ -(36) ^(14) TipShoot(needle_len * lerp(1.48, 1.14, ut)) ]
+  [ $ &(54) LarchCurtain(curtain_len * lerp(0.84, 0.64, ut), 2, sgn) ]
+  !(max(0.009, w * 0.68)) ^(tip_curl * 0.54) F(l * 0.42)
+  [ +(24) ^(16) TipShoot(needle_len * lerp(1.36, 1.04, ut)) ] [ -(24) ^(16) TipShoot(needle_len * lerp(1.32, 1.00, ut)) ]
+  ^(14) TipShoot(needle_len * lerp(1.66, 1.24, ut));
+
+(* Pendulous golden curtain hanging downward via gravity tropism *)
 LarchCurtain(ds, n, sgn) :
-  when n > 2 weight 0.88 ->
-    &(10) +(1.8 * sgn) CurtainNode(ds, needle_len * 0.98)
-    LarchCurtain(ds * 0.96, n - 1, -sgn)
-  when n > 2 weight 0.12 ->
-    &(10) -(1.8 * sgn) CurtainNode(ds * 0.94, needle_len * 0.96)
-    [ +(12 * sgn) &(12) CurtainTail(ds * 0.88, max(1, n - 2)) ]
-    LarchCurtain(ds * 0.95, n - 1, sgn)
-  when n == 2 weight 1.0 ->
-    +(1.4 * sgn) CurtainNode(ds * 0.94, needle_len * 0.94)
-    LarchCurtain(ds * 0.92, 1, -sgn)
-  when n <= 1 weight 1.0 ->
-    CurtainTip(ds * 0.88, needle_len * 0.88);
+  when n > 2 weight 0.88 -> &(10) +(1.8 * sgn) CurtainNode(ds, needle_len * 0.98) LarchCurtain(ds * 0.96, n - 1, -sgn)
+  when n > 2 weight 0.12 -> &(10) -(1.8 * sgn) CurtainNode(ds * 0.94, needle_len * 0.96) [ +(12 * sgn) &(12) CurtainTail(ds * 0.88, max(1, n - 2)) ] LarchCurtain(ds * 0.95, n - 1, sgn)
+  when n == 2 weight 1.0 -> +(1.4 * sgn) CurtainNode(ds * 0.94, needle_len * 0.94) LarchCurtain(ds * 0.92, 1, -sgn)
+  when n <= 1 weight 1.0 -> CurtainTip(ds * 0.88, needle_len * 0.88);
 
 CurtainTail(ds, n) :
-  when n > 1 ->
-    CurtainNode(ds, needle_len * 0.90)
-    CurtainTail(ds * 0.92, n - 1)
-  else ->
-    CurtainTip(ds * 0.84, needle_len * 0.84);
+  when n > 1 -> CurtainNode(ds, needle_len * 0.90) CurtainTail(ds * 0.92, n - 1)
+  else -> CurtainTip(ds * 0.84, needle_len * 0.84);
 
-(* Compact luminous golden pendulous curtain node: 10 crisp 3D needles with outside-bracket rolls *)
 CurtainNode(ds, ns) as
-  '(2) !(0.012) F(ds * 0.48)
-  '(3) !(0.012)
-  [ +(62) F(ns) ] [ -(62) F(ns) ]
-  /(60) [ +(66) F(ns * 0.96) ] [ -(66) F(ns * 0.96) ]
-  /(60) [ +(64) F(ns * 0.92) ]
-  /(45) '(2) !(0.011) F(ds * 0.52)
-  '(3) !(0.012)
-  [ +(58) F(ns * 0.96) ] [ -(58) F(ns * 0.96) ]
-  /(60) [ +(62) F(ns * 0.92) ]
-  '(7) /(60) [ +(64) F(ns * 0.86) ] [ -(64) F(ns * 0.86) ];
+  '(2) !(0.012) F(ds * 0.48) '(3) !(0.012)
+  [ +(62) F(ns) ] [ -(62) F(ns) ] /(60) [ +(66) F(ns * 0.96) ] [ -(66) F(ns * 0.96) ] /(60) [ +(64) F(ns * 0.92) ]
+  /(45) '(2) !(0.011) F(ds * 0.52) '(3) !(0.012)
+  [ +(58) F(ns * 0.96) ] [ -(58) F(ns * 0.96) ] /(60) [ +(62) F(ns * 0.92) ] '(7) /(60) [ +(64) F(ns * 0.86) ] [ -(64) F(ns * 0.86) ];
 
-(* Tapered feathery golden curtain tip *)
 CurtainTip(ds, ns) as
-  '(2) !(0.010) F(ds * 0.54)
-  '(3) !(0.011)
-  [ +(54) F(ns * 0.94) ] [ -(54) F(ns * 0.94) ]
-  /(90) [ +(58) F(ns * 0.88) ] [ -(58) F(ns * 0.88) ]
-  F(ds * 0.46)
-  [ +(36) F(ns * 0.78) ] [ -(36) F(ns * 0.78) ]
-  F(ns * 0.70);
+  '(2) !(0.010) F(ds * 0.54) '(3) !(0.011)
+  [ +(54) F(ns * 0.94) ] [ -(54) F(ns * 0.94) ] /(90) [ +(58) F(ns * 0.88) ] [ -(58) F(ns * 0.88) ]
+  F(ds * 0.46) [ +(36) F(ns * 0.78) ] [ -(36) F(ns * 0.78) ] F(ns * 0.70);
 
-(* Lush compact golden-amber brachyblast rosette along sweeping main boughs *)
 BoughTuft(ns) as
   '(3) !(0.012)
-  [ +(56) ^(24) F(ns * 1.06) ] [ -(56) ^(24) F(ns * 1.06) ]
-  /(60) [ +(58) F(ns * 0.98) ] [ -(58) F(ns * 0.98) ]
-  /(60) [ +(54) F(ns * 0.94) ] [ -(54) F(ns * 0.94) ]
-  '(7) [ +(28) ^(42) F(ns * 0.88) ] [ -(28) ^(42) F(ns * 0.88) ];
+  [ +(56) ^(24) F(ns * 1.06) ] [ -(56) ^(24) F(ns * 1.06) ] /(60) [ +(58) F(ns * 0.98) ] [ -(58) F(ns * 0.98) ]
+  /(60) [ +(54) F(ns * 0.94) ] [ -(54) F(ns * 0.94) ] '(7) [ +(28) ^(42) F(ns * 0.88) ] [ -(28) ^(42) F(ns * 0.88) ];
 
-(* Feathery upturned outer larch shoot clothed in luminous golden spiral needles *)
 TipShoot(s) as
-  '(2) !(0.011) F(s * 0.22)
-  '(3) !(0.012)
-  [ +(58) F(s * 0.56) ] [ -(58) F(s * 0.56) ]
-  /(60) [ +(60) F(s * 0.52) ] [ -(60) F(s * 0.52) ]
-  /(42) '(2) !(0.010) F(s * 0.22)
-  '(3) !(0.012)
-  [ +(52) F(s * 0.52) ] [ -(52) F(s * 0.52) ]
-  /(60) [ +(54) F(s * 0.48) ]
-  '(7) /(60) [ +(54) F(s * 0.44) ]
-  /(42) '(3) !(0.011) F(s * 0.22)
-  [ +(40) F(s * 0.44) ] [ -(40) F(s * 0.44) ]
-  /(90) [ +(42) F(s * 0.40) ]
-  F(s * 0.36);
+  '(2) !(0.011) F(s * 0.22) '(3) !(0.012)
+  [ +(58) F(s * 0.56) ] [ -(58) F(s * 0.56) ] /(60) [ +(60) F(s * 0.52) ] [ -(60) F(s * 0.52) ]
+  /(42) '(2) !(0.010) F(s * 0.22) '(3) !(0.012)
+  [ +(52) F(s * 0.52) ] [ -(52) F(s * 0.52) ] /(60) [ +(54) F(s * 0.48) ] '(7) /(60) [ +(54) F(s * 0.44) ]
+  /(42) '(3) !(0.011) F(s * 0.22) [ +(40) F(s * 0.44) ] [ -(40) F(s * 0.44) ] /(90) [ +(42) F(s * 0.40) ] F(s * 0.36);

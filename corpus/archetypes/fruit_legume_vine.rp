@@ -1,11 +1,6 @@
-(* Hero Climbing Pea / Legume Vine (Pisum sativum) v5:
-   Three organically staggered intertwining climbing pea vines spiraling snugly
-   around a tall rustic tapered woody garden bean pole (with subtle bamboo/woody
-   nodes rising cleanly from y = 0.000 above the twining shoots). Every node
-   radiates cleanly outward with broad clasping stipules, open-fanned pinnate
-   compound leaves terminating in 3-pronged curling corkscrew tendrils, silky
-   smoothly-contoured 5-seed-beaded green pea pods hanging straight down under
-   gravity with 5-pointed star calyxes, and delicate violet-crimson pea blossoms. *)
+(* Hero Climbing Pea / Legume Vine (Pisum sativum): three intertwining vines
+   spiraling up a rustic tapered woody bean pole, with clasping stipules, pinnate
+   leaves, curling tendrils, 5-seed-beaded hanging pods, and papilionaceous blooms. *)
 
 let vine_step   = 0.42;
 let helix_yaw   = 34.0;
@@ -15,176 +10,99 @@ let pod_len     = 1.22;
 let pod_width   = 0.22;
 let bump_amp    = 0.13;
 
+(* Smooth 5-seed beaded pea pod diameter profile with curved pointed beak *)
+fn pod_w(t, bamp) =
+  lerp(0.26, 0.98, smoothstep(0.0, 0.14, t)) * lerp(1.0, 0.18, smoothstep(0.78, 0.99, t))
+  + smoothstep(0.06, 0.16, t) * (1.0 - smoothstep(0.78, 0.90, t))
+    * bamp * lerp(-0.35, 1.0, 0.5 - 0.5 * cos(1800.0 * clamp((t - 0.08) / 0.76, 0.0, 1.0)));
+
 settings {
-  derivations = 32;
+  derivations = 36;
   width_scale = 1;
   elasticity = 0;
 }
 
 axiom:
-  (* Tall rustic woody garden bean pole anchored squarely at y = 0.000 *)
   [ BeanPole(1, 10, 0.67, 0.155, 1) ]
-  (* Connected basal root crown hugging the pole base with 3 staggered climbing vines *)
-  '(2) ContourCircle ContourSides(7)
-  !(0.13) StartGC F(0.06) !(0.09) F(0.05) EndGC
-  [ /(15)  BasalVineStart(0.18, 25.0, 0.044, 15, 1) ]
-  [ /(135) BasalVineStart(0.30, 32.0, 0.042, 14, -1) ]
-  [ /(255) BasalVineStart(0.38, 36.0, 0.040, 13, 1) ];
+  '(2) ContourCircle ContourSides(7) !(0.13) StartGC F(0.06) !(0.09) F(0.05) EndGC
+  [ /(15)  VineNode(0, 15, 25.0, 0.044,  1, 0.18) ]
+  [ /(135) VineNode(0, 14, 32.0, 0.042, -1, 0.30) ]
+  [ /(255) VineNode(0, 13, 36.0, 0.040,  1, 0.38) ];
 
-(* Tapered weathered garden bamboo/wood support pole with subtle alternating grain & internode rings
-   centered squarely inside the climbing spiral and poking naturally above the topmost tendrils *)
+(* Tapered woody garden bean pole with subtle internode rings *)
 BeanPole(k, n, seg, w, sgn) :
   when k <= n ->
     '(2) ContourCircle ContourSides(8) !(w) StartGC
-      F(seg * 0.48) +(0.7 * sgn)
-      !(w * 0.96) F(seg * 0.44) -(0.7 * sgn)
-      !(w * 1.07) F(seg * 0.04)
-      !(w * 0.95) F(seg * 0.04)
-    EndGC
-    BeanPole(k + 1, n, seg, max(0.068, w * 0.945), -sgn)
+      F(seg * 0.48) +(0.7 * sgn) !(w * 0.96) F(seg * 0.44) -(0.7 * sgn) !(w * 1.07) F(seg * 0.04) !(w * 0.95) F(seg * 0.04)
+    EndGC BeanPole(k + 1, n, seg, max(0.068, w * 0.945), -sgn)
   else ->
-    '(2) ContourCircle ContourSides(8) !(w) StartGC
-      F(0.24) !(w * 0.84) F(0.06) !(0.008) F(0.02)
-    EndGC;
+    '(2) ContourCircle ContourSides(8) !(w) StartGC F(0.24) !(w * 0.84) F(0.06) !(0.008) F(0.02) EndGC;
 
-BasalVineStart(rad, tilt, w, total, sgn) ->
-  '(1) ContourCircle ContourSides(6)
-  !(w * 1.15) StartGC &(78) F(rad * 0.56) ^(24) !(w * 1.05) F(rad * 0.54) ^(54) EndGC
-  /(90) &(tilt)
-  VineNode(1, total, tilt, w, sgn);
-
-(* Exact drift-free vertical helix with staggered per-vine climb angle *)
-VineNode(idx, total, tilt, w, sgn) :
+(* Basal reach (idx=0), drift-free helical vine nodes (1..total-1), and tendril apex *)
+VineNode(idx, total, tilt, w, sgn, rad) :
+  when idx == 0 ->
+    '(1) ContourCircle ContourSides(6) !(w * 1.15) StartGC &(78) F(rad * 0.56) ^(24) !(w * 1.05) F(rad * 0.54) ^(54) EndGC
+    /(90) &(tilt) VineNode(1, total, tilt, w, sgn, rad)
   when idx < total ->
-    '(1) ContourCircle ContourSides(6)
-    !(w) StartGC
-      F(vine_step * 0.50)
-      ^(tilt) /(helix_yaw * 0.50) &(tilt)
-      !(max(0.018, w * 0.965))
-      F(vine_step * 0.50)
-      ^(tilt) /(helix_yaw * 0.50) &(tilt)
-    EndGC
-    (* Open outward-fanned clasping stipules + pinnate leaf + curling tendril *)
+    '(1) ContourCircle ContourSides(6) !(w) StartGC
+      F(vine_step * 0.50) ^(tilt) /(helix_yaw * 0.50) &(tilt)
+      !(max(0.018, w * 0.965)) F(vine_step * 0.50) ^(tilt) /(helix_yaw * 0.50) &(tilt) EndGC
     [ ^(tilt) /(-90 + 18 * sgn) &(68)
-      StipulePair(leaf_scale * 0.60)
-      PeaLeafAndTendril(leaf_scale * (0.88 + 0.14 * sin(idx * 0.52)), tendril_len, sgn)
-    ]
-    (* Mid-to-lower fruiting nodes: hanging smoothly-beaded pea pods; upper: flowers *)
+      '(1) [ +(56) ^(14) /(28) PeaStipule(leaf_scale * 0.60) ] [ -(56) ^(14) /(-28) PeaStipule(leaf_scale * 0.60) ]
+      PeaLeafAndTendril(leaf_scale * (0.88 + 0.14 * sin(idx * 0.52)), tendril_len, sgn) ]
     NodeFruitOrFlower(idx, total, tilt, sgn)
-    VineNode(idx + 1, total, tilt, max(0.018, w * 0.96), -sgn)
+    VineNode(idx + 1, total, tilt, max(0.018, w * 0.96), -sgn, rad)
   else ->
-    '(1) ContourCircle ContourSides(5)
-    !(w) StartGC F(vine_step * 0.65) ^(14) !(0.012) F(vine_step * 0.45) EndGC
+    '(1) ContourCircle ContourSides(5) !(w) StartGC F(vine_step * 0.65) ^(14) !(0.012) F(vine_step * 0.45) EndGC
     [ ^(tilt) /(-90) &(52) PeaLeafAndTendril(leaf_scale * 0.70, tendril_len * 0.85, sgn) ]
     [ ^(tilt) /(-60) &(46) PeaFlower(0.38) ]
     TendrilCoil(tendril_len * 0.80, 0.011, 7, sgn);
 
 NodeFruitOrFlower(idx, total, tilt, sgn) :
   when idx >= 4 && idx <= total - 4 && (idx % 2 == 0) ->
-    [ ^(tilt) /(-90 + 28 * sgn) &(74)
-      HangingPodUnit(pod_len * (0.94 + 0.10 * sin(idx * 1.1)), pod_width, bump_amp, sgn)
-    ]
-    [ ^(tilt) /(-90 - 28 * sgn) &(78)
-      HangingPodUnit(pod_len * 0.86, pod_width * 0.92, bump_amp, -sgn)
-    ]
+    [ ^(tilt) /(-90 + 28 * sgn) &(74) HangingPod(pod_len * (0.94 + 0.10 * sin(idx * 1.1)), pod_width, bump_amp, sgn) ]
+    [ ^(tilt) /(-90 - 28 * sgn) &(78) HangingPod(pod_len * 0.86, pod_width * 0.92, bump_amp, -sgn) ]
   when idx >= 3 && idx <= total - 3 && (idx % 2 == 1) ->
-    [ ^(tilt) /(-90 + 18 * sgn) &(76)
-      HangingPodUnit(pod_len * 0.94, pod_width * 0.96, bump_amp, sgn)
-    ]
+    [ ^(tilt) /(-90 + 18 * sgn) &(76) HangingPod(pod_len * 0.94, pod_width * 0.96, bump_amp, sgn) ]
   when idx > total - 4 ->
-    [ ^(tilt) /(-90 + 28 * sgn) &(54) PeaFlower(0.40) ]
-    [ ^(tilt) /(-90 - 30 * sgn) &(62) PeaFlower(0.36) ]
+    [ ^(tilt) /(-90 + 28 * sgn) &(54) PeaFlower(0.40) ] [ ^(tilt) /(-90 - 30 * sgn) &(62) PeaFlower(0.36) ]
   else -> empty;
 
-StipulePair(s) ->
-  '(1)
-  [ +(56) ^(14) /(28)  PeaStipule(s) ]
-  [ -(56) ^(14) /(-28) PeaStipule(s) ];
-
 PeaLeafAndTendril(s, tl, sgn) ->
-  '(1) !(0.018)
-  F(s * 0.36)
-  [ +(62) ^(18) /(24)  PeaLeaflet(s * 0.86) ]
-  [ -(62) ^(18) /(-24) PeaLeaflet(s * 0.86) ]
-  &(8) !(0.015) F(s * 0.44)
-  [ +(54) ^(14) /(20)  PeaLeaflet(s * 0.78) ]
-  [ -(54) ^(14) /(-20) PeaLeaflet(s * 0.78) ]
+  '(1) !(0.018) F(s * 0.36) [ +(62) ^(18) /(24) PeaLeaflet(s * 0.86) ] [ -(62) ^(18) /(-24) PeaLeaflet(s * 0.86) ]
+  &(8) !(0.015) F(s * 0.44) [ +(54) ^(14) /(20) PeaLeaflet(s * 0.78) ] [ -(54) ^(14) /(-20) PeaLeaflet(s * 0.78) ]
   &(6) !(0.012) F(s * 0.32)
-  [ +(46) ^(10) TendrilCoil(tl * 0.85, 0.010, 6, sgn) ]
-  [ -(46) ^(10) TendrilCoil(tl * 0.85, 0.010, 6, -sgn) ]
+  [ +(46) ^(10) TendrilCoil(tl * 0.85, 0.010, 6, sgn) ] [ -(46) ^(10) TendrilCoil(tl * 0.85, 0.010, 6, -sgn) ]
   TendrilCoil(tl, 0.011, 7, sgn);
 
 TendrilCoil(tl, tw, rem, sgn) :
   when rem > 0 ->
-    '(1) ContourCircle ContourSides(4)
-    !(tw) StartGC
-      F(tl * 0.55) +(34 * sgn) &(22) /(28 * sgn)
-      !(max(0.005, tw * 0.88))
-      F(tl * 0.55) +(36 * sgn) &(20) /(28 * sgn)
-    EndGC
+    '(1) ContourCircle ContourSides(4) !(tw) StartGC
+      F(tl * 0.55) +(34 * sgn) &(22) /(28 * sgn) !(max(0.005, tw * 0.88)) F(tl * 0.55) +(36 * sgn) &(20) /(28 * sgn) EndGC
     TendrilCoil(tl * 0.90, max(0.005, tw * 0.86), rem - 1, sgn)
   else -> empty;
 
-(* Sweeps cleanly outward past the leaves, then bends straight downward -Y *)
-HangingPodUnit(plen, pw, bamp, sgn) ->
-  '(1) ContourCircle ContourSides(5)
-  !(0.018) StartGC
-    F(0.22) &(34) F(0.18) &(36) F(0.14) &(34)
-  EndGC
-  /(sgn * 25)
-  PodCalyx(pw * 0.92)
-  PeaPodBody(plen, pw, bamp);
+HangingPod(plen, pw, bamp, sgn) ->
+  '(1) ContourCircle ContourSides(5) !(0.018) StartGC F(0.22) &(34) F(0.18) &(36) F(0.14) &(34) EndGC
+  /(sgn * 25) CalyxRing(0, 5, pw * 0.92)
+  '(1) ContourCircle ContourSides(10) ScaleContour(0.62, 1.0) StartGC PodSeg(0, 18, plen, pw, bamp) EndGC ScaleContour(1, 1);
 
-PodCalyx(s) ->
-  '(1)
-  [ /(0)   &(48) CalyxTooth(s) ]
-  [ /(72)  &(48) CalyxTooth(s) ]
-  [ /(144) &(48) CalyxTooth(s) ]
-  [ /(216) &(48) CalyxTooth(s) ]
-  [ /(288) &(48) CalyxTooth(s) ];
+PodSeg(k, n, plen, pw, bamp) :
+  when k < n ->
+    !(pw * max(0.05, pod_w(k / n, bamp))) F(plen / n) &(lerp(1.2, 6.2, smoothstep(0.75, 1.0, k / n)))
+    PodSeg(k + 1, n, plen, pw, bamp)
+  else -> !(0.010) F(plen * 0.05);
 
-(* Delicate heirloom violet-crimson papilionaceous pea blossom *)
+CalyxRing(i, n, s) :
+  when i < n -> [ /(i * (360.0 / n)) &(48) '(1) CalyxTooth(s) ] CalyxRing(i + 1, n, s)
+  else       -> empty;
+
 PeaFlower(s) ->
-  '(1) !(0.014) F(s * 0.45)
-  PodCalyx(s * 0.42)
-  [ ^(54) '(6) PeaBanner(s * 0.96) ]
-  [ &(14) +(20) /(32)  '(4) PeaWing(s * 0.72) ]
-  [ &(14) -(20) /(-32) '(4) PeaWing(s * 0.72) ]
+  '(1) !(0.014) F(s * 0.45) CalyxRing(0, 5, s * 0.42) [ ^(54) '(6) PeaBanner(s * 0.96) ]
+  [ &(14) +(20) /(32) '(4) PeaWing(s * 0.72) ] [ &(14) -(20) /(-32) '(4) PeaWing(s * 0.72) ]
   [ &(24) '(3) ContourV(0.60) ContourSides(5) StartGC !(s * 0.08) F(s * 0.22) ^(14) !(s * 0.20) F(s * 0.26) ^(20) !(0.01) F(s * 0.14) EndGC ContourCircle ];
 
-CalyxTooth(s) as
-  { . +(20) f(s * 0.40) -(34) f(s * 0.40) -(152) f(s * 0.40) -(34) f(s * 0.40) };
-
-(* Smoothly contoured, plump, laterally flattened 5-seed-beaded pea pod (zero sawtooth!) *)
-PeaPodBody(plen, pw, bamp) as
-  '(1) ContourCircle ContourSides(10) ScaleContour(0.62, 1.0) StartGC
-    !(pw * 0.26) F(plen * 0.05) &(1.6)
-    !(pw * 0.72) F(plen * 0.04) &(1.4)
-    (* Seed 1 *)
-    !(pw * (0.90 + bamp * 0.72)) F(plen * 0.05) &(1.2)
-    !(pw * (0.92 + bamp * 0.85)) F(plen * 0.04) &(1.2)
-    !(pw * (0.88 - bamp * 0.35)) F(plen * 0.04) &(1.2)
-    (* Seed 2 *)
-    !(pw * (0.96 + bamp * 0.95)) F(plen * 0.05) &(1.2)
-    !(pw * (0.98 + bamp * 1.00)) F(plen * 0.05) &(1.2)
-    !(pw * (0.90 - bamp * 0.35)) F(plen * 0.04) &(1.2)
-    (* Seed 3 *)
-    !(pw * (1.00 + bamp * 1.00)) F(plen * 0.05) &(1.2)
-    !(pw * (1.00 + bamp * 1.00)) F(plen * 0.05) &(1.2)
-    !(pw * (0.90 - bamp * 0.35)) F(plen * 0.04) &(1.2)
-    (* Seed 4 *)
-    !(pw * (0.96 + bamp * 0.95)) F(plen * 0.05) &(1.4)
-    !(pw * (0.96 + bamp * 0.92)) F(plen * 0.05) &(1.4)
-    !(pw * (0.86 - bamp * 0.35)) F(plen * 0.04) &(1.6)
-    (* Seed 5 *)
-    !(pw * (0.90 + bamp * 0.75)) F(plen * 0.05) &(2.0)
-    !(pw * (0.84 + bamp * 0.55)) F(plen * 0.05) &(2.6)
-    (* Curved pointed pea-pod beak *)
-    !(pw * 0.56) F(plen * 0.06) &(4.5)
-    !(pw * 0.24) F(plen * 0.06) &(7.5)
-    !(0.010) F(plen * 0.05)
-  EndGC ScaleContour(1, 1);
-
+CalyxTooth(s) as { . +(20) f(s * 0.40) -(34) f(s * 0.40) -(152) f(s * 0.40) -(34) f(s * 0.40) };
 PeaLeaflet(s) as '(1) { . +(60.3) f(s * 0.161) -(18.3) f(s * 0.269) -(33.2) f(s * 0.263) -(25.8) f(s * 0.272) -(27.9) f(s * 0.212) -(24.0) f(s * 0.139) -(42.1) f(s * 0.139) -(24.0) f(s * 0.212) -(27.9) f(s * 0.272) -(25.8) f(s * 0.263) -(33.2) f(s * 0.269) -(18.3) f(s * 0.161) };
 PeaStipule(s) as '(1) { . +(85.2) f(s * 0.241) -(28.9) f(s * 0.288) -(52.5) f(s * 0.301) -(25.6) f(s * 0.323) -(30.5) f(s * 0.278) -(20.3) f(s * 0.168) -(34.7) f(s * 0.168) -(20.3) f(s * 0.278) -(30.5) f(s * 0.323) -(25.6) f(s * 0.301) -(52.5) f(s * 0.288) -(28.9) f(s * 0.241) };
 PeaBanner(s)  as { . +(60.9) f(s * 0.206) -(11.5) f(s * 0.369) -(35.4) f(s * 0.330) -(35.1) f(s * 0.279) -(50.5) f(s * 0.253) -(49.4) f(s * 0.233) +(61.9) f(s * 0.233) -(49.4) f(s * 0.253) -(50.5) f(s * 0.279) -(35.1) f(s * 0.330) -(35.4) f(s * 0.369) -(11.5) f(s * 0.206) };

@@ -1,93 +1,60 @@
-(* Formal clipped boxwood topiary dome (Buxus sempervirens).
-   Ground-hugging plump hemispherical/oblate sheared boxwood cushion with
-   multi-stem smooth-GC woody interior skeleton (?P-clipped inside the dome)
-   and jittered Fibonacci-spiral broadside-shingled decussate shoots. *)
-let dome_rx = 1.12;
-let dome_ry = 0.84;
-let dome_cy = 0.56;
-let branch_step = 0.24;
+(* Formal clipped boxwood topiary dome (Buxus sempervirens):
+   Oblate sheared boxwood cushion with multi-stem smooth-GC woody interior
+   skeleton (?P-clipped inside dome) and jittered Fibonacci-spiral shoots. *)
+
+let dome_rx      = 1.12;
+let dome_ry      = 0.84;
+let dome_cy      = 0.56;
+let branch_step  = 0.24;
 let branch_angle = 32.0;
-let leaf_size = 0.156;
+let leaf_size    = 0.156;
 let shear_jitter = 0.024;
 
-settings {
-  derivations = 14;
-  elasticity = 0;
-  width_scale = 1;
-}
+settings { derivations = 16; elasticity = 0; width_scale = 1; }
 
-fn frac(v) = v - floor(v);
+fn frac(v)   = v - floor(v);
 fn jitter(i) = (frac((i + 1) * 0.6180339887) - 0.5) * 2.0 * shear_jitter;
-
 fn in_dome(x, y, z) =
-  y >= 0.14
-  && (x * x + z * z) / (dome_rx * dome_rx * 0.72) + ((y - dome_cy) / (dome_ry * 0.84))^2 <= 1.0;
+  y >= 0.14 && (x * x + z * z) / (dome_rx * dome_rx * 0.72) + ((y - dome_cy) / (dome_ry * 0.84)) ^ 2 <= 1.0;
 
-axiom:
-  (* Multi-stem ground-rooted woody stool tucked inside the dome *)
-  [ WoodStool(0) ]
-  [ /(72)  &(90) f(0.11) ^(90) WoodStool(1) ]
-  [ /(144) &(90) f(0.11) ^(90) WoodStool(2) ]
-  [ /(216) &(90) f(0.11) ^(90) WoodStool(3) ]
-  [ /(288) &(90) f(0.11) ^(90) WoodStool(4) ]
-  (* 690 jittered Fibonacci-spiral sheared boxwood shoots clothing the full dome *)
-  [ DomeShell(0, 690) ];
+axiom: StoolRing(0, 5) [ DomeShell(0, 690) ];
+
+StoolRing(i, n) :
+  when i < n -> [ /(i * 72.0) &(90) f(0.11 * (i > 0)) ^(90) WoodStool(i) ] StoolRing(i + 1, n)
+  else -> empty;
 
 WoodStool(idx) ->
-  '(2) ContourSides(6) ContourCircle
-  !(0.044) StartGC F(0.08) !(0.034) F(0.10) EndGC
-  [ /(0 + 28 * idx)   &(52) ?P(0, 0, 0) DomeLimb(branch_step, 0.026, 3, idx) ]
+  '(2) ContourSides(6) ContourCircle !(0.044) StartGC F(0.08) !(0.034) F(0.10) EndGC
+  [ /(28 * idx)       &(52) ?P(0, 0, 0) DomeLimb(branch_step, 0.026, 3, idx) ]
   [ /(120 + 28 * idx) &(52) ?P(0, 0, 0) DomeLimb(branch_step, 0.026, 3, idx + 2) ]
   [ /(240 + 28 * idx) &(52) ?P(0, 0, 0) DomeLimb(branch_step, 0.026, 3, idx + 4) ]
-  [ /(60 + 28 * idx)  &(24) ?P(0, 0, 0) DomeLimb(branch_step, 0.025, 3, idx + 1) ];
+  [ /(60  + 28 * idx) &(24) ?P(0, 0, 0) DomeLimb(branch_step, 0.025, 3, idx + 1) ];
 
 ?P(x, y, z) < DomeLimb(l, w, k, si) :
   when k <= 0 || !in_dome(x, y, z) ->
-    BoxInnerSprig(leaf_size * 0.92)
+    '(1) !(0.007) F(leaf_size * 0.184) LeafPair(62, 70, leaf_size * 0.92) F(leaf_size * 0.166) /(90) LeafPair(54, 68, leaf_size * 0.865)
   else ->
     '(2) !(w) F(l)
     [ /(137.5 * (k + si)) &(branch_angle) ?P(0, 0, 0) DomeLimb(l * 0.92, max(0.010, w * 0.76), k - 1, si + 3) ]
     /(137.5 * (k + si) + 175) &(branch_angle * 0.44) ?P(0, 0, 0) DomeLimb(l * 0.94, max(0.010, w * 0.80), k - 1, si + 5);
-
 ?P(_, _, _) -> empty;
 
+(* Binary divide-and-conquer Fibonacci spiral placing 690 sheared boxwood shoots *)
 DomeShell(lo, hi) :
-  when hi - lo > 1 ->
-    [ DomeShell(lo, floor((lo + hi) / 2)) ]
-    DomeShell(floor((lo + hi) / 2), hi)
-  else ->
-    PlaceDomeTuft(
-      lo,
-      clamp(lerp(-0.54, 0.996, (lo + 0.5) / 690.0) + (frac(lo * 0.41421356) - 0.5) * 0.036, -0.55, 0.998)
-    );
+  when hi - lo > 1 -> [ DomeShell(lo, floor((lo + hi) / 2)) ] DomeShell(floor((lo + hi) / 2), hi)
+  else -> PlaceDomeTuft(lo, clamp(lerp(-0.54, 0.996, (lo + 0.5) / 690.0) + (frac(lo * 0.41421356) - 0.5) * 0.036, -0.55, 0.998));
 
 PlaceDomeTuft(i, s_el) ->
-  /(i * 137.507764 + (frac(i * 0.31415926) - 0.5) * 22.0)
-  f(max(0.105, dome_cy + dome_ry * s_el + jitter(i) * 0.4))
+  /(i * 137.507764 + (frac(i * 0.31415926) - 0.5) * 22.0) f(max(0.105, dome_cy + dome_ry * s_el + jitter(i) * 0.4))
   &(90) f((dome_rx + jitter(i + 17)) * sqrt(max(0.0, 1.0 - s_el * s_el))) ^(90)
   &(clamp(64.0 - s_el * 58.0 + (frac(i * 0.381966) - 0.5) * 18.0, 4.0, 66.0))
-  /(frac(i * 0.7131 + i * i * 0.0173) * 360.0)
-  BoxTuft(leaf_size * lerp(0.88, 1.16, frac(i * 0.4317)));
+  /(frac(i * 0.7131 + i * i * 0.0173) * 360.0) BoxTuft(leaf_size * lerp(0.88, 1.16, frac(i * 0.4317)));
 
 BoxTuft(s) ->
-  '(2) !(0.008) F(s * 0.20)
-  '(1) !(0.007)
-  [ +(68) /(72)  BoxLeaf(s * 1.00) ]
-  [ -(68) /(-72) BoxLeaf(s * 1.00) ]
-  F(s * 0.18) /(90)
-  [ +(62) /(70)  BoxLeaf(s * 1.04) ]
-  [ -(62) /(-70) BoxLeaf(s * 1.04) ]
-  F(s * 0.15) /(90)
-  [ +(48) /(66)  BoxLeaf(s * 0.92) ]
-  [ -(48) /(-66) BoxLeaf(s * 0.92) ];
+  '(2) !(0.008) F(s * 0.20) '(1) !(0.007)
+  LeafPair(68, 72, s * 1.00) F(s * 0.18) /(90) LeafPair(62, 70, s * 1.04) F(s * 0.15) /(90) LeafPair(48, 66, s * 0.92);
 
-BoxInnerSprig(s) ->
-  '(1) !(0.007) F(s * 0.20)
-  [ +(62) /(70) BoxLeaf(s) ]
-  [ -(62) /(-70) BoxLeaf(s) ]
-  F(s * 0.18) /(90)
-  [ +(54) /(68) BoxLeaf(s * 0.94) ]
-  [ -(54) /(-68) BoxLeaf(s * 0.94) ];
+LeafPair(a, r, s) -> [ +(a) /(r) BoxLeaf(s) ] [ -(a) /(-r) BoxLeaf(s) ];
 
 BoxLeaf(s) as
   { . +(51.3) f(s * 0.256) -(37.3) f(s * 0.330) -(25.0) f(s * 0.367) -(41.7) f(s * 0.264) -(74.6) f(s * 0.264) -(41.7) f(s * 0.367) -(25.0) f(s * 0.330) -(37.3) f(s * 0.256) };

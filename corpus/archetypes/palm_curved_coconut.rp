@@ -1,106 +1,63 @@
-(* Hero Cocos nucifera (Curved Coastal Coconut Palm).
-   Smooth-GC curved ringed coastal trunk rising from a swollen root bole to a
-   lush 3-tier crown of 24 full-length arching feathery pinnate fronds (34
-   closely-packed drooping 3D ContourV leaflet pairs per frond = ~1,440 ribbon
-   leaflets!), central upright spear, and 3 hanging clusters of 15 coconuts. *)
+(* Hero Cocos nucifera (Curved Coastal Coconut Palm):
+   Smooth-GC curved ringed coastal trunk, central spear, 3 hanging coconut clusters,
+   and a 3-tier crown of arching pinnate fronds with drooping 3D ContourV leaflets. *)
 
-let trunk_h = 14.0;
-let trunk_lean = 30.0;
-let trunk_w = 0.56;
-let frond_n = 24;
-let frond_len = 7.4;
+let trunk_h     = 14.0;
+let trunk_lean  = 30.0;
+let trunk_w     = 0.56;
+let frond_n     = 24;
+let frond_len   = 7.4;
 let frond_droop = 68.0;
 let leaflet_len = 1.60;
-let nut_scale = 1.0;
+let nut_scale   = 1.0;
 
-settings {
-  derivations = 72;
-  elasticity = 0;
-  width_scale = 1;
-}
+settings { derivations = 72; elasticity = 0; width_scale = 1; }
 
 let trunk_rings = 24;
 let rachis_segs = 34;
 
-fn trunk_width(t) =
-  trunk_w * (lerp(1.75, 1.05, smoothstep(0.0, 0.14, clamp(t, 0, 1))) * lerp(1.0, 0.52, smoothstep(0.10, 0.98, clamp(t, 0, 1))));
-
-fn trunk_curve(t) =
-  trunk_lean * (0.115 * cos(180 * clamp(t, 0, 1)) - 0.025);
-
-fn frond_pitch_base(u) =
-  lerp(82.0, 14.0, smoothstep(0.0, 1.0, clamp(u, 0, 1)));
-
-fn leaflet_env(t) =
-  (sin(180 * clamp((t - 0.12) / 0.88, 0, 1)) ^ 0.52) * lerp(1.06, 0.45, smoothstep(0.68, 1.0, clamp(t, 0, 1)));
+fn frond_u(i)     = i / max(1, max(4, round(frond_n)) - 1);
+fn trunk_width(t) = trunk_w * lerp(1.75, 1.05, smoothstep(0.0, 0.14, clamp(t, 0, 1))) * lerp(1.0, 0.52, smoothstep(0.10, 0.98, clamp(t, 0, 1)));
+fn trunk_curve(t) = trunk_lean * (0.115 * cos(180 * clamp(t, 0, 1)) - 0.025);
+fn leaflet_env(t) = (sin(180 * clamp((t - 0.12) / 0.88, 0, 1)) ^ 0.52) * lerp(1.06, 0.45, smoothstep(0.68, 1.0, clamp(t, 0, 1)));
 
 axiom:
-  '(2) ContourSides(12) ContourCircle
-  !(trunk_width(0.0) * 1.08) StartGC
-  TrunkRing(0);
+  '(2) ContourSides(12) ContourCircle !(trunk_width(0.0) * 1.08) StartGC TrunkRing(0);
 
 TrunkRing(k) :
   when k < trunk_rings ->
     &(trunk_curve(k / trunk_rings))
-    !(trunk_width(k / trunk_rings) * 0.94)
-    F((trunk_h / trunk_rings) * 0.72)
-    !(trunk_width((k + 0.7) / trunk_rings) * 1.05)
-    F((trunk_h / trunk_rings) * 0.28)
+    !(trunk_width(k / trunk_rings) * 0.94) F((trunk_h / trunk_rings) * 0.72)
+    !(trunk_width((k + 0.7) / trunk_rings) * 1.05) F((trunk_h / trunk_rings) * 0.28)
     TrunkRing(k + 1)
   else ->
-    !(trunk_w * 0.56) F(0.35)
-    !(trunk_w * 0.44) F(0.35)
-    EndGC
-    $
+    !(trunk_w * 0.56) F(0.35) !(trunk_w * 0.44) F(0.35) EndGC $
     '(1) ContourSides(10) ContourCircle !(trunk_w * 0.48) StartGC F(0.35) !(trunk_w * 0.40) F(0.35) EndGC
-    [ /(22)  NutStalk(0) ]
-    [ /(148) NutStalk(1) ]
-    [ /(264) NutStalk(2) ]
+    [ /(22) NutStalk ] [ /(148) NutStalk ] [ /(264) NutStalk ]
     [ &(5) '(1) ContourSides(6) ContourV(0.75) !(0.12) StartGC F(frond_len * 0.24) !(0.08) F(frond_len * 0.22) !(0) F(frond_len * 0.16) EndGC ]
     FrondRange(0, max(4, round(frond_n)));
 
-NutStalk(idx) ->
+NutStalk ->
   &(132) '(2) !(0.055 * nut_scale) F(0.38 * nut_scale)
-  [ +(36)  &(12) Coconut(nut_scale * 1.02, 1) ]
-  [ -(36)  &(12) Coconut(nut_scale * 0.96, 2) ]
-  F(0.24 * nut_scale)
-  [ /(65)  &(30) Coconut(nut_scale * 0.98, 1) ]
-  [ /(245) &(30) Coconut(nut_scale * 0.94, 2) ]
-  F(0.18 * nut_scale)
-  Coconut(nut_scale * 1.04, 1);
+  [ +(36) &(12) Coconut(nut_scale * 1.02, 1) ] [ -(36) &(12) Coconut(nut_scale * 0.96, 2) ] F(0.24 * nut_scale)
+  [ /(65) &(30) Coconut(nut_scale * 0.98, 1) ] [ /(245) &(30) Coconut(nut_scale * 0.94, 2) ] F(0.18 * nut_scale) Coconut(nut_scale * 1.04, 1);
 
 Coconut(s, col) as
-  '(2) !(0.032 * s) F(0.14 * s)
-  '(col) ContourSides(10) ContourCircle
-  !(0.05 * s) StartGC
-  F(0.12 * s) !(0.30 * s) F(0.18 * s) !(0.36 * s) F(0.22 * s) !(0.28 * s) F(0.18 * s) !(0) F(0.14 * s)
-  EndGC;
+  '(2) !(0.032 * s) F(0.14 * s) '(col) ContourSides(10) ContourCircle !(0.05 * s) StartGC
+  F(0.12 * s) !(0.30 * s) F(0.18 * s) !(0.36 * s) F(0.22 * s) !(0.28 * s) F(0.18 * s) !(0) F(0.14 * s) EndGC;
 
 FrondRange(a, b) :
-  when b - a > 1 ->
-    FrondRange(a, floor((a + b) / 2))
-    FrondRange(floor((a + b) / 2), b)
+  when b - a > 1 -> FrondRange(a, floor((a + b) / 2)) FrondRange(floor((a + b) / 2), b)
   else ->
-    MakeFrond(a, max(4, round(frond_n)));
-
-MakeFrond(idx, total) ->
-  [ /(idx * 137.508)
-    f(lerp(0.0, 0.36, idx / max(1, total - 1)))
-    &(frond_pitch_base(idx / max(1, total - 1)))
-    $
-    Rachis(0, idx / max(1, total - 1)) ];
+    [ /(a * 137.508) f(lerp(0.0, 0.36, frond_u(a)))
+      &(lerp(82.0, 14.0, smoothstep(0.0, 1.0, frond_u(a)))) $ Rachis(0, frond_u(a)) ];
 
 Rachis(k, u) :
   when k < rachis_segs ->
     &(frond_droop * lerp(1.18, 0.52, u) / rachis_segs * lerp(0.55, 1.55, k / rachis_segs))
-    '(1) !(trunk_w * 0.16 * lerp(1.0, 0.12, k / rachis_segs))
-    F(frond_len * lerp(1.06, 0.78, u) / rachis_segs)
-    LeafPair((k + 0.5) / rachis_segs, u)
-    Rachis(k + 1, u)
-  else ->
-    '(1) !(0.018) F(0.16)
-    [ +(18) RibbonLeaflet(leaflet_len * 0.28, 0.045) ]
-    [ -(18) RibbonLeaflet(leaflet_len * 0.28, 0.045) ];
+    '(1) !(trunk_w * 0.16 * lerp(1.0, 0.12, k / rachis_segs)) F(frond_len * lerp(1.06, 0.78, u) / rachis_segs)
+    LeafPair((k + 0.5) / rachis_segs, u) Rachis(k + 1, u)
+  else -> '(1) !(0.018) F(0.16) [ +(18) RibbonLeaflet(leaflet_len * 0.28, 0.045) ] [ -(18) RibbonLeaflet(leaflet_len * 0.28, 0.045) ];
 
 LeafPair(t, u) :
   when t > 0.14 && t < 0.98 ->
@@ -109,9 +66,5 @@ LeafPair(t, u) :
   else -> empty;
 
 RibbonLeaflet(len, max_w) as
-  '(1) ContourSides(4) ContourV(0.48)
-  !(0.022) StartGC
-  ^(8)  !(max_w) F(len * 0.34)
-  &(24) !(max_w * 0.72) F(len * 0.36)
-  &(28) !(0) F(len * 0.32)
-  EndGC;
+  '(1) ContourSides(4) ContourV(0.48) !(0.022) StartGC
+  ^(8) !(max_w) F(len * 0.34) &(24) !(max_w * 0.72) F(len * 0.36) &(28) !(0) F(len * 0.32) EndGC;

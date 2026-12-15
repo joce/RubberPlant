@@ -1,10 +1,5 @@
-(* Hero Gooseberry Bush (Ribes uva-crispa) v6:
-   Dense, mounded-sprawling multi-cane fruiting shrub rising cleanly from ground
-   level (exact y_min = 0.000 across 10/10 stochastic seeds): 18 smooth-GC woody
-   arching canes staggered across 12-48 deg, armed with paired nodal prickles,
-   clothed in airy 5-lobed rounded-toothed gooseberry leaves, and laden with
-   visible plump true-diameter 2*R burgundy-red gooseberries hanging beneath the
-   arching canes with dried brown calyx tufts — comfortably inside 150k/80k budget. *)
+(* Hero Gooseberry Bush (Ribes uva-crispa): multi-cane arching woody shrub with
+   paired nodal prickles, 5-lobed toothed leaves, and hanging burgundy berries. *)
 
 let cane_len      = 0.40;
 let cane_spread   = 30.0;
@@ -13,6 +8,9 @@ let leaf_size     = 0.27;
 let berry_radius  = 0.062;
 let berry_height  = 0.146;
 let cluster_droop = 48.0;
+
+fn wob(i) = sin(i * 73.0 + 13.0);
+fn sgn_alt(i) = 1.0 - 2.0 * (i % 2);
 
 settings {
   derivations = 18;
@@ -23,144 +21,75 @@ settings {
 
 axiom:
   '(2) !(0.072) F(0.08)
-  (* 7 wide low arching outer skirt canes *)
-  [ /(4)   &(cane_spread + 16) $ OuterCane(cane_len * 1.06, 0.052, 5, 1) ]
-  [ /(56)  &(cane_spread + 11) $ OuterCane(cane_len * 0.96, 0.050, 5, -1) ]
-  [ /(108) &(cane_spread + 18) $ OuterCane(cane_len * 1.08, 0.052, 5, 1) ]
-  [ /(160) &(cane_spread + 13) $ OuterCane(cane_len * 1.00, 0.050, 5, -1) ]
-  [ /(212) &(cane_spread + 16) $ OuterCane(cane_len * 1.04, 0.052, 5, 1) ]
-  [ /(264) &(cane_spread + 12) $ OuterCane(cane_len * 0.94, 0.050, 5, -1) ]
-  [ /(316) &(cane_spread + 15) $ OuterCane(cane_len * 1.02, 0.050, 5, 1) ]
-  (* 6 mid-shoulder bridging canes filling the rounded dome cleanly *)
-  [ /(30)  &(cane_spread + 3)  $ OuterCane(cane_len * 1.05, 0.054, 5, -1) ]
-  [ /(90)  &(cane_spread - 3)  $ OuterCane(cane_len * 0.98, 0.052, 5, 1) ]
-  [ /(150) &(cane_spread + 2)  $ OuterCane(cane_len * 1.06, 0.054, 5, -1) ]
-  [ /(210) &(cane_spread - 4)  $ OuterCane(cane_len * 0.96, 0.052, 5, 1) ]
-  [ /(270) &(cane_spread + 4)  $ OuterCane(cane_len * 1.02, 0.054, 5, -1) ]
-  [ /(330) &(cane_spread - 2)  $ OuterCane(cane_len * 1.00, 0.052, 5, 1) ]
-  (* 5 upright-irregular central canes providing shaggy crown dome *)
-  [ /(18)  &(cane_spread * 0.46) $ InnerCane(cane_len * 1.06, 0.056, 5, 1) ]
-  [ /(90)  &(cane_spread * 0.34) $ InnerCane(cane_len * 0.98, 0.054, 5, -1) ]
-  [ /(162) &(cane_spread * 0.48) $ InnerCane(cane_len * 1.08, 0.056, 5, 1) ]
-  [ /(234) &(cane_spread * 0.38) $ InnerCane(cane_len * 1.00, 0.054, 5, -1) ]
-  [ /(306) &(cane_spread * 0.44) $ InnerCane(cane_len * 1.04, 0.056, 5, 1) ];
+  CaneRing(0, 7, 4,  cane_spread + 14.5, 3.0, 0.051, 0)
+  CaneRing(0, 6, 30, cane_spread,        3.5, 0.053, 0)
+  CaneRing(0, 5, 18, cane_spread * 0.40, 2.5, 0.055, 1);
 
-OuterCane(l, w, rem, sgn) :
-  when rem > 1 weight 0.56 ->
-    '(2) ContourCircle ContourSides(6)
-    !(w) StartGC F(l * 0.52) +(10 * sgn) &(2) !(max(0.015, w * 0.88)) F(l * 0.50) EndGC
-    NodeSpines(w * 0.24, sgn)
-    [ +(branch_angle) ^(18) $ LeafSpur(l * 0.78, max(0.013, w * 0.62), 2, 1) ]
-    [ -(branch_angle + 4) ^(16) $ LeafSpur(l * 0.74, max(0.013, w * 0.60), 2, -1) ]
-    [ /(42 * sgn) ^(28) LeafCluster(leaf_size * 1.00) ]
-    ?P(0, 0, 0) BerryPair(berry_radius, berry_height, sgn)
-    OuterCane(l * 0.92, max(0.016, w * 0.84), rem - 1, -sgn)
-  when rem > 1 weight 0.44 ->
-    '(2) ContourCircle ContourSides(6)
-    !(w) StartGC F(l * 0.48) -(11 * sgn) &(3) !(max(0.015, w * 0.88)) F(l * 0.48) EndGC
-    NodeSpines(w * 0.24, -sgn)
-    [ +(branch_angle + 4) ^(16) $ LeafSpur(l * 0.74, max(0.013, w * 0.60), 2, -1) ]
-    [ -(branch_angle - 2) ^(20) $ LeafSpur(l * 0.80, max(0.013, w * 0.62), 2, 1) ]
-    [ /(52 * sgn) ^(30) LeafCluster(leaf_size * 0.96) ]
-    ?P(0, 0, 0) BerrySingle(berry_radius * 0.98, berry_height * 0.98, sgn)
-    OuterCane(l * 0.90, max(0.016, w * 0.84), rem - 1, sgn)
-  when rem <= 1 weight 1.0 ->
-    '(2) ContourCircle ContourSides(5)
-    !(w) StartGC F(l * 0.76) ^(8) !(max(0.011, w * 0.62)) EndGC
-    [ +(36) ^(16) LeafCluster2(leaf_size * 0.94) ]
-    [ -(36) ^(16) LeafCluster2(leaf_size * 0.92) ]
-    ?P(0, 0, 0) BerrySingle(berry_radius * 0.94, berry_height * 0.94, sgn)
-    LeafCluster2(leaf_size * 0.96);
+CaneRing(i, n, a0, pitch, pj, w0, inner) :
+  when i < n ->
+    [ /(a0 + i * (360.0 / n)) &(pitch + pj * wob(i + inner * 7)) $
+      Cane(cane_len * (lerp(1.01, 1.04, inner) + 0.06 * wob(i * 3 + inner)), w0, 5, sgn_alt(i + inner), inner) ]
+    CaneRing(i + 1, n, a0, pitch, pj, w0, inner)
+  else -> empty;
 
-InnerCane(l, w, rem, sgn) :
-  when rem > 1 weight 0.55 ->
-    '(2) ContourCircle ContourSides(6)
-    !(w) StartGC F(l * 0.52) +(9 * sgn) ^(2) !(max(0.015, w * 0.88)) F(l * 0.50) EndGC
+Cane(l, w, rem, sgn, inner) :
+  when rem > 1 ->
+    '(2) ContourCircle ContourSides(6) !(w) StartGC
+      F(l * 0.51) CaneBend(sgn, inner) !(max(0.015, w * 0.88)) F(l * 0.49) EndGC
     NodeSpines(w * 0.24, sgn)
-    [ +(branch_angle + 2) ^(16) $ LeafSpur(l * 0.80, max(0.014, w * 0.62), 2, 1) ]
-    [ -(branch_angle) ^(16) $ LeafSpur(l * 0.76, max(0.014, w * 0.60), 2, -1) ]
-    [ /(62 * sgn) ^(22) LeafCluster(leaf_size * 0.98) ]
-    ?P(0, 0, 0) BerryPair(berry_radius * 0.98, berry_height * 0.98, sgn)
-    InnerCane(l * 0.92, max(0.016, w * 0.84), rem - 1, -sgn)
-  when rem > 1 weight 0.45 ->
-    '(2) ContourCircle ContourSides(6)
-    !(w) StartGC F(l * 0.48) -(10 * sgn) ^(3) !(max(0.015, w * 0.88)) F(l * 0.48) EndGC
-    NodeSpines(w * 0.24, -sgn)
-    [ +(branch_angle) ^(18) $ LeafSpur(l * 0.78, max(0.014, w * 0.60), 2, -1) ]
-    [ -(branch_angle + 4) ^(14) $ LeafSpur(l * 0.80, max(0.014, w * 0.62), 2, 1) ]
-    [ /(70 * sgn) ^(24) LeafCluster(leaf_size * 0.96) ]
-    ?P(0, 0, 0) BerrySingle(berry_radius * 0.96, berry_height * 0.96, -sgn)
-    InnerCane(l * 0.90, max(0.016, w * 0.84), rem - 1, sgn)
-  when rem <= 1 weight 1.0 ->
-    '(2) ContourCircle ContourSides(5)
-    !(w) StartGC F(l * 0.82) ^(6) !(max(0.011, w * 0.62)) EndGC
-    [ +(32) ^(14) LeafCluster2(leaf_size * 0.96) ]
-    [ -(32) ^(14) LeafCluster2(leaf_size * 0.94) ]
-    LeafCluster2(leaf_size * 1.00);
+    [ +(branch_angle + 2 * inner) ^(17) $ LeafSpur(l * 0.77, max(0.013, w * 0.61), 2, 1) ]
+    [ -(branch_angle + 1) ^(17) $ LeafSpur(l * 0.76, max(0.013, w * 0.61), 2, -1) ]
+    [ /(lerp(46, 66, inner) * sgn) ^(lerp(29, 23, inner)) LeafFan(3, leaf_size * 0.98) ]
+    ?P(0, 0, 0) BerrySlot(berry_radius * lerp(1.0, 0.97, inner), berry_height * lerp(1.0, 0.97, inner), sgn, 1)
+    Cane(l * 0.91, max(0.016, w * 0.84), rem - 1, -sgn, inner)
+  else ->
+    '(2) ContourCircle ContourSides(5) !(w) StartGC F(l * lerp(0.76, 0.82, inner)) ^(lerp(8, 6, inner)) !(max(0.011, w * 0.62)) EndGC
+    [ +(lerp(36, 32, inner)) ^(15) LeafFan(2, leaf_size * 0.95) ]
+    [ -(lerp(36, 32, inner)) ^(15) LeafFan(2, leaf_size * 0.93) ]
+    ?P(0, 0, 0) BerrySlot(berry_radius * 0.94, berry_height * 0.94, sgn, -inner)
+    LeafFan(2, leaf_size * 0.98);
+
+CaneBend(sgn, inner) :
+  weight 0.56 -> +(10 * sgn) &(lerp(2, -2, inner))
+  weight 0.44 -> -(11 * sgn) &(lerp(3, -3, inner));
 
 LeafSpur(l, w, rem, sgn) :
   when rem > 1 ->
-    '(2) ContourCircle ContourSides(5)
-    !(w) StartGC F(l * 0.56) +(10 * sgn) ^(10) !(max(0.011, w * 0.78)) EndGC
-    [ /(28 * sgn) +(40) ^(18) LeafCluster2(leaf_size * 0.90) ]
-    [ /(-28 * sgn) -(40) ^(18) LeafCluster2(leaf_size * 0.90) ]
-    ?P(0, 0, 0) BerrySingle(berry_radius * 0.96, berry_height * 0.96, sgn)
+    '(2) ContourCircle ContourSides(5) !(w) StartGC F(l * 0.56) +(10 * sgn) ^(10) !(max(0.011, w * 0.78)) EndGC
+    [ /(28 * sgn)  +(40) ^(18) LeafFan(2, leaf_size * 0.90) ] [ /(-28 * sgn) -(40) ^(18) LeafFan(2, leaf_size * 0.90) ]
+    ?P(0, 0, 0) BerrySlot(berry_radius * 0.96, berry_height * 0.96, sgn, 0)
     LeafSpur(l * 0.74, max(0.011, w * 0.74), rem - 1, -sgn)
   else ->
-    '(2) ContourCircle ContourSides(5)
-    !(w) StartGC F(l * 0.46) ^(10) !(max(0.009, w * 0.68)) EndGC
-    [ /(38 * sgn) +(34) ^(10) LeafCluster2(leaf_size * 0.92) ]
-    [ /(-38 * sgn) -(34) ^(10) LeafCluster2(leaf_size * 0.90) ]
-    ?P(0, 0, 0) BerrySingle(berry_radius * 0.94, berry_height * 0.94, -sgn)
-    LeafCluster2(leaf_size * 0.94);
+    '(2) ContourCircle ContourSides(5) !(w) StartGC F(l * 0.46) ^(10) !(max(0.009, w * 0.68)) EndGC
+    [ /(38 * sgn)  +(34) ^(10) LeafFan(2, leaf_size * 0.92) ] [ /(-38 * sgn) -(34) ^(10) LeafFan(2, leaf_size * 0.90) ]
+    ?P(0, 0, 0) BerrySlot(berry_radius * 0.94, berry_height * 0.94, -sgn, 0)
+    LeafFan(2, leaf_size * 0.94);
 
-(* Ground-clearance guarded berry attachment with clean non-overlapping pair splay *)
-?P(_, y, _) < BerryPair(r, h, sgn) :
-  when y > 0.46 ->
+(* Ground-clearance guarded berry attachment: dual=1 stochastic pair/single, dual=0 single, dual<0 none *)
+?P(_, y, _) < BerrySlot(r, h, sgn, dual) :
+  when y > 0.46 && dual == 1 weight 0.56 ->
     [ $ &(cluster_droop + 24) +(32 * sgn) Gooseberry(r, h) ]
     [ $ &(cluster_droop + 32) -(32 * sgn) Gooseberry(r * 0.94, h * 0.94) ]
-  else -> empty;
-
-?P(_, y, _) < BerrySingle(r, h, sgn) :
-  when y > 0.46 ->
-    [ $ &(cluster_droop + 28) +(22 * sgn) Gooseberry(r, h) ]
+  when y > 0.46 && dual >= 0 weight 0.44 ->
+    [ $ &(cluster_droop + 28) +(22 * sgn) Gooseberry(r * 0.98, h * 0.98) ]
   else -> empty;
 
 ?P(_, _, _) -> empty;
 
-(* Production rules so GooseLeaf expands cleanly on every node with airy canopy & budget headroom *)
-LeafCluster(s) ->
-  '(1)
-  [ /(0)   &(34) !(0.009) F(s * 0.26) &(16) GooseLeaf(s * 0.96) ]
-  [ /(118) &(40) !(0.009) F(s * 0.28) &(14) GooseLeaf(s * 0.92) ]
-  [ /(242) &(36) !(0.009) F(s * 0.24) &(18) GooseLeaf(s * 0.90) ];
-
-LeafCluster2(s) ->
-  '(1)
-  [ /(45)  &(36) !(0.009) F(s * 0.24) &(16) GooseLeaf(s * 0.94) ]
-  [ /(225) &(38) !(0.009) F(s * 0.24) &(16) GooseLeaf(s * 0.90) ];
+LeafFan(n, s) :
+  when n == 3 -> '(1) [ /(0) &(34) GooseLeaf(s * 0.96) ] [ /(118) &(40) GooseLeaf(s * 0.92) ] [ /(242) &(36) GooseLeaf(s * 0.90) ]
+  else        -> '(1) [ /(45) &(36) GooseLeaf(s * 0.94) ] [ /(225) &(38) GooseLeaf(s * 0.90) ];
 
 NodeSpines(sw, sgn) as
-  '(2)
-  [ $ &(52) +(24 * sgn) !(sw) F(0.062) ]
-  [ $ &(60) -(24 * sgn) !(sw * 0.85) F(0.052) ];
+  '(2) [ $ &(52) +(24 * sgn) !(sw) F(0.062) ] [ $ &(60) -(24 * sgn) !(sw * 0.85) F(0.052) ];
 
-(* Plump true-diameter 2*r deep-red gooseberry hanging below foliage with dried calyx tuft *)
 Gooseberry(r, h) as
   '(1) !(0.009) F(h * 0.46) &(14) F(h * 0.34)
   '(4) ContourCircle ContourSides(8) StartGC
-    !(0.008) F(h * 0.12)
-    !(r * 1.32) F(h * 0.18)
-    !(r * 1.92) F(h * 0.24)
-    !(r * 2.00) F(h * 0.22)
-    !(r * 1.72) F(h * 0.16)
-    !(r * 0.92) F(h * 0.08)
-    !(0.008)
-  EndGC
-  '(2) !(0.007)
-  [ +(28) F(r * 0.38) ]
-  [ /(120) +(28) F(r * 0.38) ]
-  [ /(240) +(28) F(r * 0.38) ];
+    !(0.008) F(h * 0.12) !(r * 1.32) F(h * 0.18) !(r * 1.92) F(h * 0.24)
+    !(r * 2.00) F(h * 0.22) !(r * 1.72) F(h * 0.16) !(r * 0.92) F(h * 0.08) !(0.008) EndGC
+  '(2) !(0.007) [ +(28) F(r * 0.38) ] [ /(120) +(28) F(r * 0.38) ] [ /(240) +(28) F(r * 0.38) ];
 
 GooseLeaf(s) as
-  '(1) { . +(74.1) f(s * 0.146) -(5.1) f(s * 0.279) -(98.7) f(s * 0.161) +(74.7) f(s * 0.283) -(77.0) f(s * 0.189) -(76.4) f(s * 0.190) +(112.8) f(s * 0.261) -(62.8) f(s * 0.305) -(63.2) f(s * 0.305) -(62.8) f(s * 0.261) +(112.8) f(s * 0.190) -(76.4) f(s * 0.189) -(77.0) f(s * 0.283) +(74.7) f(s * 0.161) -(98.7) f(s * 0.279) -(5.1) f(s * 0.146) };
+  '(1) !(0.009) F(s * 0.25) &(16)
+  { . +(74.1) f(s * 0.146) -(5.1) f(s * 0.279) -(98.7) f(s * 0.161) +(74.7) f(s * 0.283) -(77.0) f(s * 0.189) -(76.4) f(s * 0.190) +(112.8) f(s * 0.261) -(62.8) f(s * 0.305) -(63.2) f(s * 0.305) -(62.8) f(s * 0.261) +(112.8) f(s * 0.190) -(76.4) f(s * 0.189) -(77.0) f(s * 0.283) +(74.7) f(s * 0.161) -(98.7) f(s * 0.279) -(5.1) f(s * 0.146) };

@@ -1,11 +1,6 @@
-(* Hero Trailing Pumpkin / Gourd Vine (Cucurbita pepo):
-   Sprawling ground-hugging pumpkin patch (exact y_min = 0.000): 4 sturdy
-   meandering horizontal trailing vines + lateral runners guided by ?P/?H
-   ground-hugging tropism along y = 0.045, sending up massive broad 5-lobed
-   deeply-cordate scalloped pumpkin shield leaves on upright petioles, coiling
-   helical tendrils, big bright golden 5-lobed flaring trumpet squash blossoms,
-   and 5 plump deeply 10-ribbed oblate orange pumpkins resting 100% flat on
-   y = 0.000 topped with thick curved 5-angled woody-green stems. *)
+(* Hero Trailing Pumpkin / Gourd Vine (Cucurbita pepo): ground-hugging ?P/?H runners
+   sending up broad scalloped shield leaves, helical segment tendrils, golden trumpet
+   squash blossoms, and 5 plump deeply 10-ribbed orange pumpkins flat on y = 0.000. *)
 
 let vine_step      = 0.45;
 let vine_zig       = 26.0;
@@ -22,76 +17,53 @@ settings {
 }
 
 axiom:
-  '(2) ContourCircle ContourSides(8)
-  !(0.18) StartGC F(0.045) EndGC
-  [ /(35)  &(22) ShieldLeafUnit(petiole_height * 0.94, leaf_width * 0.92, 1) ]
-  [ /(155) &(24) ShieldLeafUnit(petiole_height * 0.88, leaf_width * 0.88, -1) ]
-  [ /(275) &(20) ShieldLeafUnit(petiole_height * 0.98, leaf_width * 0.94, 1) ]
-  [ /(12)  &(90) ?P(0, 0, 0) ?H(0, 0, 0) GroundVine(1, 6, vine_step * 1.04, 0.082, 1, 1) ]
+  '(2) ContourCircle ContourSides(8) !(0.18) StartGC F(0.045) EndGC
+  [ /(35)  &(22) ShieldLeaf(petiole_height * 0.94, leaf_width * 0.92,  1) ]
+  [ /(155) &(24) ShieldLeaf(petiole_height * 0.88, leaf_width * 0.88, -1) ]
+  [ /(275) &(20) ShieldLeaf(petiole_height * 0.98, leaf_width * 0.94,  1) ]
+  [ /(12)  &(90) ?P(0, 0, 0) ?H(0, 0, 0) GroundVine(1, 6, vine_step * 1.04, 0.082,  1, 1) ]
   [ /(104) &(90) ?P(0, 0, 0) ?H(0, 0, 0) GroundVine(1, 6, vine_step * 0.96, 0.078, -1, 2) ]
-  [ /(196) &(90) ?P(0, 0, 0) ?H(0, 0, 0) GroundVine(1, 6, vine_step * 1.02, 0.080, 1, 3) ]
+  [ /(196) &(90) ?P(0, 0, 0) ?H(0, 0, 0) GroundVine(1, 6, vine_step * 1.02, 0.080,  1, 3) ]
   [ /(288) &(90) ?P(0, 0, 0) ?H(0, 0, 0) GroundVine(1, 5, vine_step * 0.96, 0.078, -1, 4) ];
 
 ?P(_, y, _) ?H(_, hy, _) < GroundVine(idx, total, vstep, w, sgn, vid) :
   when idx <= total ->
     &(clamp(hy * 35.0 + (y - 0.045) * 40.0, -18.0, 18.0))
-    '(1) ContourCircle ContourSides(7)
-    !(w) StartGC
-      F(vstep * 0.52) +(vine_zig * 0.52 * sgn)
-      !(max(0.036, w * 0.93))
-      F(vstep * 0.50)
-    EndGC
-    [ +(26 * sgn) ^(74) ShieldLeafUnit(petiole_height * (0.98 - idx * 0.048), leaf_width * (1.02 - idx * 0.052), sgn) ]
-    (* Upward-coiling tendrils clear y = 0.000 cleanly! *)
+    VineSeg(vstep, w, max(0.036, w * 0.93), vine_zig * 0.52 * sgn, 7)
+    [ +(26 * sgn) ^(74) ShieldLeaf(petiole_height * (0.98 - idx * 0.048), leaf_width * (1.02 - idx * 0.052), sgn) ]
     [ -(52 * sgn) ^(52) PumpkinTendril(tendril_curl, 0.015, 6, sgn) ]
-    VineFeatureSlot(idx, total, vstep, w, sgn, vid)
+    VineFeatureSlot(idx, vstep, w, sgn, vid)
     ?P(0, 0, 0) ?H(0, 0, 0) GroundVine(idx + 1, total, vstep * 0.96, max(0.036, w * 0.92), -sgn, vid)
   else ->
-    '(1) ContourCircle ContourSides(5)
-    !(w) StartGC F(vstep * 0.65) +(16 * sgn) !(0.022) F(vstep * 0.45) EndGC
-    [ ^(64) ShieldLeafUnit(petiole_height * 0.56, leaf_width * 0.58, sgn) ]
+    '(1) ContourCircle ContourSides(5) !(w) StartGC F(vstep * 0.65) +(16 * sgn) !(0.022) F(vstep * 0.45) EndGC
+    [ ^(64) ShieldLeaf(petiole_height * 0.56, leaf_width * 0.58, sgn) ]
     [ ^(48) PumpkinTendril(tendril_curl * 0.88, 0.013, 5, -sgn) ];
 
-VineFeatureSlot(idx, total, vstep, w, sgn, vid) :
-  when idx == 3 && vid == 1 ->
-    [ -(78) VineToPumpkin(gourd_radius * 1.08, gourd_height * 1.06) ]
-  when idx == 5 && vid == 1 ->
-    [ +(74) VineToPumpkin(gourd_radius * 0.82, gourd_height * 0.84) ]
-  when idx == 3 && vid == 2 ->
-    [ +(78) VineToPumpkin(gourd_radius * 1.00, gourd_height * 0.98) ]
-  when idx == 3 && vid == 3 ->
-    [ -(76) VineToPumpkin(gourd_radius * 0.94, gourd_height * 0.92) ]
-  when idx == 4 && vid == 4 ->
-    [ +(78) VineToPumpkin(gourd_radius * 0.88, gourd_height * 0.90) ]
-  when idx == 2 && (vid == 1 || vid == 3) ->
-    [ +(44 * sgn) ^(80) SquashBlossomUnit(0.50) ]
-  when idx == 5 && (vid == 2 || vid == 3 || vid == 4) ->
-    [ -(46 * sgn) ^(78) SquashBlossomUnit(0.46) ]
-  when idx == 2 && (vid == 2 || vid == 4) ->
-    [ -(56 * sgn) SideRunner(1, 3, vstep * 0.88, w * 0.78, -sgn) ]
+VineFeatureSlot(idx, vstep, w, sgn, vid) :
+  when idx == 3 && vid <= 3 ->
+    [ +(77 * (2 * (vid % 2) - 1) * -1) VineToPumpkin(gourd_radius * (1.15 - vid * 0.07), gourd_height * (1.13 - vid * 0.07)) ]
+  when (idx == 5 && vid == 1) || (idx == 4 && vid == 4) ->
+    [ +(76) VineToPumpkin(gourd_radius * lerp(0.82, 0.88, vid > 1), gourd_height * lerp(0.84, 0.90, vid > 1)) ]
+  when idx == 2 && (vid == 1 || vid == 3) -> [ +(44 * sgn) ^(80) SquashBlossom(0.50) ]
+  when idx == 5 && vid >= 2               -> [ -(46 * sgn) ^(78) SquashBlossom(0.46) ]
+  when idx == 2 && (vid == 2 || vid == 4) -> [ -(56 * sgn) SideRunner(1, 3, vstep * 0.88, w * 0.78, -sgn) ]
   else -> empty;
 
 SideRunner(idx, total, vstep, w, sgn) :
   when idx <= total ->
-    '(1) ContourCircle ContourSides(6)
-    !(w) StartGC F(vstep * 0.54) +(vine_zig * 0.6 * sgn) !(max(0.028, w * 0.90)) F(vstep * 0.48) EndGC
-    [ +(24 * sgn) ^(72) ShieldLeafUnit(petiole_height * (0.78 - idx * 0.08), leaf_width * (0.82 - idx * 0.08), sgn) ]
+    VineSeg(vstep, w, max(0.028, w * 0.90), vine_zig * 0.60 * sgn, 6)
+    [ +(24 * sgn) ^(72) ShieldLeaf(petiole_height * (0.78 - idx * 0.08), leaf_width * (0.82 - idx * 0.08), sgn) ]
     [ -(50 * sgn) ^(50) PumpkinTendril(tendril_curl * 0.88, 0.013, 5, sgn) ]
     SideRunner(idx + 1, total, vstep * 0.92, max(0.028, w * 0.90), -sgn)
   else ->
-    '(1) !(0.024) F(vstep * 0.45) [ ^(58) ShieldLeafUnit(petiole_height * 0.48, leaf_width * 0.52, sgn) ];
+    '(1) !(0.024) F(vstep * 0.45) [ ^(58) ShieldLeaf(petiole_height * 0.48, leaf_width * 0.52, sgn) ];
 
-ShieldLeafUnit(ph, lw, sgn) ->
-  '(1) ContourCircle ContourSides(6)
-  !(0.044) StartGC
-    F(ph * 0.48) &(10) +(5 * sgn) !(0.036) F(ph * 0.36) &(14) !(0.028) F(ph * 0.22)
-  EndGC
-  &(46) PumpkinShieldLeaf(lw);
+VineSeg(l, w0, w1, zig, sides) as
+  '(1) ContourCircle ContourSides(sides) !(w0) StartGC F(l * 0.52) +(zig) !(w1) F(l * 0.50) EndGC;
 
 PumpkinTendril(tc, tw, rem, sgn) :
   when rem > 0 ->
-    '(1)
-    !(tw) F(tc * 0.52) +(38 * sgn) &(10) /(32 * sgn)
+    '(1) !(tw) F(tc * 0.52) +(38 * sgn) &(10) /(32 * sgn)
     !(max(0.006, tw * 0.88)) F(tc * 0.50) +(38 * sgn) &(10) /(32 * sgn)
     PumpkinTendril(tc * 0.90, max(0.006, tw * 0.87), rem - 1, sgn)
   else -> empty;
@@ -100,97 +72,43 @@ PumpkinTendril(tc, tw, rem, sgn) :
 ?H(_, _, _) -> empty;
 
 VineToPumpkin(gr, gh) ->
-  '(1) ContourCircle ContourSides(5)
-  !(0.042) StartGC F(gr * 0.72) !(0.032) F(gr * 0.36) EndGC
-  f(gr * 0.28)
-  &(90) f(0.045) ^(180)
-  RibbedPumpkin(gr, gh);
+  '(1) ContourCircle ContourSides(5) !(0.042) StartGC F(gr * 0.72) !(0.032) F(gr * 0.36) EndGC
+  f(gr * 0.28) &(90) f(0.045) ^(180)
+  (* Recessed inner seal + 10 vertical oblate meridian ribs + 5-angled woody handle *)
+  [ f(gh * 0.04) '(7) ContourCircle ContourSides(12) !(0.008) StartGC
+      F(gh * 0.04) !(gr * 0.56) F(gh * 0.14) !(gr * 1.48) F(gh * 0.24)
+      !(gr * 1.54) F(gh * 0.24) !(gr * 1.38) F(gh * 0.14) !(gr * 0.68) F(gh * 0.06) !(0.008) EndGC ]
+  LobeRing(0, 10, gr, gh)
+  [ f(gh * 0.78) '(2) ContourCircle ContourSides(5) !(gr * 0.24) StartGC
+      F(gh * 0.18) !(gr * 0.17) &(16) F(gh * 0.22) !(gr * 0.13) &(24) F(gh * 0.22)
+      !(gr * 0.11) &(18) F(gh * 0.12) !(0.008) F(gh * 0.015) EndGC ];
 
-(* HERO SHOWPIECE: Plump deeply 10-ribbed oblate orange pumpkin sitting 100% flat on y = 0.000!
-   Built from 10 zero-curvature vertical oblate-spheroid meridian lobes arranged on a
-   circle of radius 0.56*gr (zero GC fold/self-intersection, natural indented top stem
-   basin, crisp 10% deep scalloped grooves) + recessed inner seal + fluted woody handle! *)
-RibbedPumpkin(gr, gh) ->
-  (* Recessed inner orange core sealing the indented top/bottom dimples cleanly *)
-  [
-    f(gh * 0.04)
-    '(7) ContourCircle ContourSides(12) !(0.008) StartGC
-      F(gh * 0.04)
-      !(gr * 0.56) F(gh * 0.14)
-      !(gr * 1.48) F(gh * 0.24)
-      !(gr * 1.54) F(gh * 0.24)
-      !(gr * 1.38) F(gh * 0.14)
-      !(gr * 0.68) F(gh * 0.06)
-      !(0.008)
-    EndGC
-  ]
-  (* 10 smoothly sculpted zero-folding vertical meridian pumpkin lobes every 36 deg *)
-  [ /(0) PumpkinLobe(gr, gh) ]
-  [ /(36) PumpkinLobe(gr, gh) ]
-  [ /(72) PumpkinLobe(gr, gh) ]
-  [ /(108) PumpkinLobe(gr, gh) ]
-  [ /(144) PumpkinLobe(gr, gh) ]
-  [ /(180) PumpkinLobe(gr, gh) ]
-  [ /(216) PumpkinLobe(gr, gh) ]
-  [ /(252) PumpkinLobe(gr, gh) ]
-  [ /(288) PumpkinLobe(gr, gh) ]
-  [ /(324) PumpkinLobe(gr, gh) ]
-  (* Thick curved 5-angled fluted woody-brown pumpkin peduncle rising from indented top basin *)
-  [
-    f(gh * 0.78)
-    '(2) ContourCircle ContourSides(5) !(gr * 0.24) StartGC
-      F(gh * 0.18)
-      !(gr * 0.17) &(16) F(gh * 0.22)
-      !(gr * 0.13) &(24) F(gh * 0.22)
-      !(gr * 0.11) &(18) F(gh * 0.12)
-      !(0.008) F(gh * 0.015)
-    EndGC
-  ];
+LobeRing(i, n, gr, gh) :
+  when i < n -> [ /(i * (360.0 / n)) PumpkinLobe(gr, gh) ] LobeRing(i + 1, n, gr, gh)
+  else       -> empty;
 
-(* Single zero-curvature vertical oblate pumpkin rib lobe sitting strictly on [0, gh]:
-   !(0.008) BEFORE StartGC and BEFORE EndGC seals both poles seamlessly (zero open caps)! *)
 PumpkinLobe(gr, gh) as
-  &(90) f(gr * 0.56) ^(90)
-  '(7) ContourCircle ContourSides(10) ScaleContour(0.84, 1.08) !(0.008) StartGC
-    F(gh * 0.02)
-    !(gr * 0.44) F(gh * 0.09)
-    !(gr * 0.68) F(gh * 0.14)
-    !(gr * 0.78) F(gh * 0.22)
-    !(gr * 0.80) F(gh * 0.22)
-    !(gr * 0.70) F(gh * 0.14)
-    !(gr * 0.44) F(gh * 0.09)
-    !(gr * 0.14) F(gh * 0.05)
-    !(0.008) F(gh * 0.015)
+  &(90) f(gr * 0.56) ^(90) '(7) ContourCircle ContourSides(10) ScaleContour(0.84, 1.08) !(0.008) StartGC
+    F(gh * 0.02) !(gr * 0.44) F(gh * 0.09) !(gr * 0.68) F(gh * 0.14) !(gr * 0.78) F(gh * 0.22)
+    !(gr * 0.80) F(gh * 0.22) !(gr * 0.70) F(gh * 0.14) !(gr * 0.44) F(gh * 0.09) !(gr * 0.14) F(gh * 0.05) !(0.008) F(gh * 0.015)
   EndGC ScaleContour(1, 1);
 
-SquashBlossomUnit(s) ->
-  '(1) ContourCircle ContourSides(5)
-  !(0.032) StartGC F(s * 0.95) &(12) !(0.026) F(s * 0.65) EndGC
-  SquashBlossom(s);
-
 SquashBlossom(s) ->
+  '(1) ContourCircle ContourSides(5) !(0.032) StartGC F(s * 0.95) &(12) !(0.026) F(s * 0.65) EndGC
   '(1) ContourCircle ContourSides(8) StartGC !(s * 0.18) F(s * 0.18) !(s * 0.26) F(s * 0.14) EndGC
-  [ /(36)  &(66) '(1) CalyxSepal(s * 0.55) ]
-  [ /(108) &(66) '(1) CalyxSepal(s * 0.55) ]
-  [ /(180) &(66) '(1) CalyxSepal(s * 0.55) ]
-  [ /(252) &(66) '(1) CalyxSepal(s * 0.55) ]
-  [ /(324) &(66) '(1) CalyxSepal(s * 0.55) ]
-  [
-    '(3) ContourCircle ContourSides(10) StartGC
-      !(s * 0.22) F(s * 0.20) !(s * 0.42) F(s * 0.24) !(s * 0.66) F(s * 0.18)
-    EndGC
-  ]
-  [ f(s * 0.36) /(0)   &(50) '(3) SquashPetal(s * 0.82) ]
-  [ f(s * 0.36) /(72)  &(50) '(3) SquashPetal(s * 0.82) ]
-  [ f(s * 0.36) /(144) &(50) '(3) SquashPetal(s * 0.82) ]
-  [ f(s * 0.36) /(216) &(50) '(3) SquashPetal(s * 0.82) ]
-  [ f(s * 0.36) /(288) &(50) '(3) SquashPetal(s * 0.82) ]
-  [
-    f(s * 0.18) '(7) ContourCircle ContourSides(6) StartGC
-      !(s * 0.14) F(s * 0.22) !(s * 0.10) F(s * 0.16) !(0.01)
-    EndGC
-  ];
+  BlossomRing(0, 5, 36, 66, 0, s * 0.55)
+  [ '(3) ContourCircle ContourSides(10) StartGC !(s * 0.22) F(s * 0.20) !(s * 0.42) F(s * 0.24) !(s * 0.66) F(s * 0.18) EndGC ]
+  [ f(s * 0.36) BlossomRing(0, 5, 0, 50, 1, s * 0.82) ]
+  [ f(s * 0.18) '(7) ContourCircle ContourSides(6) StartGC !(s * 0.14) F(s * 0.22) !(s * 0.10) F(s * 0.16) !(0.01) EndGC ];
 
-PumpkinShieldLeaf(s) as '(1) { . +(135.0) f(s * 0.198) -(50.2) f(s * 0.221) -(39.8) f(s * 0.226) -(68.2) f(s * 0.152) +(68.2) f(s * 0.226) -(74.7) f(s * 0.161) +(37.9) f(s * 0.141) -(98.1) f(s * 0.180) +(97.1) f(s * 0.161) -(65.1) f(s * 0.189) -(5.4) f(s * 0.134) f(s * 0.134) -(53.1) f(s * 0.134) f(s * 0.134) -(5.4) f(s * 0.189) -(65.1) f(s * 0.161) +(97.1) f(s * 0.180) -(98.1) f(s * 0.141) +(37.9) f(s * 0.161) -(74.7) f(s * 0.226) +(68.2) f(s * 0.152) -(68.2) f(s * 0.226) -(39.8) f(s * 0.221) -(50.2) f(s * 0.198) };
-SquashPetal(s)       as { . +(63.4) f(s * 0.179) -(30.7) f(s * 0.333) -(24.6) f(s * 0.283) -(43.1) f(s * 0.244) -(21.3) f(s * 0.288) -(67.4) f(s * 0.288) -(21.3) f(s * 0.244) -(43.1) f(s * 0.283) -(24.6) f(s * 0.333) -(30.7) f(s * 0.179) };
-CalyxSepal(s)        as { . +(40.6) f(s * 0.184) -(43.4) f(s * 0.410) -(8.5) f(s * 0.306) -(3.6) f(s * 0.155) -(150.1) f(s * 0.155) -(3.6) f(s * 0.306) -(8.5) f(s * 0.410) -(43.4) f(s * 0.184) };
+BlossomRing(i, n, a0, pitch, kind, s) :
+  when i < n && kind == 0 -> [ /(a0 + i * (360.0 / n)) &(pitch) '(1) CalyxSepal(s) ]  BlossomRing(i + 1, n, a0, pitch, kind, s)
+  when i < n              -> [ /(a0 + i * (360.0 / n)) &(pitch) '(3) SquashPetal(s) ] BlossomRing(i + 1, n, a0, pitch, kind, s)
+  else                    -> empty;
+
+ShieldLeaf(ph, lw, sgn) as
+  '(1) ContourCircle ContourSides(6) !(0.044) StartGC
+    F(ph * 0.48) &(10) +(5 * sgn) !(0.036) F(ph * 0.36) &(14) !(0.028) F(ph * 0.22) EndGC &(46)
+  { . +(135.0) f(lw * 0.198) -(50.2) f(lw * 0.221) -(39.8) f(lw * 0.226) -(68.2) f(lw * 0.152) +(68.2) f(lw * 0.226) -(74.7) f(lw * 0.161) +(37.9) f(lw * 0.141) -(98.1) f(lw * 0.180) +(97.1) f(lw * 0.161) -(65.1) f(lw * 0.189) -(5.4) f(lw * 0.134) f(lw * 0.134) -(53.1) f(lw * 0.134) f(lw * 0.134) -(5.4) f(lw * 0.189) -(65.1) f(lw * 0.161) +(97.1) f(lw * 0.180) -(98.1) f(lw * 0.141) +(37.9) f(lw * 0.161) -(74.7) f(lw * 0.226) +(68.2) f(lw * 0.152) -(68.2) f(lw * 0.226) -(39.8) f(lw * 0.221) -(50.2) f(lw * 0.198) };
+SquashPetal(s) as { . +(63.4) f(s * 0.179) -(30.7) f(s * 0.333) -(24.6) f(s * 0.283) -(43.1) f(s * 0.244) -(21.3) f(s * 0.288) -(67.4) f(s * 0.288) -(21.3) f(s * 0.244) -(43.1) f(s * 0.283) -(24.6) f(s * 0.333) -(30.7) f(s * 0.179) };
+CalyxSepal(s)  as { . +(40.6) f(s * 0.184) -(43.4) f(s * 0.410) -(8.5) f(s * 0.306) -(3.6) f(s * 0.155) -(150.1) f(s * 0.155) -(3.6) f(s * 0.306) -(8.5) f(s * 0.410) -(43.4) f(s * 0.184) };
