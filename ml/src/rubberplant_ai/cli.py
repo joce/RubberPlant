@@ -23,11 +23,14 @@ from .agent import (
     sanitize_task_id,
 )
 from .bench import (
+    calibrate_judge_on_v1,
     generate_bench_gallery,
+    judge_benchmark_run,
     load_benchmark_suite,
     run_benchmark,
     validate_benchmark_suites,
 )
+from .bench.judge import _atomic_write_json, _is_forbidden_human_scores_path
 from .bridge import (
     CMAES_BUDGET,
     BridgeError,
@@ -693,11 +696,148 @@ def _cmd_bench_gallery(args: argparse.Namespace) -> int:
             run_dir,
             out_path=out_path,
             embed_images=bool(args.embed_images),
+            show_vlm_judge=bool(args.show_vlm_judge),
         )
     except (OSError, ValueError) as exc:
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 1
     print(f"wrote {gallery_path}")
+    return 0
+
+
+def _cmd_bench_judge(args: argparse.Namespace) -> int:
+    repo_root = find_repo_root()
+    retry_cfg = RetryConfig(
+        max_retries=5,
+        base_delay_s=2.0,
+        max_delay_s=60.0,
+        timeout_s=args.timeout,
+    )
+
+    def _make_client() -> Any:
+        return create_client(
+            args.model,
+            retry=retry_cfg,
+            mock_responses=args.mock_response,
+        )
+
+    try:
+        payload = judge_benchmark_run(
+            Path(args.run_dir),
+            client_factory=_make_client,
+            thinking_level=args.thinking_level,
+            max_tokens=args.max_tokens,
+            workers=args.workers,
+            resume=bool(args.resume),
+            out_path=Path(args.output) if args.output else None,
+            task_ids=args.task,
+            anchors_image_path=Path(args.anchors) if args.anchors else None,
+            use_default_anchors=not bool(args.no_anchors),
+            repo_root=repo_root,
+        )
+    except (ClientError, OSError, RuntimeError, ValueError) as exc:
+        if args.json:
+            print(json.dumps({"ok": False, "error": str(exc)}, indent=2))
+        else:
+            print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        print(json.dumps(payload, indent=2))
+    else:
+        ov = payload["summary"]["overall"]
+        usd = ov.get("estimated_usd")
+        usd_s = f"${usd:.4f}" if isinstance(usd, (int, float)) else "n/a"
+        print(
+            f"bench-judge ({payload['judge_provider']}:{payload['judge_model']} "
+            f"think={payload['judge_thinking_level']}): "
+            f"n={ov['judged_count']} (rendered={ov['rendered_count']}, "
+            f"failed={ov['skipped_failed_count']}) "
+            f"plaus={ov.get('botanical_plausibility', 0):.3f} "
+            f"fid={ov.get('instruction_fidelity', 0):.3f} "
+            f"3d={ov.get('fullness_and_organs', 0):.3f} "
+            f"comp={ov.get('composite', 0):.3f} usd={usd_s}"
+        )
+    return 0
+
+
+def _cmd_bench_judge_calibrate(args: argparse.Namespace) -> int:
+    repo_root = find_repo_root()
+    retry_cfg = RetryConfig(
+        max_retries=5,
+        base_delay_s=2.0,
+        max_delay_s=60.0,
+        timeout_s=args.timeout,
+    )
+
+    def _make_client() -> Any:
+        return create_client(
+            args.model,
+            retry=retry_cfg,
+            mock_responses=args.mock_response,
+        )
+
+    try:
+        out_path = Path(args.output).resolve() if args.output else None
+        if out_path is not None and _is_forbidden_human_scores_path(out_path):
+            raise ValueError(
+                f"refusing to write calibration report into human scores file {out_path.name!r}"
+            )
+        report = calibrate_judge_on_v1(
+            v1_runs_dir=Path(args.v1_runs_dir),
+            v1_baselines_dir=Path(args.v1_baselines_dir),
+            client_factory=_make_client,
+            thinking_level=args.thinking_level,
+            max_tokens=args.max_tokens,
+            workers=args.workers,
+            calibration_slice=args.slice,
+            cache_dir=Path(args.cache_dir) if args.cache_dir else None,
+            resume=not bool(args.no_resume),
+            anchors_image_path=Path(args.anchors) if args.anchors else None,
+            use_default_anchors=not bool(args.no_anchors),
+            repo_root=repo_root,
+        )
+        if out_path is not None:
+            _atomic_write_json(out_path, report)
+    except (ClientError, OSError, RuntimeError, ValueError) as exc:
+        if args.json:
+            print(json.dumps({"ok": False, "error": str(exc)}, indent=2))
+        else:
+            print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        ho = report["slices"]["held_out"]
+        ho_r = report["slices"]["held_out_rendered"]
+        dev = report["slices"]["dev"]
+        gate = report["acceptance_gate"]
+        usd = report["cost"].get("estimated_usd")
+        usd_s = f"${usd:.4f}" if isinstance(usd, (int, float)) else "n/a"
+        print(
+            f"bench-judge-calibrate ({report['judge_provider']}:{report['judge_model']} "
+            f"think={report['judge_thinking_level']} slice={report['calibration_slice']}): "
+            f"gate_passed={gate['passed']} usd={usd_s}"
+        )
+        if dev.get("n"):
+            dc = dev["composite"]
+            print(
+                f"  dev (n={dev['n']}): rho={dc['spearman_rho']} "
+                f"r={dc['pearson_r']} mae={dc['mae']} bias={dc['mean_bias']:+.3f}"
+            )
+        if ho.get("n"):
+            hc = ho["composite"]
+            hrc = ho_r.get("composite") or {}
+            rk = ho["ranking"]
+            print(
+                f"  held_out (n={ho['n']}): rho={hc['spearman_rho']} "
+                f"rendered_rho={hrc.get('spearman_rho')} "
+                f"r={hc['pearson_r']} mae={hc['mae']} bias={hc['mean_bias']:+.3f} "
+                f"overall_strict={rk['overall_strict_match']} "
+                f"gen_no_inv={rk['generation_no_inversion']} "
+                f"gen_tie={rk['generation_vlm_has_tie']}"
+            )
     return 0
 
 
@@ -1279,7 +1419,164 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Embed contact-sheet PNGs as base64 data URIs inside the HTML file.",
     )
+    p_bg.add_argument(
+        "--show-vlm-judge",
+        action="store_true",
+        help="Show read-only vlm_judge_scores.json on cards (hidden by default for blind grading).",
+    )
     p_bg.set_defaults(func=_cmd_bench_gallery)
+
+    p_bj = sub.add_parser(
+        "bench-judge",
+        help="Score a benchmark run's contact sheets with a calibrated VLM visual judge.",
+    )
+    p_bj.add_argument("run_dir", help="Benchmark run directory containing results.jsonl.")
+    p_bj.add_argument(
+        "--model",
+        required=True,
+        help="Vision-capable judge model spec `<provider>:<model>[@base_url]`.",
+    )
+    p_bj.add_argument(
+        "--thinking-level",
+        default=None,
+        help="Optional provider thinking level (e.g., low, medium).",
+    )
+    p_bj.add_argument(
+        "--max-tokens",
+        type=int,
+        default=4096,
+        help="Max output tokens per judge call (default: 4096).",
+    )
+    p_bj.add_argument(
+        "--timeout",
+        type=float,
+        default=180.0,
+        help="Per-request HTTP timeout in seconds (default: 180).",
+    )
+    p_bj.add_argument(
+        "--workers",
+        type=int,
+        default=4,
+        help="Number of parallel judge workers (default: 4).",
+    )
+    p_bj.add_argument(
+        "--resume",
+        action="store_true",
+        help="Resume an existing vlm_judge_scores.json without re-judging completed tasks.",
+    )
+    p_bj.add_argument(
+        "--task",
+        action="append",
+        default=None,
+        help="Judge only specific task ID(s) (repeatable).",
+    )
+    p_bj.add_argument(
+        "-o",
+        "--output",
+        default=None,
+        help="Optional output JSON path (default: <run_dir>/vlm_judge_scores.json).",
+    )
+    p_bj.add_argument(
+        "--anchors",
+        default=None,
+        help="Optional explicit visual calibration anchor PNG path.",
+    )
+    p_bj.add_argument(
+        "--no-anchors",
+        action="store_true",
+        help="Disable default benchmarks/v2/judge/anchors_v1_dev.png attachment (zero-shot).",
+    )
+    p_bj.add_argument(
+        "--mock-response",
+        action="append",
+        default=None,
+        help="Scripted response for `mock:` provider testing (repeatable).",
+    )
+    p_bj.add_argument("--json", action="store_true", help="Print full JSON report.")
+    p_bj.set_defaults(func=_cmd_bench_judge)
+
+    p_bjc = sub.add_parser(
+        "bench-judge-calibrate",
+        help="Calibrate a candidate VLM visual judge against the 180 v1 human grades.",
+    )
+    p_bjc.add_argument(
+        "--v1-runs-dir",
+        default="benchmarks/v1/runs",
+        help="Directory containing local v1 benchmark run folders (default: benchmarks/v1/runs).",
+    )
+    p_bjc.add_argument(
+        "--v1-baselines-dir",
+        default="benchmarks/v1/baselines",
+        help="Directory containing v1 *.human_scores.json files (default: benchmarks/v1/baselines)",
+    )
+    p_bjc.add_argument(
+        "--model",
+        required=True,
+        help="Vision-capable judge model spec `<provider>:<model>[@base_url]`.",
+    )
+    p_bjc.add_argument(
+        "--thinking-level",
+        default=None,
+        help="Optional provider thinking level (e.g., low, medium).",
+    )
+    p_bjc.add_argument(
+        "--max-tokens",
+        type=int,
+        default=4096,
+        help="Max output tokens per judge call (default: 4096).",
+    )
+    p_bjc.add_argument(
+        "--timeout",
+        type=float,
+        default=180.0,
+        help="Per-request HTTP timeout in seconds (default: 180).",
+    )
+    p_bjc.add_argument(
+        "--workers",
+        type=int,
+        default=4,
+        help="Number of parallel judge workers (default: 4).",
+    )
+    p_bjc.add_argument(
+        "--slice",
+        choices=("dev", "held_out", "all"),
+        default="all",
+        help="Calibration slice to judge (default: all = 24 dev + 156 held_out).",
+    )
+    p_bjc.add_argument(
+        "--cache-dir",
+        default=None,
+        help="Optional cache directory for resumable per-model judge outputs.",
+    )
+    p_bjc.add_argument(
+        "--anchors",
+        default=None,
+        help="Optional explicit visual calibration anchor PNG path.",
+    )
+    p_bjc.add_argument(
+        "--no-anchors",
+        action="store_true",
+        help="Disable default benchmarks/v2/judge/anchors_v1_dev.png attachment (zero-shot).",
+    )
+    p_bjc.add_argument(
+        "--no-resume",
+        action="store_true",
+        help="Ignore cached per-model judge outputs and re-score from scratch.",
+    )
+    p_bjc.add_argument(
+        "-o",
+        "--output",
+        default=None,
+        help="Optional output path to write calibration JSON report.",
+    )
+    p_bjc.add_argument(
+        "--mock-response",
+        action="append",
+        default=None,
+        help="Scripted response for `mock:` provider testing (repeatable).",
+    )
+    p_bjc.add_argument("--json", action="store_true", help="Print full calibration JSON report.")
+    p_bjc.set_defaults(func=_cmd_bench_judge_calibrate)
 
     p_bv = sub.add_parser(
         "bench-validate",

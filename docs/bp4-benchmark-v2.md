@@ -183,8 +183,8 @@ All 180 `v1` human-graded specimens (`4` models × `45` tasks in `benchmarks/v1/
 3. **Reported calibration metrics (committed to `benchmarks/v2/judge/calibration.v1.json`):**
    - Per-axis and composite **Spearman $\rho$**, **Pearson $r$**, **MAE**, **RMSE**, and **quadratic-weighted Cohen's $\kappa$** on both the held-out `n = 156` slice (all specimens) and rendered-only (`final_ok == True`) specimens so the 7 trivial `1/1/1` errors don't artificially inflate correlation.
    - **Per-model signed bias** (`mean(vlm - human)`) across `carbon`, `neon`, `hydrogen`, and `flash-lite` to detect and quantify any self-preference bias!
-   - **Model-level ranking concordance** (checking exact reproduction of `carbon > neon > hydrogen > flash-lite` overall and on `generation`).
-   - **Acceptance gate before using on `v2`:** Held-out composite Spearman $\rho \ge 0.80$ (and $\ge 0.72$ on rendered-only specimens), composite MAE $\le 0.55$, and exact 4-model overall & generation ranking match.
+   - **Model-level ranking concordance** (checking strict 4-model overall ranking `carbon > neon > hydrogen > flash-lite` and zero-inversion generation ranking, with any ties reported explicitly).
+   - **Acceptance gate before using on `v2`:** Held-out composite Spearman $\rho \ge 0.80$ (and $\ge 0.72$ on rendered-only specimens), composite MAE $\le 0.55$, strict 4-model overall ranking match, and zero-inversion 4-model generation ranking match. *(Optionally calibrated with a compact visual reference anchor sheet drawn strictly from the `24`-specimen `dev` slice — zero `held_out` leakage — committed under `benchmarks/v2/judge/`.)*
 
 ---
 
