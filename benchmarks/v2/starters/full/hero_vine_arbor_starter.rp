@@ -1,0 +1,81 @@
+(* Hero Benchmark Fixture: Vigorous Climbing Vine Arbor (Parthenocissus / Vitis)
+   Twin woody climbing vines twining directly up a timber garden arbor's two posts,
+   weaving across its crossbeam, and sprawling vigorously outward (`crown_width ~ 9.86`)
+   with lobed leaves and curling tendrils. Deliberately omits `?P` queries for
+   `struct_vine_box_prune_qp`. *)
+
+let arbor_h     = 2.65;
+let arbor_span  = 2.20;
+let cane_step   = 0.56;
+let cane_w      = 0.105;
+let leaf_scale  = 0.38;
+let droop       = 0.032;
+
+settings {
+  derivations = 22;
+  width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = droop;
+}
+
+fn vine_wob(i) = sin(i * 67.0 + 13.0);
+
+axiom:
+  ArborFrame
+  [ +(90.0) f(arbor_span * 0.50) -(90.0) '(2) !(cane_w * 1.12) F(0.24) ClimbingStem(0, 5, 1) ]
+  [ -(90.0) f(arbor_span * 0.50) +(90.0) '(2) !(cane_w * 1.04) F(0.24) ClimbingStem(0, 5, -1) ];
+
+(* Clean timber twin-post trellis frame anchoring the climbing canes *)
+ArborFrame ->
+  [ +(90.0) f(arbor_span * 0.50) -(90.0) '(2) !(0.12) F(arbor_h) -(90.0) !(0.10) F(arbor_span) ]
+  [ -(90.0) f(arbor_span * 0.50) +(90.0) '(2) !(0.12) F(arbor_h) ]
+  [ +(90.0) f(arbor_span * 0.50) -(90.0) f(arbor_h * 0.65) -(90.0) !(0.065) F(arbor_span) ];
+
+(* Twining main woody vine canes ascending each arbor post then sprawling wide *)
+ClimbingStem(k, n, sgn) :
+  when k < n ->
+    '(2) !(cane_w * lerp(1.05, 0.58, k / n))
+    +(8.0 * sgn * vine_wob(k + 1)) /(26.0 * sgn) F((arbor_h - 0.24) / n)
+    [ /(75.0 * k + 25.0) &(58.0) $ LateralShoot(cane_step * 0.74, max(0.018, cane_w * 0.34), 4, sgn) ]
+    ClimbingStem(k + 1, n, -sgn)
+  else ->
+    [ -(90.0 * sgn) $ LateralShoot(cane_step * 0.62, cane_w * 0.44, 5, sgn) ]
+    SprawlCrown(0, 5, sgn);
+
+SprawlCrown(i, m, sgn) :
+  when i < m ->
+    [ /(i * (360.0 / m) + 22.0 + vine_wob(i * 3.0) * 16.0)
+      &(78.0 + vine_wob(i * 5.0) * 8.0) $
+      VineRunner(cane_step * (1.0 + 0.10 * vine_wob(i)), cane_w * 0.46, 7, sgn * (1 - 2 * (i % 2))) ]
+    SprawlCrown(i + 1, m, sgn)
+  else -> empty;
+
+(* Vigorous outward-sprawling vine runners (unpruned: intentionally extend past |x|,|z| > 3.5) *)
+VineRunner(l, w, k, sgn) :
+  when k > 0 ->
+    '(2) !(w) +(11.0 * sgn) ^(2.0) F(l)
+    [ +(44.0 * sgn) &(10.0) $ LateralShoot(l * 0.72, max(0.014, w * 0.62), min(3, k), -sgn) ]
+    [ -(42.0 * sgn) &(12.0) $ Tendril(0.24, sgn) ]
+    [ /(45.0 * sgn) +(28.0 * sgn) VineLeaf(leaf_scale * lerp(0.78, 1.10, k / 7.0)) ]
+    [ /(-45.0 * sgn) -(28.0 * sgn) VineLeaf(leaf_scale * lerp(0.74, 1.04, k / 7.0)) ]
+    VineRunner(l * 0.94, max(0.014, w * 0.88), k - 1, -sgn)
+  else ->
+    VineLeaf(leaf_scale * 0.88) [ &(20.0) Tendril(0.22, sgn) ];
+
+LateralShoot(l, w, m, sgn) :
+  when m > 0 ->
+    '(2) !(w) +(13.0 * sgn) F(l)
+    [ +(48.0) &(16.0) VineLeaf(leaf_scale * lerp(0.74, 1.00, m / 5.0)) ]
+    [ -(48.0) &(16.0) VineLeaf(leaf_scale * lerp(0.72, 0.96, m / 5.0)) ]
+    LateralShoot(l * 0.84, max(0.010, w * 0.82), m - 1, -sgn)
+  else ->
+    VineLeaf(leaf_scale * 0.84);
+
+Tendril(s, sgn) as
+  '(1) !(0.008) F(s * 0.45) +(34.0 * sgn) &(26.0) F(s * 0.34)
+  +(46.0 * sgn) &(32.0) F(s * 0.28) +(58.0 * sgn) &(36.0) F(s * 0.22);
+
+VineLeaf(s) as
+  '(1) { . +(62) f(s * 0.24) -(28) f(s * 0.28) +(34) f(s * 0.22) -(58) f(s * 0.32)
+           -(42) f(s * 0.28) -(76) f(s * 0.28) -(42) f(s * 0.32) -(58) f(s * 0.22)
+           +(34) f(s * 0.28) -(28) f(s * 0.24) };

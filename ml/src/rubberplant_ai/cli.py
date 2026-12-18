@@ -14,14 +14,17 @@ from pathlib import Path
 from typing import Any
 
 from .agent import (
+    DEFAULT_PROMPT_PACK_VERSION,
     AgentConfig,
     AgentResult,
     AgentRunner,
     BatchVerificationBackend,
+    load_prompt_pack,
     sanitize_task_id,
 )
 from .bench import (
     generate_bench_gallery,
+    load_benchmark_suite,
     run_benchmark,
     validate_benchmark_suites,
 )
@@ -244,7 +247,13 @@ def _add_agent_common_args(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--thinking-level",
         default=None,
-        help="Optional thinking level passed to provider adapter (e.g. low, medium, high).",
+        help="Optional thinking level passed to provider adapter (e.g. low, medium, high, xhigh).",
+    )
+    p.add_argument(
+        "--prompt-pack",
+        choices=("v1", "v2"),
+        default=DEFAULT_PROMPT_PACK_VERSION,
+        help=f"Prompt pack version (default: {DEFAULT_PROMPT_PACK_VERSION}).",
     )
     p.add_argument(
         "--no-vision",
@@ -381,7 +390,10 @@ def _run_agent_cli(args: argparse.Namespace, *, mode: str) -> int:
         ViewerWorker(args.viewer, default_budget=budget, repo_root=repo_root) as viewer,
     ):
         verifier = BatchVerificationBackend(cli, viewer)
-        runner = AgentRunner(client, verifier, config=config, repo_root=repo_root)
+        pack = load_prompt_pack(repo_root, version=args.prompt_pack)
+        runner = AgentRunner(
+            client, verifier, prompt_pack=pack, config=config, repo_root=repo_root
+        )
         if mode == "edit":
             input_path = Path(args.input)
             starter_source = (
@@ -559,19 +571,31 @@ def _cmd_corpus_merge(args: argparse.Namespace) -> int:
 
 def _cmd_bench(args: argparse.Namespace) -> int:
     repo_root = find_repo_root()
+    bench_ver = args.bench_version
     if args.suite == "smoke":
-        suite_path = repo_root / "benchmarks" / "v1" / "smoke.json"
+        suite_path = repo_root / "benchmarks" / bench_ver / "smoke.json"
+        suite_label = "smoke"
     elif args.suite == "full":
-        suite_path = repo_root / "benchmarks" / "v1" / "tasks.json"
+        suite_path = repo_root / "benchmarks" / bench_ver / "tasks.json"
+        suite_label = "full"
     else:
         suite_path = Path(args.suite)
+        suite_label = sanitize_task_id(suite_path.stem)
+        if suite_path.is_file():
+            try:
+                loaded_ver = load_benchmark_suite(suite_path).version
+                bench_ver = f"v{loaded_ver}"
+            except (OSError, ValueError):
+                pass
 
     if args.out_dir:
         run_dir = Path(args.out_dir)
     else:
         stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
         safe_model = sanitize_task_id(args.model)
-        run_dir = repo_root / "benchmarks" / "v1" / "runs" / f"{stamp}_{args.suite}_{safe_model}"
+        run_dir = (
+            repo_root / "benchmarks" / bench_ver / "runs" / f"{stamp}_{suite_label}_{safe_model}"
+        )
 
     budget = ExecutionBudget(
         max_modules=args.max_modules,
@@ -619,6 +643,7 @@ def _cmd_bench(args: argparse.Namespace) -> int:
             client_factory=_make_client,
             run_dir=run_dir,
             agent_config=config,
+            prompt_pack_version=args.prompt_pack,
             category=args.category,
             task_ids=args.task,
             workers=args.workers,
@@ -677,9 +702,12 @@ def _cmd_bench_gallery(args: argparse.Namespace) -> int:
 
 def _cmd_bench_validate(args: argparse.Namespace) -> int:
     repo_root = find_repo_root()
+    ver_int = None if args.bench_version is None else int(args.bench_version.lstrip("v"))
     try:
         report = validate_benchmark_suites(
             repo_root,
+            suite_dir=Path(args.suite_dir) if args.suite_dir else None,
+            version=ver_int,  # type: ignore[arg-type]
             smoke_path=Path(args.smoke) if args.smoke else None,
             tasks_path=Path(args.tasks) if args.tasks else None,
             check_renders=not bool(args.no_renders),
@@ -1134,6 +1162,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="Benchmark suite: 'smoke', 'full', or path to suite JSON (default: smoke).",
     )
     p_b.add_argument(
+        "--bench-version",
+        choices=("v1", "v2"),
+        default="v2",
+        help="Benchmark directory version for --suite smoke|full (default: v2).",
+    )
+    p_b.add_argument(
+        "--prompt-pack",
+        choices=("v1", "v2"),
+        default=None,
+        help="Prompt pack override (default: matches suite version).",
+    )
+    p_b.add_argument(
         "--model",
         default="gemini:gemini-4-neon",
         help="Model spec `<provider>:<model>[@base_url]`.",
@@ -1141,7 +1181,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_b.add_argument(
         "--out-dir",
         default=None,
-        help="Output run directory (default: benchmarks/v1/runs/<timestamp>_<suite>_<model>).",
+        help="Output run directory (default: benchmarks/<ver>/runs/<timestamp>_<suite>_<model>).",
     )
     p_b.add_argument(
         "--category",
@@ -1218,6 +1258,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_bv = sub.add_parser(
         "bench-validate",
         help="Validate smoke.json + tasks.json zero-leakage and starter integrity.",
+    )
+    p_bv.add_argument(
+        "--suite-dir",
+        default=None,
+        help="Optional directory containing smoke.json, tasks.json, and starters.lock.json.",
+    )
+    p_bv.add_argument(
+        "--bench-version",
+        choices=("v1", "v2"),
+        default=None,
+        help="Benchmark version to validate (default: v2 when present, else v1).",
     )
     p_bv.add_argument("--smoke", default=None, help="Optional path to smoke.json.")
     p_bv.add_argument("--tasks", default=None, help="Optional path to tasks.json.")

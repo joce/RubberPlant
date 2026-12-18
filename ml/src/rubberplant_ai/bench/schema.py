@@ -1,10 +1,11 @@
-"""Pydantic v2 schema and digest helpers for `benchmarks/v1/` suites and assertions."""
+"""Pydantic v2 schema and digest helpers for `benchmarks/v1/` and `benchmarks/v2/` suites."""
 
 from __future__ import annotations
 
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -14,6 +15,9 @@ TaskCategory = Literal["param_edit", "struct_edit", "generation"]
 AssertionRole = Literal["target", "preservation"]
 CombineMode = Literal["mean", "min", "max"]
 SpreadMetric = Literal["p90_p10", "median_span"]
+StarterOrigin = Literal["corpus_test", "corpus_val", "hero_fixture", "dev_hero_fixture"]
+
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
 def _reject_nonfinite_json_constant(constant: str) -> Any:
@@ -354,8 +358,54 @@ class BranchOrderGrowthAssertion(BaseModel):
     min_order_segments: int = 3
     min_order_length: float = 0.05
     require_order0_populated: bool = True
+    max_root_order: int | None = None
+    count_gc_spans: bool = False
     min_lateral_ratio: float = 0.08
     role: AssertionRole = "target"
+
+    @field_validator("max_root_order", mode="before")
+    @classmethod
+    def _check_max_root_order(cls, value: Any) -> int | None:
+        if value is None:
+            return None
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"max_root_order must be an integer >= 0, got {value!r}")
+        return value
+
+    @field_validator(
+        "min_new_orders",
+        "min_higher_segments",
+        "min_added_segments",
+        "min_populated_orders",
+        "min_higher_order",
+        "min_order_segments",
+        mode="before",
+    )
+    @classmethod
+    def _check_int_fields(cls, value: Any, info: Any) -> int | None:
+        if value is None and info.field_name in ("min_populated_orders", "min_higher_order"):
+            return None
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError(f"{info.field_name} must be an integer, got {value!r}")
+        return value
+
+    @field_validator(
+        "min_existing_order_length_ratio",
+        "min_higher_length",
+        "min_higher_length_frac",
+        "min_total_length_ratio",
+        "min_crown_width_ratio",
+        "min_horiz_spread_ratio",
+        "min_order_length",
+        "min_lateral_ratio",
+        mode="before",
+    )
+    @classmethod
+    def _check_float_fields(cls, value: Any, info: Any) -> float:
+        val = _validate_finite(value, field_name=str(info.field_name))
+        if val < 0.0:
+            raise ValueError(f"{info.field_name} must be >= 0, got {val}")
+        return val
 
     @model_validator(mode="after")
     def _check_fields(self) -> BranchOrderGrowthAssertion:
@@ -371,19 +421,15 @@ class BranchOrderGrowthAssertion(BaseModel):
             raise ValueError("min_populated_orders must be >= 1")
         if self.min_higher_order is not None and self.min_higher_order < 1:
             raise ValueError("min_higher_order must be >= 1")
-        for fname in (
-            "min_existing_order_length_ratio",
-            "min_higher_length",
-            "min_higher_length_frac",
-            "min_total_length_ratio",
-            "min_crown_width_ratio",
-            "min_horiz_spread_ratio",
-            "min_order_length",
-            "min_lateral_ratio",
+        if (
+            self.max_root_order is not None
+            and self.max_root_order > 0
+            and self.require_order0_populated
         ):
-            val = _validate_finite(getattr(self, fname), field_name=fname)
-            if val < 0.0:
-                raise ValueError(f"{fname} must be >= 0, got {val}")
+            raise ValueError(
+                "max_root_order > 0 conflicts with require_order0_populated=True; "
+                "set require_order0_populated=False explicitly"
+            )
         return self
 
 
@@ -400,35 +446,49 @@ class EditPreservationAssertion(BaseModel):
     height_ratio: tuple[float, float] | None = None
     crown_width_ratio: tuple[float, float] | None = None
     segment_count_ratio: tuple[float, float] | None = None
+    axial_segment_count_ratio: tuple[float, float] | None = None
     gc_count_ratio: tuple[float, float] | None = None
     polygon_count_ratio: tuple[float, float] | None = None
     total_primitives_ratio: tuple[float, float] | None = None
     total_length_ratio: tuple[float, float] | None = None
     width_max_ratio: tuple[float, float] | None = None
     trunk_order0_length_ratio: tuple[float, float] | None = None
+    trunk_base_length_ratio: tuple[float, float] | None = None
 
-    @model_validator(mode="after")
-    def _check_bounds(self) -> EditPreservationAssertion:
-        self.min_y_delta = _validate_ratio_pair(
-            self.min_y_delta, field_name="min_y_delta", positive=False
+    @field_validator("min_y_delta", "min_y_abs", mode="before")
+    @classmethod
+    def _check_signed_pairs(cls, value: Any, info: Any) -> tuple[float, float] | None:
+        if value is None:
+            return None
+        if not isinstance(value, (list, tuple)) or len(value) != 2:
+            raise ValueError(f"{info.field_name} must be a 2-element sequence")
+        return _validate_ratio_pair(
+            (value[0], value[1]), field_name=str(info.field_name), positive=False
         )
-        self.min_y_abs = _validate_ratio_pair(
-            self.min_y_abs, field_name="min_y_abs", positive=False
+
+    @field_validator(
+        "height_ratio",
+        "crown_width_ratio",
+        "segment_count_ratio",
+        "axial_segment_count_ratio",
+        "gc_count_ratio",
+        "polygon_count_ratio",
+        "total_primitives_ratio",
+        "total_length_ratio",
+        "width_max_ratio",
+        "trunk_order0_length_ratio",
+        "trunk_base_length_ratio",
+        mode="before",
+    )
+    @classmethod
+    def _check_positive_pairs(cls, value: Any, info: Any) -> tuple[float, float] | None:
+        if value is None:
+            return None
+        if not isinstance(value, (list, tuple)) or len(value) != 2:
+            raise ValueError(f"{info.field_name} must be a 2-element sequence")
+        return _validate_ratio_pair(
+            (value[0], value[1]), field_name=str(info.field_name), positive=True
         )
-        for fname in (
-            "height_ratio",
-            "crown_width_ratio",
-            "segment_count_ratio",
-            "gc_count_ratio",
-            "polygon_count_ratio",
-            "total_primitives_ratio",
-            "total_length_ratio",
-            "width_max_ratio",
-            "trunk_order0_length_ratio",
-        ):
-            pair = getattr(self, fname)
-            setattr(self, fname, _validate_ratio_pair(pair, field_name=fname, positive=True))
-        return self
 
 
 class QueryBoundaryResponseAssertion(BaseModel):
@@ -573,11 +633,11 @@ class BenchmarkTask(BaseModel):
 
 
 class BenchmarkSuite(BaseModel):
-    """Root schema for `benchmarks/v1/smoke.json` and `benchmarks/v1/tasks.json`."""
+    """Root schema for `benchmarks/v{1,2}/smoke.json` and `tasks.json`."""
 
     model_config = ConfigDict(extra="forbid")
 
-    version: Literal[1] = 1
+    version: Literal[1, 2] = 1
     suite: Literal["smoke", "full", "custom"]
     description: str = ""
     tasks: list[BenchmarkTask]
@@ -590,6 +650,64 @@ class BenchmarkSuite(BaseModel):
                 raise ValueError(f"duplicate task id {t.id!r}")
             seen.add(t.id)
         return self
+
+
+class StarterLockEntry(BaseModel):
+    """Provenance and SHA-256 lock record for one frozen `v2` starter `.rp` file."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sha256: str
+    origin: StarterOrigin
+    source_family_id: str | None = None
+
+    @field_validator("sha256")
+    @classmethod
+    def _check_sha256(cls, value: str) -> str:
+        s = value.strip()
+        if not _SHA256_RE.match(s):
+            raise ValueError(f"sha256 must be 64 lowercase hex characters, got {value!r}")
+        return s
+
+    @model_validator(mode="after")
+    def _check_origin_family(self) -> StarterLockEntry:
+        if self.origin in ("corpus_test", "corpus_val"):
+            if not self.source_family_id or not self.source_family_id.strip():
+                raise ValueError(
+                    f"origin={self.origin!r} requires a non-empty source_family_id"
+                )
+        elif self.source_family_id is not None:
+            raise ValueError(
+                f"origin={self.origin!r} must have source_family_id=null, "
+                f"got {self.source_family_id!r}"
+            )
+        return self
+
+
+class StartersLock(BaseModel):
+    """Root schema for `benchmarks/v2/starters.lock.json`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: Literal[1] = 1
+    corpus_split_version: int
+    snapshot_commit: str
+    starters: dict[str, StarterLockEntry]
+
+    @field_validator("corpus_split_version", mode="before")
+    @classmethod
+    def _check_split_ver(cls, value: Any) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError(f"corpus_split_version must be an integer >= 1, got {value!r}")
+        return value
+
+    @field_validator("snapshot_commit")
+    @classmethod
+    def _check_commit(cls, value: str) -> str:
+        s = value.strip()
+        if not s:
+            raise ValueError("snapshot_commit must be non-empty")
+        return s
 
 
 def compute_text_sha256(text: str) -> str:
@@ -614,6 +732,17 @@ def load_benchmark_suite(path: Path) -> BenchmarkSuite:
     return BenchmarkSuite.model_validate(payload)
 
 
+def load_starters_lock(path: Path) -> StartersLock:
+    """Load and strictly validate a `starters.lock.json` file."""
+    raw = path.read_text(encoding="utf-8")
+    payload = json.loads(
+        raw,
+        parse_constant=_reject_nonfinite_json_constant,
+        object_pairs_hook=_reject_duplicate_json_keys,
+    )
+    return StartersLock.model_validate(payload)
+
+
 __all__ = [
     "AssertionRole",
     "AssertionSpec",
@@ -628,6 +757,9 @@ __all__ = [
     "SilhouetteWidthRatioAssertion",
     "SourceContainsTokenAssertion",
     "SpreadMetric",
+    "StarterLockEntry",
+    "StarterOrigin",
+    "StartersLock",
     "StatsDeltaVsStarterAssertion",
     "StatsRangeAssertion",
     "StatsRatioVsStarterAssertion",
@@ -635,4 +767,5 @@ __all__ = [
     "compute_file_sha256",
     "compute_text_sha256",
     "load_benchmark_suite",
+    "load_starters_lock",
 ]

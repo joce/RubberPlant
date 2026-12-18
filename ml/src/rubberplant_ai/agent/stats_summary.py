@@ -44,6 +44,20 @@ def _max_branch_order(geom: Mapping[str, Any]) -> int:
     return max(valid) if valid else 0
 
 
+def _axial_segment_count(geom: Mapping[str, Any]) -> int | None:
+    bos = geom.get("branch_order")
+    if not isinstance(bos, list):
+        return None
+    total = 0
+    for entry in bos:
+        if not isinstance(entry, Mapping):
+            continue
+        seg = _as_int(entry.get("segment_count"))
+        if seg is not None:
+            total += seg
+    return total
+
+
 def find_unexercised_rules(stats: Mapping[str, Any]) -> list[dict[str, Any]]:
     """Return production rule firing entries with `count == 0`."""
     deriv = stats.get("derivation")
@@ -111,6 +125,8 @@ def format_stats_summary(
     w_min = _as_finite_float(geom.get("width_min"))
     w_max = _as_finite_float(geom.get("width_max"))
     max_order = _max_branch_order(geom)
+    axial_segs = _axial_segment_count(geom)
+    axial_part = f", axial_segments={axial_segs}" if axial_segs is not None else ""
 
     steps = _as_int(deriv.get("steps")) or 0
     derived_mods = _as_int(deriv.get("derived_modules")) or 0
@@ -129,8 +145,8 @@ def format_stats_summary(
             f"extent={_fmt_vec3(bbox.get('extent'))}"
         ),
         (
-            f"- Primitives: segments={seg_count}, polygons={poly_count}, gcs={gc_count}, "
-            f"surfaces={surf_count}, total_seg_len={_fmt_num(total_len)}, "
+            f"- Primitives: segments={seg_count}{axial_part}, polygons={poly_count}, "
+            f"gcs={gc_count}, surfaces={surf_count}, total_seg_len={_fmt_num(total_len)}, "
             f"width={_fmt_num(w_min)}..{_fmt_num(w_max)}"
         ),
         (
@@ -190,6 +206,13 @@ def format_stats_summary(
                 _as_finite_float(s_geom.get("segment_count")),
                 is_int=True,
             ),
+            _fmt_delta(
+                "axial_segments",
+                float(axial_segs) if axial_segs is not None else None,
+                float(s_ax) if (s_ax := _axial_segment_count(s_geom)) is not None else None,
+                is_int=True,
+            ),
+            _fmt_delta("width_max", w_max, _as_finite_float(s_geom.get("width_max"))),
             _fmt_delta(
                 "polygons",
                 float(poly_count),

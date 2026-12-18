@@ -1,4 +1,4 @@
-"""Offline tests for the compact `.rp` prompt pack and comment stripper."""
+"""Offline tests for Prompt Pack v1 & v2, token budgets, and comment stripper."""
 
 from __future__ import annotations
 
@@ -7,7 +7,9 @@ from pathlib import Path
 import pytest
 
 from rubberplant_ai.agent.prompts import (
+    DEFAULT_PROMPT_PACK_VERSION,
     EXEMPLAR_SPECS,
+    EXEMPLAR_SPECS_V2,
     MAX_PROMPT_PACK_TOKENS,
     build_critique_user_prompt,
     build_edit_user_prompt,
@@ -21,9 +23,9 @@ from rubberplant_ai.agent.prompts import (
 from rubberplant_ai.bridge import find_repo_root
 
 
-def test_prompt_pack_exemplars_from_examples_only_and_token_budget() -> None:
+def test_prompt_pack_v1_preserves_frozen_historical_hash_and_budget() -> None:
     repo_root = find_repo_root()
-    pack = load_prompt_pack(repo_root)
+    pack = load_prompt_pack(repo_root, version="v1")
 
     expected_files = (
         "fig2-6a.rp",
@@ -35,6 +37,7 @@ def test_prompt_pack_exemplars_from_examples_only_and_token_budget() -> None:
         "query-crown-tree.rp",
         "query-weeping-tree.rp",
     )
+    assert pack.version == "v1"
     assert tuple(e.filename for e in pack.exemplars) == expected_files
     assert tuple(name for name, _ in EXEMPLAR_SPECS) == expected_files
     assert len(pack.exemplars) == 8
@@ -42,31 +45,57 @@ def test_prompt_pack_exemplars_from_examples_only_and_token_budget() -> None:
     # Verify strict sourcing from examples/ and zero corpus/ leakage
     assert "corpus/" not in pack.system_prompt
     for ex in pack.exemplars:
+        assert ex.origin == "examples"
         assert (repo_root / "examples" / ex.filename).is_file()
         assert "(*" not in ex.source
         assert "*)" not in ex.source
         assert ex.source.strip()
 
-    # Check sunflower .s surface include convention
     sunflower = next(e for e in pack.exemplars if e.filename == "fig4-4-sunflower.rp")
     assert '"surfaces/floret.s"' in sunflower.source
     assert '"surfaces/petal.s"' in sunflower.source
 
-    # Token budget within <= 4,000 (~3,600-4,000 target)
     assert pack.digest_tokens <= 2100
     assert pack.exemplars_tokens <= 2200
     assert pack.total_tokens <= MAX_PROMPT_PACK_TOKENS
     assert estimate_tokens(pack.system_prompt) == pack.total_tokens
 
-    # Deterministic sha256 hash across repeated loads and CRLF/LF normalization
-    pack2 = load_prompt_pack(repo_root)
-    assert len(pack.sha256) == 64
-    assert pack.sha256 == pack2.sha256
+    # Historical v1 baseline SHA-256 continuity
+    assert pack.sha256 == "e25ad2e8cae5ca852a9a1c002969b7b54f17b4570e965cc833b3b761dbabfd00"
     assert compute_prompt_pack_hash(pack.system_prompt.replace("\n", "\r\n")) == pack.sha256
 
 
-def test_language_digest_covers_all_required_traps() -> None:
-    pack = load_prompt_pack()
+def test_prompt_pack_v2_default_budget_idioms_and_zero_corpus_leakage() -> None:
+    repo_root = find_repo_root()
+    assert DEFAULT_PROMPT_PACK_VERSION == "v2"
+    pack = load_prompt_pack(repo_root)
+
+    assert pack.version == "v2"
+    assert len(pack.exemplars) == 8
+    assert tuple((e.origin, e.filename) for e in pack.exemplars) == tuple(
+        (origin, fname) for origin, fname, _ in EXEMPLAR_SPECS_V2
+    )
+    assert sum(1 for e in pack.exemplars if e.origin == "examples") == 6
+    assert sum(1 for e in pack.exemplars if e.origin == "idioms") == 2
+
+    assert "corpus/" not in pack.system_prompt
+    for ex in pack.exemplars:
+        assert "(*" not in ex.source
+        assert "*)" not in ex.source
+        assert ex.source.strip()
+
+    assert pack.total_tokens <= MAX_PROMPT_PACK_TOKENS
+    assert estimate_tokens(pack.system_prompt) == pack.total_tokens
+    assert pack.sha256 == load_prompt_pack(repo_root, version="v2").sha256
+    assert pack.sha256 != load_prompt_pack(repo_root, version="v1").sha256
+
+    with pytest.raises(ValueError, match="unsupported prompt pack version"):
+        load_prompt_pack(repo_root, version="v99")  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("version", ["v1", "v2"])
+def test_language_digest_covers_all_required_traps(version: str) -> None:
+    pack = load_prompt_pack(version=version)  # type: ignore[arg-type]
     d = pack.digest
 
     required_markers = (
@@ -100,7 +129,12 @@ def test_language_digest_covers_all_required_traps() -> None:
         "<ACCEPT/>",
     )
     for marker in required_markers:
-        assert marker in d, f"Language Digest missing required trap marker: {marker!r}"
+        assert marker in d, f"Language Digest ({version}) missing required marker: {marker!r}"
+
+    if version == "v2":
+        assert "Surgical edits:" in d
+        assert "137.508" in d
+        assert "Cross-check printed stats" in d
 
 
 def test_strip_rp_comments_nested_and_string_safe() -> None:

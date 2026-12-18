@@ -112,6 +112,24 @@ def _foliage_primitives(geom: Mapping[str, Any]) -> int:
     return total
 
 
+def _axial_segment_count(stats: Mapping[str, Any]) -> int | None:
+    """Total axial segment + GC span count summed across `geometry.branch_order`."""
+    geom = stats.get("geometry")
+    if not isinstance(geom, Mapping):
+        return None
+    bos = geom.get("branch_order")
+    if not isinstance(bos, list):
+        return None
+    total = 0
+    for entry in bos:
+        if not isinstance(entry, Mapping):
+            continue
+        seg = entry.get("segment_count", 0)
+        if isinstance(seg, int) and not isinstance(seg, bool):
+            total += seg
+    return total
+
+
 def resolve_metric(stats: Mapping[str, Any], path: str) -> float | None:
     """Resolve a dotted/indexed metric path or virtual geometry metric from `stats`."""
     if path == "geometry.total_primitives":
@@ -120,6 +138,9 @@ def resolve_metric(stats: Mapping[str, Any], path: str) -> float | None:
     if path == "geometry.foliage_primitives":
         geom = stats.get("geometry")
         return float(_foliage_primitives(geom)) if isinstance(geom, Mapping) else None
+    if path == "geometry.axial_segment_count":
+        axial = _axial_segment_count(stats)
+        return float(axial) if axial is not None else None
     if path == "geometry.lean_magnitude":
         geom = stats.get("geometry")
         if not isinstance(geom, Mapping):
@@ -551,18 +572,48 @@ def _eval_branch_order_growth(
     c_min_horiz = min(float(c_ext[0]), float(c_ext[2])) if len(c_ext) == 3 else 0.0
 
     if starter_stats is None:
-        # Generation mode: order 0 needs >= 1 segment; higher orders need >= min_order_segments.
+        # Generation mode: lowest genuinely populated root order (>= min_order_length and
+        # <= max_root_order when set, else 0) needs >= 1 segment; every other order needs
+        # >= min_order_segments. Requiring >= min_order_length prevents microscopic stubs
+        # at order 0 from spoofing max_root_order or masking a genuine order-1 root.
+        min_root_len = max(a.min_order_length, 1e-6)
+        root_order = min(
+            (
+                o
+                for o, v in c_bo.items()
+                if v["segment_count"] >= 1 and v["total_length"] >= min_root_len
+            ),
+            default=None,
+        )
+        single_seg_root = (
+            root_order
+            if (
+                a.max_root_order is not None
+                and root_order is not None
+                and root_order <= a.max_root_order
+            )
+            else 0
+        )
         populated = [
             o
             for o, v in sorted(c_bo.items())
             if v["total_length"] >= a.min_order_length
             and (
-                (o == 0 and v["segment_count"] >= 1)
-                or (o > 0 and v["segment_count"] >= a.min_order_segments)
+                (o == single_seg_root and v["segment_count"] >= 1)
+                or (o != single_seg_root and v["segment_count"] >= a.min_order_segments)
             )
         ]
         failures: list[str] = []
-        if a.require_order0_populated:
+        if a.max_root_order is not None:
+            if (
+                root_order is None
+                or root_order > a.max_root_order
+                or not any(o <= a.max_root_order for o in populated)
+            ):
+                failures.append(
+                    f"no populated root order <= {a.max_root_order} (lowest={root_order})"
+                )
+        elif a.require_order0_populated:
             o0 = c_bo.get(0)
             if not o0 or o0["segment_count"] < 1 or o0["total_length"] <= 1e-6:
                 failures.append("order 0 has no populated segments")
@@ -595,11 +646,13 @@ def _eval_branch_order_growth(
             summary="branch order hierarchy ok" if ok else "; ".join(failures),
             measured={
                 "populated_orders": populated,
+                "root_order": root_order,
                 "lateral_ratio": round(lat_ratio, 4),
             },
             expected={
                 "min_populated_orders": a.min_populated_orders,
                 "min_higher_order": a.min_higher_order,
+                "max_root_order": a.max_root_order,
                 "min_lateral_ratio": a.min_lateral_ratio,
             },
         )
@@ -678,10 +731,23 @@ def _eval_branch_order_growth(
     if hi_len < req_hi_len:
         failures.append(f"higher-order length={hi_len:.2f} < {req_hi_len:.2f}")
 
-    # 4. Aggregate segment, length, and 3D spread growth
-    added_segs = c_seg_count - s_seg_count
-    if added_segs < a.min_added_segments:
-        failures.append(f"added segments={added_segs} < {a.min_added_segments}")
+    # 4. Aggregate segment (or axial segment+GC span), length, and 3D spread growth
+    if a.count_gc_spans:
+        c_ax = _axial_segment_count(cand_stats)
+        s_ax = _axial_segment_count(starter_stats)
+        if c_ax is None or s_ax is None:
+            added_segs = 0
+            failures.append(
+                f"axial_segment_count unavailable for count_gc_spans (cand={c_ax}, starter={s_ax})"
+            )
+        else:
+            added_segs = c_ax - s_ax
+            if added_segs < a.min_added_segments:
+                failures.append(f"added segments={added_segs} < {a.min_added_segments}")
+    else:
+        added_segs = c_seg_count - s_seg_count
+        if added_segs < a.min_added_segments:
+            failures.append(f"added segments={added_segs} < {a.min_added_segments}")
     len_ratio = (c_total_len / s_total_len) if s_total_len > 1e-9 else 0.0
     if len_ratio < a.min_total_length_ratio:
         failures.append(f"total_segment_length ratio={len_ratio:.3f} < {a.min_total_length_ratio}")
@@ -852,6 +918,16 @@ def _eval_edit_preservation(
         a.segment_count_ratio,
         failures,
     )
+    if a.axial_segment_count_ratio is not None:
+        c_ax = _axial_segment_count(cand_stats)
+        s_ax = _axial_segment_count(starter_stats)
+        _check_ratio_pair(
+            "axial_segment_count",
+            float(c_ax) if c_ax is not None else None,
+            float(s_ax) if s_ax is not None else None,
+            a.axial_segment_count_ratio,
+            failures,
+        )
     _check_ratio_pair(
         "gc_count",
         _as_finite_float(c_geom.get("gc_count")),
@@ -891,6 +967,29 @@ def _eval_edit_preservation(
         c_o0 = _branch_order_map(cand_stats).get(0, {}).get("total_length")
         s_o0 = _branch_order_map(starter_stats).get(0, {}).get("total_length")
         _check_ratio_pair("trunk_order0_length", c_o0, s_o0, a.trunk_order0_length_ratio, failures)
+    if a.trunk_base_length_ratio is not None:
+        s_bo = _branch_order_map(starter_stats)
+        c_bo = _branch_order_map(cand_stats)
+        s_root = min(
+            (
+                o
+                for o, v in s_bo.items()
+                if v["segment_count"] >= 1 and v["total_length"] > 1e-6
+            ),
+            default=None,
+        )
+        if s_root is None:
+            failures.append("trunk_base_length: starter has no populated branch order")
+        else:
+            s_len = s_bo[s_root]["total_length"]
+            c_len = c_bo.get(s_root, {}).get("total_length")
+            _check_ratio_pair(
+                f"trunk_base_length(order={s_root})",
+                c_len,
+                s_len,
+                a.trunk_base_length_ratio,
+                failures,
+            )
 
     ok = len(failures) == 0
     return AssertionOutcome(

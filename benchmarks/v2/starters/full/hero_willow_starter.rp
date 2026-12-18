@@ -1,0 +1,81 @@
+(* Hero Benchmark Fixture: Unpruned Weeping Willow (Salix babylonica)
+   Stout slightly leaning bole + wide asymmetric golden-angle umbrella boughs
+   (zero TOP-view star symmetry) + plumb-vertical drooping curtains of slender
+   willow lance leaves pulled smoothly downward by gravity tropism.
+   Deliberately omits `?P` queries so curtains plunge below y = 0 (`minY ~ -2.39`)
+   for `struct_willow_ground_prune_qp`. *)
+
+let bole_h      = 2.35;
+let trunk_w     = 0.50;
+let bough_len   = 1.42;
+let bough_pitch = 56.0;
+let tassel_step = 0.52;
+let leaf_len    = 0.36;
+let gravity     = 0.28;
+
+settings {
+  derivations = 24;
+  width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = gravity;
+}
+
+fn wil_wob(i) = sin(i * 91.0 + 17.0);
+
+axiom:
+  WillowButtress(0, 5)
+  '(2) !(trunk_w * 1.28) F(bole_h * 0.26) +(3.2) &(2.0)
+  !(trunk_w * 1.06) F(bole_h * 0.36) -(2.4) ^(1.5)
+  !(trunk_w * 0.90) F(bole_h * 0.38)
+  WillowCrown;
+
+WillowButtress(i, n) :
+  when i < n ->
+    [ /(i * 72.0 + 19.0 + wil_wob(i) * 12.0) &(86.0)
+      '(2) !(trunk_w * 0.38) F(trunk_w * (0.68 + 0.12 * wil_wob(i + 1)))
+      &(5.0) !(trunk_w * 0.15) F(trunk_w * 0.50) ]
+    WillowButtress(i + 1, n)
+  else -> empty;
+
+(* Wide staggered umbrella bough rings exposing the lower trunk *)
+WillowCrown ->
+  WillowRing(0, 5, 16.0, bough_pitch + 8.0, bough_len * 1.08, trunk_w * 0.44, 3)
+  '(2) +(2.8) !(trunk_w * 0.64) F(bole_h * 0.28)
+  WillowRing(0, 4, 64.0, bough_pitch - 14.0, bough_len * 0.94, trunk_w * 0.35, 3)
+  '(2) -(2.2) !(trunk_w * 0.44) F(bole_h * 0.22)
+  WillowRing(0, 3, 118.0, bough_pitch * 0.45, bough_len * 0.76, trunk_w * 0.26, 2);
+
+WillowRing(i, n, a0, pitch, l0, w0, depth) :
+  when i < n ->
+    [ /(a0 + i * (360.0 / n) + wil_wob(i * 3.0 + a0) * 15.0)
+      &(pitch + wil_wob(i * 5.0 + a0) * 7.0) $
+      WillowBough(l0 * (1.0 + wil_wob(i * 7.0 + a0) * 0.12), w0, depth, 1 - 2 * (i % 2)) ]
+    WillowRing(i + 1, n, a0, pitch, l0, w0, depth)
+  else -> empty;
+
+(* Arching primary willow limbs spawning vertical gravity-drooping curtains *)
+WillowBough(l, w, k, sgn) :
+  when k > 1 ->
+    '(2) !(w) $ +(8.0 * sgn) ^(12.0) F(l * 0.60)
+    [ +(44.0 * sgn) $ &(54.0) WillowTassel(tassel_step * 0.94, max(0.012, w * 0.24), 9, sgn) ]
+    [ -(40.0 * sgn) $ &(58.0) WillowTassel(tassel_step * 0.92, max(0.012, w * 0.24), 9, -sgn) ]
+    [ +(32.0 * sgn) /(18.0 * sgn) $ WillowBough(l * 0.78, max(0.024, w * 0.70), k - 1, -sgn) ]
+    [ -(28.0 * sgn) /(-20.0 * sgn) $ WillowBough(l * 0.74, max(0.024, w * 0.68), k - 1, sgn) ]
+  else ->
+    '(2) !(w) $ ^(6.0) F(l * 0.60)
+    [ +(36.0 * sgn) $ &(68.0) WillowTassel(tassel_step, max(0.011, w * 0.32), 10, sgn) ]
+    [ -(36.0 * sgn) $ &(68.0) WillowTassel(tassel_step, max(0.011, w * 0.32), 10, -sgn) ]
+    $ &(74.0) WillowTassel(tassel_step * 1.04, max(0.012, w * 0.34), 11, -sgn);
+
+(* Plumb-vertical weeping curtains (gravity tropism curves outward arch straight down) *)
+WillowTassel(step_l, w, k, sgn) :
+  when k > 0 ->
+    '(2) !(w) +(3.5 * sgn) F(step_l)
+    [ +(34.0) /(28.0) WillowLeaf(leaf_len * lerp(0.76, 1.08, k / 11.0)) ]
+    [ -(34.0) /(-28.0) WillowLeaf(leaf_len * lerp(0.74, 1.04, k / 11.0)) ]
+    WillowTassel(step_l * 0.98, max(0.006, w * 0.90), k - 1, -sgn)
+  else ->
+    WillowLeaf(leaf_len * 0.85);
+
+WillowLeaf(s) as
+  '(1) { . +(16) f(s * 0.52) -(32) f(s * 0.52) -(148) f(s * 0.52) -(32) f(s * 0.52) };

@@ -1,0 +1,87 @@
+(* Hero Hart's-Tongue Fern (Asplenium scolopendrium):
+   Multi-tier woodland fountain rosette of glossy concave-upward ruffled strap
+   fronds with smooth-GC central rachises, dorsal underside russet linear sori,
+   chestnut basal stipe scales, and 4 coiled central spring crosiers. *)
+
+let frond_n     = 30;
+let frond_len   = 5.1;
+let blade_w     = 0.88;
+let wave_amp    = 0.16;
+let wave_freq   = 5.5;
+let arch_deg    = 58.0;
+let petiole_len = 0.90;
+
+settings { derivations = 58; elasticity = 0; width_scale = 1; }
+
+let blade_segs   = 34;
+let total_fronds = max(6, round(frond_n));
+
+fn frac(v)          = v - floor(v);
+fn frond_u(i)       = i / max(1, total_fronds - 1);
+fn strap_env(t)     = lerp(0.66, 1.00, smoothstep(0.0, 0.12, clamp(t, 0, 1))) * lerp(1.00, 0.0, smoothstep(0.70, 1.00, clamp(t, 0, 1)) ^ 1.45);
+fn wavy_width(t, w) = w * strap_env(t) * (1.0 + wave_amp * sin(360.0 * wave_freq * clamp(t, 0, 1)));
+fn wavy_cup(t)      = 0.22 + wave_amp * 0.65 * sin(360.0 * wave_freq * clamp(t, 0, 1));
+fn strap_bend(k, u) = arch_deg * 0.44 / blade_segs * lerp(1.15, 0.62, u) * lerp(lerp(0.70, 1.45, k / blade_segs), 1.0, k == 0);
+
+axiom:
+  '(2) ContourSides(10) ContourCircle !(0.54) StartGC F(0.14) !(0.46) F(0.12) EndGC
+  Span(0, 0, 24) Span(1, 0, 4) Span(2, 0, total_fronds);
+
+(* Binary-split emitter: 0=basal scales, 1=central spring crosiers, 2=strap fronds *)
+Span(kind, a, b) :
+  when b - a > 1 -> Span(kind, a, floor((a + b) / 2)) Span(kind, floor((a + b) / 2), b)
+  when kind == 0 -> [ /(a * 137.508) &(lerp(24, 58, frac(a * 0.618))) '(2) FiberScale(0.36) ]
+  when kind == 1 ->
+    [ /(a * 137.508 + 20) &(lerp(5, 14, a / 3.0)) $
+      '(1) ContourSides(6) ContourCircle !(0.095) StartGC F(0.45 + a * 0.12) &(16) !(0.085) F(0.30) BabyCoil(0, 0.08, 0.10) ]
+  else ->
+    [ /(a * 137.507764 + (frac(a * 0.31415) - 0.5) * 9.0) &(lerp(arch_deg, 11.0, frond_u(a) ^ 0.90)) $ f(0.12)
+      '(2) ContourSides(6) ContourCircle !(0.088) StartGC
+      Petiole(0, petiole_len * lerp(1.06, 0.62, frond_u(a)), frond_len * lerp(1.06, 0.66, frond_u(a)), blade_w * lerp(1.05, 0.78, frond_u(a)), frond_u(a)) ];
+
+BabyCoil(k, w0, st) :
+  when k < 12 -> &(42 + k * 2.8) !(w0 * (1.0 - 0.07 * k)) F(st * (0.87 ^ k)) BabyCoil(k + 1, w0, st)
+  else        -> &(46) !(0) F(st * 0.30) EndGC;
+
+Petiole(k, plen, blen, bw, u) :
+  when k == 0 ->
+    &(2.4) F(plen / 3) [ +(24) '(2) FiberScale(0.24) ] [ -(24) '(2) FiberScale(0.24) ] Petiole(1, plen, blen, bw, u)
+  when k < 3 ->
+    &(2.8) !(0.084 * (1.0 - 0.12 * k)) F(plen / 3) [ +(22) '(2) FiberScale(0.20) ] Petiole(k + 1, plen, blen, bw, u)
+  else ->
+    EndGC
+    [ /(180) '(1) ContourSides(8) ContourCup(0.22) ScaleContour(1.0, 0.14) !(bw * 0.22) StartGC StrapBlade(0, blen, bw, u) ]
+    [ '(1) ContourSides(6) ContourCircle !(0.068) StartGC StrapMidrib(0, blen, u) ]
+    [ StrapSoriTrack(0, blen, bw, u) ];
+
+StrapBlade(k, blen, bw, u) :
+  when k < blade_segs - 1 ->
+    ^(strap_bend(k, u)) /((k > 0) * 4.5 * wave_amp * cos(360.0 * wave_freq * (k / blade_segs)))
+    ContourCup(wavy_cup(k / blade_segs)) ScaleContour(1.0, 0.14)
+    !(wavy_width(lerp((k + 0.5) / blade_segs, 0.02, k == 0), bw)) F(blen / blade_segs)
+    StrapBlade(k + 1, blen, bw, u)
+  else ->
+    ^(strap_bend(blade_segs, u)) !(0) F(blen / blade_segs) EndGC;
+
+StrapMidrib(k, blen, u) :
+  when k < blade_segs - 1 ->
+    &(strap_bend(k, u)) !(lerp(0.064 * (1.0 - 0.85 * k / blade_segs), 0.068, k == 0)) F(blen / blade_segs)
+    StrapMidrib(k + 1, blen, u)
+  else ->
+    &(strap_bend(blade_segs, u)) !(0) F(blen / blade_segs * 0.85) EndGC;
+
+(* Non-GC dorsal underside track keeps russet linear sori strictly below the blade *)
+StrapSoriTrack(k, blen, bw, u) :
+  when k < blade_segs - 1 && k >= 5 && k <= blade_segs - 7 && k % 2 == 0 ->
+    &(strap_bend(k, u)) f(blen / blade_segs)
+    SoriMark(66, bw * strap_env(k / blade_segs) * 0.30) SoriMark(-66, bw * strap_env(k / blade_segs) * 0.30)
+    StrapSoriTrack(k + 1, blen, bw, u)
+  when k < blade_segs - 1 ->
+    &(strap_bend(k, u)) f(blen / blade_segs) StrapSoriTrack(k + 1, blen, bw, u)
+  else -> empty;
+
+SoriMark(yaw, len) ->
+  [ &(90) f(0.055) ^(90) +(yaw) &(3) f(0.048) '(2) !(0.022) F(len) ];
+
+FiberScale(s) ->
+  { . +(48.8) f(s * 0.213) -(42.1) f(s * 0.342) -(21.5) f(s * 0.352) -(16.6) f(s * 0.211) -(117.1) f(s * 0.211) -(16.6) f(s * 0.352) -(21.5) f(s * 0.342) -(42.1) f(s * 0.213) };

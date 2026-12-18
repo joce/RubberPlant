@@ -1,0 +1,96 @@
+(* Hero Golden Fennel / Dill Compound Umbel (Foeniculum vulgare / Anethum graveolens):
+   Branching hollow herbaceous stem with tripinnate filiform foliage and 5 tiered
+   golden-yellow compound umbels of 5-petal flat-polygon star florets. *)
+
+let umbel_count          = 5;
+let primary_rays         = 18;
+let ray_len              = 0.88;
+let umbel_spread         = 54.0;
+let florets_per_umbellet = 7;
+let floret_scale         = 0.16;
+let stem_height          = 4.4;
+
+settings { derivations = 58; width_scale = 1; }
+
+fn ray_tilt(k, total, spread) = spread * lerp(0.22, 1.00, sqrt(clamp((k + 0.3) / max(1, total), 0, 1)));
+fn ray_l(k, total, usc) = ray_len * usc * (0.76 + 0.34 * sqrt((k + 0.3) / max(1, total)));
+
+axiom:
+  BasalFronds(0, 6) MainStem(0);
+
+BasalFronds(k, n) :
+  when k < n -> [ /(60 * k + 18) &(32 + 14 * (k % 2)) FeatheryFrond(1.22 - 0.08 * (k % 2)) ] BasalFronds(k + 1, n)
+  else -> empty;
+
+MainStem(node) :
+  when node < 4 ->
+    StemGC(10, max(0.030, 0.072 * (1.0 - 0.14 * node)), max(0.028, 0.068 * (1.0 - 0.14 * node)), 1.2, stem_height * 0.17)
+    /(137.508)
+    [ +(44) $ FeatheryFrond(1.10 - 0.14 * node) ]
+    [ SideUmbel(node, max(1, round(umbel_count))) ]
+    MainStem(node + 1)
+  else ->
+    StemGC(10, 0.036, 0.028, 1.0, stem_height * 0.24) CompoundUmbel(1.04);
+
+SideUmbel(node, total) :
+  when node >= 5 - total ->
+    /(98 * node + 52) +(28 + 5 * node) $
+    '(1) ContourSides(8) ContourCircle !(0.030 - 0.003 * node) StartGC
+    &(4) F(stem_height * (0.24 - 0.02 * node)) ^(14) !(0.024 - 0.002 * node) F(stem_height * (0.24 - 0.02 * node)) ^(14) !(0.020) EndGC
+    CompoundUmbel(0.76 + 0.04 * (node % 2))
+  else -> empty;
+
+(* Clasping fluted sheath + tripinnate filiform frond (depth 1 = rachis, depth 0 = pinna) *)
+FeatheryFrond(sc) ->
+  '(1) ContourSides(5) ContourV(0.55) !(0.075 * sc) StartGC &(3) !(0.055 * sc) F(0.24 * sc) !(0.028 * sc) F(0.16 * sc) EndGC
+  FrondAxis(0, 4, sc, 1);
+
+FrondAxis(k, n, sc, depth) :
+  when k < n && depth == 1 ->
+    '(1) &(6) !(max(0.008, 0.020 * sc * (1.0 - 0.20 * k))) F(0.24 * sc * (1.0 - 0.14 * k))
+    [ +(52) &(8) FrondAxis(0, 3, sc * (1.0 - 0.18 * k), 0) ] [ -(52) &(8) FrondAxis(0, 3, sc * (1.0 - 0.18 * k), 0) ]
+    FrondAxis(k + 1, n, sc, 1)
+  when k < n ->
+    '(1) &(5) !(0.007 * sc) F(0.16 * sc * (1.0 - 0.18 * k))
+    [ +(44) FiliformTuft(0.22 * sc * (1.0 - 0.16 * k)) ] [ -(44) FiliformTuft(0.22 * sc * (1.0 - 0.16 * k)) ]
+    FrondAxis(k + 1, n, sc, 0)
+  else -> FiliformTuft(lerp(0.18, 0.24, depth) * sc);
+
+CompoundUmbel(usc) ->
+  '(1) ContourSides(8) ContourCircle !(0.034 * usc) StartGC !(0.044 * usc) F(0.03 * usc) EndGC
+  Involucre(0, 6, usc) PrimaryRays(0, max(6, round(primary_rays)), usc);
+
+Involucre(b, n, usc) :
+  when b < n ->
+    [ /(360 * b / max(1, n)) &(86) '(1) ContourSides(4) ContourV(0.32) !(0.022 * usc) StartGC &(8) !(0.038 * usc) F(0.14 * usc) &(12) !(0) F(0.14 * usc) EndGC ]
+    Involucre(b + 1, n, usc)
+  else -> empty;
+
+PrimaryRays(r, n, usc) :
+  when r < n ->
+    [ /(137.508 * r) &(ray_tilt(r, n, umbel_spread))
+      '(1) ContourSides(6) ContourCircle !(0.011 * usc) StartGC
+      F(0.48 * ray_l(r, n, usc)) ^(ray_tilt(r, n, umbel_spread) * 0.42) !(0.009 * usc)
+      F(0.34 * ray_l(r, n, usc)) ^(ray_tilt(r, n, umbel_spread) * 0.40) !(0.008 * usc) F(0.22 * ray_l(r, n, usc)) EndGC
+      FloretWheel(0, max(4, round(florets_per_umbellet)), usc * (0.88 + 0.16 * (r / max(1, n)))) ]
+    PrimaryRays(r + 1, n, usc)
+  else -> empty;
+
+FloretWheel(i, n, usc) :
+  when i < n ->
+    [ /(360 * i / max(1, n)) &(44) '(1) !(0.0045) F(0.11 * usc) ^(30) !(0.0040) F(0.07 * usc) StarFloret(0, floret_scale * usc) ]
+    FloretWheel(i + 1, n, usc)
+  else -> [ '(1) !(0.005) F(0.06 * usc) StarFloret(0, floret_scale * usc * 0.92) ];
+
+StarFloret(i, s) :
+  when i < 5 -> [ /(72 * i) &(76) '(3) FloretPetal(s * 0.65) ] StarFloret(i + 1, s)
+  else -> [ '(7) !(0.22 * s) F(0.06 * s) ];
+
+StemGC(sides, w0, w1, pitch, len) as
+  '(1) ContourSides(sides) ContourCircle !(w0) StartGC &(pitch) F(len) !(w1) EndGC;
+
+FiliformTuft(l) as
+  '(1) !(0.0045) F(l * 0.45) [ +(32) &(6) !(0.0032) F(l * 0.55) ] [ -(32) &(6) !(0.0032) F(l * 0.55) ] [ &(18) !(0.0030) F(l * 0.48) ] !(0.0032) F(l * 0.58);
+
+FloretPetal(s) as
+  { . +(30.3) f(s * 0.556) -(42.1) f(s * 0.388) -(43.1) f(s * 0.244) -(70.0) f(s * 0.244) -(43.1) f(s * 0.388) -(42.1) f(s * 0.556) };

@@ -1,0 +1,108 @@
+(* Hero Benchmark Fixture: Broad Spreading English Oak (Quercus robur)
+   Flared smooth-GC trunk bole + irregular root buttresses + wide gnarled primary
+   scaffold boughs (orders 0..2) forming a full rounded oak dome clothed in dense
+   lobed polygon leaf clouds. Stops before fine secondary twigs and uses flat
+   polygon leaves so twig-addition and ContourCup tasks have clean targets. *)
+
+let trunk_h      = 2.15;
+let trunk_w      = 0.58;
+let bough_spread = 64.0;
+let bough_len    = 1.44;
+let bough_taper  = 0.72;
+let leaf_scale   = 0.34;
+let droop        = 0.024;
+
+settings {
+  derivations = 16;
+  width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = droop;
+}
+
+fn oak_wob(i) = sin(i * 83.0 + 19.0);
+fn oak_taper(w, r) = max(0.036, w * r);
+
+axiom:
+  RootButtresses(0, 6)
+  '(2) ContourSides(10) ContourCircle !(trunk_w * 1.40) StartGC
+    F(trunk_h * 0.16) +(2.2) !(trunk_w * 1.14) F(trunk_h * 0.26)
+    -(2.8) ^(1.5) !(trunk_w * 0.98) F(trunk_h * 0.28)
+    +(2.4) &(1.0) !(trunk_w * 0.86) F(trunk_h * 0.30)
+  EndGC
+  OakCrownHub;
+
+RootButtresses(i, n) :
+  when i < n ->
+    [ /(i * 60.0 + 14.0 + oak_wob(i) * 11.0) &(86.0 + (i % 2) * 2.0)
+      '(2) ContourSides(7) ContourCircle !(trunk_w * (0.40 + 0.05 * oak_wob(i + 2))) StartGC
+      +(11.0 * (1 - 2 * (i % 2))) !(trunk_w * 0.28) F(trunk_w * (0.76 + 0.12 * oak_wob(i)))
+      -(14.0 * (1 - 2 * (i % 2))) !(0.02) F(trunk_w * 0.64) EndGC ]
+    RootButtresses(i + 1, n)
+  else -> empty;
+
+(* Three-tier rounded oak crown scaffold (wide lower limbs + domed upper crown) *)
+OakCrownHub ->
+  OakScaffoldRing(0, 5, 19.0, bough_spread + 10.0, bough_len * 1.06, trunk_w * 0.46, 4)
+  '(2) +(3.5) !(trunk_w * 0.66) F(trunk_h * 0.24)
+  OakScaffoldRing(0, 5, 55.0, bough_spread - 12.0, bough_len * 0.94, trunk_w * 0.38, 4)
+  '(2) -(2.8) !(trunk_w * 0.48) F(trunk_h * 0.22)
+  OakScaffoldRing(0, 4, 96.0, bough_spread * 0.44, bough_len * 0.78, trunk_w * 0.30, 3)
+  '(2) +(2.0) !(trunk_w * 0.34) F(trunk_h * 0.20)
+  OakScaffoldRing(0, 3, 140.0, bough_spread * 0.22, bough_len * 0.62, trunk_w * 0.24, 2);
+
+OakScaffoldRing(i, n, a0, pitch, l0, w0, steps) :
+  when i < n ->
+    [ /(a0 + i * (360.0 / n) + oak_wob(i * 3.0 + a0) * 14.0)
+      &(pitch + oak_wob(i * 5.0 + a0) * 6.0) $
+      OakLimb(l0 * (1.0 + oak_wob(i * 7.0 + a0) * 0.12), w0, steps, 1 - 2 * (i % 2)) ]
+    OakScaffoldRing(i + 1, n, a0, pitch, l0, w0, steps)
+  else -> empty;
+
+(* Gnarled oak limbs (orders 1..2 only; foliage emitted directly as polygons) *)
+OakLimb(l, w, k, sgn) :
+  when k > 2 ->
+    '(2) !(w) $ +(11.0 * sgn) ^(3.0) F(l * 0.54)
+    -(13.0 * sgn) &(3.0) !(oak_taper(w, 0.88)) F(l * 0.48)
+    [ +(bough_spread * 0.62 * sgn) /(20.0 * sgn) $ OakFork(l * 0.78, oak_taper(w, bough_taper), k - 1, -sgn) ]
+    [ -(bough_spread * 0.54 * sgn) /(-22.0 * sgn) $ OakFork(l * 0.70, oak_taper(w, bough_taper * 0.92), k - 1, sgn) ]
+    OakLeafCluster(leaf_scale * 0.96, sgn)
+    OakLimb(l * 0.78, oak_taper(w, bough_taper), k - 1, -sgn)
+  when k > 0 ->
+    '(2) !(w) $ +(10.0 * sgn) &(4.0) F(l * 0.54)
+    -(9.0 * sgn) !(oak_taper(w, 0.84)) F(l * 0.44)
+    OakLeafCluster(leaf_scale * 1.06, sgn)
+    OakLeafCluster(leaf_scale * 0.98, -sgn)
+    OakLimb(l * 0.74, oak_taper(w, bough_taper), k - 1, -sgn)
+  else ->
+    '(2) !(w) $ &(5.0) F(l * 0.50)
+    OakLeafCluster(leaf_scale * 1.12, sgn)
+    OakLeafCluster(leaf_scale * 1.02, -sgn);
+
+OakFork(l, w, k, sgn) :
+  when k > 1 ->
+    '(2) !(w) $ +(12.0 * sgn) &(3.0) F(l * 0.56)
+    -(10.0 * sgn) !(oak_taper(w, 0.82)) F(l * 0.44)
+    OakLeafCluster(leaf_scale * 1.04, sgn)
+    OakLeafCluster(leaf_scale * 0.94, -sgn)
+    OakFork(l * 0.72, oak_taper(w, bough_taper), k - 1, -sgn)
+  else ->
+    '(2) !(w) $ &(4.0) F(l * 0.56)
+    OakLeafCluster(leaf_scale * 1.10, sgn)
+    OakLeafCluster(leaf_scale * 1.00, -sgn);
+
+(* Full 3D oak leaf cloud (zero F segments inside leaf sprays) *)
+OakLeafCluster(s, sgn) ->
+  [ /(18.0 * sgn)  +(42.0 * sgn) ^(22.0) OakLeaf(s * 1.04) ]
+  [ /(-22.0 * sgn) -(40.0 * sgn) ^(20.0) OakLeaf(s * 1.02) ]
+  [ /(72.0 * sgn)  +(36.0 * sgn) &(16.0) OakLeaf(s * 0.96) ]
+  [ /(-76.0 * sgn) -(36.0 * sgn) &(14.0) OakLeaf(s * 0.94) ]
+  [ /(126.0 * sgn) +(28.0 * sgn) ^(28.0) OakLeaf(s * 0.90) ]
+  [ /(-128.0 * sgn) -(26.0 * sgn) ^(26.0) OakLeaf(s * 0.90) ]
+  [ /(170.0 * sgn) &(24.0) OakLeaf(s * 0.88) ]
+  [ &(30.0) +(18.0 * sgn) OakLeaf(s * 0.98) ]
+  [ ^(36.0) -(14.0 * sgn) OakLeaf(s * 0.96) ]
+  [ ^(12.0) OakLeaf(s * 1.08) ];
+
+OakLeaf(s) as
+  '(1) { . +(46) f(s * 0.34) -(24) f(s * 0.44) +(18) f(s * 0.24) -(56) f(s * 0.34)
+           -(68) f(s * 0.34) -(56) f(s * 0.24) +(18) f(s * 0.44) -(24) f(s * 0.34) };

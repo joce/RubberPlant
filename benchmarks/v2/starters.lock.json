@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "corpus_split_version": 2,
+  "snapshot_commit": "1e6d2ff",
+  "starters": {
+    "benchmarks/v2/starters/full/broadleaf_orchard_apple.rp": {
+      "sha256": "c6bc8e1051e99c191ba3dfb24529dd50a0dafd1411dbbbad295c0b4638cf092b",
+      "origin": "corpus_test",
+      "source_family_id": "broadleaf_orchard_apple"
+    },
+    "benchmarks/v2/starters/full/conifer_pyramidal_fir.rp": {
+      "sha256": "7bb14773d40d978fae78ec4b202588da242b1b9fe0e7f6cf26c3e376eee03b35",
+      "origin": "corpus_test",
+      "source_family_id": "conifer_pyramidal_fir"
+    },
+    "benchmarks/v2/starters/full/desert_gnarled_olive.rp": {
+      "sha256": "c84c450e02ba7e86f9d9f4a65b528f77316e8ab2defaeb6707bd1e34f23c2a9f",
+      "origin": "corpus_test",
+      "source_family_id": "desert_gnarled_olive"
+    },
+    "benchmarks/v2/starters/full/fern_hartstongue_rosette.rp": {
+      "sha256": "f45c4315f324ea95c6eff12d37fe61912c368c443e99fc61a1b888be1db21ef5",
+      "origin": "corpus_test",
+      "source_family_id": "fern_hartstongue_rosette"
+    },
+    "benchmarks/v2/starters/full/flower_compound_umbel.rp": {
+      "sha256": "ad0b949bf1c6f2c399a18bdc9cede05c967ebbf326d26712f75010cb40e04e18",
+      "origin": "corpus_test",
+      "source_family_id": "flower_compound_umbel"
+    },
+    "benchmarks/v2/starters/full/fruit_trailing_gourd.rp": {
+      "sha256": "a503f4d0431614df72d3eb604d9bbd859c2ca33184961ef9967defa87a7b0ac1",
+      "origin": "corpus_test",
+      "source_family_id": "fruit_trailing_gourd"
+    },
+    "benchmarks/v2/starters/full/grass_papyrus_umbel.rp": {
+      "sha256": "6d5aa2be59a3956f58ba7a9cfaf70ac875921d457907224d97fb65a56cfd21ca",
+      "origin": "corpus_test",
+      "source_family_id": "grass_papyrus_umbel"
+    },
+    "benchmarks/v2/starters/full/hero_oak_starter.rp": {
+      "sha256": "32250578f616e3ff3bd664e532a8170cda7b1536e97a4c254a40b8b77ada7d66",
+      "origin": "hero_fixture",
+      "source_family_id": null
+    },
+    "benchmarks/v2/starters/full/hero_pine_starter.rp": {
+      "sha256": "471781313b3c0bfcd5492861a9fb26f6c208adb626acd301d8921810f6cfa5a7",
+      "origin": "hero_fixture",
+      "source_family_id": null
+    },
+    "benchmarks/v2/starters/full/hero_shrub_starter.rp": {
+      "sha256": "0d07db5d5332709a7e88dd8062c709a0b6507bcd21b2686734eee93421b31b25",
+      "origin": "hero_fixture",
+      "source_family_id": null
+    },
+    "benchmarks/v2/starters/full/hero_vine_arbor_starter.rp": {
+      "sha256": "784b395c21b74dbbd700089613b8637e97d46db3e0c1b534bed1e2585f4f2905",
+      "origin": "hero_fixture",
+      "source_family_id": null
+    },
+    "benchmarks/v2/starters/full/hero_willow_starter.rp": {
+      "sha256": "24ef1a189c58259f69228003142b7d553750e130886d5b3919abafee80dd0407",
+      "origin": "hero_fixture",
+      "source_family_id": null
+    },
+    "benchmarks/v2/starters/full/palm_banana_clump.rp": {
+      "sha256": "516a6d7db4ae46347c03c4af021cc786676787bb04b3fdbabe1f938ff5ba5acf",
+      "origin": "corpus_test",
+      "source_family_id": "palm_banana_clump"
+    },
+    "benchmarks/v2/starters/full/root_aerial_prop.rp": {
+      "sha256": "b481ce070b309bd0c3dea84bd9a056c6cb8e9937f0ed97f7ac0aa9cea94a04c0",
+      "origin": "corpus_test",
+      "source_family_id": "root_aerial_prop"
+    },
+    "benchmarks/v2/starters/full/shrub_flowering_azalea.rp": {
+      "sha256": "cdf4180424c9ddc89d23513c5e8a695b0505656e320a887432b0870a8252d1f2",
+      "origin": "corpus_test",
+      "source_family_id": "shrub_flowering_azalea"
+    },
+    "benchmarks/v2/starters/full/weeping_pergola_wisteria.rp": {
+      "sha256": "35df1000d91e063b1c57140f62a12ed20b6fc9c39e59d99701b025b9db8d8a69",
+      "origin": "corpus_test",
+      "source_family_id": "weeping_pergola_wisteria"
+    },
+    "benchmarks/v2/starters/smoke/conifer_drooping_larch.rp": {
+      "sha256": "5ce4395a02d5af154962b0f1b98693eea950a6b316161e8240645fdf7ba13686",
+      "origin": "corpus_val",
+      "source_family_id": "conifer_drooping_larch"
+    },
+    "benchmarks/v2/starters/smoke/dev_hero_beech_starter.rp": {
+      "sha256": "3648b9ace537ed340916d76f8d010b603737aaee224def2f267e2b3e31e4f918",
+      "origin": "dev_hero_fixture",
+      "source_family_id": null
+    },
+    "benchmarks/v2/starters/smoke/dev_hero_weeping_birch_starter.rp": {
+      "sha256": "f483a3dce710850bc21ad48c5b4eec948d5119d3fc87f4d1e05b9e3a95493c15",
+      "origin": "dev_hero_fixture",
+      "source_family_id": null
+    },
+    "benchmarks/v2/starters/smoke/flower_lupine_spike.rp": {
+      "sha256": "972c06d3e78119a174378cb543da569ae143ef40f1483b7e257214cc539ad512",
+      "origin": "corpus_val",
+      "source_family_id": "flower_lupine_spike"
+    },
+    "benchmarks/v2/starters/smoke/palm_dragon_tree.rp": {
+      "sha256": "d3ddc754952defedac232988caed0d868977697c17c11387e9c930041388e507",
+      "origin": "corpus_val",
+      "source_family_id": "palm_dragon_tree"
+    }
+  }
+}

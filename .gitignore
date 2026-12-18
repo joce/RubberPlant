@@ -18,6 +18,7 @@ node_modules/
 ml/.venv/
 ml/runs/
 benchmarks/v1/runs/
+benchmarks/v2/runs/
 .pytest_cache/
 __pycache__/
 *.pyc
