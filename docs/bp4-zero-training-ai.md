@@ -1,6 +1,6 @@
 # Zero-Training Agent Loop, Seed Corpus, Benchmark & Hybrid Image Fitter (BP.4)
 
-Status: **draft** (Phase 4 of [`battle-plan.md`](battle-plan.md), following `BP.1`–`BP.3.5` and `#47` `batch --json` NDJSON protocol).
+Status: **implemented** (`#48`–`#58`, closed out with `benchmarks/v2/` in [`bp4-benchmark-v2.md`](bp4-benchmark-v2.md) and [`bp4-v2-baseline-report.md`](bp4-v2-baseline-report.md); Phase 4 of [`battle-plan.md`](battle-plan.md), following `BP.1`–`BP.3.5` and `#47` `batch --json` NDJSON protocol).
 
 This document specifies **BP.4**:
 1. **Isolated Python (`uv`) harness & CI boundary** (`ml/`, `corpus/`, `benchmarks/v1/`), decoupled from `src/` F# Native AOT builds,

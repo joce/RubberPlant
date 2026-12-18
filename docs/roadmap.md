@@ -9,7 +9,8 @@ Version numbers below 1.0 are notional. What matters is the milestones and their
 | 0.1 | ABOP Chapter 1 | ✅ released |
 | 0.2 | 3D output (OBJ, glTF); ABOP Chapters 2–3 | ✅ released |
 | 0.3 | ABOP Chapters 4–6 & Ch 8 L-system closeout; budgets/`stats`; 3D GPU viewer; `BP.3.5`; `batch --json` (**ABOP L-system coverage complete**) | ✅ released |
-| `BP.4`–`BP.5` | AI/ML workflows (zero-training agent loop, seed corpus, CMA-ES, synthetic data & Model v1 training) | next ([`battle-plan.md`](battle-plan.md)) |
+| `BP.4` | Zero-training AI harness, 67-family botanical corpus, frozen `benchmarks/v2/`, calibrated VLM judge & `4C` CMA-ES baselines | ✅ complete ([`bp4-v2-baseline-report.md`](bp4-v2-baseline-report.md)) |
+| `BP.5` | Synthetic dataset generation (`RubberPlant.Synth`) & Model v1 fine-tuning | next ([`battle-plan.md`](battle-plan.md)) |
 | 1.0 | L-Py / lpfg-level capability, including scripting (post-Model v1) | planned |
 
 ## 0.1: Chapter 1 ✅
@@ -62,9 +63,15 @@ With `v0.3` and the Chapter 8 closeout, **100% of ABOP's string L-system chapter
 - ✅ One-sided collapsed-pole welding in `SweptMesh.fs` for watertight `!(0)`-pinched closed `Circle` fruits, berries, buds, and seed pods.
 - ✅ Minimal environmentally-sensitive turtle queries (`?P`/`?H`) with interleaved stage `0..n` kinematics, on-the-fly `as` interpretation, and zero-overhead fast path.
 
-## Next: AI/ML (`BP.4`–`BP.5`) → `1.0`
+## Zero-Training AI, Corpus & Benchmark v2 (`BP.4`) ✅
 
-Next up are [`battle-plan.md`](battle-plan.md) Phases `BP.4`–`BP.5` (zero-training agent loop, seed corpus, CMA-ES, synthetic data & Model v1 training), followed by `1.0`:
+- ✅ Python (`uv`) AI harness (`ml/`), persistent `batch --json` worker bridge, provider-agnostic LLM/VLM clients, and 3-call agent loop ([`bp4-zero-training-ai.md`](bp4-zero-training-ai.md)).
+- ✅ 67 hero-grade botanical archetypes (`corpus/`) with locked `45 train / 11 val / 11 test` splits (`corpus/splits.v2.lock.json`) and CI `corpus-validate` gate.
+- ✅ Truly frozen `benchmarks/v2/` suite (`45` full / `9` smoke + SHA-256 `starters.lock.json`), Prompt Pack `v2`, calibrated VLM judge, peak-thinking Gemini 4 baselines, and Stage `4C` hybrid VLM + CMA-ES baselines ([`bp4-benchmark-v2.md`](bp4-benchmark-v2.md), [`bp4-v2-baseline-report.md`](bp4-v2-baseline-report.md)).
+
+## Next: Model v1 (`BP.5`) → `1.0`
+
+Next up is [`battle-plan.md`](battle-plan.md) Phase `BP.5` (F# AST mutator `RubberPlant.Synth`, synthetic dataset generation, and Model v1 fine-tuning evaluated against `benchmarks/v2/`), followed by `1.0`:
 
 Feature parity with L-Py / lpfg, including scripting: an extension point where
 expression evaluation can call host functions, in the spirit of lpfg's

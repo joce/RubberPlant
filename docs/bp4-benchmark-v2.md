@@ -1,6 +1,6 @@
 # Benchmark v2, Calibrated VLM Judge & 4C Eval Closeout (`BP.4` → `BP.5`)
 
-Status: **draft** (closes out **BP.4** from [`bp4-zero-training-ai.md`](bp4-zero-training-ai.md) and [`bp4-baseline-report.md`](bp4-baseline-report.md) after the 67-archetype hero upgrade in `#57`/`#58`, establishing a truly frozen evaluation baseline for **BP.5**).
+Status: **implemented** (`#61`–`#65`, final results in [`bp4-v2-baseline-report.md`](bp4-v2-baseline-report.md); closes out **BP.4** from [`bp4-zero-training-ai.md`](bp4-zero-training-ai.md) and [`bp4-baseline-report.md`](bp4-baseline-report.md) after the 67-archetype hero upgrade in `#57`/`#58`, establishing a truly frozen evaluation baseline for **BP.5**).
 
 This specification defines:
 1. **Truly frozen `benchmarks/v2/`** with snapshotted hero starters (`benchmarks/v2/starters/{full,smoke}/`), a SHA-256 lockfile (`starters.lock.json`), and 5+2 new hero-grade custom fixtures replacing the weak `v1` fixtures,

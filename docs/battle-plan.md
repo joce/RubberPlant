@@ -1,7 +1,7 @@
 # RubberPlant → AI/ML L-System Battle Plan
 
-> **Current state:** `BP.1`, `BP.2`, `BP.3` (`v0.3`), the ABOP Ch 8 L-system closeout, and **`BP.3.5` (post-ABOP language polish)** are **implemented** — **ABOP string L-system coverage is complete** (Ch 1–6 + Ch 8 L-systems; Ch 7 `Mapl` and Ch 8 `Ifsg` explicitly out of scope for `.rp`), alongside execution budgets + `rubberplant stats`, Native AOT + `batch`, direct-from-`.rp` OpenGL 3.3 `RubberPlant.Viewer` (headless + interactive + `--watch`), generalized cylinders (closed + open contours, with pinched `!(0)` closed-`Circle` pole welding), predefined `.s` bicubic Bézier surfaces, timed DOL-systems, `clamp`/`lerp`/`smoothstep`, pure prelude `fn` helpers, and `?P`/`?H` environmental queries.
-> **Next up:** `BP.4` (Zero-training AI + seed corpus + CMA-ES) → `BP.5` (Synthetic data + Model v1 training).
+> **Current state:** `BP.1`–`BP.4` are **implemented** on `master` (through `#65`): ABOP string L-system coverage (`v0.3`) and `BP.3.5` post-ABOP polish are complete, `RubberPlant.Viewer` and `batch --json` are live, and **`BP.4`** is closed out with the `ml/` harness, **67 hero botanical archetypes** (`corpus/splits.v2.lock.json`: `45 train / 11 val / 11 test`), frozen **`benchmarks/v2/`** (`45` full / `9` smoke + SHA-256 `starters.lock.json`), calibrated VLM visual judge, peak-thinking Gemini 4 baselines, and Stage `4C` VLM + CMA-ES baselines ([`bp4-v2-baseline-report.md`](bp4-v2-baseline-report.md)).
+> **Next up:** `BP.5` (Synthetic data + Model v1 training).
 > **Hardware split:** Local **RTX 4070 Laptop (8 GB VRAM, 64 GB RAM)** for fast 3D rendering, synthetic dataset generation, local small-model inference, and training-script smoke tests; **Google Colab compute units (L4 24 GB / A100 40–80 GB)** (or rented 24–48 GB cloud GPU, ~USD 20–50 fallback) for real fine-tuning runs.
 
 ---
@@ -94,35 +94,12 @@ flowchart LR
 
 ---
 
-## Phase 4 (`BP.4`): Zero-Training Agent Loop, Seed Corpus & Hybrid Image Search
+## Phase 4 (`BP.4`): Zero-Training Agent Loop, Seed Corpus & Hybrid Image Search ✅
 
-**Spec:** [`bp4-zero-training-ai.md`](bp4-zero-training-ai.md) (`draft`).
-**Goal:** Discover how far pretrained models + RubberPlant’s verifier/viewer go *with zero training*, build a rigorous evaluation benchmark, and solve the grammar-diversity bottleneck.
-
-### 4A. Agentic L-System Editor & Generator (Python Harness)
-- Thin Python orchestrator talking to `rubberplant batch` + `RubberPlant.Viewer` (headless).
-- **Iterative loop (2–3 turns max):**
-  1. Prompt a strong pretrained coding/VLM model with a compact [`language.md`](language.md) reference + 8 exemplar `.rp` files + user request (edit or create).
-  2. Run `check` + budgeted `stats`; feed any compiler/budget errors straight back to the model.
-  3. Render a 2×2 contact sheet PNG + `stats` JSON; let the VLM critique against the request and refine once.
-- **Benchmark suite (save this for Phase 5!):** ~30–50 graded tasks split across:
-  - *Parameter edits* ("wider crown, same height", "droopier branches")
-  - *Structural edits* ("add secondary twigs", "make branching stochastic")
-  - *From-scratch text generation* ("tall narrow spruce", "weeping willow", "fruiting shrub", "taproot system")
-  - Track compile rate, budget pass rate, measured `stats` compliance, and human/VLM visual rating.
-
-### 4B. Seed Library Expansion (~12 → 66 Distinct Plant Families)
-- Use the editor loop + manual curation to build a clean corpus of **66 genuinely distinct plant archetypes** (conifers, broadleaf deciduous, weeping trees, shrubs/bushes, palms, ferns, grasses, flowering plants, fruiting herbaceous plants, root systems, bonsai/gnarled forms), each written idiomatically with descriptive `let` constants, pure `fn` profiles, and swept/`.s` organs.
-
-### 4C. Hybrid Image → L-System (VLM Proposal + CMA-ES)
-- Given a target image (start with held-out synthetic renders for ground-truth testing, then move to real tree silhouettes/photos):
-  1. VLM selects or adapts a `.rp` grammar family with exposed numerical `let` constants.
-  2. **CMA-ES** optimizes those constants in parallel across headless `RubberPlant.Viewer` workers against a loss combining **multi-scale silhouette IoU + distance transform + `stats` proportions** (fixed seed during search, multi-seed verification at the end).
-
-### Exit Criteria
-- Documented zero-training baseline scores across your benchmark suite (showing exactly where unfine-tuned models struggle).
-- 66 clean, diverse `.rp` grammar families checked into a dataset/archetypes directory.
-- Working CMA-ES parameter fitter matching held-out synthetic tree silhouettes.
+**Status:** Implemented on `master` (`#48`–`#58`, `#61`–`#65`; specs [`bp4-zero-training-ai.md`](bp4-zero-training-ai.md) & [`bp4-benchmark-v2.md`](bp4-benchmark-v2.md); reports [`bp4-baseline-report.md`](bp4-baseline-report.md) & [`bp4-v2-baseline-report.md`](bp4-v2-baseline-report.md)).
+- **4A (Harness, frozen `benchmarks/v2/`, calibrated judge & baselines):** `ml/` Python orchestrator over `batch --json` + headless `RubberPlant.Viewer`, Prompt Pack `v2` (`3,892` tok), frozen `benchmarks/v2/` (`45` full / `9` smoke + SHA-256 `starters.lock.json`), calibrated VLM judge (`gemini-4-hydrogen` `medium`, held-out Spearman $\rho = 0.8381$), and peak-thinking Gemini 4 baselines (`gemini-4-neon` `xhigh` ceiling: `45/45` `compile@1`/`compile@3`/`0-warn`/`assert-all`, `3.963` VLM composite).
+- **4B (Botanical seed corpus):** 67 hero-grade archetypes passing `corpus-validate` and `CMAES_BUDGET`, locked in `corpus/splits.v2.lock.json` (`45 train / 11 val / 11 test`).
+- **4C (Hybrid VLM + CMA-ES image fitter):** Frozen `targets.{val,test}.v2.json` (`11` targets each) and Regimes A/B/C baselines (`11/11` exact family recovery out of 67 families; `neon` Regime C beating Oracle unknown-azimuth Regime B at `0.773` fitted IoU / `0.735` unseen 3D IoU / `8.1°` azimuth error).
 
 ---
 
@@ -139,7 +116,7 @@ flowchart LR
 
 ### 5B. Geometry-Grounded Training Datasets (Generated Locally on RTX 4070)
 1. **Edit dataset (start here):** Mutate a seed `.rp` → run both before & after through `stats` + `RubberPlant.Viewer` → discard broken/trivial/exploded pairs → generate natural-language edit instructions grounded in the *actual measured geometric delta* (optionally enriched by a VLM viewing before/after contact sheets).
-2. **Generation dataset:** 5,000–20,000 diverse, plausibility-filtered plants across all 66+ families → 2×2 contact sheets + single-view shaded renders + `stats`-grounded captions.
+2. **Generation dataset:** 5,000–20,000 diverse, plausibility-filtered plants sourced exclusively from the `45` locked `train` families in `corpus/splits.v2.lock.json` → 2×2 contact sheets + single-view shaded renders + `stats`-grounded captions.
 
 ### 5C. Training Pipeline (Smoke-Test Local → Train in Colab / Cloud)
 1. **Local sanity check (RTX 4070, 8 GB):** Verify tokenization, formatting, loss decrease, and checkpointing on a tiny model/subset so zero compute units are wasted debugging.
@@ -177,5 +154,5 @@ flowchart LR
 | **BP.3** | ✅ Done | `v0.3` (ABOP Ch 4–6) | ABOP v0.3 + 3D | Generalized cylinders (closed + open), `.s` compat, Ch 4–6, timed DOL | Yes | Yes | `/boost` → `/teamwork` / `/goal` |
 | **Ch 8** | ✅ Done | `v0.3` (ABOP closeout) | Finish ABOP | `fig8-5a`/`fig8-5b` examples + Eq (8.1)↔(8.2) & Eq (8.4) tests *(Ch 7 `Mapl` & Ch 8 `Ifsg` out of scope)* | No | No | Direct 1-PR closeout |
 | **BP.3.5** | ✅ Done | Pre-ML polish | Post-ABOP gains | `clamp`/`lerp`/`smoothstep`, pure `fn` helpers, pinched `!(0)` pole welding, `?P`/`?H` queries | **Yes** *(interleaved `?P`/`?H` semantics & `fn` scoping)* | No *(tight core PRs)* | `/grill-me` or `/boost` (spec) → `/plan` |
-| **BP.4** | Next | AI/ML track | Zero-training AI | Python agent editor, 66 seed families, CMA-ES image fitter, benchmark | **Yes** (CMA-ES loss & eval design) | **Yes — killer fit** (66 plant families + harness + CMA-ES in parallel) | `/teamwork` + `/boost` |
-| **BP.5** | Upcoming | AI/ML track | Model v1 training | F# AST mutator, RTX 4070 synthetic data, Colab LoRA (+ Native AOT GRPO) | **Yes** (family splits, leakage prevention, GRPO rewards) | **Yes** (mutator, dataset builder, eval harness) | `/boost` (design) → `/teamwork` (pipeline) |
+| **BP.4** | ✅ Done | AI/ML track | Zero-training AI | `ml/` agent harness, 67 hero families, frozen `benchmarks/v2/`, calibrated VLM judge, peak Gemini 4 & `4C` CMA-ES baselines | Yes | Yes | `/boost` + `/teamwork` |
+| **BP.5** | Next | AI/ML track | Model v1 training | F# AST mutator, RTX 4070 synthetic data, Colab LoRA (+ Native AOT GRPO) | **Yes** (family splits, leakage prevention, GRPO rewards) | **Yes** (mutator, dataset builder, eval harness) | `/boost` (design) → `/teamwork` (pipeline) |
