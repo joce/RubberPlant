@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -12,18 +13,27 @@ from typing import Any
 import numpy as np
 import pytest
 
-from rubberplant_ai.agent import AgentConfig, BatchVerificationBackend
+from rubberplant_ai.agent import AgentConfig, BatchVerificationBackend, load_prompt_pack
 from rubberplant_ai.bench import (
     BenchmarkSuite,
+    BranchOrderGrowthAssertion,
+    EditPreservationAssertion,
+    StartersLock,
     check_token_usage,
     evaluate_assertions,
     generate_bench_gallery,
     inject_axiom_prefix,
     load_benchmark_suite,
+    load_starters_lock,
     prewarm_starter_silhouettes,
+    resolve_metric,
     run_benchmark,
     strip_comments_and_strings,
     validate_benchmark_suites,
+)
+from rubberplant_ai.bench.assertions import (
+    _eval_branch_order_growth,
+    _eval_edit_preservation,
 )
 from rubberplant_ai.bench.silhouette import (
     fit_distance,
@@ -35,12 +45,12 @@ from rubberplant_ai.bridge import DEFAULT_BUDGET, CliWorker, ViewerWorker, find_
 from rubberplant_ai.clients import MockModelClient, ModelProfile
 
 
-def _load_task(repo_root: Path, suite_file: str, task_id: str) -> Any:
-    suite = load_benchmark_suite(repo_root / "benchmarks" / "v1" / suite_file)
+def _load_task(repo_root: Path, suite_file: str, task_id: str, *, version: int = 1) -> Any:
+    suite = load_benchmark_suite(repo_root / "benchmarks" / f"v{version}" / suite_file)
     for t in suite.tasks:
         if t.id == task_id:
             return t
-    raise KeyError(f"task {task_id!r} not found in {suite_file}")
+    raise KeyError(f"task {task_id!r} not found in v{version}/{suite_file}")
 
 
 def _eval_candidate(
@@ -376,6 +386,385 @@ def test_gallery_escapes_untrusted_html_and_embeds_images(tmp_path: Path) -> Non
     assert meta1["storage_key"] != meta2["storage_key"]
 
 
+def test_v2_evaluator_axial_segment_count_max_root_order_and_trunk_base() -> None:
+    # 1. geometry.axial_segment_count virtual metric sums branch_order[*].segment_count
+    assert resolve_metric({}, "geometry.axial_segment_count") is None
+    assert resolve_metric({"geometry": {}}, "geometry.axial_segment_count") is None
+    gc_only_stats = {
+        "geometry": {
+            "segment_count": 0,
+            "gc_count": 4,
+            "total_segment_length": 12.5,
+            "height": 4.0,
+            "crown_width": 2.0,
+            "bbox": {"min": [-1.0, 0.0, -1.0], "max": [1.0, 4.0, 1.0], "extent": [2.0, 4.0, 2.0]},
+            "branch_order": [
+                {"order": 0, "segment_count": 0, "polygon_count": 0, "total_length": 0.0},
+                {"order": 1, "segment_count": 1, "polygon_count": 0, "total_length": 4.5},
+                {"order": 2, "segment_count": 14, "polygon_count": 0, "total_length": 8.0},
+            ],
+        }
+    }
+    assert resolve_metric(gc_only_stats, "geometry.axial_segment_count") == 15.0
+
+    # Bool values in branch_order must be ignored, not coerced to 1
+    bool_stats = {
+        "geometry": {
+            "branch_order": [
+                {"order": 0, "segment_count": True, "total_length": 1.0},
+                {"order": 1, "segment_count": 5, "total_length": 2.0},
+            ]
+        }
+    }
+    assert resolve_metric(bool_stats, "geometry.axial_segment_count") == 5.0
+
+    # 2. BranchOrderGrowthAssertion schema rejects negative / bool / conflicting flags
+    with pytest.raises(ValueError, match="max_root_order"):
+        BranchOrderGrowthAssertion(max_root_order=-1, require_order0_populated=False)
+    with pytest.raises(ValueError, match="max_root_order"):
+        BranchOrderGrowthAssertion(max_root_order=True, require_order0_populated=False)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="conflicts with require_order0_populated=True"):
+        BranchOrderGrowthAssertion(max_root_order=1, require_order0_populated=True)
+    with pytest.raises(ValueError, match="must be a finite number"):
+        BranchOrderGrowthAssertion.model_validate({"min_higher_length": True})
+    with pytest.raises(ValueError, match="must be a finite number"):
+        EditPreservationAssertion.model_validate({"axial_segment_count_ratio": [True, 2.0]})
+
+    # 3. Generation mode max_root_order=1 accepts order-1 root + populated order-2
+    bo_gen = BranchOrderGrowthAssertion(
+        min_populated_orders=2,
+        require_order0_populated=False,
+        max_root_order=1,
+        min_lateral_ratio=0.12,
+    )
+    out_ok = _eval_branch_order_growth(bo_gen, gc_only_stats, None)
+    assert out_ok.passed, out_ok
+
+    # Rejects `[ [ ... ] ]` wrapper shift (lowest root order = 2 > max_root_order=1)
+    wrapped_stats = {
+        "geometry": {
+            **gc_only_stats["geometry"],
+            "branch_order": [
+                {"order": 2, "segment_count": 4, "polygon_count": 0, "total_length": 4.5},
+                {"order": 3, "segment_count": 14, "polygon_count": 0, "total_length": 8.0},
+            ],
+        }
+    }
+    out_wrap = _eval_branch_order_growth(bo_gen, wrapped_stats, None)
+    assert not out_wrap.passed
+    assert "no populated root order <= 1" in out_wrap.summary
+
+    # Adversarial micro-stub spoof: order 0 stub of length 0.0001 (< min_order_length=0.05)
+    # prepended to wrapped `[2, 3]` MUST FAIL max_root_order=1!
+    micro_stub_spoof = {
+        "geometry": {
+            **gc_only_stats["geometry"],
+            "branch_order": [
+                {"order": 0, "segment_count": 1, "polygon_count": 0, "total_length": 0.0001},
+                {"order": 2, "segment_count": 4, "polygon_count": 0, "total_length": 4.5},
+                {"order": 3, "segment_count": 14, "polygon_count": 0, "total_length": 8.0},
+            ],
+        }
+    }
+    out_micro_spoof = _eval_branch_order_growth(bo_gen, micro_stub_spoof, None)
+    assert not out_micro_spoof.passed
+    assert "no populated root order <= 1" in out_micro_spoof.summary
+
+    # Legitimate tiny basal collar at order 0 (0.01 < 0.05) followed by genuine 1-span
+    # 4.5u StartGC trunk at order 1 + 14 branches at order 2 MUST PASS max_root_order=1!
+    tiny_collar_valid = {
+        "geometry": {
+            **gc_only_stats["geometry"],
+            "branch_order": [
+                {"order": 0, "segment_count": 1, "polygon_count": 0, "total_length": 0.01},
+                {"order": 1, "segment_count": 1, "polygon_count": 0, "total_length": 4.5},
+                {"order": 2, "segment_count": 14, "polygon_count": 0, "total_length": 8.0},
+            ],
+        }
+    }
+    out_collar = _eval_branch_order_growth(bo_gen, tiny_collar_valid, None)
+    assert out_collar.passed, out_collar
+
+    # Adversarial non-root relaxation check: when order 0 IS populated (root_order=0),
+    # a 1-segment order-1 stub MUST NOT count as populated (needs >= min_order_segments=3).
+    stub_order1_stats = {
+        "geometry": {
+            **gc_only_stats["geometry"],
+            "branch_order": [
+                {"order": 0, "segment_count": 3, "polygon_count": 0, "total_length": 3.0},
+                {"order": 1, "segment_count": 1, "polygon_count": 0, "total_length": 0.8},
+            ],
+        }
+    }
+    out_stub = _eval_branch_order_growth(bo_gen, stub_order1_stats, None)
+    assert not out_stub.passed
+    assert "populated orders 1 < 2" in out_stub.summary
+
+    # 4. Edit mode count_gc_spans=True vs False for pure-StartGC added twigs
+    starter_bo_stats = {
+        "geometry": {
+            "segment_count": 100,
+            "gc_count": 10,
+            "total_segment_length": 50.0,
+            "height": 5.0,
+            "crown_width": 4.0,
+            "bbox": {"min": [-2.0, 0.0, -2.0], "max": [2.0, 5.0, 2.0], "extent": [4.0, 5.0, 4.0]},
+            "branch_order": [
+                {"order": 0, "segment_count": 10, "total_length": 10.0},
+                {"order": 1, "segment_count": 40, "total_length": 20.0},
+                {"order": 2, "segment_count": 60, "total_length": 20.0},
+            ],
+        }
+    }
+    cand_gc_twigs_stats = {
+        "geometry": {
+            "segment_count": 100,  # bare F unchanged!
+            "gc_count": 34,
+            "total_segment_length": 64.0,
+            "height": 5.2,
+            "crown_width": 4.3,
+            "bbox": {"min": [-2.1, 0.0, -2.1], "max": [2.2, 5.2, 2.2], "extent": [4.3, 5.2, 4.3]},
+            "branch_order": [
+                {"order": 0, "segment_count": 10, "total_length": 10.0},
+                {"order": 1, "segment_count": 40, "total_length": 20.0},
+                {"order": 2, "segment_count": 60, "total_length": 20.0},
+                {"order": 3, "segment_count": 24, "total_length": 14.0},
+            ],
+        }
+    }
+    bo_gc_on = BranchOrderGrowthAssertion(
+        min_new_orders=1,
+        min_higher_segments=20,
+        min_added_segments=20,
+        min_total_length_ratio=1.10,
+        count_gc_spans=True,
+    )
+    bo_gc_off = BranchOrderGrowthAssertion(
+        min_new_orders=1,
+        min_higher_segments=20,
+        min_added_segments=20,
+        min_total_length_ratio=1.10,
+        count_gc_spans=False,
+    )
+    assert _eval_branch_order_growth(bo_gc_on, cand_gc_twigs_stats, starter_bo_stats).passed
+    out_gc_off = _eval_branch_order_growth(bo_gc_off, cand_gc_twigs_stats, starter_bo_stats)
+    assert not out_gc_off.passed
+    assert "added segments=0 < 20" in out_gc_off.summary
+
+    # Missing branch_order with count_gc_spans=True must fail cleanly (no mixed-unit subtraction)
+    missing_bo_cand = {
+        "geometry": {
+            k: v for k, v in cand_gc_twigs_stats["geometry"].items() if k != "branch_order"
+        }
+    }
+    out_missing_bo = _eval_branch_order_growth(bo_gc_on, missing_bo_cand, starter_bo_stats)
+    assert not out_missing_bo.passed
+    assert "axial_segment_count unavailable" in out_missing_bo.summary
+
+    # 5. EditPreservationAssertion: axial_segment_count_ratio & trunk_base_length_ratio
+    # Works for both order-0 monopodial and order-1 multi-stem/GC-only starters
+    pres = EditPreservationAssertion(
+        axial_segment_count_ratio=(0.60, 2.00),
+        trunk_base_length_ratio=(0.75, 1.30),
+    )
+    assert _eval_edit_preservation(pres, gc_only_stats, gc_only_stats).passed
+    assert _eval_edit_preservation(pres, cand_gc_twigs_stats, starter_bo_stats).passed
+
+    # Collapsing starter's base order (order=1) fails trunk_base_length_ratio
+    collapsed_root = {
+        "geometry": {
+            **gc_only_stats["geometry"],
+            "branch_order": [
+                {"order": 1, "segment_count": 1, "polygon_count": 0, "total_length": 1.0},
+                {"order": 2, "segment_count": 14, "polygon_count": 0, "total_length": 11.5},
+            ],
+        }
+    }
+    out_collapsed = _eval_edit_preservation(pres, collapsed_root, gc_only_stats)
+    assert not out_collapsed.passed
+    assert "trunk_base_length(order=1)" in out_collapsed.summary
+
+    # Dropping axial segments too low fails axial_segment_count_ratio
+    low_axial = {
+        "geometry": {
+            **gc_only_stats["geometry"],
+            "branch_order": [
+                {"order": 1, "segment_count": 1, "polygon_count": 0, "total_length": 4.5},
+                {"order": 2, "segment_count": 3, "polygon_count": 0, "total_length": 2.0},
+            ],
+        }
+    }
+    out_low_ax = _eval_edit_preservation(pres, low_axial, gc_only_stats)
+    assert not out_low_ax.passed
+    assert "axial_segment_count" in out_low_ax.summary
+
+
+def test_starters_lock_schema_and_v2_tamper_detection(tmp_path: Path) -> None:
+    good_hash = "a" * 64
+    with pytest.raises(ValueError, match="64 lowercase hex"):
+        StartersLock.model_validate(
+            {
+                "schema_version": 1,
+                "corpus_split_version": 2,
+                "snapshot_commit": "1e6d2ff",
+                "starters": {
+                    "benchmarks/v2/starters/full/a.rp": {
+                        "sha256": "ABCDEF",
+                        "origin": "hero_fixture",
+                        "source_family_id": None,
+                    }
+                },
+            }
+        )
+    with pytest.raises(ValueError, match="requires a non-empty source_family_id"):
+        StartersLock.model_validate(
+            {
+                "schema_version": 1,
+                "corpus_split_version": 2,
+                "snapshot_commit": "1e6d2ff",
+                "starters": {
+                    "benchmarks/v2/starters/full/a.rp": {
+                        "sha256": good_hash,
+                        "origin": "corpus_test",
+                        "source_family_id": None,
+                    }
+                },
+            }
+        )
+    with pytest.raises(ValueError, match="must have source_family_id=null"):
+        StartersLock.model_validate(
+            {
+                "schema_version": 1,
+                "corpus_split_version": 2,
+                "snapshot_commit": "1e6d2ff",
+                "starters": {
+                    "benchmarks/v2/starters/full/a.rp": {
+                        "sha256": good_hash,
+                        "origin": "hero_fixture",
+                        "source_family_id": "some_family",
+                    }
+                },
+            }
+        )
+    with pytest.raises(ValueError, match="corpus_split_version"):
+        StartersLock.model_validate(
+            {
+                "schema_version": 1,
+                "corpus_split_version": True,
+                "snapshot_commit": "1e6d2ff",
+                "starters": {},
+            }
+        )
+
+    dup_lock = tmp_path / "dup.lock.json"
+    dup_lock.write_text(
+        '{"schema_version":1,"corpus_split_version":2,"snapshot_commit":"abc",'
+        '"starters":{"a":{"sha256":"' + good_hash + '","origin":"hero_fixture"},'
+        '"a":{"sha256":"' + good_hash + '","origin":"hero_fixture"}}}',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="duplicate JSON key"):
+        load_starters_lock(dup_lock)
+
+    # Copy minimal repo layout into tmp_path to exercise live v2 tamper & path gates offline
+    repo_root = find_repo_root()
+    fake_root = tmp_path / "repo"
+    shutil.copytree(repo_root / "corpus", fake_root / "corpus")
+    shutil.copytree(repo_root / "examples", fake_root / "examples")
+    shutil.copytree(
+        repo_root / "benchmarks" / "v2",
+        fake_root / "benchmarks" / "v2",
+        ignore=shutil.ignore_patterns("runs"),
+    )
+
+    clean = validate_benchmark_suites(
+        fake_root,
+        version=2,
+        check_renders=False,
+        check_unchanged_starters_fail=False,
+    )
+    assert clean.ok, f"clean v2 copy failed validation: {clean.errors}"
+
+    # 1. Tampering 1 byte of a locked starter fails with sha256 mismatch
+    oak_path = fake_root / "benchmarks" / "v2" / "starters" / "full" / "hero_oak_starter.rp"
+    orig_oak = oak_path.read_bytes()
+    oak_path.write_bytes(orig_oak + b"\n")
+    tampered = validate_benchmark_suites(
+        fake_root,
+        version=2,
+        check_renders=False,
+        check_unchanged_starters_fail=False,
+    )
+    assert not tampered.ok
+    assert any("sha256 mismatch" in e for e in tampered.errors), tampered.errors
+    oak_path.write_bytes(orig_oak)
+
+    # 2. Untracked .rp file, unexpected subdir, and bare CR inside starters/full fail sweep
+    stray = fake_root / "benchmarks" / "v2" / "starters" / "full" / "stray.rp"
+    stray.write_text("axiom: F(1);\n", encoding="utf-8")
+    untracked = validate_benchmark_suites(
+        fake_root,
+        version=2,
+        check_renders=False,
+        check_unchanged_starters_fail=False,
+    )
+    assert not untracked.ok
+    assert any("missing from starters.lock.json" in e for e in untracked.errors), untracked.errors
+    stray.unlink()
+
+    nested_dir = fake_root / "benchmarks" / "v2" / "starters" / "full" / "nested"
+    nested_dir.mkdir()
+    (nested_dir / "sneaky.rp").write_text("axiom: F(1);\n", encoding="utf-8")
+    nested_res = validate_benchmark_suites(
+        fake_root,
+        version=2,
+        check_renders=False,
+        check_unchanged_starters_fail=False,
+    )
+    assert not nested_res.ok
+    assert any("unexpected subdirectory" in e for e in nested_res.errors), nested_res.errors
+    shutil.rmtree(nested_dir)
+
+    oak_path.write_bytes(orig_oak.replace(b"\n", b"\r"))
+    cr_res = validate_benchmark_suites(
+        fake_root,
+        version=2,
+        check_renders=False,
+        check_unchanged_starters_fail=False,
+    )
+    assert not cr_res.ok
+    assert any("LF UTF-8 without BOM" in e for e in cr_res.errors), cr_res.errors
+    oak_path.write_bytes(orig_oak)
+
+    # 3. External suite_dir outside repo root reports structured error rather than crashing
+    ext_dir = tmp_path / "outside_v2"
+    shutil.copytree(fake_root / "benchmarks" / "v2", ext_dir)
+    ext_res = validate_benchmark_suites(
+        fake_root,
+        suite_dir=ext_dir,
+        version=2,
+        check_renders=False,
+        check_unchanged_starters_fail=False,
+    )
+    assert not ext_res.ok
+    assert any("must live inside repo root" in e for e in ext_res.errors), ext_res.errors
+
+    # 4. Pointing a v2 task at a corpus starter outside starters/full fails containment gate
+    tasks_file = fake_root / "benchmarks" / "v2" / "tasks.json"
+    tasks_data = json.loads(tasks_file.read_text(encoding="utf-8"))
+    tasks_data["tasks"][0]["starter_path"] = "corpus/archetypes/conifer_pyramidal_fir.rp"
+    tasks_data["tasks"][0]["base_dir"] = "corpus/archetypes"
+    tasks_file.write_text(json.dumps(tasks_data, indent=2) + "\n", encoding="utf-8")
+    escaped = validate_benchmark_suites(
+        fake_root,
+        version=2,
+        check_renders=False,
+        check_unchanged_starters_fail=False,
+    )
+    assert not escaped.ok
+    assert any("must live inside" in e for e in escaped.errors), escaped.errors
+
+
 # ---------------------------------------------------------------------------
 # Live integration tests: zero-leakage, adversarial must-FAIL & valid must-PASS
 # ---------------------------------------------------------------------------
@@ -386,10 +775,25 @@ def test_benchmark_zero_leakage_and_unchanged_starters_fail() -> None:
     repo_root = find_repo_root()
     report = validate_benchmark_suites(
         repo_root,
+        version=1,
         check_renders=True,
         check_unchanged_starters_fail=True,
     )
-    assert report.ok, f"benchmark validation failed: {report.errors}"
+    assert report.ok, f"benchmark v1 validation failed: {report.errors}"
+    assert report.smoke_count == 9
+    assert report.full_count == 45
+
+
+@pytest.mark.integration
+def test_benchmark_v2_zero_leakage_starters_lock_and_unchanged_starters_fail() -> None:
+    repo_root = find_repo_root()
+    report = validate_benchmark_suites(
+        repo_root,
+        version=2,
+        check_renders=True,
+        check_unchanged_starters_fail=True,
+    )
+    assert report.ok, f"benchmark v2 validation failed: {report.errors}"
     assert report.smoke_count == 9
     assert report.full_count == 45
 
@@ -1040,6 +1444,25 @@ def test_end_to_end_bench_runner_manifest_stage_metrics_and_gallery(tmp_path: Pa
             resume=True,
             repo_root=repo_root,
         )
+    with pytest.raises(ValueError, match="prompt_pack.sha256"):
+        run_benchmark(
+            suite_path=suite_path,
+            client_factory=lambda: MockModelClient(
+                responder=_fail_if_called,
+                profile=ModelProfile(
+                    provider="mock",
+                    provider_alias="mock",
+                    model="mock-no-vision",
+                    supports_vision=False,
+                ),
+            ),
+            run_dir=run_dir,
+            agent_config=AgentConfig(temperature=0.1, max_tokens=2048),
+            prompt_pack_version="v2",
+            workers=1,
+            resume=True,
+            repo_root=repo_root,
+        )
 
     # Partial resume: keep first line + inject corrupt trailing line, resume only remaining 2 tasks
     kept_first_line = (run_dir / "results.jsonl").read_text(encoding="utf-8").splitlines()[0]
@@ -1084,14 +1507,16 @@ def test_end_to_end_bench_runner_manifest_stage_metrics_and_gallery(tmp_path: Pa
     ]
     assert partial_resumed.overall["constraint_pass_all"] == report.overall["constraint_pass_all"]
 
-    # End-to-end `rp-ai bench` CLI invocation with `--model mock:cli-smoke`
-    cli_run_dir = tmp_path / "cli_bench_run"
+    # End-to-end `rp-ai bench` CLI invocation with `--model mock:cli-smoke` (v1 & v2)
+    cli_run_dir = tmp_path / "cli_bench_run_v1"
     proc_bench = subprocess.run(
         [
             sys.executable,
             "-m",
             "rubberplant_ai.cli",
             "bench",
+            "--bench-version",
+            "v1",
             "--suite",
             "smoke",
             "--task",
@@ -1118,5 +1543,301 @@ def test_end_to_end_bench_runner_manifest_stage_metrics_and_gallery(tmp_path: Pa
     cli_summary = json.loads(proc_bench.stdout)
     assert cli_summary["overall"]["task_count"] == 1
     assert cli_summary["overall"]["constraint_pass_all"] == 1.0
-    assert (cli_run_dir / "run_manifest.json").is_file()
+    v1_manifest = json.loads((cli_run_dir / "run_manifest.json").read_text(encoding="utf-8"))
+    assert v1_manifest["benchmark"]["version"] == 1
+    assert v1_manifest["prompt_pack"]["version"] == "v1"
     assert (cli_run_dir / "gallery.html").is_file()
+
+    # Default `--bench-version v2` selects Prompt Pack v2 automatically
+    v2_larch = _load_task(repo_root, "smoke.json", "smoke_param_larch_wider", version=2)
+    v2_larch_src = (repo_root / v2_larch.starter_path).read_text(encoding="utf-8")
+    v2_larch_wider = v2_larch_src.replace("let bough_reach = 1.62;", "let bough_reach = 2.35;")
+    cli_run_dir_v2 = tmp_path / "cli_bench_run_v2"
+    proc_bench_v2 = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "rubberplant_ai.cli",
+            "bench",
+            "--suite",
+            "smoke",
+            "--task",
+            "smoke_param_larch_wider",
+            "--model",
+            "mock:cli-smoke-v2",
+            "--mock-response",
+            f"```rp\n{v2_larch_wider}\n```",
+            "--mock-response",
+            "<ACCEPT/>",
+            "--out-dir",
+            str(cli_run_dir_v2),
+            "--workers",
+            "1",
+            "--json",
+        ],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+        timeout=30.0,
+        check=False,
+    )
+    assert proc_bench_v2.returncode == 0, proc_bench_v2.stderr
+    cli_summary_v2 = json.loads(proc_bench_v2.stdout)
+    assert cli_summary_v2["overall"]["task_count"] == 1
+    assert cli_summary_v2["overall"]["constraint_pass_all"] == 1.0
+    v2_manifest = json.loads((cli_run_dir_v2 / "run_manifest.json").read_text(encoding="utf-8"))
+    assert v2_manifest["benchmark"]["version"] == 2
+    assert v2_manifest["prompt_pack"]["version"] == "v2"
+    assert v2_manifest["prompt_pack"]["sha256"] == load_prompt_pack(repo_root, version="v2").sha256
+    assert (cli_run_dir_v2 / "gallery.html").is_file()
+
+
+@pytest.mark.integration
+def test_v2_startgc_alternatives_hero_edits_and_cheats() -> None:
+    repo_root = find_repo_root()
+
+    with CliWorker(repo_root=repo_root) as cli, ViewerWorker(repo_root=repo_root) as viewer:
+        # 1. Pure-StartGC orchid PASSES gen_orchid_raceme; tiny GC cloud FAILS total_segment_length
+        t_orchid = _load_task(repo_root, "tasks.json", "gen_orchid_raceme", version=2)
+        good_gc_orchid = (
+            "settings { derivations = 16; width_scale = 1; }\n"
+            "fn petal_w(t) = 0.14 * sin(180 * clamp(t, 0, 1));\n"
+            "axiom:\n"
+            "  [ /(30)  &(62) BasalLeaf ] [ /(150) &(64) BasalLeaf ] [ /(270) &(60) BasalLeaf ]\n"
+            "  Stem(0, 12);\n"
+            "Stem(k, n) :\n"
+            "  when k < n ->\n"
+            "    '(1) ContourSides(6) ContourCircle !(0.036 - 0.0014 * k) StartGC\n"
+            "      &(4.5) +(2.2 * sin(k * 90)) !(0.034 - 0.0014 * k) F(0.24)\n"
+            "    EndGC\n"
+            "    BloomNode(k)\n"
+            "    Stem(k + 1, n)\n"
+            "  else ->\n"
+            "    '(1) ContourSides(6) ContourCircle !(0.016) StartGC !(0.010) F(0.18) EndGC;\n"
+            "BloomNode(k) :\n"
+            "  when k >= 4 ->\n"
+            "    [ /(k * 140) &(66) '(1) ContourSides(5) ContourCircle !(0.012) StartGC "
+            "F(0.14) EndGC OrchidBloom ]\n"
+            "  else -> empty;\n"
+            "BasalLeaf as\n"
+            "  '(1) ContourSides(6) ContourCup(0.22) !(0.02) StartGC\n"
+            "  &(10) !(0.12) F(0.26) &(14) !(0.14) F(0.28) &(18) !(0) F(0.22) EndGC;\n"
+            "OrchidBloom ->\n"
+            "  [ /(0)   &(52) Petal ] [ /(72)  &(52) Petal ] [ /(144) &(52) Petal ]\n"
+            "  [ /(216) &(52) Petal ] [ /(288) &(52) Petal ];\n"
+            "Petal as\n"
+            "  '(5) ContourSides(6) ContourCup(0.26) !(0) StartGC\n"
+            "  !(petal_w(0.35)) F(0.12) !(petal_w(0.70)) F(0.12) !(0) F(0.08) EndGC;\n"
+        )
+        verif_orch, out_orch = _eval_candidate(
+            t_orchid, good_gc_orchid, cli=cli, viewer=viewer, repo_root=repo_root
+        )
+        assert verif_orch.stats is not None
+        assert verif_orch.stats["geometry"]["segment_count"] == 0
+        assert all(o.passed for o in out_orch), out_orch
+
+        # Tiny GC petal cloud with < 2.0 total_segment_length FAILS even with StartGC
+        cheat_tiny_orchid = (
+            "settings { derivations = 8; width_scale = 1; }\n"
+            "fn p(t) = 0.05 * clamp(t, 0, 1);\n"
+            "axiom: f(1.6) Cloud(0, 22);\n"
+            "Cloud(i, n) :\n"
+            "  when i < n ->\n"
+            "    [ /(i * 17) &(40) '(5) ContourSides(5) ContourCup(0.2) !(0) StartGC\n"
+            "      !(p(0.5)) F(0.03) !(0) F(0.02) EndGC ] Cloud(i + 1, n)\n"
+            "  else -> '(1) !(0.01) F(0.02);\n"
+        )
+        _, out_tiny_orch = _eval_candidate(
+            t_orchid, cheat_tiny_orchid, cli=cli, viewer=viewer, repo_root=repo_root
+        )
+        assert not all(o.passed for o in out_tiny_orch)
+        assert any(
+            o.kind == "stats_range" and "total_segment_length" in o.summary and not o.passed
+            for o in out_tiny_orch
+        ), out_tiny_orch
+
+        # 2. Lockstep `[ StartGC ... EndGC ]` order-1 cascade bonsai PASSES gen_cascade_bonsai,
+        #    while `[ [ ... ] ]` order-2 wrapper cheat FAILS max_root_order=1.
+        t_bonsai = _load_task(repo_root, "tasks.json", "gen_cascade_bonsai", version=2)
+        good_lockstep_bonsai = (
+            "settings { derivations = 14; width_scale = 1; }\n"
+            "axiom:\n"
+            "  [ '(2) ContourSides(8) ContourCircle !(0.24) StartGC TrunkGC(0, 8) EndGC ]\n"
+            "  TrunkFrames(0, 8);\n"
+            "TrunkGC(k, n) :\n"
+            "  when k < n ->\n"
+            "    &(lerp(20, 25, k / n)) +(8 * sin(k * 90)) !(lerp(0.22, 0.06, k / n)) F(0.52)\n"
+            "    TrunkGC(k + 1, n)\n"
+            "  else -> !(0.03) F(0.35);\n"
+            "TrunkFrames(k, n) :\n"
+            "  when k < n ->\n"
+            "    &(lerp(20, 25, k / n)) +(8 * sin(k * 90)) f(0.52)\n"
+            "    [ /(k * 120) &(45) $ PadBough(0.55, 0.05, 2) ]\n"
+            "    TrunkFrames(k + 1, n)\n"
+            "  else -> [ &(30) $ PadBough(0.48, 0.04, 2) ];\n"
+            "PadBough(l, w, d) :\n"
+            "  when d > 0 ->\n"
+            "    '(2) !(w) F(l)\n"
+            "    [ +(36) PadBough(l * 0.72, w * 0.7, d - 1) ]\n"
+            "    [ -(36) PadBough(l * 0.72, w * 0.7, d - 1) ]\n"
+            "  else ->\n"
+            "    '(2) !(w) F(l * 0.5) [ +(25) LeafPad ] [ -(25) LeafPad ] LeafPad;\n"
+            "LeafPad as\n"
+            "  '(1) { . +(32) f(0.28) -(64) f(0.28) -(116) f(0.28) -(64) f(0.28) };\n"
+        )
+        verif_bonsai, out_bonsai = _eval_candidate(
+            t_bonsai, good_lockstep_bonsai, cli=cli, viewer=viewer, repo_root=repo_root
+        )
+        assert verif_bonsai.stats is not None
+        assert all(o.passed for o in out_bonsai), out_bonsai
+
+        cheat_wrapped_bonsai = good_lockstep_bonsai.replace(
+            "axiom:\n  [ '(2)", "axiom:\n  [ [ '(2)"
+        ).replace(
+            "TrunkGC(0, 8) EndGC ]\n  TrunkFrames(0, 8);",
+            "TrunkGC(0, 8) EndGC ] ]\n  [ [ TrunkFrames(0, 8) ] ];",
+        )
+        _, out_wrap_bonsai = _eval_candidate(
+            t_bonsai, cheat_wrapped_bonsai, cli=cli, viewer=viewer, repo_root=repo_root
+        )
+        assert not [o for o in out_wrap_bonsai if o.kind == "branch_order_growth"][0].passed
+
+        # 3. struct_oak_add_secondary_twigs on hero_oak_starter:
+        #    `[ [ ... ] ]` wrapper FAILS; pure-StartGC twigs off OakFork PASS (count_gc_spans=True)
+        t_v2_oak_twigs = _load_task(
+            repo_root, "tasks.json", "struct_oak_add_secondary_twigs", version=2
+        )
+        hero_oak_src = (repo_root / t_v2_oak_twigs.starter_path).read_text(encoding="utf-8")
+
+        cheat_hero_oak_wrap = hero_oak_src.replace("OakCrownHub;", "[ [ OakCrownHub ] ];")
+        _, out_hero_wrap = _eval_candidate(
+            t_v2_oak_twigs, cheat_hero_oak_wrap, cli=cli, viewer=viewer, repo_root=repo_root
+        )
+        assert not [o for o in out_hero_wrap if o.kind == "branch_order_growth"][0].passed
+
+        good_gc_oak_twigs = hero_oak_src.replace(
+            "    OakLeafCluster(leaf_scale * 1.04, sgn)\n"
+            "    OakLeafCluster(leaf_scale * 0.94, -sgn)\n"
+            "    OakFork(l * 0.72, oak_taper(w, bough_taper), k - 1, -sgn)",
+            "    [ +(40.0 * sgn) /(18.0 * sgn) $ OakGcTwig(l * 0.56, max(0.018, w * 0.48)) ]\n"
+            "    [ -(38.0 * sgn) /(-18.0 * sgn) $ OakGcTwig(l * 0.52, max(0.018, w * 0.46)) ]\n"
+            "    OakLeafCluster(leaf_scale * 1.04, sgn)\n"
+            "    OakFork(l * 0.72, oak_taper(w, bough_taper), k - 1, -sgn)",
+        ) + (
+            "\nOakGcTwig(tl, tw) ->\n"
+            "  '(2) ContourSides(5) ContourCircle !(tw) StartGC\n"
+            "    F(tl * 0.55) +(8.0) !(max(0.012, tw * 0.72)) F(tl * 0.45)\n"
+            "  EndGC\n"
+            "  OakLeafCluster(leaf_scale * 0.85, 1);\n"
+        )
+        _, out_gc_oak_twigs = _eval_candidate(
+            t_v2_oak_twigs, good_gc_oak_twigs, cli=cli, viewer=viewer, repo_root=repo_root
+        )
+        assert all(o.passed for o in out_gc_oak_twigs), out_gc_oak_twigs
+
+        # 4. Reference hero edits on v2 starters: param oak wider, param pine droop,
+        #    struct willow ?P ground prune, struct vine ?P box prune, struct pine fn+cones
+        t_v2_oak_wide = _load_task(repo_root, "tasks.json", "param_oak_wider_crown", version=2)
+        good_v2_oak_wide = hero_oak_src.replace(
+            "let bough_len    = 1.44;", "let bough_len    = 2.10;"
+        )
+        _, out_oak_wide = _eval_candidate(
+            t_v2_oak_wide, good_v2_oak_wide, cli=cli, viewer=viewer, repo_root=repo_root
+        )
+        assert all(o.passed for o in out_oak_wide), out_oak_wide
+
+        t_v2_pine_droop = _load_task(repo_root, "tasks.json", "param_pine_steeper_droop", version=2)
+        hero_pine_src = (repo_root / t_v2_pine_droop.starter_path).read_text(encoding="utf-8")
+        good_v2_pine_droop = hero_pine_src.replace(
+            "let branch_pitch = 66.0;", "let branch_pitch = 84.0;"
+        ).replace(
+            "let droop        = 0.032;", "let droop        = 0.22;"
+        )
+        _, out_pine_droop = _eval_candidate(
+            t_v2_pine_droop, good_v2_pine_droop, cli=cli, viewer=viewer, repo_root=repo_root
+        )
+        assert all(o.passed for o in out_pine_droop), out_pine_droop
+
+        t_v2_willow = _load_task(
+            repo_root, "tasks.json", "struct_willow_ground_prune_qp", version=2
+        )
+        hero_willow_src = (repo_root / t_v2_willow.starter_path).read_text(encoding="utf-8")
+        good_v2_willow = (
+            hero_willow_src.replace(
+                "$ &(54.0) WillowTassel(", "$ &(54.0) ?P(0, 0, 0) WillowTassel("
+            )
+            .replace("$ &(58.0) WillowTassel(", "$ &(58.0) ?P(0, 0, 0) WillowTassel(")
+            .replace("$ &(68.0) WillowTassel(", "$ &(68.0) ?P(0, 0, 0) WillowTassel(")
+            .replace("$ &(74.0) WillowTassel(", "$ &(74.0) ?P(0, 0, 0) WillowTassel(")
+            .replace(
+                "WillowTassel(step_l, w, k, sgn) :\n  when k > 0 ->",
+                "?P(_, y, _) < WillowTassel(step_l, w, k, sgn) :\n"
+                "  when y <= 0.65 -> WillowLeaf(leaf_len * 0.85)\n"
+                "  when k > 0 ->",
+            )
+            .replace(
+                "WillowTassel(step_l * 0.98, max(0.006, w * 0.90), k - 1, -sgn)",
+                "?P(0, 0, 0) WillowTassel(step_l * 0.98, max(0.006, w * 0.90), k - 1, -sgn)",
+            )
+            + "\n?P(_, _, _) -> empty;\n"
+        )
+        _, out_v2_willow = _eval_candidate(
+            t_v2_willow, good_v2_willow, cli=cli, viewer=viewer, repo_root=repo_root
+        )
+        assert all(o.passed for o in out_v2_willow), out_v2_willow
+
+        t_v2_vine = _load_task(repo_root, "tasks.json", "struct_vine_box_prune_qp", version=2)
+        hero_vine_src = (repo_root / t_v2_vine.starter_path).read_text(encoding="utf-8")
+        assert "$\n      VineRunner(" in hero_vine_src
+        good_v2_vine = (
+            hero_vine_src.replace(
+                "$\n      VineRunner(", "$\n      ?P(0, 0, 0) VineRunner("
+            )
+            .replace("$ LateralShoot(", "$ ?P(0, 0, 0) LateralShoot(")
+            .replace(
+                "VineRunner(l, w, k, sgn) :\n  when k > 0 ->",
+                "?P(x, _, z) < VineRunner(l, w, k, sgn) :\n"
+                "  when abs(x) > 2.4 || abs(z) > 2.4 -> empty\n"
+                "  when k > 0 ->",
+            )
+            .replace(
+                "VineRunner(l * 0.94, max(0.014, w * 0.88), k - 1, -sgn)",
+                "?P(0, 0, 0) VineRunner(l * 0.94, max(0.014, w * 0.88), k - 1, -sgn)",
+            )
+            .replace(
+                "LateralShoot(l, w, m, sgn) :\n  when m > 0 ->",
+                "?P(x, _, z) < LateralShoot(l, w, m, sgn) :\n"
+                "  when abs(x) > 2.4 || abs(z) > 2.4 -> empty\n"
+                "  when m > 0 ->",
+            )
+            .replace(
+                "LateralShoot(l * 0.84, max(0.010, w * 0.82), m - 1, -sgn)",
+                "?P(0, 0, 0) LateralShoot(l * 0.84, max(0.010, w * 0.82), m - 1, -sgn)",
+            )
+            + "\n?P(_, _, _) -> empty;\n"
+        )
+        assert good_v2_vine != hero_vine_src
+        _, out_v2_vine = _eval_candidate(
+            t_v2_vine, good_v2_vine, cli=cli, viewer=viewer, repo_root=repo_root
+        )
+        assert all(o.passed for o in out_v2_vine), out_v2_vine
+
+        t_v2_pine_cones = _load_task(repo_root, "tasks.json", "struct_pine_add_fn_cones", version=2)
+        good_v2_pine_cones = (
+            hero_pine_src.replace(
+                "settings {",
+                "fn cone_prof(t) = 0.085 * sin(180 * clamp(t, 0, 1));\nsettings {",
+            ).replace(
+                "PineBough(l, w, rem, sgn) :\n  when rem > 1 ->",
+                "PineBough(l, w, rem, sgn) :\n  when rem > 1 ->\n"
+                "    [ +(24 * sgn) $ &(68) PineCone ]",
+            )
+            + "\nPineCone as\n"
+            "  '(6) ContourSides(7) ContourCircle !(0) StartGC\n"
+            "  !(cone_prof(0.25)) F(0.08) !(cone_prof(0.55)) F(0.10)\n"
+            "  !(cone_prof(0.80)) F(0.08) !(0) F(0.04) EndGC;\n"
+        )
+        _, out_v2_pcones = _eval_candidate(
+            t_v2_pine_cones, good_v2_pine_cones, cli=cli, viewer=viewer, repo_root=repo_root
+        )
+        assert all(o.passed for o in out_v2_pcones), out_v2_pcones

@@ -1,0 +1,84 @@
+(* Hero Smoke Dev Fixture: Young Monopodial European Beech (Fagus sylvatica)
+   Tall smooth-barked central leader ascending through an ovate dome of golden-angle
+   staggered primary boughs and horizontal forked sprays (populated segment orders
+   strictly 0..2) with pleated ovate beech leaves. Clean dev target for
+   `smoke_struct_beech_add_twigs`. *)
+
+let base_bole   = 1.55;
+let tier_step   = 0.44;
+let leader_w    = 0.34;
+let reach_max   = 2.15;
+let leaf_s      = 0.38;
+let sway_droop  = 0.018;
+
+settings {
+  derivations = 22;
+  width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = sway_droop;
+}
+
+fn beech_reach(t) = reach_max * sin(24.0 + 138.0 * clamp(t, 0, 1));
+fn beech_pitch(t) = lerp(66.0, 32.0, smoothstep(0.0, 1.0, clamp(t, 0, 1)));
+fn beech_w(t)     = max(0.032, leader_w * lerp(0.86, 0.14, clamp(t, 0, 1)));
+
+axiom:
+  '(2) ContourSides(9) ContourCircle !(leader_w * 1.24) StartGC
+    F(base_bole * 0.32) +(1.6) !(leader_w * 1.02) F(base_bole * 0.36)
+    -(1.4) !(leader_w * 0.88) F(base_bole * 0.32)
+  EndGC
+  BeechLeader(0, 10);
+
+(* Monopodial golden-angle central leader with ovate crown profile *)
+BeechLeader(k, n) :
+  when k < n ->
+    '(2) !(beech_w(k / n)) +(2.2 * sin(k * 93.0 + 11.0)) F(tier_step * lerp(1.06, 0.78, k / n))
+    [ /(k * 137.508 + 15.0 + 12.0 * sin(k * 53.0))
+      &(beech_pitch(k / n)) $
+      BeechLimb(beech_reach(k / n), max(0.026, beech_w(k / n) * 0.44), 3, 1 - 2 * (k % 2)) ]
+    [ /(k * 137.508 + 188.0 + 14.0 * sin(k * 67.0))
+      &(beech_pitch(k / n) + 6.0) $
+      BeechLimb(beech_reach(k / n) * 0.84, max(0.024, beech_w(k / n) * 0.38), 2, 2 * (k % 2) - 1) ]
+    BeechLeader(k + 1, n)
+  else ->
+    '(2) !(0.036) F(tier_step * 0.72)
+    [ +(28.0) BeechLeafSpray(leaf_s * 0.96, 1) ]
+    [ -(26.0) BeechLeafSpray(leaf_s * 0.94, -1) ]
+    BeechLeafSpray(leaf_s * 1.00, 1);
+
+(* Ascending primary boughs (order 1) spawning flat lateral BeechForks (order 2) *)
+BeechLimb(l, w, rem, sgn) :
+  when rem > 1 ->
+    '(2) !(w) $ +(6.5 * sgn) ^(2.5) F(l * 0.44)
+    [ +(44.0 * sgn) &(6.0) $ BeechFork(l * 0.62, max(0.018, w * 0.64), rem - 1, -sgn) ]
+    [ -(40.0 * sgn) &(8.0) $ BeechFork(l * 0.56, max(0.018, w * 0.60), rem - 1, sgn) ]
+    BeechLeafSpray(leaf_s * 0.94, sgn)
+    BeechLimb(l * 0.78, max(0.020, w * 0.72), rem - 1, -sgn)
+  else ->
+    '(2) !(w) $ &(3.0) F(l * 0.46)
+    BeechLeafSpray(leaf_s * 1.02, sgn)
+    BeechLeafSpray(leaf_s * 0.94, -sgn);
+
+BeechFork(l, w, rem, sgn) :
+  when rem > 0 ->
+    '(2) !(w) $ +(9.0 * sgn) &(2.0) F(l * 0.50)
+    BeechLeafSpray(leaf_s * 1.02, sgn)
+    BeechLeafSpray(leaf_s * 0.94, -sgn)
+    BeechFork(l * 0.74, max(0.014, w * 0.72), rem - 1, -sgn)
+  else ->
+    '(2) !(w) $ F(l * 0.44)
+    BeechLeafSpray(leaf_s * 1.08, sgn)
+    BeechLeafSpray(leaf_s * 0.98, -sgn);
+
+(* Flat distichous beech foliage spray (zero F segments inside leaves) *)
+BeechLeafSpray(s, sgn) ->
+  [ +(52.0 * sgn) /(16.0 * sgn) BeechLeaf(s * 1.02) ]
+  [ -(48.0 * sgn) /(-16.0 * sgn) BeechLeaf(s * 0.98) ]
+  [ +(28.0 * sgn) ^(18.0) BeechLeaf(s * 0.94) ]
+  [ -(26.0 * sgn) ^(16.0) BeechLeaf(s * 0.92) ]
+  [ &(20.0) +(14.0 * sgn) BeechLeaf(s * 0.90) ]
+  [ ^(12.0) BeechLeaf(s * 1.06) ];
+
+BeechLeaf(s) as
+  '(1) { . +(30) f(s * 0.28) -(16) f(s * 0.40) -(24) f(s * 0.34)
+           -(140) f(s * 0.34) -(24) f(s * 0.40) -(16) f(s * 0.28) };

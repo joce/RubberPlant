@@ -1,0 +1,85 @@
+(* Hero Balsam Fir (Abies balsamea):
+   Crisp boreal spire with short bare trunk, 16 densely tiered whorls, 3D comb-ranked
+   needles, upturned twig candles, and upright resinous upper-crown cones. *)
+
+let bare_base   = 1.15;
+let tier_step   = 0.40;
+let trunk_w     = 0.25;
+let crown_width = 1.56;
+let whorl_pitch = 80.0;
+let tip_curl    = 26.0;
+let spray_len   = 0.34;
+let droop       = 0.016;
+
+settings { derivations = 29; width_scale = 1; tropism = (0, -1, 0); elasticity = droop; }
+
+fn wob(i)       = sin(i * 97.0 + 11.0);
+fn fir_reach(t) = crown_width * ((1.0 - clamp(t, 0, 1) * 0.84) ^ 0.95);
+fn fir_pitch(t) = lerp(whorl_pitch + 2.0, 34.0, clamp(t, 0, 1) ^ 1.15);
+fn fir_segs(t)  = max(1, round(lerp(3.4, 1.0, smoothstep(0.06, 0.90, clamp(t, 0, 1)))));
+
+axiom:
+  '(2) !(trunk_w * 1.12) ContourSides(10) StartGC F(bare_base * 0.45) !(trunk_w * 0.94) F(bare_base * 0.55) EndGC
+  FirLeader(0, 16);
+
+FirLeader(k, n) :
+  when k < 13 ->
+    '(2) !(trunk_w * lerp(0.88, 0.08, k / n)) F(tier_step * lerp(1.03, 0.73, k / n))
+    FirRing(0, 5 - (k % 2), 137.5 * k + 22.0 * (k % 2), fir_pitch(k / n), fir_reach(k / n), trunk_w * 0.25 * lerp(1.0, 0.30, k / n), k / n, 0)
+    FirLeader(k + 1, n)
+  when k < n ->
+    '(2) !(trunk_w * lerp(0.88, 0.05, k / n)) F(tier_step * lerp(0.84, 0.62, k / n))
+    FirRing(0, 4, 137.5 * k, fir_pitch(k / n), fir_reach(k / n) * 1.12, max(0.014, trunk_w * 0.14), k / n, 1)
+    FirLeader(k + 1, n)
+  else ->
+    '(2) !(0.024) F(tier_step * 0.56) FirRing(0, 4, 20.0, 31.0, spray_len * 0.85, 0.0, 1.0, 2)
+    '(2) !(0.016) F(tier_step * 0.50) FirRing(0, 3, 65.0, 24.0, spray_len * 0.67, 0.0, 1.0, 2)
+    '(2) !(0.012) F(tier_step * 0.44) FirSpray(spray_len * 0.72);
+
+FirRing(i, m, a0, pitch, r, w, ht, kind) :
+  when i < m && kind == 0 ->
+    [ /(a0 + i * (360.0 / m) + wob(i + a0) * 6.0) &(pitch + wob(i * 3.0 + a0) * 3.5) $
+      FirBough(r * (1.0 + wob(i * 5.0 + a0) * 0.09), w, fir_segs(ht), ht, 1 - 2 * ((i + m) % 2)) ]
+    FirRing(i + 1, m, a0, pitch, r, w, ht, kind)
+  when i < m && kind == 1 ->
+    [ /(a0 + i * (360.0 / m)) &(pitch + wob(i + a0) * 3.0) $ FirTwig(r * (1.0 + wob(i * 5.0) * 0.05), w, 0, 0.90) ]
+    FirRing(i + 1, m, a0, pitch, r, w, ht, kind)
+  when i < m ->
+    [ /(a0 + i * (360.0 / m)) &(pitch + wob(i) * 2.5) FirSpray(r) ]
+    FirRing(i + 1, m, a0, pitch, r, w, ht, kind)
+  else -> empty;
+
+FirBough(l, w, rem, ht, sgn) :
+  when rem > 1 ->
+    '(2) !(w) F(l * lerp(0.48, 0.52, sgn > 0)) +(6.5 * sgn) ^(tip_curl * 0.24)
+    [ +(lerp(52, 48, sgn > 0)) ^(13) $ FirTwig(l * lerp(0.54, 0.56, sgn > 0), max(0.013, w * 0.60), sgn, 0.96) ]
+    [ -(lerp(46, 50, sgn > 0)) ^(12) $ FirTwig(l * lerp(0.58, 0.54, sgn > 0), max(0.013, w * 0.60), -sgn, 0.96) ]
+    [ ^(43) +(10 * sgn) FirSpray(spray_len * lerp(0.93, 0.73, ht)) ]
+    FirConeSlot(ht, rem)
+    FirBough(l * 0.83, max(0.014, w * 0.74), rem - 1, ht, -sgn)
+  else ->
+    '(2) !(w) ^(tip_curl * 0.54) F(l * 0.46)
+    [ +(40) ^(22) FirSpray(spray_len * lerp(1.06, 0.82, ht)) ] [ -(42) ^(20) FirSpray(spray_len * lerp(1.04, 0.80, ht)) ]
+    [ ^(38) FirSpray(spray_len * lerp(0.92, 0.74, ht)) ] ^(tip_curl * 0.48) FirSpray(spray_len * lerp(1.12, 0.86, ht));
+
+FirTwig(l, w, sgn, sc) ->
+  '(2) !(w) F(l * 0.50) +(8 * sgn) ^(15)
+  [ +(lerp(38, 44, sgn != 0)) ^(16) FirSpray(spray_len * sc * 0.92) ]
+  [ -(lerp(38, 44, sgn != 0)) ^(16) FirSpray(spray_len * sc * 0.90) ]
+  ^(18) FirSpray(spray_len * sc * 0.99);
+
+(* 3D flat 2-ranked comb-like balsam fir needle spray *)
+FirSpray(s) as
+  '(1) !(0.017) F(s * 0.16)
+  [ +(58) ^(14) F(s * 0.46) ] [ -(58) ^(14) F(s * 0.46) ] F(s * 0.16)
+  [ +(56) ^(16) F(s * 0.50) ] [ -(56) ^(16) F(s * 0.50) ] [ ^(40) F(s * 0.34) ] F(s * 0.16)
+  [ +(52) ^(16) F(s * 0.50) ] [ -(52) ^(16) F(s * 0.50) ] [ ^(38) F(s * 0.34) ] F(s * 0.16)
+  [ +(46) ^(18) F(s * 0.44) ] [ -(46) ^(18) F(s * 0.44) ] F(s * 0.14)
+  [ +(36) ^(16) F(s * 0.36) ] [ -(36) ^(16) F(s * 0.36) ] F(s * 0.12)
+  [ +(22) ^(14) F(s * 0.28) ] [ -(22) ^(14) F(s * 0.28) ] F(s * 0.22);
+
+FirConeSlot(ht, rem) : when ht >= 0.48 && rem == 2 -> [ $ ^(82) FirCone(0.24) ] else -> empty;
+FirCone(cl) as
+  '(6) ContourSides(8) ContourCircle !(0.008) StartGC
+    !(cl * 0.24) F(cl * 0.18) !(cl * 0.34) F(cl * 0.32) !(cl * 0.32) F(cl * 0.30) !(cl * 0.18) F(cl * 0.14) !(0) F(cl * 0.06)
+  EndGC;

@@ -1,0 +1,20 @@
+(* Train-derived hero conifer idiom (from conifer_layered_cedar):
+   golden-angle + wobble whorl jitter, stochastic weight handedness,
+   $ horizontal boughs, and 3D as needle-fascicle sprays. *)
+let tw = 0.42;
+let reach = 1.9;
+settings { derivations = 12; width_scale = 1; tropism = (0, -1, 0); elasticity = 0.015; }
+fn wob(i) = sin(i * 97 + 11);
+fn tier_r(t) = reach * lerp(1.1, 0.55, smoothstep(0.05, 0.95, clamp(t, 0, 1)));
+axiom: Trunk(0, 6);
+Trunk(k, n) :
+  when k < n -> '(2) !(tw * lerp(1, 0.28, k / n)) F(0.75) Jit(2) Ring(0, 3, 137.508 * k, tier_r(k / n), tw * lerp(0.32, 0.14, k / n)) Trunk(k + 1, n)
+  else -> '(2) !(0.06) F(0.45) Spray(0.35);
+Ring(i, m, a0, r, w) :
+  when i < m -> [ /(a0 + i * (360 / m) + wob(i + a0) * 12) &(82 + wob(i * 3) * 3) $ Bough(r * (1 + wob(i * 5) * 0.1), w, 2, 1 - 2 * (i % 2)) ] Ring(i + 1, m, a0, r, w)
+  else -> empty;
+Bough(l, w, rem, s) :
+  when rem > 0 -> '(2) !(w) $ F(l * 0.48) Jit(7 * s) ^(4) [ +(38) $ Bough(l * 0.62, max(0.014, w * 0.62), rem - 1, -s) ] [ -(38) $ Bough(l * 0.6, max(0.014, w * 0.62), rem - 1, s) ] Bough(l * 0.76, max(0.014, w * 0.68), rem - 1, -s)
+  else -> '(2) !(w) $ F(l * 0.35) [ +(42) Spray(0.34) ] [ -(42) Spray(0.34) ] Spray(0.38);
+Jit(a) : weight 0.55 -> +(a) weight 0.45 -> -(a);
+Spray(s) as '(1) !(0.022) F(s * 0.35) [ +(52) ^(24) F(s * 0.55) ] [ -(52) ^(24) F(s * 0.55) ] [ ^(50) F(s * 0.42) ] F(s * 0.35);

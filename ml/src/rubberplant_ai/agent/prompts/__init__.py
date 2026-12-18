@@ -1,4 +1,4 @@
-"""Compact `.rp` prompt pack and turn prompt builders (BP.4 §4.1)."""
+"""Compact `.rp` prompt packs (`v1` and `v2`) and turn prompt builders (BP.4 §4.1)."""
 
 from __future__ import annotations
 
@@ -6,11 +6,16 @@ import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
 
 from ...bridge.discovery import find_repo_root
 
 MAX_PROMPT_PACK_TOKENS = 4000
 
+PromptPackVersion = Literal["v1", "v2"]
+DEFAULT_PROMPT_PACK_VERSION: PromptPackVersion = "v2"
+
+# Frozen historical v1 exemplars (strictly from examples/)
 EXEMPLAR_SPECS: tuple[tuple[str, str], ...] = (
     ("fig2-6a.rp", "Monopodial $ tree (Honda)"),
     ("fig2-8a.rp", "Ternary branching with tropism"),
@@ -22,7 +27,31 @@ EXEMPLAR_SPECS: tuple[tuple[str, str], ...] = (
     ("query-weeping-tree.rp", "?P/?H ground-aware weeping tree"),
 )
 
-_DIGEST_PATH = Path(__file__).resolve().with_name("language_digest.md")
+# Prompt Pack v2 exemplars: 6 examples/ + 2 concise train-derived hero idioms (<4k tokens)
+# Each entry is (source_kind, filename, title) where source_kind is "examples" or "idioms".
+EXEMPLAR_SPECS_V2: tuple[tuple[Literal["examples", "idioms"], str, str], ...] = (
+    ("examples", "fig2-8a.rp", "Ternary branching with tropism"),
+    ("examples", "fig3-5-capsella.rp", "Polygons, G, % cut & as/when"),
+    ("examples", "fig4-4-sunflower.rp", "Phyllotaxis & .s surface includes"),
+    ("examples", "organ-berry-cluster.rp", "Pinched GC organs & fn curves"),
+    ("examples", "query-crown-tree.rp", "?P crown-enveloped tree & fn"),
+    ("examples", "query-weeping-tree.rp", "?P/?H ground-aware weeping tree"),
+    (
+        "idioms",
+        "hero_conifer_whorl.rp",
+        "Asymmetric stochastic conifer whorls & 3D needle sprays",
+    ),
+    (
+        "idioms",
+        "hero_gc_trunk_organ.rp",
+        "Lockstep StartGC trunk skin & ContourCup swept blades",
+    ),
+)
+
+_PROMPTS_DIR = Path(__file__).resolve().parent
+_DIGEST_V1_PATH = _PROMPTS_DIR / "language_digest.md"
+_DIGEST_V2_PATH = _PROMPTS_DIR / "language_digest_v2.md"
+_IDIOMS_DIR = _PROMPTS_DIR / "idioms"
 
 
 def estimate_tokens(text: str) -> int:
@@ -84,11 +113,12 @@ def strip_rp_comments(source: str) -> str:
 
 @dataclass(frozen=True, slots=True)
 class Exemplar:
-    """One curated prompt exemplar loaded strictly from `examples/`."""
+    """One curated prompt exemplar loaded from `examples/` or `prompts/idioms/`."""
 
     filename: str
     title: str
     source: str
+    origin: Literal["examples", "idioms"] = "examples"
 
 
 def compute_prompt_pack_hash(system_prompt: str) -> str:
@@ -99,7 +129,7 @@ def compute_prompt_pack_hash(system_prompt: str) -> str:
 
 @dataclass(frozen=True, slots=True)
 class PromptPack:
-    """Loaded Language Digest + 8 curated `examples/` exemplars."""
+    """Loaded Language Digest + curated exemplars."""
 
     digest: str
     exemplars: tuple[Exemplar, ...]
@@ -107,32 +137,48 @@ class PromptPack:
     digest_tokens: int
     exemplars_tokens: int
     total_tokens: int
+    version: PromptPackVersion = DEFAULT_PROMPT_PACK_VERSION
     sha256: str = field(init=False)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "sha256", compute_prompt_pack_hash(self.system_prompt))
 
 
-def load_prompt_pack(repo_root: Path | None = None) -> PromptPack:
-    """Load `language_digest.md` and the 8 curated exemplars strictly from `examples/`."""
+def load_prompt_pack(
+    repo_root: Path | None = None,
+    *,
+    version: PromptPackVersion = DEFAULT_PROMPT_PACK_VERSION,
+) -> PromptPack:
+    """Load the `.rp` Language Digest and curated exemplars for `version` (`v1` or `v2`)."""
+    if version not in ("v1", "v2"):
+        raise ValueError(f"unsupported prompt pack version {version!r} (expected 'v1' or 'v2')")
+
     root = find_repo_root() if repo_root is None else Path(repo_root).resolve()
     examples_dir = (root / "examples").resolve()
     if not examples_dir.is_dir():
         raise FileNotFoundError(f"examples directory not found: {examples_dir}")
 
-    digest = _DIGEST_PATH.read_text(encoding="utf-8").replace("\r\n", "\n").strip()
+    digest_path = _DIGEST_V1_PATH if version == "v1" else _DIGEST_V2_PATH
+    digest = digest_path.read_text(encoding="utf-8").replace("\r\n", "\n").strip()
+
+    specs: Sequence[tuple[Literal["examples", "idioms"], str, str]] = (
+        [("examples", fname, title) for fname, title in EXEMPLAR_SPECS]
+        if version == "v1"
+        else EXEMPLAR_SPECS_V2
+    )
 
     exemplars: list[Exemplar] = []
     exemplar_sections: list[str] = ["## Curated `.rp` Exemplars (`base_dir = examples`)"]
-    for filename, title in EXEMPLAR_SPECS:
-        candidate = (examples_dir / filename).resolve()
-        if not candidate.is_relative_to(examples_dir):
-            raise ValueError(f"exemplar path escaped examples/: {candidate}")
+    for origin, filename, title in specs:
+        base_dir = examples_dir if origin == "examples" else _IDIOMS_DIR
+        candidate = (base_dir / filename).resolve()
+        if not candidate.is_relative_to(base_dir):
+            raise ValueError(f"exemplar path escaped {origin}/: {candidate}")
         if not candidate.is_file():
             raise FileNotFoundError(f"missing prompt exemplar: {candidate}")
         raw = candidate.read_text(encoding="utf-8")
         cleaned = strip_rp_comments(raw)
-        exemplars.append(Exemplar(filename=filename, title=title, source=cleaned))
+        exemplars.append(Exemplar(filename=filename, title=title, source=cleaned, origin=origin))
         exemplar_sections.append(f"### {title} (`{filename}`)\n```rp\n{cleaned}\n```")
 
     exemplars_text = "\n\n".join(exemplar_sections)
@@ -142,7 +188,7 @@ def load_prompt_pack(repo_root: Path | None = None) -> PromptPack:
     total_tokens = estimate_tokens(system_prompt)
     if total_tokens > MAX_PROMPT_PACK_TOKENS:
         raise ValueError(
-            f"prompt pack exceeds {MAX_PROMPT_PACK_TOKENS} token budget: {total_tokens}"
+            f"prompt pack ({version}) exceeds {MAX_PROMPT_PACK_TOKENS} token budget: {total_tokens}"
         )
 
     return PromptPack(
@@ -152,6 +198,7 @@ def load_prompt_pack(repo_root: Path | None = None) -> PromptPack:
         digest_tokens=digest_tokens,
         exemplars_tokens=exemplars_tokens,
         total_tokens=total_tokens,
+        version=version,
     )
 
 
@@ -266,10 +313,13 @@ def build_critique_user_prompt(
 
 
 __all__ = [
+    "DEFAULT_PROMPT_PACK_VERSION",
     "EXEMPLAR_SPECS",
+    "EXEMPLAR_SPECS_V2",
     "MAX_PROMPT_PACK_TOKENS",
     "Exemplar",
     "PromptPack",
+    "PromptPackVersion",
     "build_critique_user_prompt",
     "build_edit_user_prompt",
     "build_generate_user_prompt",

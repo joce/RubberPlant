@@ -5,10 +5,13 @@ from __future__ import annotations
 from .extractor import ExtractionResult, ExtractKind, TurnKind, extract_response
 from .loop import AgentConfig, AgentRunner
 from .prompts import (
+    DEFAULT_PROMPT_PACK_VERSION,
     EXEMPLAR_SPECS,
+    EXEMPLAR_SPECS_V2,
     MAX_PROMPT_PACK_TOKENS,
     Exemplar,
     PromptPack,
+    PromptPackVersion,
     compute_prompt_pack_hash,
     estimate_tokens,
     load_prompt_pack,
@@ -32,7 +35,9 @@ from .verify import (
 )
 
 __all__ = [
+    "DEFAULT_PROMPT_PACK_VERSION",
     "EXEMPLAR_SPECS",
+    "EXEMPLAR_SPECS_V2",
     "MAX_PROMPT_PACK_TOKENS",
     "AgentConfig",
     "AgentResult",
@@ -43,6 +48,7 @@ __all__ = [
     "ExtractionResult",
     "FinalStatus",
     "PromptPack",
+    "PromptPackVersion",
     "TurnKind",
     "TurnRecord",
     "VerificationBackend",

@@ -1,0 +1,99 @@
+(* Hero Benchmark Fixture: Mature Mountain Scots Pine (Pinus sylvestris)
+   Sinuous reddish-brown trunk with irregular golden-angle staggered bough whorls
+   and fine 3D pine needle-fascicle tufts (no broad polygon leaves, no star symmetry).
+   Deliberately omits `fn` helpers and `ContourCircle` pine cones so cone-addition
+   and steeper-droop edit tasks have clean, responsive targets. *)
+
+let bare_bole    = 2.15;
+let tier_step    = 0.62;
+let trunk_w      = 0.34;
+let branch_pitch = 66.0;
+let bough_len    = 1.48;
+let droop        = 0.032;
+let needle_len   = 0.30;
+
+settings {
+  derivations = 22;
+  width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = droop;
+}
+
+axiom:
+  '(2) !(trunk_w * 1.28) F(bare_bole * 0.28) +(2.4)
+  !(trunk_w * 1.10) F(bare_bole * 0.36) -(3.0) &(1.4)
+  !(trunk_w * 0.96) F(bare_bole * 0.36)
+  PineTrunk(0, 9);
+
+(* 9 staggered asymmetric pine whorls rising into a rounded mature crown *)
+PineTrunk(k, n) :
+  when k < n ->
+    '(2) !(trunk_w * lerp(0.92, 0.22, k / n))
+    +(2.6 * sin(k * 97.0 + 15.0))
+    F(tier_step * lerp(1.12, 0.72, k / n))
+    PineWhorl(
+      0,
+      3 + (k % 2),
+      137.508 * k + 23.0 + 19.0 * sin(k * 71.0),
+      branch_pitch + lerp(10.0, -14.0, k / n),
+      bough_len * lerp(1.14, 0.42, smoothstep(0.05, 0.95, k / n)),
+      trunk_w * lerp(0.36, 0.14, k / n),
+      lerp(3, 1, k / n)
+    )
+    PineTrunk(k + 1, n)
+  else ->
+    '(2) !(0.055) F(tier_step * 0.62)
+    [ +(36) &(24) PineSpray(needle_len * 0.92) ]
+    [ -(34) &(26) PineSpray(needle_len * 0.90) ]
+    [ /(110) +(32) &(22) PineSpray(needle_len * 0.88) ]
+    PineSpray(needle_len * 0.96);
+
+PineWhorl(i, m, a0, pitch, len0, w0, depth) :
+  when i < m ->
+    [ /(a0 + i * (360.0 / m) + 14.0 * sin(i * 89.0 + a0))
+      &(pitch + 5.0 * sin(i * 61.0 + a0)) $
+      PineBough(
+        len0 * (1.0 + 0.13 * sin(i * 53.0 + a0)),
+        w0 * (1.0 + 0.08 * sin(i * 41.0 + a0)),
+        round(depth),
+        1 - 2 * (i % 2)
+      ) ]
+    PineWhorl(i + 1, m, a0, pitch, len0, w0, depth)
+  else -> empty;
+
+(* Tiered arching pine boughs carrying upturned lateral sub-shoots and needle plumes *)
+PineBough(l, w, rem, sgn) :
+  when rem > 1 ->
+    '(2) !(w) $ +(7.5 * sgn) ^(4.0) F(l * 0.52)
+    [ +(44.0 * sgn) ^(12.0) $ PineTwig(l * 0.66, max(0.014, w * 0.62), -sgn) ]
+    [ -(40.0 * sgn) ^(10.0) $ PineTwig(l * 0.62, max(0.014, w * 0.60), sgn) ]
+    PineBough(l * 0.78, max(0.018, w * 0.72), rem - 1, -sgn)
+  when rem == 1 ->
+    '(2) !(w) $ -(6.0 * sgn) ^(6.0) F(l * 0.48)
+    [ +(38.0 * sgn) ^(14.0) $ PineTwig(l * 0.58, max(0.012, w * 0.60), sgn) ]
+    [ -(36.0 * sgn) ^(14.0) $ PineTwig(l * 0.56, max(0.012, w * 0.60), -sgn) ]
+    PineTwig(l * 0.68, max(0.012, w * 0.64), -sgn)
+  else ->
+    PineTwig(l * 0.72, max(0.012, w * 0.68), sgn);
+
+PineTwig(l, w, sgn) ->
+  '(2) !(w) $ ^(9.0) F(l * 0.46)
+  [ +(34.0 * sgn) ^(16.0) PineSpray(needle_len * 0.94) ]
+  [ -(32.0 * sgn) ^(15.0) PineSpray(needle_len * 0.92) ]
+  !(max(0.010, w * 0.68)) ^(8.0) F(l * 0.40)
+  [ +(24.0 * sgn) ^(20.0) PineSpray(needle_len * 0.98) ]
+  [ -(24.0 * sgn) ^(18.0) PineSpray(needle_len * 0.96) ]
+  PineSpray(needle_len * 1.04);
+
+(* 3D Scots pine bottlebrush needle-fascicle tuft (paired fine needles around shoot axis) *)
+PineSpray(s) as
+  '(2) !(0.012) F(s * 0.24)
+  '(1) !(0.013)
+  [ /(0)   &(54) F(s * 0.74) ] [ /(120) &(52) F(s * 0.72) ] [ /(240) &(56) F(s * 0.74) ]
+  '(2) !(0.010) F(s * 0.26)
+  '(1) !(0.012)
+  [ /(48)  &(48) F(s * 0.78) ] [ /(168) &(50) F(s * 0.76) ] [ /(288) &(46) F(s * 0.78) ]
+  '(2) !(0.008) F(s * 0.24)
+  '(1) !(0.011)
+  [ /(92)  &(38) F(s * 0.68) ] [ /(212) &(36) F(s * 0.66) ] [ /(332) &(40) F(s * 0.68) ]
+  [ &(18) F(s * 0.56) ];

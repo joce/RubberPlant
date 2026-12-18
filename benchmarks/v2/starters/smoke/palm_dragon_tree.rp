@@ -1,0 +1,110 @@
+(* Hero Socotra Dragon's Blood Tree (Dracaena cinnabari):
+   Root-flared smooth-GC trunk splitting into 3 concentric rings of dichotomous
+   parasol boughs ?P-clamped cleanly underneath a paraboloid mushroom dome of
+   440 Fibonacci-spiral sword-leaf rosettes. *)
+
+let trunk_h      = 4.10;
+let trunk_w      = 1.04;
+let cap_r        = 5.80;
+let cap_base     = 5.75;
+let cap_h        = 2.45;
+let fork_angle   = 20.5;
+let branch_taper = 0.81;
+let leaf_len     = 0.88;
+
+settings { derivations = 24; elasticity = 0; width_scale = 1; }
+
+let tuft_leaves = 13;
+
+fn frac(v)       = v - floor(v);
+fn r_horiz(x, z) = sqrt(x * x + z * z);
+fn dome_y(r)     = cap_base + cap_h * max(0.0, 1.0 - (min(1.0, r / cap_r) ^ 2));
+fn trunk_seg_w(t) =
+  trunk_w * lerp(1.50, 1.00, smoothstep(0.0, 0.24, clamp(t, 0, 1)))
+          * lerp(1.00, 0.90, smoothstep(0.24, 0.82, clamp(t, 0, 1)))
+          * lerp(1.00, 1.28, smoothstep(0.80, 1.0, clamp(t, 0, 1)));
+fn ring_dp(i)    = 2 * (i % 2) - (floor(i / 2) % 2);
+fn ring_dl(i, s) = s * (floor(i / 2) % 2 - 2 * (i % 2));
+fn fork_stop(tier, gen, x, y, z) =
+  gen >= lerp(3, 4, tier == 0)
+  || y >= dome_y(r_horiz(x, z)) - lerp(lerp(0.92, 1.00, tier == 2), 0.78, tier == 0)
+  || (tier < 2 && r_horiz(x, z) >= cap_r - 1.05);
+
+axiom:
+  [ CapShell(0, 440) ]
+  '(2) ContourSides(12) ContourCircle !(trunk_seg_w(0.0)) StartGC
+  F(trunk_h * 0.14) !(trunk_seg_w(0.18)) +(1.6) F(trunk_h * 0.18)
+  !(trunk_seg_w(0.42)) -(1.6) F(trunk_h * 0.22) !(trunk_seg_w(0.68)) +(1.2) F(trunk_h * 0.22)
+  !(trunk_seg_w(0.88)) F(trunk_h * 0.14) !(trunk_seg_w(1.00)) F(trunk_h * 0.10) EndGC
+  BoughRing(0, 10, 0, 0,  76, 1.54, 0.02, trunk_w * 0.50, 1)
+  BoughRing(0,  8, 1, 18, 54, 1.36, 0.02, trunk_w * 0.45, -1)
+  BoughRing(0,  6, 2, 10, 29, 1.22, 0.01, trunk_w * 0.42, 1)
+  [ /(45) &(6) $ ApexCore(1.20, trunk_w * 0.40) ];
+
+(* 3 concentric rings of stout dichotomous parasol boughs (tier: 0=outer, 1=mid, 2=inner) *)
+BoughRing(i, m, tier, a0, p0, l0, dl, w, s0) :
+  when i < m ->
+    [ /(a0 + i * (360.0 / m)) &(p0 + ring_dp(i)) $
+      BoughSeg(lerp(8, 7, tier == 2), l0 + ring_dl(i, dl), w, lerp(4, 3, tier == 0))
+      ?P(0, 0, 0) Fork(tier, 0, (l0 + ring_dl(i, dl)) * lerp(0.90, 0.88, tier == 0), w * branch_taper, s0 * (1 - 2 * (i % 2))) ]
+    BoughRing(i + 1, m, tier, a0, p0, l0, dl, w, s0)
+  else -> empty;
+
+ApexCore(len, w) ->
+  '(2) ContourSides(7) ContourCircle !(w) StartGC F(len * 0.55) !(w * 0.84) F(len * 0.45) EndGC
+  [ /(0)   &(24) $ ?P(0, 0, 0) Fork(2, 1, 1.05, w * 0.78, 1) ]
+  [ /(120) &(24) $ ?P(0, 0, 0) Fork(2, 1, 1.05, w * 0.78, -1) ]
+  [ /(240) &(24) $ ?P(0, 0, 0) Fork(2, 1, 1.05, w * 0.78, 1) ];
+
+(* Unified dichotomous fork strictly clamped underneath dome_y(r) *)
+?P(x, y, z) < Fork(tier, gen, len, w, sgn) :
+  when fork_stop(tier, gen, x, y, z) ->
+    ForkStub(lerp(lerp(16, 10, tier == 2), 22, tier == 0), lerp(0, 10, tier == 0), w)
+  when tier == 2 ->
+    /(84 * sgn)
+    [ +(fork_angle * 0.80) ^(6) BoughSeg(6, len, w, 4) ?P(0, 0, 0) Fork(2, gen + 1, len * 0.88, max(0.15, w * branch_taper), -sgn) ]
+    [ -(fork_angle * 0.80) ^(6) BoughSeg(6, len, w, 4) ?P(0, 0, 0) Fork(2, gen + 1, len * 0.88, max(0.15, w * branch_taper), sgn) ]
+  when gen % 2 == 0 ->
+    $
+    [ +(fork_angle * lerp(0.92, lerp(1.00, 0.56, gen / 4.0), tier == 0)) ^(lerp(lerp(6.0, 12.0, gen / 3.0), lerp(3.0, 12.0, gen / 4.0), tier == 0))
+      BoughSeg(6, len, w, lerp(4, 3, tier == 0)) ?P(0, 0, 0) Fork(tier, gen + 1, len * 0.88, max(0.15, w * branch_taper), -sgn) ]
+    [ -(fork_angle * lerp(0.92, lerp(1.00, 0.56, gen / 4.0), tier == 0)) ^(lerp(lerp(6.0, 12.0, gen / 3.0), lerp(3.0, 12.0, gen / 4.0), tier == 0))
+      BoughSeg(6, len, w, lerp(4, 3, tier == 0)) ?P(0, 0, 0) Fork(tier, gen + 1, len * 0.88, max(0.15, w * branch_taper), sgn) ]
+  else ->
+    $
+    [ +(fork_angle * lerp(0.44, 0.42, tier == 0) * sgn) ^(lerp(16, 18, tier == 0))
+      BoughSeg(6, len, w, 5) ?P(0, 0, 0) Fork(tier, gen + 1, len * lerp(0.86, 0.84, tier == 0), max(0.15, w * branch_taper), -sgn) ]
+    [ -(fork_angle * lerp(0.44, 0.42, tier == 0) * sgn) ^(2)
+      BoughSeg(6, len, w, 4) ?P(0, 0, 0) Fork(tier, gen + 1, len * 0.88, max(0.15, w * branch_taper), sgn) ];
+
+?P(_, _, _) -> empty;
+
+BoughSeg(sides, len, w, bend) as
+  '(2) ContourSides(sides) ContourCircle !(w) StartGC F(len * 0.52) ^(bend) !(w * 0.88) F(len * 0.48) EndGC;
+
+ForkStub(p0, p1, w) as
+  $ ^(p0) '(2) ContourSides(5) ContourCircle !(w) StartGC F(0.24) ^(p1) !(w * 0.80) F(0.18) EndGC;
+
+(* Equal-area Fibonacci-spiral paraboloid mushroom cap of 440 upward-bristling sword rosettes *)
+CapShell(lo, hi) :
+  when hi - lo > 1 -> [ CapShell(lo, floor((lo + hi) / 2)) ] CapShell(floor((lo + hi) / 2), hi)
+  else -> PlaceCapRosette(lo, clamp(sqrt((lo + 0.5) / 440.0) + (frac(lo * 0.41421356) - 0.5) * 0.022, 0.0, 0.985));
+
+PlaceCapRosette(i, u_rad) ->
+  /(i * 137.507764 + (frac(i * 0.31415926) - 0.5) * 16.0)
+  f(dome_y(u_rad * cap_r) + 0.04 + (frac(i * 0.6180339) - 0.5) * 0.10)
+  &(90) f(u_rad * cap_r) ^(90)
+  &(clamp(22.0 * (u_rad ^ 1.35) + (frac(i * 0.381966) - 0.5) * 5.0, 1.0, 24.0))
+  /(frac(i * 0.7131) * 360.0)
+  '(2) ContourSides(5) ContourCircle !(0.13) StartGC F(0.08) !(0.11) F(0.06) EndGC
+  TuftRange(0, tuft_leaves);
+
+TuftRange(a, b) :
+  when b - a > 1 -> TuftRange(a, floor((a + b) / 2)) TuftRange(floor((a + b) / 2), b)
+  else ->
+    [ /(a * 137.508) &(lerp(52.0, 5.0, a / max(1, tuft_leaves - 1))) $
+      DragonLeaf(leaf_len * lerp(1.06, 0.76, a / max(1, tuft_leaves - 1))) ];
+
+DragonLeaf(len) as
+  '(1) ContourSides(4) ContourV(0.54) !(0.044) StartGC
+  !(0.158) F(len * 0.46) &(5) !(0.102) F(len * 0.30) &(6) !(0) F(len * 0.24) EndGC;

@@ -21,17 +21,27 @@ from rubberplant_ai.clients import ImagePart, MockModelClient
 pytestmark = pytest.mark.integration
 
 
-def test_all_eight_prompt_exemplars_compile_cleanly_live() -> None:
+@pytest.mark.parametrize("version", ["v1", "v2"])
+def test_all_eight_prompt_exemplars_compile_cleanly_live(version: str) -> None:
     repo_root = find_repo_root()
     examples_dir = repo_root / "examples"
-    pack = load_prompt_pack(repo_root)
+    pack = load_prompt_pack(repo_root, version=version)  # type: ignore[arg-type]
 
     with CliWorker(repo_root=repo_root) as cli:
         for ex in pack.exemplars:
             resp = cli.check(source=ex.source, base_dir=examples_dir)
-            assert resp.ok, f"{ex.filename} failed check: {resp.stderr}"
+            assert resp.ok, f"[{version}] {ex.filename} failed check: {resp.stderr}"
             assert "warning RP03" not in resp.stderr, (
-                f"{ex.filename} emitted warnings: {resp.stderr}"
+                f"[{version}] {ex.filename} emitted warnings: {resp.stderr}"
+            )
+            st = cli.stats(
+                source=ex.source,
+                base_dir=examples_dir,
+                args=["--seed", "0"],
+                budget=ExecutionBudget(),
+            )
+            assert st.ok and "warning RP03" not in st.stderr, (
+                f"[{version}] {ex.filename} stats failed/warned: {st.stderr}"
             )
 
 

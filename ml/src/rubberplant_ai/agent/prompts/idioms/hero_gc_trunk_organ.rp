@@ -1,0 +1,18 @@
+(* Train-derived hero GC trunk + swept organ idiom (from palm_cycad_crown & palm_agave_rosette):
+   lockstep [ StartGC ... EndGC ] trunk skin paired with f(...) skeleton,
+   fn profile curves, and ContourCup + ScaleContour 3D blades. *)
+let h = 2.4;
+let tw = 0.52;
+settings { derivations = 20; width_scale = 1; }
+fn rad(t) = tw * (0.9 + 0.18 * sin(180 * clamp(t, 0, 1)) - 0.15 * clamp(t, 0, 1));
+fn bw(t) = 0.42 * sin(180 * clamp(t, 0, 1)) * lerp(1, 0, smoothstep(0.6, 1, clamp(t, 0, 1)));
+axiom: [ '(2) ContourSides(10) ContourCircle !(rad(0)) StartGC Skin(0) ] f(h) Crown(0, 12);
+Skin(k) :
+  when k < 6 -> !(rad((k + 1) / 6)) F(h / 6) Skin(k + 1)
+  else -> !(tw * 0.65) F(0.1) EndGC;
+Crown(i, n) :
+  when i < n -> [ /(i * 137.508) &(lerp(62, 22, i / max(1, n - 1))) $ /(180) '(1) ContourSides(8) ContourCup(0.32) ScaleContour(1, 0.55) !(0.08) StartGC Blade(0, 2.2 * lerp(1.05, 0.72, i / max(1, n - 1))) ] Crown(i + 1, n)
+  else -> empty;
+Blade(k, l) :
+  when k < 5 -> ^(6) !(bw((k + 0.5) / 6)) F(l / 6) Blade(k + 1, l)
+  else -> ^(8) !(0) F(l / 6) EndGC;

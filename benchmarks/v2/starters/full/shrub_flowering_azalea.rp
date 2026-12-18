@@ -1,0 +1,118 @@
+(* Flowering Evergreen Garden Azalea (Rhododendron indicum / simsii):
+   Ground-hugging 3-tier woody cushion of 14 smooth-GC basal stems + 6 skirt
+   sprigs crowned in flat 6-leaf evergreen collars with elevated 5-lobed
+   crimson funnel trusses and projecting golden-anthered stamens. *)
+
+let tier_step    = 0.31;
+let spread_angle = 35.0;
+let fork_weight  = 1.15;
+let leaf_scale   = 0.165;
+let flower_scale = 0.132;
+let lift_angle   = 10.0;
+let twig_w       = 0.044;
+
+settings { derivations = 28; elasticity = 0; width_scale = 1; }
+
+fn wob(i) = sin(i * 97.0 + 13.0);
+
+axiom:
+  (* 3 tiered woody cushion rings (6 outer, 5 shoulder, 3 crown) + 6 basal skirt sprigs *)
+  AzaleaRing(0, 6,  0.0, 0.18, 56.5, tier_step * 0.94, twig_w * 0.89, 2,  1, 0)
+  AzaleaRing(0, 5, 26.0, 0.12, 38.0, tier_step * 1.01, twig_w * 0.98, 3, -1, 0)
+  AzaleaRing(0, 3, 54.0, 0.06, 17.7, tier_step * 0.98, twig_w * 1.03, 3,  1, 0)
+  AzaleaRing(0, 6, 30.0, 0.24, 68.5, tier_step * 0.97, twig_w * 0.55, 0,  1, 1);
+
+AzaleaRing(i, m, a0, rad, pitch, l, w, k, s0, skirt) :
+  when i < m && skirt == 0 ->
+    [ /(a0 + i * (360.0 / m)) &(90) f(rad + wob(i + a0) * 0.01) ^(90) &(pitch + wob(i * 3.0 + a0) * 1.8)
+      BasalStem(l * (1.0 + wob(i * 5.0 + a0) * 0.04), w * (1.0 + wob(i * 7.0 + a0) * 0.03), k, s0 * (1 - 2 * (i % 2))) ]
+    AzaleaRing(i + 1, m, a0, rad, pitch, l, w, k, s0, skirt)
+  when i < m ->
+    [ /(a0 + i * (360.0 / m)) &(90) f(rad) ^(90) &(pitch + wob(i * 3.0 + a0) * 1.5)
+      SkirtSprig(l * (1.0 + wob(i * 5.0 + a0) * 0.03), w, s0 * (1 - 2 * (i % 2))) ]
+    AzaleaRing(i + 1, m, a0, rad, pitch, l, w, k, s0, skirt)
+  else -> empty;
+
+BasalStem(l, w, k, d) ->
+  '(2) ContourSides(6) ContourCircle !(w * 1.24) StartGC F(l * 0.50) +(d * 7) ^(lift_angle * 0.65) !(w * 0.94) F(l * 0.54) EndGC
+  [ /(62 * d) ^(22) LeafTwig(leaf_scale * 0.94) ] [ /(-62 * d) ^(22) LeafTwig(leaf_scale * 0.92) ]
+  ?P(0, 0, 0) Branch(l * 0.90, w * 0.86, k, -d);
+
+SkirtSprig(l, w, d) ->
+  '(2) ContourSides(5) ContourCircle !(w * 1.20) StartGC F(l * 0.54) ^(18) +(d * 10) !(w * 0.78) F(l * 0.54) EndGC
+  [ +(46) ^(14) LeafTwig(leaf_scale * 0.96) ] [ -(46) ^(14) LeafTwig(leaf_scale * 0.94) ]
+  ^(16) TerminalTruss(leaf_scale * 0.94, flower_scale * 0.96, d);
+
+(* Floor-guarded stochastic tiered branching *)
+?P(_, y, _) < Branch(l, w, k, d) :
+  when k <= 0 || y <= 0.14 -> TerminalTruss(leaf_scale, flower_scale, d)
+  else -> TierStep(l, w, k, d);
+
+?P(_, _, _) -> empty;
+
+TierStep(l, w, k, d) :
+  weight fork_weight -> TierEmit(l, w, k,  d)
+  weight 0.90        -> TierEmit(l, w, k, -d);
+
+TierEmit(l, w, k, d) ->
+  $ '(2) ContourSides(5) ContourCircle !(w) StartGC F(l * 0.51) +(d * 8.5) ^(lift_angle * 0.35) !(max(0.011, w * 0.78)) F(l * 0.55) EndGC
+  [ +(spread_angle * 1.07 * d) ^(7)  /(22 * d)  ?P(0, 0, 0) Branch(l * 0.85, max(0.011, w * 0.74), k - 1, -d) ]
+  [ -(spread_angle * 0.97 * d) ^(10) /(-22 * d) ?P(0, 0, 0) Branch(l * 0.85, max(0.011, w * 0.74), k - 1,  d) ]
+  [ +(d * 19) ^(27) MidShoot(leaf_scale * 0.94, flower_scale * 0.92) ];
+
+(* Mid-branch vegetative whorls + occasional elevated solo bloom *)
+MidShoot(ls, fs) :
+  weight 0.42 ->
+    $ '(2) !(0.011) F(ls * 0.76) [ LeafRosette(ls * 0.98) ] '(1) !(0.008) ^(15) F(fs * 0.66) AzaleaBloom(fs * 0.95)
+  weight 0.58 ->
+    $ '(2) !(0.011) F(ls * 0.63) [ +(45) ^(10) LeafTwig(ls * 0.94) ] [ -(45) ^(10) LeafTwig(ls * 0.92) ] ^(14) LeafTwig(ls * 0.98);
+
+(* Collision-free terminal truss: diverging twigs, flat 6-leaf collar, elevated bloom truss *)
+TerminalTruss(ls, fs, d) ->
+  $ '(2) !(0.011) F(ls * 0.42) [ +(50) &(8) LeafTwig(ls * 0.94) ] [ -(50) &(8) LeafTwig(ls * 0.94) ]
+  ^(14) !(0.010) F(ls * 0.48) [ LeafRosette(ls * 1.03) ] TrussHead(fs, d);
+
+TrussHead(fs, d) :
+  weight 0.44 ->
+    '(1) !(0.009) F(fs * 0.48)
+    [ /(20 * d) &(46) F(fs * 0.88) AzaleaBloom(fs * 1.02) ]
+    [ /(140 * d) &(46) F(fs * 0.88) AzaleaBloom(fs * 0.96) ]
+    [ /(260 * d) &(46) F(fs * 0.88) AzaleaBloom(fs * 0.94) ]
+  weight 0.34 ->
+    '(1) !(0.009) F(fs * 0.46) [ +(48) F(fs * 0.84) AzaleaBloom(fs * 1.00) ] [ -(48) F(fs * 0.84) AzaleaBloom(fs * 0.96) ]
+  weight 0.22 -> empty;
+
+LeafTwig(ls) ->
+  '(2) !(0.009) F(ls * 0.82) LeafRosette(ls);
+
+LeafRosette(s) ->
+  '(1) !(0.007) CollarRing(0, 6, s);
+
+CollarRing(i, m, s) :
+  when i < m ->
+    [ /(i * 60.0) &(lerp(74, 78, i % 2)) F(s * 0.16) AzaleaLeaf(s * lerp(1.01, 0.96, i % 2)) ] CollarRing(i + 1, m, s)
+  else -> empty;
+
+(* 3D open 5-lobed crimson funnel blossom with green calyx, imbricate petals & curved stamens *)
+AzaleaBloom(s) ->
+  '(1) !(s * 0.068) F(s * 0.18) BloomRing(0, 5, s, 0)
+  '(4) ContourSides(6) ContourCircle !(s * 0.075) StartGC F(s * 0.14) !(s * 0.22) F(s * 0.16) EndGC
+  BloomRing(0, 5, s, 1);
+
+BloomRing(i, m, s, stage) :
+  when i < m && stage == 0 ->
+    [ /(36.0 + i * 72.0) &(76) !(s * 0.046) F(s * 0.14) ] BloomRing(i + 1, m, s, 0)
+  when i < m ->
+    [ /(i * 72.0) &(lerp(56, 63, i % 2)) f(s * 0.06) AzaleaPetal(s * 0.92) ]
+    [ /(20.0 + i * 72.0) &(lerp(22, 24, i % 2)) AzaleaStamen(s * lerp(1.01, 0.96, i % 2)) ]
+    BloomRing(i + 1, m, s, 1)
+  else -> empty;
+
+AzaleaStamen(s) as
+  '(4) !(s * 0.020) F(s * 0.34) ^(24) !(s * 0.016) F(s * 0.26) '(3) !(s * 0.042) F(s * 0.08);
+
+AzaleaLeaf(s) as
+  { . +(30.6) f(s * 0.256) -(17.3) f(s * 0.349) -(25.3) f(s * 0.286) -(31.1) f(s * 0.219) -(93.7) f(s * 0.219) -(31.1) f(s * 0.286) -(25.3) f(s * 0.349) -(17.3) f(s * 0.256) };
+
+AzaleaPetal(s) as
+  { . +(38.7) f(s * 0.256) -(18.8) f(s * 0.383) -(30.5) f(s * 0.326) -(51.8) f(s * 0.259) -(55.1) f(s * 0.259) -(51.8) f(s * 0.326) -(30.5) f(s * 0.383) -(18.8) f(s * 0.256) };

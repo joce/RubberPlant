@@ -829,3 +829,17 @@ def test_agent_result_serializes_run_config_and_turn_stage_flags(tmp_path: Path)
     assert compat_row["temperature"] is None
     assert compat_row["budget"] is None
     assert compat_row["prompt_pack_hash"] is None
+
+
+def test_format_stats_summary_includes_axial_segments_and_width_max_delta() -> None:
+    starter = _make_stats(height=4.0, crown_width=2.0, segments=10)
+    cand = _make_stats(height=5.0, crown_width=2.5, segments=0)
+    cand["geometry"]["width_max"] = 0.75
+    cand["geometry"]["branch_order"] = [
+        {"order": 0, "segment_count": 0, "total_length": 0.0, "polygon_count": 0},
+        {"order": 1, "segment_count": 18, "total_length": 12.0, "polygon_count": 0},
+    ]
+    summary = format_stats_summary(cand, starter_stats=starter)
+    assert "segments=0, axial_segments=18" in summary
+    assert "axial_segments: 10 -> 18 (+8, +80.0%)" in summary
+    assert "width_max: 0.5 -> 0.75 (+0.25, +50.0%)" in summary

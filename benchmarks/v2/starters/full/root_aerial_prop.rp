@@ -1,0 +1,109 @@
+(* Hero Root #61 (benchmark fixture): Rhizophora mangle red mangrove with elevated
+   trunk, 3 staggered tiers of arching aerial stilt prop roots, exact ?P y <= 0
+   waterline transition into submerged feeder roots, and domed glossy canopy. *)
+
+let elev_height  = 1.45;
+let trunk_height = 1.65;
+let prop_spread  = 114;
+let prop_arch    = 11;
+let feeder_depth = 1.85;
+let feeder_len   = 0.34;
+let canopy_scale = 0.76;
+
+fn wob(i) = sin(i * 73.0 + 13.0);
+fn sgn_alt(i) = 1.0 - 2.0 * (i % 2);
+fn prop_seg(l) = l * (0.76 + 0.16 * elev_height);
+
+settings {
+  derivations = 26;
+  width_scale = 1;
+  tropism = (0, -0.18, 0);
+  elasticity = 0.022;
+}
+
+axiom:
+  f(elev_height) '(2)
+  PropRing(0, 6,  14,  7, 0.395, 0.089,  1) !(0.26) F(trunk_height * 0.22) +(4) &(3)
+  PropRing(0, 4,  46, 13, 0.465, 0.079, -1) !(0.22) F(trunk_height * 0.24) -(3) &(2)
+  PropRing(0, 3, 104, 14, 0.510, 0.071,  1) !(0.20) F(trunk_height * 0.22) +(3) &(2)
+  !(0.17) F(trunk_height * 0.18) -(2) !(0.14) F(trunk_height * 0.14) CrownHub;
+
+PropRing(i, n, a0, po, l0, w0, s0) :
+  when i < n ->
+    [ /(a0 + i * (360.0 / n) + 8 * wob(i + n)) &(prop_spread - po + 3.5 * wob(i * 3 + n)) $
+      ?P(0, 0, 0) PropRoot(0, l0 + 0.02 * wob(i + a0), w0, 1, s0 * sgn_alt(i)) ]
+    PropRing(i + 1, n, a0, po, l0, w0, s0)
+  else -> empty;
+
+CrownHub ->
+  CrownRing(0, 6, 16, 55, 0.55, 0.100, 1)
+  [ /(168) &(prop_spread - 10) $ ?P(0, 0, 0) PropRoot(0, 0.54, 0.058, 0, 1) ]
+  '(2) +(3) &(4) !(0.13) F(0.60) CrownRing(0, 4, 38, 39, 0.47, 0.074, 0)
+  !(0.10) F(0.56) CrownRing(0, 3, 82, 30, 0.39, 0.061, 0)
+  !(0.07) F(0.36) [ +(24) LeafRosette(canopy_scale * 0.64) ] [ -(22) LeafRosette(canopy_scale * 0.62) ] LeafRosette(canopy_scale * 0.68);
+
+CrownRing(i, n, a0, pitch, l0, w0, bough) :
+  when i < n ->
+    [ /(a0 + i * (360.0 / n) + 4 * wob(i) * bough) &(pitch + lerp(2.5, 5.0, bough) * wob(i * 3)) $
+      CrownBranch(0, lerp(2, 3, bough), l0 + lerp(0.02, 0.04, bough) * wob(i + 2), w0 + 0.005 * wob(i) * bough, sgn_alt(i), bough) ]
+    CrownRing(i + 1, n, a0, pitch, l0, w0, bough)
+  else -> empty;
+
+(* Unified primary scaffold boughs (bough=1) and secondary crown twigs (bough=0) *)
+CrownBranch(k, maxk, l, w, dir, bough) :
+  when k < maxk && bough == 1 ->
+    '(2) +(8 * dir) ^(5) !(w) F(l)
+    [ +(44 * dir) &(10) $ CrownBranch(0, 2, l * 0.72, w * 0.68, -dir, 0) ]
+    [ -(38 * dir) ^(8)  $ CrownBranch(1, 2, l * 0.64, w * 0.62,  dir, 0) ]
+    [ /(90) +(18 * dir) LeafRosette(canopy_scale * 0.56) ]
+    CrownBranch(k + 1, maxk, l * 0.82, w * 0.76, -dir, 1)
+  when k < maxk ->
+    '(2) +(12 * dir) ^(6) !(w) F(l) [ +(40 * dir) LeafRosette(canopy_scale * 0.56) ] [ -(36 * dir) LeafRosette(canopy_scale * 0.54) ]
+    CrownBranch(k + 1, maxk, l * 0.78, w * 0.74, -dir, 0)
+  when bough == 1 ->
+    '(2) !(w) F(l * 0.72) [ +(28 * dir) LeafRosette(canopy_scale * 0.60) ] [ -(26 * dir) LeafRosette(canopy_scale * 0.58) ]
+    [ $ &(165) Propagule(canopy_scale * 0.72) ] LeafRosette(canopy_scale * 0.62)
+  else -> '(2) !(w) F(l * 0.68) LeafRosette(canopy_scale * 0.60);
+
+LeafRosette(ls) ->
+  [ /(0) &(48) MangroveLeaf(ls * 1.05) ] [ /(180) &(50) MangroveLeaf(ls * 1.02) ] '(2) !(max(0.008, ls * 0.04)) F(ls * 0.14)
+  [ /(90) &(42) MangroveLeaf(ls * 0.96) ] [ /(270) &(44) MangroveLeaf(ls * 0.94) ] '(2) !(max(0.006, ls * 0.03)) F(ls * 0.12)
+  [ /(35) &(26) MangroveLeaf(ls * 0.84) ] [ /(215) &(28) MangroveLeaf(ls * 0.82) ];
+
+MangroveLeaf(ls) as
+  '(2) !(max(0.008, ls * 0.045)) F(ls * 0.14) '(1) ContourSides(6) ContourCup(0.24) !(ls * 0.05) StartGC
+    &(5) !(ls * 0.34) F(ls * 0.28) &(7) !(ls * 0.44) F(ls * 0.36) &(8) !(ls * 0.32) F(ls * 0.28) &(9) !(0.008) F(ls * 0.14) EndGC;
+
+Propagule(s) as
+  '(1) ContourSides(6) ContourCircle !(0.024 * s) StartGC !(0.044 * s) F(0.28 * s) '(2) !(0.056 * s) F(0.26 * s) !(0.012 * s) F(0.12 * s) EndGC;
+
+(* Aerial arching stilt root transitioning at ?P y <= 0 into submerged feeder roots *)
+?P(_, y, _) < PropRoot(k, l, w, can_fork, sw) :
+  when y <= 0.0 ->
+    '(2)
+    [ +(36 * sw) /(28)  &(8)  ?P(0, 0, 0) FeederRoot(0, feeder_len * 1.06, w * 0.44,  sw) ]
+    [ -(34 * sw) /(146) &(10) ?P(0, 0, 0) FeederRoot(0, feeder_len * 0.98, w * 0.42, -sw) ]
+    [ /(88)  +(26 * sw) &(12) ?P(0, 0, 0) FeederRoot(0, feeder_len * 0.92, w * 0.40,  sw) ]
+    [ /(210) -(22 * sw) &(14) ?P(0, 0, 0) FeederRoot(1, feeder_len * 0.88, w * 0.38, -sw) ]
+    &(6) ?P(0, 0, 0) FeederRoot(0, feeder_len * 1.14, w * 0.48, sw)
+  when k >= 10 ->
+    '(2) !(w * 0.82) F(l) [ +(34 * sw) ?P(0, 0, 0) FeederRoot(0, feeder_len, w * 0.42, sw) ] [ -(30 * sw) ?P(0, 0, 0) FeederRoot(0, feeder_len * 0.95, w * 0.40, -sw) ]
+  when (can_fork == 1 && k == 2 && y > 0.38) || (can_fork == 2 && k == 4 && y > 0.30) ->
+    '(2) +(lerp(6, -5, can_fork == 2) * sw) !(w) F(prop_seg(l))
+    [ +(lerp(26, -22, can_fork == 2) * sw) &(prop_arch * lerp(0.72, 0.90, can_fork == 2)) $ ?P(0, 0, 0)
+      PropRoot(k + 1, l * lerp(0.98, 0.94, can_fork == 2), w * lerp(0.78, 0.76, can_fork == 2), lerp(2, 0, can_fork == 2), lerp(-sw, sw, can_fork == 2)) ]
+    +(lerp(-9, 7, can_fork == 2) * sw) &(prop_arch * lerp(1.24, 1.18, can_fork == 2)) $ ?P(0, 0, 0)
+      PropRoot(k + 1, l * 0.96, w * lerp(0.88, 0.86, can_fork == 2), 0, lerp(sw, -sw, can_fork == 2))
+  else ->
+    '(2) +(3.5 * sw) !(w) F(prop_seg(l)) &(prop_arch * lerp(0.78, 1.16, k > 1)) $ ?P(0, 0, 0)
+    PropRoot(k + 1, l * 0.98, w * lerp(0.96, 0.95, k > 1), can_fork, sw);
+
+?P(_, y, _) < FeederRoot(j, l, w, dir) :
+  when j >= 5 || y <= -feeder_depth || w < 0.007 -> '(2) !(w * 0.45) F(l * 0.48)
+  else ->
+    '(2) +(13 * dir) &(7) !(w) F(l)
+    [ +(34 * dir) /(52)  ?P(0, 0, 0) FeederRoot(j + 2, l * 0.68, w * 0.58, -dir) ]
+    [ -(30 * dir) /(128) ?P(0, 0, 0) FeederRoot(j + 2, l * 0.64, w * 0.54,  dir) ]
+    /(46) &(6) ?P(0, 0, 0) FeederRoot(j + 1, l * 0.84, w * 0.76, -dir);
+
+?P(_, _, _) -> empty;

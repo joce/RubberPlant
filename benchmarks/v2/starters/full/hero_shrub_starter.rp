@@ -1,0 +1,71 @@
+(* Hero Benchmark Fixture: Deterministic Woodland Viburnum Shrub
+   Multi-stem arching woody coppice of 9 asymmetric canes with opposite twigs and
+   inline serrated polygon leaves. Deliberately deterministic (no `weight`),
+   no `as` rules, and no `StartGC` berries for `struct_shrub_stochastic_as_berries`. *)
+
+let cane_len     = 0.54;
+let cane_w       = 0.056;
+let fork_angle   = 34.0;
+let taper_ratio  = 0.74;
+let leaf_size    = 0.26;
+let arch_droop   = 0.022;
+
+settings {
+  derivations = 18;
+  width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = arch_droop;
+}
+
+fn shrub_wob(i) = sin(i * 79.0 + 21.0);
+
+axiom:
+  CaneRing(0, 6, 12.0, 0.16, 44.0, cane_len * 0.96, cane_w * 0.92)
+  CaneRing(0, 3, 52.0, 0.06, 18.0, cane_len * 1.12, cane_w * 1.06);
+
+CaneRing(i, m, a0, rad, pitch, l, w) :
+  when i < m ->
+    [ /(a0 + i * (360.0 / m) + shrub_wob(i + a0) * 14.0)
+      &(90.0) f(rad + shrub_wob(i * 3.0) * 0.03) ^(90.0)
+      &(pitch + shrub_wob(i * 5.0 + a0) * 6.0)
+      WoodyStem(
+        l * (1.0 + shrub_wob(i * 7.0 + a0) * 0.09),
+        w * (1.0 + shrub_wob(i * 11.0 + a0) * 0.06),
+        4,
+        1 - 2 * (i % 2)
+      ) ]
+    CaneRing(i + 1, m, a0, rad, pitch, l, w)
+  else -> empty;
+
+(* Deterministic multi-order woody stems carrying opposite leafy shoots *)
+WoodyStem(l, w, k, sgn) :
+  when k > 2 ->
+    '(2) !(w) +(8.0 * sgn) ^(4.5) F(l * 0.52)
+    -(6.5 * sgn) !(max(0.012, w * 0.88)) F(l * 0.48)
+    [ +(fork_angle * sgn) /(68.0 * sgn) WoodyStem(l * 0.80, max(0.012, w * taper_ratio), k - 1, -sgn) ]
+    [ -(fork_angle * 0.82 * sgn) /(-74.0 * sgn) WoodyStem(l * 0.74, max(0.012, w * taper_ratio * 0.94), k - 1, sgn) ]
+    [ /(135.0 * sgn) &(34.0) LeafyShoot(leaf_size * 0.92, 3, sgn) ]
+    WoodyStem(l * 0.84, max(0.014, w * taper_ratio), k - 1, -sgn)
+  when k > 0 ->
+    '(2) !(w) +(9.0 * sgn) ^(3.0) F(l * 0.56)
+    [ +(fork_angle * 0.92 * sgn) /(52.0 * sgn) LeafyShoot(leaf_size * 0.98, 4, -sgn) ]
+    [ -(fork_angle * 0.88 * sgn) /(-56.0 * sgn) LeafyShoot(leaf_size * 0.94, 4, sgn) ]
+    WoodyStem(l * 0.78, max(0.010, w * taper_ratio), k - 1, -sgn)
+  else ->
+    LeafyShoot(leaf_size * 1.04, 4, sgn);
+
+LeafyShoot(s, rem, sgn) :
+  when rem > 0 ->
+    $ '(2) !(0.009) +(7.0 * sgn) F(s * 0.62)
+    [ +(54.0) &(18.0) /(22.0) ShrubLeaf(s * lerp(0.82, 1.08, rem / 4.0)) ]
+    [ -(54.0) &(18.0) /(-22.0) ShrubLeaf(s * lerp(0.80, 1.04, rem / 4.0)) ]
+    &(6.0) LeafyShoot(s * 0.95, rem - 1, -sgn)
+  else ->
+    $ '(2) !(0.007) F(s * 0.36)
+    [ +(32.0) &(14.0) ShrubLeaf(s * 0.92) ]
+    [ -(32.0) &(14.0) ShrubLeaf(s * 0.90) ]
+    ShrubLeaf(s * 0.98);
+
+(* Inline production (not `as`) so the task can refactor foliage into `as` rules *)
+ShrubLeaf(s) ->
+  '(1) { . +(42) f(s * 0.44) -(44) f(s * 0.50) -(138) f(s * 0.50) -(44) f(s * 0.44) };

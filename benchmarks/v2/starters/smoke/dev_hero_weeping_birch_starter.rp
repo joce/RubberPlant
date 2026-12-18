@@ -1,0 +1,66 @@
+(* Hero Smoke Dev Fixture: Unpruned Weeping Silver Birch (Betula pendula)
+   Graceful slender curving central trunk ascending through staggered golden-angle
+   arching boughs that drape plumb-vertical gravity-pulled foliage veils well below
+   y = 0 for `smoke_struct_weeping_ground_prune` (deliberately omits `?P`). *)
+
+let bare_trunk  = 1.65;
+let node_step   = 0.46;
+let trunk_r     = 0.26;
+let arch_reach  = 1.38;
+let veil_step   = 0.48;
+let leaf_s      = 0.26;
+let gravity     = 0.27;
+
+settings {
+  derivations = 26;
+  width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = gravity;
+}
+
+fn birch_taper(t) = max(0.024, trunk_r * lerp(0.90, 0.14, clamp(t, 0, 1)));
+
+axiom:
+  '(2) !(trunk_r * 1.18) F(bare_trunk * 0.34) +(2.5)
+  !(trunk_r * 1.02) F(bare_trunk * 0.34) -(2.0)
+  !(trunk_r * 0.92) F(bare_trunk * 0.32)
+  BirchStem(0, 7);
+
+(* Tall slender weeping birch leader with staggered ascending-then-arching branches *)
+BirchStem(k, n) :
+  when k < n ->
+    '(2) !(birch_taper(k / n)) +(3.0 * sin(k * 83.0 + 9.0)) ^(2.0)
+    F(node_step * lerp(1.04, 0.78, k / n))
+    [ /(k * 137.508 + 22.0)
+      &(lerp(56.0, 34.0, k / n)) $
+      BirchArch(arch_reach * lerp(1.12, 0.64, k / n), max(0.018, birch_taper(k / n) * 0.42), 2, 1 - 2 * (k % 2)) ]
+    [ /(k * 137.508 + 196.0)
+      &(lerp(62.0, 38.0, k / n)) $
+      BirchArch(arch_reach * lerp(0.94, 0.56, k / n), max(0.016, birch_taper(k / n) * 0.36), 2, 2 * (k % 2) - 1) ]
+    BirchStem(k + 1, n)
+  else ->
+    '(2) !(0.024) F(node_step * 0.65)
+    [ +(40.0) $ &(52.0) BirchVeil(veil_step * 0.90, 0.011, 10, 1) ]
+    [ -(40.0) $ &(52.0) BirchVeil(veil_step * 0.90, 0.011, 10, -1) ];
+
+BirchArch(l, w, rem, sgn) :
+  when rem > 0 ->
+    '(2) !(w) $ +(7.0 * sgn) ^(10.0) F(l * 0.54)
+    [ +(38.0 * sgn) $ &(58.0) BirchVeil(veil_step * 0.96, max(0.010, w * 0.32), 11, sgn) ]
+    [ -(34.0 * sgn) $ &(62.0) BirchVeil(veil_step * 0.92, max(0.010, w * 0.30), 10, -sgn) ]
+    BirchArch(l * 0.78, max(0.014, w * 0.70), rem - 1, -sgn)
+  else ->
+    '(2) !(w) $ &(64.0) BirchVeil(veil_step, max(0.010, w * 0.44), 12, sgn);
+
+(* Long plumb-vertical hanging birch curtains plunging below y = 0 *)
+BirchVeil(step_l, w, k, sgn) :
+  when k > 0 ->
+    '(2) !(w) +(3.0 * sgn) F(step_l)
+    [ +(36.0) /(24.0) BirchLeaf(leaf_s * lerp(0.76, 1.06, k / 12.0)) ]
+    [ -(36.0) /(-24.0) BirchLeaf(leaf_s * lerp(0.74, 1.02, k / 12.0)) ]
+    BirchVeil(step_l * 0.98, max(0.006, w * 0.90), k - 1, -sgn)
+  else ->
+    BirchLeaf(leaf_s * 0.84);
+
+BirchLeaf(s) as
+  '(1) { . +(46) f(s * 0.36) -(56) f(s * 0.44) -(160) f(s * 0.44) -(56) f(s * 0.36) };

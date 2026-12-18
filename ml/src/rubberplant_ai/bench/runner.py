@@ -22,6 +22,7 @@ from ..agent import (
     AgentResult,
     AgentRunner,
     BatchVerificationBackend,
+    PromptPackVersion,
     TurnRecord,
     find_unexercised_rules,
     load_prompt_pack,
@@ -507,6 +508,7 @@ def run_benchmark(
     client_factory: Callable[[], ModelClient],
     run_dir: Path,
     agent_config: AgentConfig | None = None,
+    prompt_pack_version: PromptPackVersion | None = None,
     category: TaskCategory | None = None,
     task_ids: Sequence[str] | None = None,
     workers: int = 2,
@@ -539,7 +541,12 @@ def run_benchmark(
         raise ValueError("no matching benchmark tasks selected")
 
     eff_cfg = AgentConfig() if agent_config is None else agent_config
-    pack = load_prompt_pack(root)
+    eff_pack_version: PromptPackVersion = (
+        prompt_pack_version
+        if prompt_pack_version is not None
+        else ("v2" if suite_obj.version >= 2 else "v1")
+    )
+    pack = load_prompt_pack(root, version=eff_pack_version)
     out_dir = Path(run_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     trace_jsonl = out_dir / "trajectories.jsonl"
@@ -577,6 +584,7 @@ def run_benchmark(
                     "starter_hashes": starter_hashes,
                 },
                 "prompt_pack": {
+                    "version": pack.version,
                     "sha256": pack.sha256,
                     "total_tokens": pack.total_tokens,
                     "digest_tokens": pack.digest_tokens,
