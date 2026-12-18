@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import math
 import os
@@ -569,6 +570,66 @@ def _safe_load_png(run_dir: Path, rel_path: Any) -> bytes | None:
         return None
 
 
+def _compute_candidate_config_sha256(manifest: Mapping[str, Any]) -> str | None:
+    if not manifest:
+        return None
+    config_view = {
+        "benchmark": manifest.get("benchmark"),
+        "prompt_pack": manifest.get("prompt_pack"),
+        "model": manifest.get("model"),
+        "generation": manifest.get("generation"),
+        "engine": manifest.get("engine"),
+        "render": manifest.get("render"),
+    }
+    canonical = json.dumps(
+        _json_safe(config_view),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    )
+    return compute_text_sha256(canonical)
+
+
+def _compute_specimen_sha256(task_row: Mapping[str, Any], run_dir: Path) -> str:
+    final_ok = bool(task_row.get("final_ok"))
+    category = str(task_row.get("category") or "")
+    is_edit = category in ("param_edit", "struct_edit")
+    final_png = _safe_load_png(run_dir, task_row.get("final_png_rel")) if final_ok else None
+    rendered_ok = final_ok and final_png is not None
+    starter_png = (
+        _safe_load_png(run_dir, task_row.get("starter_png_rel"))
+        if (rendered_ok and is_edit)
+        else None
+    )
+    payload = {
+        "task_id": str(task_row.get("task_id") or ""),
+        "category": category,
+        "instruction": str(task_row.get("instruction") or ""),
+        "final_ok": rendered_ok,
+        "final_png_sha256": hashlib.sha256(final_png).hexdigest() if rendered_ok else None,
+        "starter_png_sha256": (
+            hashlib.sha256(starter_png).hexdigest() if starter_png is not None else None
+        ),
+        "morphology_text": (
+            format_judge_morphology(
+                task_row.get("final_stats"),
+                task_row.get("starter_stats") if is_edit else None,
+            )
+            if rendered_ok
+            else None
+        ),
+    }
+    canonical = json.dumps(
+        _json_safe(payload),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+        allow_nan=False,
+    )
+    return compute_text_sha256(canonical)
+
+
 def judge_single_specimen(
     task_row: Mapping[str, Any],
     *,
@@ -582,6 +643,7 @@ def judge_single_specimen(
     """Judge one benchmark task row; fail-closed 1/1/1 with 0 API calls if unrendered."""
     final_ok = bool(task_row.get("final_ok"))
     final_png = _safe_load_png(run_dir, task_row.get("final_png_rel")) if final_ok else None
+    specimen_sha = _compute_specimen_sha256(task_row, run_dir)
 
     if not final_ok or final_png is None:
         return {
@@ -590,6 +652,7 @@ def judge_single_specimen(
             "fullness_and_organs": 1,
             "composite": 1.0,
             "rationale": "failed compile/budget/render gate",
+            "specimen_sha256": specimen_sha,
             "final_ok": False,
             "skipped_api": True,
             "attempts": 0,
@@ -696,6 +759,7 @@ def judge_single_specimen(
         "fullness_and_organs": parsed.fullness_and_organs,
         "composite": parsed.composite,
         "rationale": parsed.rationale,
+        "specimen_sha256": specimen_sha,
         "final_ok": True,
         "skipped_api": False,
         "attempts": attempts,
@@ -911,7 +975,10 @@ def judge_benchmark_run(
     pack_meta = manifest.get("prompt_pack") or {}
     expected_suite = bench_meta.get("suite") or "unknown"
     expected_model = model_meta.get("model") or "unknown"
+    expected_provider = model_meta.get("provider") or "unknown"
     expected_bench_sha = bench_meta.get("sha256")
+    expected_pack_sha = pack_meta.get("sha256")
+    expected_candidate_cfg_sha = _compute_candidate_config_sha256(manifest)
 
     created_clients: list[ModelClient] = []
     try:
@@ -927,6 +994,7 @@ def judge_benchmark_run(
 
         existing_scores: dict[str, dict[str, Any]] = {}
         existing_payload: dict[str, Any] | None = None
+        dropped_stale = False
         if resume and target_path.is_file():
             try:
                 prev = json.loads(target_path.read_text(encoding="utf-8"))
@@ -946,14 +1014,26 @@ def judge_benchmark_run(
                     f"judge_thinking_level={prev.get('judge_thinking_level')!r} "
                     f"!= {thinking_level!r}"
                 )
+            if prev.get("judge_max_tokens") != max_tokens:
+                mismatches.append(
+                    f"judge_max_tokens={prev.get('judge_max_tokens')!r} != {max_tokens!r}"
+                )
             if prev.get("judge_prompt_sha256") != prompt_sha:
                 mismatches.append("judge_prompt_sha256 mismatch")
+            if prev.get("visual_anchors_sha256") != anchors_sha:
+                mismatches.append("visual_anchors_sha256 mismatch")
             if prev.get("suite") != expected_suite:
                 mismatches.append(f"suite={prev.get('suite')!r} != {expected_suite!r}")
             if prev.get("model") != expected_model:
                 mismatches.append(f"model={prev.get('model')!r} != {expected_model!r}")
+            if prev.get("provider") != expected_provider:
+                mismatches.append(f"provider={prev.get('provider')!r} != {expected_provider!r}")
             if prev.get("benchmark_sha256") != expected_bench_sha:
                 mismatches.append("benchmark_sha256 mismatch")
+            if prev.get("prompt_pack_sha256") != expected_pack_sha:
+                mismatches.append("prompt_pack_sha256 mismatch")
+            if prev.get("candidate_config_sha256") != expected_candidate_cfg_sha:
+                mismatches.append("candidate_config_sha256 mismatch")
             if mismatches:
                 raise ValueError(
                     f"cannot resume incompatible vlm_judge_scores.json ({target_path}): "
@@ -968,7 +1048,15 @@ def judge_benchmark_run(
                     raise ValueError(
                         f"cannot resume malformed {target_path}: invalid score entry for {tid!r}"
                     )
-                existing_scores[str(tid)] = valid_entry
+                tid_str = str(tid)
+                if tid_str not in row_by_id:
+                    dropped_stale = True
+                    continue
+                cur_specimen_sha = _compute_specimen_sha256(row_by_id[tid_str], resolved_dir)
+                if valid_entry.get("specimen_sha256") != cur_specimen_sha:
+                    dropped_stale = True
+                    continue
+                existing_scores[tid_str] = valid_entry
             existing_payload = prev
 
         def _build_payload(cur_scores: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
@@ -979,10 +1067,11 @@ def judge_benchmark_run(
                 "judged_at_utc": datetime.now(UTC).isoformat(),
                 "suite": expected_suite,
                 "model": expected_model,
-                "provider": model_meta.get("provider") or "unknown",
+                "provider": expected_provider,
                 "git_sha": git_meta.get("sha"),
-                "prompt_pack_sha256": pack_meta.get("sha256"),
+                "prompt_pack_sha256": expected_pack_sha,
                 "benchmark_sha256": expected_bench_sha,
+                "candidate_config_sha256": expected_candidate_cfg_sha,
                 "judge_model": profile.model,
                 "judge_provider": profile.provider,
                 "judge_thinking_level": thinking_level,
@@ -995,7 +1084,7 @@ def judge_benchmark_run(
             }
 
         pending_ids = [tid for tid in selected_ids if tid not in existing_scores]
-        if not pending_ids and existing_payload is not None:
+        if not pending_ids and existing_payload is not None and not dropped_stale:
             return existing_payload
 
         scores_map: dict[str, dict[str, Any]] = dict(existing_scores)

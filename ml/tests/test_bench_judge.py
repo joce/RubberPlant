@@ -446,6 +446,70 @@ def test_judge_benchmark_run_fail_closed_retry_resume_and_isolation(tmp_path: Pa
             resume=True,
         )
 
+    # Resume rejects overwritten candidate run with different prompt_pack or generation config
+    manifest_p = run_dir / "run_manifest.json"
+    orig_manifest = json.loads(manifest_p.read_text(encoding="utf-8"))
+    for _mutated_key, mutate_fn, expected_msg in (
+        (
+            "prompt_pack",
+            lambda m: {**m, "prompt_pack": {"sha256": "different_pack"}},
+            "prompt_pack_sha256",
+        ),
+        (
+            "generation",
+            lambda m: {**m, "generation": {"thinking_level": "xhigh"}},
+            "candidate_config_sha256",
+        ),
+    ):
+        manifest_p.write_text(json.dumps(mutate_fn(orig_manifest)), encoding="utf-8")
+        with pytest.raises(ValueError, match=expected_msg):
+            judge_benchmark_run(
+                run_dir,
+                client_factory=lambda: MockModelClient(
+                    responder=_fail_if_called, profile=vision_profile
+                ),
+                thinking_level="low",
+                workers=1,
+                resume=True,
+            )
+    manifest_p.write_text(json.dumps(orig_manifest), encoding="utf-8")
+
+    # Resume invalidates & re-judges changed final.png AND re-scores a task that fails rendering,
+    # while still keeping unchanged tasks cached (1 API call total for the changed rendered task).
+    alt_png = _TINY_PNG + b"\x00"
+    (run_dir / "artifacts" / "t_gen_ok" / "final.png").write_bytes(alt_png)
+    mutated_rows = [dict(r) for r in rows]
+    mutated_rows[0]["final_ok"] = False  # t_edit_retry now fails rendering
+    (run_dir / "results.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in mutated_rows) + "\n",
+        encoding="utf-8",
+    )
+    rejudged_calls: list[str] = []
+
+    def _rejudge_responder(call: Any) -> str:
+        txt = "\n".join(p.text for m in call.messages for p in m.parts if isinstance(p, TextPart))
+        rejudged_calls.append(txt)
+        return (
+            '{"botanical_plausibility": 5, "instruction_fidelity": 5, '
+            '"fullness_and_organs": 5, "rationale": "Updated high-quality fern."}'
+        )
+
+    resumed_after_change = judge_benchmark_run(
+        run_dir,
+        client_factory=lambda: MockModelClient(
+            responder=_rejudge_responder, profile=vision_profile
+        ),
+        thinking_level="low",
+        workers=1,
+        resume=True,
+    )
+    assert len(rejudged_calls) == 1
+    assert "Create a fern" in rejudged_calls[0]
+    assert resumed_after_change["scores"]["t_gen_ok"]["botanical_plausibility"] == 5
+    assert resumed_after_change["scores"]["t_edit_retry"]["skipped_api"] is True
+    assert resumed_after_change["scores"]["t_edit_retry"]["composite"] == 1.0
+    assert resumed_after_change["scores"]["t_failed_compile"]["skipped_api"] is True
+
     # Double parse failure raises JudgeParseError cleanly
     with pytest.raises(JudgeParseError):
         judge_benchmark_run(
