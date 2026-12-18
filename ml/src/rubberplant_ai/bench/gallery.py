@@ -115,6 +115,7 @@ def generate_bench_gallery(
     *,
     out_path: Path | None = None,
     embed_images: bool = False,
+    show_vlm_judge: bool = False,
 ) -> Path:
     """Build a standalone HTML visual inspection & 1-5 human-scoring gallery."""
     resolved_dir = Path(run_dir).resolve()
@@ -133,6 +134,18 @@ def generate_bench_gallery(
     tasks: list[dict[str, Any]] = [
         json.loads(line) for line in results_raw.splitlines() if line.strip()
     ]
+
+    vlm_judge_data: dict[str, Any] | None = None
+    vlm_judge_scores: dict[str, Any] = {}
+    if show_vlm_judge:
+        vlm_path = resolved_dir / "vlm_judge_scores.json"
+        if vlm_path.is_file():
+            loaded_vlm = json.loads(vlm_path.read_text(encoding="utf-8"))
+            if isinstance(loaded_vlm, dict):
+                vlm_judge_data = loaded_vlm
+                raw_scores = loaded_vlm.get("scores")
+                if isinstance(raw_scores, dict):
+                    vlm_judge_scores = raw_scores
 
     bench_meta = manifest.get("benchmark", {})
     model_meta = manifest.get("model", {})
@@ -282,6 +295,22 @@ def generate_bench_gallery(
             )
         )
 
+        vlm_block = ""
+        if show_vlm_judge and tid in vlm_judge_scores and isinstance(vlm_judge_scores[tid], dict):
+            vj = vlm_judge_scores[tid]
+            j_model = html.escape(str((vlm_judge_data or {}).get("judge_model") or "vlm"))
+            vp = html.escape(str(vj.get("botanical_plausibility", "-")))
+            vf = html.escape(str(vj.get("instruction_fidelity", "-")))
+            vo = html.escape(str(vj.get("fullness_and_organs", "-")))
+            vrat = html.escape(str(vj.get("rationale") or ""))
+            vlm_block = (
+                '<section class="panel-sec vlm-judge-box">'
+                f'<h4>VLM Judge (automated · {j_model})</h4>'
+                f'<div class="vlm-scores">Plaus={vp} · Fid={vf} · 3D={vo}</div>'
+                f'<p class="vlm-rationale">{vrat}</p>'
+                "</section>"
+            )
+
         asserts_join = "".join(assert_items)
         cards_html.append(
             f'<article class="task-card {status_cls}" data-task="{tid_esc}" '
@@ -304,6 +333,7 @@ def generate_bench_gallery(
             f'<input type="text" class="rubric-note" data-task="{tid_esc}" '
             f'placeholder="Optional note (e.g. symmetric star, great taper)...">'
             f"</section>"
+            f"{vlm_block}"
             f'<section class="panel-sec"><h4>Assertions ({len(assert_items)})</h4>'
             f'<ul class="assert-list">{asserts_join}</ul>{diag_block}</section>'
             f'<section class="panel-sec"><h4>Morphology</h4>{delta_tbl}</section>'
@@ -463,6 +493,9 @@ h1,h2,h3,h4 {{ margin:0; }}
   width:100%; margin-top:4px; padding:4px 7px; background:#1b212c;
   color:var(--fg); border:1px solid var(--border); border-radius:4px; font-size:12px;
 }}
+.vlm-judge-box {{ border-color:#3b4d70; background:#141c2b; }}
+.vlm-scores {{ font-size:12.5px; font-weight:700; color:#93c5fd; margin-bottom:3px; }}
+.vlm-rationale {{ margin:0; font-size:12px; color:#cbd5e1; line-height:1.35; }}
 .assert-list {{
   list-style:none; padding:0; margin:0; font-size:12px;
   max-height:215px; overflow-y:auto;

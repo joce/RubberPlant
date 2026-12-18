@@ -1,0 +1,2992 @@
+{
+  "schema_version": 1,
+  "calibrated_at_utc": "2026-12-18T03:00:37.335686+00:00",
+  "v1_dataset": {
+    "total_specimens": 180,
+    "rendered_specimens": 173,
+    "failed_compile_specimens": 7,
+    "dev_count": 24,
+    "held_out_count": 156,
+    "held_out_rendered_count": 149,
+    "models": [
+      "gemini-3.5-flash-lite",
+      "gemini-4-carbon-medium",
+      "gemini-4-hydrogen-medium",
+      "gemini-4-neon-medium"
+    ],
+    "dev_task_ids": [
+      "param_azalea_compact_mound",
+      "param_gourd_sprawl_big_fruit",
+      "struct_oak_add_secondary_twigs",
+      "struct_vine_box_prune_qp",
+      "gen_cascade_bonsai",
+      "gen_flattop_acacia"
+    ]
+  },
+  "visual_anchor_sources": [
+    {
+      "panel": "A",
+      "slice": "dev",
+      "v1_run": "full_gemini-3.5-flash-lite",
+      "task_id": "gen_cascade_bonsai",
+      "human_scores": {
+        "botanical_plausibility": 1,
+        "instruction_fidelity": 1,
+        "fullness_and_organs": 1
+      }
+    },
+    {
+      "panel": "B",
+      "slice": "dev",
+      "v1_run": "full_gemini-4-hydrogen_medium",
+      "task_id": "struct_oak_add_secondary_twigs",
+      "human_scores": {
+        "botanical_plausibility": 2,
+        "instruction_fidelity": 4,
+        "fullness_and_organs": 1
+      }
+    },
+    {
+      "panel": "C",
+      "slice": "dev",
+      "v1_run": "full_gemini-4-hydrogen_medium",
+      "task_id": "gen_flattop_acacia",
+      "human_scores": {
+        "botanical_plausibility": 3,
+        "instruction_fidelity": 3,
+        "fullness_and_organs": 3
+      }
+    },
+    {
+      "panel": "D",
+      "slice": "dev",
+      "v1_run": "full_gemini-4-carbon_medium",
+      "task_id": "gen_cascade_bonsai",
+      "human_scores": {
+        "botanical_plausibility": 4,
+        "instruction_fidelity": 5,
+        "fullness_and_organs": 5
+      }
+    }
+  ],
+  "selected_judge": {
+    "candidate_key": "hydrogen_medium_anchored",
+    "model_spec": "gemini:gemini-4-hydrogen",
+    "thinking_level": "medium",
+    "temperature": 0.0,
+    "max_tokens": 4096,
+    "visual_anchors": "benchmarks/v2/judge/anchors_v1_dev.png",
+    "visual_anchors_sha256": "3f22b2b93c0d78956a098726fa88556c57261dc63172f15c359d11bbae4702d0",
+    "judge_prompt_sha256": "7d530034d0c5dcf78b092c557b8e9cd2679a496519c5a719c42817610c82525e",
+    "acceptance_gate": {
+      "passed": true,
+      "checks": {
+        "held_out_coverage_complete": true,
+        "held_out_composite_spearman_ge_0_80": true,
+        "held_out_rendered_composite_spearman_ge_0_72": true,
+        "held_out_composite_mae_le_0_55": true,
+        "held_out_overall_strict_rank_match": true,
+        "held_out_generation_no_inversion": true
+      }
+    },
+    "notes": "Selected gemini:gemini-4-hydrogen (thinking_level=medium) with the 4-panel dev-slice visual calibration sheet (benchmarks/v2/judge/anchors_v1_dev.png). Attaching dev-slice visual anchors eliminated zero-shot 3-4 rating compression, lifting untouched held-out (n=156) composite Spearman rho from 0.7459 to 0.8381 (rendered-only rho 0.8127, Pearson r 0.8935, sum QWK 0.8683, MAE 0.2863) at $2.27 for all 180 specimens. Reproduces strict 4-model overall ranking (carbon 3.752 > neon 3.692 > hydrogen 3.641 > flash-lite 2.744, zero ties) and zero-inversion generation ranking (carbon 3.949 == neon 3.949 > hydrogen 3.795 > flash-lite 2.308, generation_vlm_has_tie=True). Both hydrogen and neon show mild low-end leniency (+0.11..+0.31 on weaker models) rather than model-specific self-preference. Keep blind human grading via gallery.html as final arbiter for tight frontier comparisons."
+  },
+  "candidates": {
+    "hydrogen_medium_anchored": {
+      "judge_model": "gemini-4-hydrogen",
+      "judge_provider": "gemini",
+      "judge_thinking_level": "medium",
+      "judge_temperature": 0.0,
+      "judge_max_tokens": 4096,
+      "judge_prompt_sha256": "7d530034d0c5dcf78b092c557b8e9cd2679a496519c5a719c42817610c82525e",
+      "visual_anchors": "benchmarks/v2/judge/anchors_v1_dev.png",
+      "visual_anchors_sha256": "3f22b2b93c0d78956a098726fa88556c57261dc63172f15c359d11bbae4702d0",
+      "cost": {
+        "total_input_tokens": 847426,
+        "total_output_tokens": 134791,
+        "total_cached_tokens": 6978,
+        "estimated_usd": 2.272126
+      },
+      "acceptance_gate": {
+        "passed": true,
+        "checks": {
+          "held_out_coverage_complete": true,
+          "held_out_composite_spearman_ge_0_80": true,
+          "held_out_rendered_composite_spearman_ge_0_72": true,
+          "held_out_composite_mae_le_0_55": true,
+          "held_out_overall_strict_rank_match": true,
+          "held_out_generation_no_inversion": true
+        }
+      },
+      "slices": {
+        "dev": {
+          "n": 24,
+          "axes": {
+            "botanical_plausibility": {
+              "n": 24,
+              "human_mean": 3.1667,
+              "vlm_mean": 3.0833,
+              "mean_bias": -0.0833,
+              "mae": 0.3333,
+              "rmse": 0.5774,
+              "spearman_rho": 0.7625,
+              "pearson_r": 0.7534,
+              "qwk": 0.7447
+            },
+            "instruction_fidelity": {
+              "n": 24,
+              "human_mean": 3.7083,
+              "vlm_mean": 3.6667,
+              "mean_bias": -0.0417,
+              "mae": 0.625,
+              "rmse": 0.7906,
+              "spearman_rho": 0.6208,
+              "pearson_r": 0.6955,
+              "qwk": 0.6457
+            },
+            "fullness_and_organs": {
+              "n": 24,
+              "human_mean": 2.9583,
+              "vlm_mean": 3.1667,
+              "mean_bias": 0.2083,
+              "mae": 0.5417,
+              "rmse": 0.736,
+              "spearman_rho": 0.7224,
+              "pearson_r": 0.746,
+              "qwk": 0.7
+            }
+          },
+          "composite": {
+            "n": 24,
+            "human_mean": 3.2778,
+            "vlm_mean": 3.3056,
+            "mean_bias": 0.0278,
+            "mae": 0.3611,
+            "rmse": 0.4714,
+            "spearman_rho": 0.8536,
+            "pearson_r": 0.8628,
+            "sum_qwk": 0.8177
+          },
+          "per_model": {
+            "gemini-3.5-flash-lite": {
+              "n": 6,
+              "human_composite": 2.3333,
+              "vlm_composite": 2.6111,
+              "signed_bias": 0.2778,
+              "axis_signed_bias": {
+                "botanical_plausibility": -0.1667,
+                "instruction_fidelity": 0.3333,
+                "fullness_and_organs": 0.6667
+              },
+              "generation_human_composite": 1.8333,
+              "generation_vlm_composite": 2.3333
+            },
+            "gemini-4-carbon-medium": {
+              "n": 6,
+              "human_composite": 3.8889,
+              "vlm_composite": 3.7222,
+              "signed_bias": -0.1667,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.0,
+                "instruction_fidelity": -0.5,
+                "fullness_and_organs": 0.0
+              },
+              "generation_human_composite": 4.0,
+              "generation_vlm_composite": 4.0
+            },
+            "gemini-4-hydrogen-medium": {
+              "n": 6,
+              "human_composite": 3.3333,
+              "vlm_composite": 3.3333,
+              "signed_bias": 0.0,
+              "axis_signed_bias": {
+                "botanical_plausibility": -0.1667,
+                "instruction_fidelity": 0.0,
+                "fullness_and_organs": 0.1667
+              },
+              "generation_human_composite": 3.5,
+              "generation_vlm_composite": 3.6667
+            },
+            "gemini-4-neon-medium": {
+              "n": 6,
+              "human_composite": 3.5556,
+              "vlm_composite": 3.5556,
+              "signed_bias": 0.0,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.0,
+                "instruction_fidelity": 0.0,
+                "fullness_and_organs": 0.0
+              },
+              "generation_human_composite": 4.1667,
+              "generation_vlm_composite": 4.0
+            }
+          },
+          "ranking": {
+            "human_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "overall_strict_match": true,
+            "overall_no_inversion": true,
+            "overall_human_has_tie": false,
+            "overall_vlm_has_tie": false,
+            "overall_inversions": 0,
+            "human_generation": [
+              "gemini-4-neon-medium",
+              "gemini-4-carbon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "generation_strict_match": false,
+            "generation_no_inversion": true,
+            "generation_human_has_tie": false,
+            "generation_vlm_has_tie": true,
+            "generation_inversions": 0
+          }
+        },
+        "held_out": {
+          "n": 156,
+          "axes": {
+            "botanical_plausibility": {
+              "n": 156,
+              "human_mean": 3.0769,
+              "vlm_mean": 3.3077,
+              "mean_bias": 0.2308,
+              "mae": 0.2949,
+              "rmse": 0.5547,
+              "spearman_rho": 0.7687,
+              "pearson_r": 0.8239,
+              "qwk": 0.79
+            },
+            "instruction_fidelity": {
+              "n": 156,
+              "human_mean": 3.8718,
+              "vlm_mean": 3.7051,
+              "mean_bias": -0.1667,
+              "mae": 0.359,
+              "rmse": 0.6405,
+              "spearman_rho": 0.5777,
+              "pearson_r": 0.7925,
+              "qwk": 0.7462
+            },
+            "fullness_and_organs": {
+              "n": 156,
+              "human_mean": 3.0897,
+              "vlm_mean": 3.359,
+              "mean_bias": 0.2692,
+              "mae": 0.4872,
+              "rmse": 0.7071,
+              "spearman_rho": 0.7291,
+              "pearson_r": 0.7755,
+              "qwk": 0.7291
+            }
+          },
+          "composite": {
+            "n": 156,
+            "human_mean": 3.3462,
+            "vlm_mean": 3.4573,
+            "mean_bias": 0.1111,
+            "mae": 0.2863,
+            "rmse": 0.4117,
+            "spearman_rho": 0.8381,
+            "pearson_r": 0.8935,
+            "sum_qwk": 0.8683
+          },
+          "per_model": {
+            "gemini-3.5-flash-lite": {
+              "n": 39,
+              "human_composite": 2.4359,
+              "vlm_composite": 2.7436,
+              "signed_bias": 0.3077,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.3333,
+                "instruction_fidelity": 0.2051,
+                "fullness_and_organs": 0.3846
+              },
+              "generation_human_composite": 1.5641,
+              "generation_vlm_composite": 2.3077
+            },
+            "gemini-4-carbon-medium": {
+              "n": 39,
+              "human_composite": 3.7949,
+              "vlm_composite": 3.7521,
+              "signed_bias": -0.0427,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1795,
+                "instruction_fidelity": -0.4872,
+                "fullness_and_organs": 0.1795
+              },
+              "generation_human_composite": 4.2821,
+              "generation_vlm_composite": 3.9487
+            },
+            "gemini-4-hydrogen-medium": {
+              "n": 39,
+              "human_composite": 3.4872,
+              "vlm_composite": 3.641,
+              "signed_bias": 0.1538,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.2308,
+                "instruction_fidelity": -0.1026,
+                "fullness_and_organs": 0.3333
+              },
+              "generation_human_composite": 3.4615,
+              "generation_vlm_composite": 3.7949
+            },
+            "gemini-4-neon-medium": {
+              "n": 39,
+              "human_composite": 3.6667,
+              "vlm_composite": 3.6923,
+              "signed_bias": 0.0256,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1795,
+                "instruction_fidelity": -0.2821,
+                "fullness_and_organs": 0.1795
+              },
+              "generation_human_composite": 4.0,
+              "generation_vlm_composite": 3.9487
+            }
+          },
+          "ranking": {
+            "human_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "overall_strict_match": true,
+            "overall_no_inversion": true,
+            "overall_human_has_tie": false,
+            "overall_vlm_has_tie": false,
+            "overall_inversions": 0,
+            "human_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "generation_strict_match": false,
+            "generation_no_inversion": true,
+            "generation_human_has_tie": false,
+            "generation_vlm_has_tie": true,
+            "generation_inversions": 0
+          }
+        },
+        "held_out_rendered": {
+          "n": 149,
+          "axes": {
+            "botanical_plausibility": {
+              "n": 149,
+              "human_mean": 3.1745,
+              "vlm_mean": 3.4161,
+              "mean_bias": 0.2416,
+              "mae": 0.3087,
+              "rmse": 0.5676,
+              "spearman_rho": 0.7282,
+              "pearson_r": 0.7519,
+              "qwk": 0.6969
+            },
+            "instruction_fidelity": {
+              "n": 149,
+              "human_mean": 4.0067,
+              "vlm_mean": 3.8322,
+              "mean_bias": -0.1745,
+              "mae": 0.3758,
+              "rmse": 0.6554,
+              "spearman_rho": 0.4578,
+              "pearson_r": 0.6332,
+              "qwk": 0.5374
+            },
+            "fullness_and_organs": {
+              "n": 149,
+              "human_mean": 3.1879,
+              "vlm_mean": 3.4698,
+              "mean_bias": 0.2819,
+              "mae": 0.5101,
+              "rmse": 0.7235,
+              "spearman_rho": 0.6823,
+              "pearson_r": 0.7134,
+              "qwk": 0.6384
+            }
+          },
+          "composite": {
+            "n": 149,
+            "human_mean": 3.4564,
+            "vlm_mean": 3.5727,
+            "mean_bias": 0.1163,
+            "mae": 0.2998,
+            "rmse": 0.4213,
+            "spearman_rho": 0.8127,
+            "pearson_r": 0.8463,
+            "sum_qwk": 0.7727
+          },
+          "per_model": {
+            "gemini-3.5-flash-lite": {
+              "n": 32,
+              "human_composite": 2.75,
+              "vlm_composite": 3.125,
+              "signed_bias": 0.375,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.4062,
+                "instruction_fidelity": 0.25,
+                "fullness_and_organs": 0.4688
+              },
+              "generation_human_composite": 1.6667,
+              "generation_vlm_composite": 2.5455
+            },
+            "gemini-4-carbon-medium": {
+              "n": 39,
+              "human_composite": 3.7949,
+              "vlm_composite": 3.7521,
+              "signed_bias": -0.0427,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1795,
+                "instruction_fidelity": -0.4872,
+                "fullness_and_organs": 0.1795
+              },
+              "generation_human_composite": 4.2821,
+              "generation_vlm_composite": 3.9487
+            },
+            "gemini-4-hydrogen-medium": {
+              "n": 39,
+              "human_composite": 3.4872,
+              "vlm_composite": 3.641,
+              "signed_bias": 0.1538,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.2308,
+                "instruction_fidelity": -0.1026,
+                "fullness_and_organs": 0.3333
+              },
+              "generation_human_composite": 3.4615,
+              "generation_vlm_composite": 3.7949
+            },
+            "gemini-4-neon-medium": {
+              "n": 39,
+              "human_composite": 3.6667,
+              "vlm_composite": 3.6923,
+              "signed_bias": 0.0256,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1795,
+                "instruction_fidelity": -0.2821,
+                "fullness_and_organs": 0.1795
+              },
+              "generation_human_composite": 4.0,
+              "generation_vlm_composite": 3.9487
+            }
+          },
+          "ranking": {
+            "human_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "overall_strict_match": true,
+            "overall_no_inversion": true,
+            "overall_human_has_tie": false,
+            "overall_vlm_has_tie": false,
+            "overall_inversions": 0,
+            "human_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "generation_strict_match": false,
+            "generation_no_inversion": true,
+            "generation_human_has_tie": false,
+            "generation_vlm_has_tie": true,
+            "generation_inversions": 0
+          }
+        },
+        "all": {
+          "n": 180,
+          "axes": {
+            "botanical_plausibility": {
+              "n": 180,
+              "human_mean": 3.0889,
+              "vlm_mean": 3.2778,
+              "mean_bias": 0.1889,
+              "mae": 0.3,
+              "rmse": 0.5578,
+              "spearman_rho": 0.7581,
+              "pearson_r": 0.8076,
+              "qwk": 0.7839
+            },
+            "instruction_fidelity": {
+              "n": 180,
+              "human_mean": 3.85,
+              "vlm_mean": 3.7,
+              "mean_bias": -0.15,
+              "mae": 0.3944,
+              "rmse": 0.6625,
+              "spearman_rho": 0.5782,
+              "pearson_r": 0.778,
+              "qwk": 0.732
+            },
+            "fullness_and_organs": {
+              "n": 180,
+              "human_mean": 3.0722,
+              "vlm_mean": 3.3333,
+              "mean_bias": 0.2611,
+              "mae": 0.4944,
+              "rmse": 0.711,
+              "spearman_rho": 0.7274,
+              "pearson_r": 0.7717,
+              "qwk": 0.7262
+            }
+          },
+          "composite": {
+            "n": 180,
+            "human_mean": 3.337,
+            "vlm_mean": 3.437,
+            "mean_bias": 0.1,
+            "mae": 0.2963,
+            "rmse": 0.4202,
+            "spearman_rho": 0.8381,
+            "pearson_r": 0.8881,
+            "sum_qwk": 0.8622
+          },
+          "per_model": {
+            "gemini-3.5-flash-lite": {
+              "n": 45,
+              "human_composite": 2.4222,
+              "vlm_composite": 2.7259,
+              "signed_bias": 0.3037,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.2667,
+                "instruction_fidelity": 0.2222,
+                "fullness_and_organs": 0.4222
+              },
+              "generation_human_composite": 1.6,
+              "generation_vlm_composite": 2.3111
+            },
+            "gemini-4-carbon-medium": {
+              "n": 45,
+              "human_composite": 3.8074,
+              "vlm_composite": 3.7481,
+              "signed_bias": -0.0593,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1556,
+                "instruction_fidelity": -0.4889,
+                "fullness_and_organs": 0.1556
+              },
+              "generation_human_composite": 4.2444,
+              "generation_vlm_composite": 3.9556
+            },
+            "gemini-4-hydrogen-medium": {
+              "n": 45,
+              "human_composite": 3.4667,
+              "vlm_composite": 3.6,
+              "signed_bias": 0.1333,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1778,
+                "instruction_fidelity": -0.0889,
+                "fullness_and_organs": 0.3111
+              },
+              "generation_human_composite": 3.4667,
+              "generation_vlm_composite": 3.7778
+            },
+            "gemini-4-neon-medium": {
+              "n": 45,
+              "human_composite": 3.6519,
+              "vlm_composite": 3.6741,
+              "signed_bias": 0.0222,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1556,
+                "instruction_fidelity": -0.2444,
+                "fullness_and_organs": 0.1556
+              },
+              "generation_human_composite": 4.0222,
+              "generation_vlm_composite": 3.9556
+            }
+          },
+          "ranking": {
+            "human_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "overall_strict_match": true,
+            "overall_no_inversion": true,
+            "overall_human_has_tie": false,
+            "overall_vlm_has_tie": false,
+            "overall_inversions": 0,
+            "human_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "generation_strict_match": false,
+            "generation_no_inversion": true,
+            "generation_human_has_tie": false,
+            "generation_vlm_has_tie": true,
+            "generation_inversions": 0
+          }
+        },
+        "all_rendered": {
+          "n": 173,
+          "axes": {
+            "botanical_plausibility": {
+              "n": 173,
+              "human_mean": 3.1734,
+              "vlm_mean": 3.3699,
+              "mean_bias": 0.1965,
+              "mae": 0.3121,
+              "rmse": 0.5689,
+              "spearman_rho": 0.7224,
+              "pearson_r": 0.741,
+              "qwk": 0.705
+            },
+            "instruction_fidelity": {
+              "n": 173,
+              "human_mean": 3.9653,
+              "vlm_mean": 3.8092,
+              "mean_bias": -0.1561,
+              "mae": 0.4104,
+              "rmse": 0.6758,
+              "spearman_rho": 0.4834,
+              "pearson_r": 0.6522,
+              "qwk": 0.5676
+            },
+            "fullness_and_organs": {
+              "n": 173,
+              "human_mean": 3.1561,
+              "vlm_mean": 3.4277,
+              "mean_bias": 0.2717,
+              "mae": 0.5145,
+              "rmse": 0.7253,
+              "spearman_rho": 0.688,
+              "pearson_r": 0.7207,
+              "qwk": 0.6525
+            }
+          },
+          "composite": {
+            "n": 173,
+            "human_mean": 3.4316,
+            "vlm_mean": 3.5356,
+            "mean_bias": 0.104,
+            "mae": 0.3083,
+            "rmse": 0.4286,
+            "spearman_rho": 0.8166,
+            "pearson_r": 0.8478,
+            "sum_qwk": 0.7847
+          },
+          "per_model": {
+            "gemini-3.5-flash-lite": {
+              "n": 38,
+              "human_composite": 2.6842,
+              "vlm_composite": 3.0439,
+              "signed_bias": 0.3596,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.3158,
+                "instruction_fidelity": 0.2632,
+                "fullness_and_organs": 0.5
+              },
+              "generation_human_composite": 1.6923,
+              "generation_vlm_composite": 2.5128
+            },
+            "gemini-4-carbon-medium": {
+              "n": 45,
+              "human_composite": 3.8074,
+              "vlm_composite": 3.7481,
+              "signed_bias": -0.0593,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1556,
+                "instruction_fidelity": -0.4889,
+                "fullness_and_organs": 0.1556
+              },
+              "generation_human_composite": 4.2444,
+              "generation_vlm_composite": 3.9556
+            },
+            "gemini-4-hydrogen-medium": {
+              "n": 45,
+              "human_composite": 3.4667,
+              "vlm_composite": 3.6,
+              "signed_bias": 0.1333,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1778,
+                "instruction_fidelity": -0.0889,
+                "fullness_and_organs": 0.3111
+              },
+              "generation_human_composite": 3.4667,
+              "generation_vlm_composite": 3.7778
+            },
+            "gemini-4-neon-medium": {
+              "n": 45,
+              "human_composite": 3.6519,
+              "vlm_composite": 3.6741,
+              "signed_bias": 0.0222,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1556,
+                "instruction_fidelity": -0.2444,
+                "fullness_and_organs": 0.1556
+              },
+              "generation_human_composite": 4.0222,
+              "generation_vlm_composite": 3.9556
+            }
+          },
+          "ranking": {
+            "human_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "overall_strict_match": true,
+            "overall_no_inversion": true,
+            "overall_human_has_tie": false,
+            "overall_vlm_has_tie": false,
+            "overall_inversions": 0,
+            "human_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "generation_strict_match": false,
+            "generation_no_inversion": true,
+            "generation_human_has_tie": false,
+            "generation_vlm_has_tie": true,
+            "generation_inversions": 0
+          }
+        }
+      }
+    },
+    "neon_low_anchored": {
+      "judge_model": "gemini-4-neon",
+      "judge_provider": "gemini",
+      "judge_thinking_level": "low",
+      "judge_temperature": 0.0,
+      "judge_max_tokens": 4096,
+      "judge_prompt_sha256": "7d530034d0c5dcf78b092c557b8e9cd2679a496519c5a719c42817610c82525e",
+      "visual_anchors": "benchmarks/v2/judge/anchors_v1_dev.png",
+      "visual_anchors_sha256": "3f22b2b93c0d78956a098726fa88556c57261dc63172f15c359d11bbae4702d0",
+      "cost": {
+        "total_input_tokens": 847426,
+        "total_output_tokens": 100439,
+        "total_cached_tokens": 25198,
+        "estimated_usd": 3.977049
+      },
+      "acceptance_gate": {
+        "passed": false,
+        "checks": {
+          "held_out_coverage_complete": true,
+          "held_out_composite_spearman_ge_0_80": false,
+          "held_out_rendered_composite_spearman_ge_0_72": true,
+          "held_out_composite_mae_le_0_55": true,
+          "held_out_overall_strict_rank_match": false,
+          "held_out_generation_no_inversion": true
+        }
+      },
+      "slices": {
+        "dev": {
+          "n": 24,
+          "axes": {
+            "botanical_plausibility": {
+              "n": 24,
+              "human_mean": 3.1667,
+              "vlm_mean": 3.0833,
+              "mean_bias": -0.0833,
+              "mae": 0.25,
+              "rmse": 0.5,
+              "spearman_rho": 0.8391,
+              "pearson_r": 0.825,
+              "qwk": 0.82
+            },
+            "instruction_fidelity": {
+              "n": 24,
+              "human_mean": 3.7083,
+              "vlm_mean": 3.6667,
+              "mean_bias": -0.0417,
+              "mae": 0.625,
+              "rmse": 0.7906,
+              "spearman_rho": 0.6208,
+              "pearson_r": 0.6955,
+              "qwk": 0.6457
+            },
+            "fullness_and_organs": {
+              "n": 24,
+              "human_mean": 2.9583,
+              "vlm_mean": 2.9167,
+              "mean_bias": -0.0417,
+              "mae": 0.4583,
+              "rmse": 0.677,
+              "spearman_rho": 0.7796,
+              "pearson_r": 0.7792,
+              "qwk": 0.7167
+            }
+          },
+          "composite": {
+            "n": 24,
+            "human_mean": 3.2778,
+            "vlm_mean": 3.2222,
+            "mean_bias": -0.0556,
+            "mae": 0.3611,
+            "rmse": 0.4907,
+            "spearman_rho": 0.8508,
+            "pearson_r": 0.8634,
+            "sum_qwk": 0.7914
+          },
+          "per_model": {
+            "gemini-3.5-flash-lite": {
+              "n": 6,
+              "human_composite": 2.3333,
+              "vlm_composite": 2.6667,
+              "signed_bias": 0.3333,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1667,
+                "instruction_fidelity": 0.3333,
+                "fullness_and_organs": 0.5
+              },
+              "generation_human_composite": 1.8333,
+              "generation_vlm_composite": 2.3333
+            },
+            "gemini-4-carbon-medium": {
+              "n": 6,
+              "human_composite": 3.8889,
+              "vlm_composite": 3.6111,
+              "signed_bias": -0.2778,
+              "axis_signed_bias": {
+                "botanical_plausibility": -0.1667,
+                "instruction_fidelity": -0.5,
+                "fullness_and_organs": -0.1667
+              },
+              "generation_human_composite": 4.0,
+              "generation_vlm_composite": 3.8333
+            },
+            "gemini-4-hydrogen-medium": {
+              "n": 6,
+              "human_composite": 3.3333,
+              "vlm_composite": 3.2778,
+              "signed_bias": -0.0556,
+              "axis_signed_bias": {
+                "botanical_plausibility": -0.1667,
+                "instruction_fidelity": 0.0,
+                "fullness_and_organs": 0.0
+              },
+              "generation_human_composite": 3.5,
+              "generation_vlm_composite": 3.5
+            },
+            "gemini-4-neon-medium": {
+              "n": 6,
+              "human_composite": 3.5556,
+              "vlm_composite": 3.3333,
+              "signed_bias": -0.2222,
+              "axis_signed_bias": {
+                "botanical_plausibility": -0.1667,
+                "instruction_fidelity": 0.0,
+                "fullness_and_organs": -0.5
+              },
+              "generation_human_composite": 4.1667,
+              "generation_vlm_composite": 3.6667
+            }
+          },
+          "ranking": {
+            "human_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "overall_strict_match": true,
+            "overall_no_inversion": true,
+            "overall_human_has_tie": false,
+            "overall_vlm_has_tie": false,
+            "overall_inversions": 0,
+            "human_generation": [
+              "gemini-4-neon-medium",
+              "gemini-4-carbon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "generation_strict_match": false,
+            "generation_no_inversion": false,
+            "generation_human_has_tie": false,
+            "generation_vlm_has_tie": false,
+            "generation_inversions": 1
+          }
+        },
+        "held_out": {
+          "n": 156,
+          "axes": {
+            "botanical_plausibility": {
+              "n": 156,
+              "human_mean": 3.0769,
+              "vlm_mean": 3.2179,
+              "mean_bias": 0.141,
+              "mae": 0.2949,
+              "rmse": 0.543,
+              "spearman_rho": 0.7395,
+              "pearson_r": 0.809,
+              "qwk": 0.7935
+            },
+            "instruction_fidelity": {
+              "n": 156,
+              "human_mean": 3.8718,
+              "vlm_mean": 3.6987,
+              "mean_bias": -0.1731,
+              "mae": 0.3269,
+              "rmse": 0.615,
+              "spearman_rho": 0.6068,
+              "pearson_r": 0.8135,
+              "qwk": 0.7704
+            },
+            "fullness_and_organs": {
+              "n": 156,
+              "human_mean": 3.0897,
+              "vlm_mean": 3.2308,
+              "mean_bias": 0.141,
+              "mae": 0.4359,
+              "rmse": 0.6699,
+              "spearman_rho": 0.7327,
+              "pearson_r": 0.7739,
+              "qwk": 0.7422
+            }
+          },
+          "composite": {
+            "n": 156,
+            "human_mean": 3.3462,
+            "vlm_mean": 3.3825,
+            "mean_bias": 0.0363,
+            "mae": 0.2671,
+            "rmse": 0.4056,
+            "spearman_rho": 0.7971,
+            "pearson_r": 0.8895,
+            "sum_qwk": 0.8699
+          },
+          "per_model": {
+            "gemini-3.5-flash-lite": {
+              "n": 39,
+              "human_composite": 2.4359,
+              "vlm_composite": 2.6752,
+              "signed_bias": 0.2393,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.2308,
+                "instruction_fidelity": 0.1282,
+                "fullness_and_organs": 0.359
+              },
+              "generation_human_composite": 1.5641,
+              "generation_vlm_composite": 2.1795
+            },
+            "gemini-4-carbon-medium": {
+              "n": 39,
+              "human_composite": 3.7949,
+              "vlm_composite": 3.6581,
+              "signed_bias": -0.1368,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.0769,
+                "instruction_fidelity": -0.4872,
+                "fullness_and_organs": 0.0
+              },
+              "generation_human_composite": 4.2821,
+              "generation_vlm_composite": 3.8462
+            },
+            "gemini-4-hydrogen-medium": {
+              "n": 39,
+              "human_composite": 3.4872,
+              "vlm_composite": 3.5983,
+              "signed_bias": 0.1111,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.2308,
+                "instruction_fidelity": -0.1026,
+                "fullness_and_organs": 0.2051
+              },
+              "generation_human_composite": 3.4615,
+              "generation_vlm_composite": 3.7692
+            },
+            "gemini-4-neon-medium": {
+              "n": 39,
+              "human_composite": 3.6667,
+              "vlm_composite": 3.5983,
+              "signed_bias": -0.0684,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.0256,
+                "instruction_fidelity": -0.2308,
+                "fullness_and_organs": 0.0
+              },
+              "generation_human_composite": 4.0,
+              "generation_vlm_composite": 3.7949
+            }
+          },
+          "ranking": {
+            "human_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-4-neon-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "overall_strict_match": false,
+            "overall_no_inversion": true,
+            "overall_human_has_tie": false,
+            "overall_vlm_has_tie": true,
+            "overall_inversions": 0,
+            "human_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "generation_strict_match": true,
+            "generation_no_inversion": true,
+            "generation_human_has_tie": false,
+            "generation_vlm_has_tie": false,
+            "generation_inversions": 0
+          }
+        },
+        "held_out_rendered": {
+          "n": 149,
+          "axes": {
+            "botanical_plausibility": {
+              "n": 149,
+              "human_mean": 3.1745,
+              "vlm_mean": 3.3221,
+              "mean_bias": 0.1477,
+              "mae": 0.3087,
+              "rmse": 0.5556,
+              "spearman_rho": 0.6937,
+              "pearson_r": 0.7303,
+              "qwk": 0.7037
+            },
+            "instruction_fidelity": {
+              "n": 149,
+              "human_mean": 4.0067,
+              "vlm_mean": 3.8255,
+              "mean_bias": -0.1812,
+              "mae": 0.3423,
+              "rmse": 0.6293,
+              "spearman_rho": 0.4952,
+              "pearson_r": 0.6748,
+              "qwk": 0.5884
+            },
+            "fullness_and_organs": {
+              "n": 149,
+              "human_mean": 3.1879,
+              "vlm_mean": 3.3356,
+              "mean_bias": 0.1477,
+              "mae": 0.4564,
+              "rmse": 0.6854,
+              "spearman_rho": 0.6877,
+              "pearson_r": 0.7105,
+              "qwk": 0.6555
+            }
+          },
+          "composite": {
+            "n": 149,
+            "human_mean": 3.4564,
+            "vlm_mean": 3.4944,
+            "mean_bias": 0.038,
+            "mae": 0.2796,
+            "rmse": 0.415,
+            "spearman_rho": 0.7655,
+            "pearson_r": 0.835,
+            "sum_qwk": 0.7774
+          },
+          "per_model": {
+            "gemini-3.5-flash-lite": {
+              "n": 32,
+              "human_composite": 2.75,
+              "vlm_composite": 3.0417,
+              "signed_bias": 0.2917,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.2812,
+                "instruction_fidelity": 0.1562,
+                "fullness_and_organs": 0.4375
+              },
+              "generation_human_composite": 1.6667,
+              "generation_vlm_composite": 2.3939
+            },
+            "gemini-4-carbon-medium": {
+              "n": 39,
+              "human_composite": 3.7949,
+              "vlm_composite": 3.6581,
+              "signed_bias": -0.1368,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.0769,
+                "instruction_fidelity": -0.4872,
+                "fullness_and_organs": 0.0
+              },
+              "generation_human_composite": 4.2821,
+              "generation_vlm_composite": 3.8462
+            },
+            "gemini-4-hydrogen-medium": {
+              "n": 39,
+              "human_composite": 3.4872,
+              "vlm_composite": 3.5983,
+              "signed_bias": 0.1111,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.2308,
+                "instruction_fidelity": -0.1026,
+                "fullness_and_organs": 0.2051
+              },
+              "generation_human_composite": 3.4615,
+              "generation_vlm_composite": 3.7692
+            },
+            "gemini-4-neon-medium": {
+              "n": 39,
+              "human_composite": 3.6667,
+              "vlm_composite": 3.5983,
+              "signed_bias": -0.0684,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.0256,
+                "instruction_fidelity": -0.2308,
+                "fullness_and_organs": 0.0
+              },
+              "generation_human_composite": 4.0,
+              "generation_vlm_composite": 3.7949
+            }
+          },
+          "ranking": {
+            "human_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-4-neon-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "overall_strict_match": false,
+            "overall_no_inversion": true,
+            "overall_human_has_tie": false,
+            "overall_vlm_has_tie": true,
+            "overall_inversions": 0,
+            "human_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "generation_strict_match": true,
+            "generation_no_inversion": true,
+            "generation_human_has_tie": false,
+            "generation_vlm_has_tie": false,
+            "generation_inversions": 0
+          }
+        },
+        "all": {
+          "n": 180,
+          "axes": {
+            "botanical_plausibility": {
+              "n": 180,
+              "human_mean": 3.0889,
+              "vlm_mean": 3.2,
+              "mean_bias": 0.1111,
+              "mae": 0.2889,
+              "rmse": 0.5375,
+              "spearman_rho": 0.7506,
+              "pearson_r": 0.8071,
+              "qwk": 0.7966
+            },
+            "instruction_fidelity": {
+              "n": 180,
+              "human_mean": 3.85,
+              "vlm_mean": 3.6944,
+              "mean_bias": -0.1556,
+              "mae": 0.3667,
+              "rmse": 0.6412,
+              "spearman_rho": 0.6026,
+              "pearson_r": 0.796,
+              "qwk": 0.7529
+            },
+            "fullness_and_organs": {
+              "n": 180,
+              "human_mean": 3.0722,
+              "vlm_mean": 3.1889,
+              "mean_bias": 0.1167,
+              "mae": 0.4389,
+              "rmse": 0.6708,
+              "spearman_rho": 0.7344,
+              "pearson_r": 0.7715,
+              "qwk": 0.7405
+            }
+          },
+          "composite": {
+            "n": 180,
+            "human_mean": 3.337,
+            "vlm_mean": 3.3611,
+            "mean_bias": 0.0241,
+            "mae": 0.2796,
+            "rmse": 0.418,
+            "spearman_rho": 0.7983,
+            "pearson_r": 0.8836,
+            "sum_qwk": 0.8605
+          },
+          "per_model": {
+            "gemini-3.5-flash-lite": {
+              "n": 45,
+              "human_composite": 2.4222,
+              "vlm_composite": 2.6741,
+              "signed_bias": 0.2519,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.2222,
+                "instruction_fidelity": 0.1556,
+                "fullness_and_organs": 0.3778
+              },
+              "generation_human_composite": 1.6,
+              "generation_vlm_composite": 2.2
+            },
+            "gemini-4-carbon-medium": {
+              "n": 45,
+              "human_composite": 3.8074,
+              "vlm_composite": 3.6519,
+              "signed_bias": -0.1556,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.0444,
+                "instruction_fidelity": -0.4889,
+                "fullness_and_organs": -0.0222
+              },
+              "generation_human_composite": 4.2444,
+              "generation_vlm_composite": 3.8444
+            },
+            "gemini-4-hydrogen-medium": {
+              "n": 45,
+              "human_composite": 3.4667,
+              "vlm_composite": 3.5556,
+              "signed_bias": 0.0889,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1778,
+                "instruction_fidelity": -0.0889,
+                "fullness_and_organs": 0.1778
+              },
+              "generation_human_composite": 3.4667,
+              "generation_vlm_composite": 3.7333
+            },
+            "gemini-4-neon-medium": {
+              "n": 45,
+              "human_composite": 3.6519,
+              "vlm_composite": 3.563,
+              "signed_bias": -0.0889,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.0,
+                "instruction_fidelity": -0.2,
+                "fullness_and_organs": -0.0667
+              },
+              "generation_human_composite": 4.0222,
+              "generation_vlm_composite": 3.7778
+            }
+          },
+          "ranking": {
+            "human_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "overall_strict_match": true,
+            "overall_no_inversion": true,
+            "overall_human_has_tie": false,
+            "overall_vlm_has_tie": false,
+            "overall_inversions": 0,
+            "human_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "generation_strict_match": true,
+            "generation_no_inversion": true,
+            "generation_human_has_tie": false,
+            "generation_vlm_has_tie": false,
+            "generation_inversions": 0
+          }
+        },
+        "all_rendered": {
+          "n": 173,
+          "axes": {
+            "botanical_plausibility": {
+              "n": 173,
+              "human_mean": 3.1734,
+              "vlm_mean": 3.289,
+              "mean_bias": 0.1156,
+              "mae": 0.3006,
+              "rmse": 0.5482,
+              "spearman_rho": 0.7137,
+              "pearson_r": 0.7413,
+              "qwk": 0.7244
+            },
+            "instruction_fidelity": {
+              "n": 173,
+              "human_mean": 3.9653,
+              "vlm_mean": 3.8035,
+              "mean_bias": -0.1618,
+              "mae": 0.3815,
+              "rmse": 0.654,
+              "spearman_rho": 0.5135,
+              "pearson_r": 0.683,
+              "qwk": 0.6056
+            },
+            "fullness_and_organs": {
+              "n": 173,
+              "human_mean": 3.1561,
+              "vlm_mean": 3.2775,
+              "mean_bias": 0.1214,
+              "mae": 0.4566,
+              "rmse": 0.6843,
+              "spearman_rho": 0.6969,
+              "pearson_r": 0.72,
+              "qwk": 0.6708
+            }
+          },
+          "composite": {
+            "n": 173,
+            "human_mean": 3.4316,
+            "vlm_mean": 3.4566,
+            "mean_bias": 0.025,
+            "mae": 0.2909,
+            "rmse": 0.4263,
+            "spearman_rho": 0.7716,
+            "pearson_r": 0.8385,
+            "sum_qwk": 0.7832
+          },
+          "per_model": {
+            "gemini-3.5-flash-lite": {
+              "n": 38,
+              "human_composite": 2.6842,
+              "vlm_composite": 2.9825,
+              "signed_bias": 0.2982,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.2632,
+                "instruction_fidelity": 0.1842,
+                "fullness_and_organs": 0.4474
+              },
+              "generation_human_composite": 1.6923,
+              "generation_vlm_composite": 2.3846
+            },
+            "gemini-4-carbon-medium": {
+              "n": 45,
+              "human_composite": 3.8074,
+              "vlm_composite": 3.6519,
+              "signed_bias": -0.1556,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.0444,
+                "instruction_fidelity": -0.4889,
+                "fullness_and_organs": -0.0222
+              },
+              "generation_human_composite": 4.2444,
+              "generation_vlm_composite": 3.8444
+            },
+            "gemini-4-hydrogen-medium": {
+              "n": 45,
+              "human_composite": 3.4667,
+              "vlm_composite": 3.5556,
+              "signed_bias": 0.0889,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1778,
+                "instruction_fidelity": -0.0889,
+                "fullness_and_organs": 0.1778
+              },
+              "generation_human_composite": 3.4667,
+              "generation_vlm_composite": 3.7333
+            },
+            "gemini-4-neon-medium": {
+              "n": 45,
+              "human_composite": 3.6519,
+              "vlm_composite": 3.563,
+              "signed_bias": -0.0889,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.0,
+                "instruction_fidelity": -0.2,
+                "fullness_and_organs": -0.0667
+              },
+              "generation_human_composite": 4.0222,
+              "generation_vlm_composite": 3.7778
+            }
+          },
+          "ranking": {
+            "human_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "overall_strict_match": true,
+            "overall_no_inversion": true,
+            "overall_human_has_tie": false,
+            "overall_vlm_has_tie": false,
+            "overall_inversions": 0,
+            "human_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "generation_strict_match": true,
+            "generation_no_inversion": true,
+            "generation_human_has_tie": false,
+            "generation_vlm_has_tie": false,
+            "generation_inversions": 0
+          }
+        }
+      }
+    },
+    "hydrogen_medium_zero_shot": {
+      "judge_model": "gemini-4-hydrogen",
+      "judge_provider": "gemini",
+      "judge_thinking_level": "medium",
+      "judge_temperature": 0.0,
+      "judge_max_tokens": 4096,
+      "judge_prompt_sha256": "298a228a41685617f7aea1f5063255f6970be184966d6236e3f88f3ab0ae4edf",
+      "visual_anchors": null,
+      "visual_anchors_sha256": null,
+      "cost": {
+        "total_input_tokens": 613357,
+        "total_output_tokens": 126257,
+        "total_cached_tokens": 4091,
+        "estimated_usd": 1.861142
+      },
+      "acceptance_gate": {
+        "passed": false,
+        "checks": {
+          "held_out_coverage_complete": true,
+          "held_out_composite_spearman_ge_0_80": false,
+          "held_out_rendered_composite_spearman_ge_0_72": false,
+          "held_out_composite_mae_le_0_55": true,
+          "held_out_overall_strict_rank_match": false,
+          "held_out_generation_no_inversion": false
+        }
+      },
+      "slices": {
+        "dev": {
+          "n": 24,
+          "axes": {
+            "botanical_plausibility": {
+              "n": 24,
+              "human_mean": 3.1667,
+              "vlm_mean": 3.2917,
+              "mean_bias": 0.125,
+              "mae": 0.375,
+              "rmse": 0.6124,
+              "spearman_rho": 0.6686,
+              "pearson_r": 0.7089,
+              "qwk": 0.6625
+            },
+            "instruction_fidelity": {
+              "n": 24,
+              "human_mean": 3.7083,
+              "vlm_mean": 3.625,
+              "mean_bias": -0.0833,
+              "mae": 0.5833,
+              "rmse": 0.7638,
+              "spearman_rho": 0.6611,
+              "pearson_r": 0.7237,
+              "qwk": 0.6725
+            },
+            "fullness_and_organs": {
+              "n": 24,
+              "human_mean": 2.9583,
+              "vlm_mean": 3.375,
+              "mean_bias": 0.4167,
+              "mae": 0.6667,
+              "rmse": 0.9129,
+              "spearman_rho": 0.6314,
+              "pearson_r": 0.6441,
+              "qwk": 0.5092
+            }
+          },
+          "composite": {
+            "n": 24,
+            "human_mean": 3.2778,
+            "vlm_mean": 3.4306,
+            "mean_bias": 0.1528,
+            "mae": 0.4861,
+            "rmse": 0.6199,
+            "spearman_rho": 0.697,
+            "pearson_r": 0.7516,
+            "sum_qwk": 0.6644
+          },
+          "per_model": {
+            "gemini-3.5-flash-lite": {
+              "n": 6,
+              "human_composite": 2.3333,
+              "vlm_composite": 2.6667,
+              "signed_bias": 0.3333,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1667,
+                "instruction_fidelity": 0.1667,
+                "fullness_and_organs": 0.6667
+              },
+              "generation_human_composite": 1.8333,
+              "generation_vlm_composite": 2.3333
+            },
+            "gemini-4-carbon-medium": {
+              "n": 6,
+              "human_composite": 3.8889,
+              "vlm_composite": 3.7778,
+              "signed_bias": -0.1111,
+              "axis_signed_bias": {
+                "botanical_plausibility": -0.1667,
+                "instruction_fidelity": -0.5,
+                "fullness_and_organs": 0.3333
+              },
+              "generation_human_composite": 4.0,
+              "generation_vlm_composite": 3.8333
+            },
+            "gemini-4-hydrogen-medium": {
+              "n": 6,
+              "human_composite": 3.3333,
+              "vlm_composite": 3.6667,
+              "signed_bias": 0.3333,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.3333,
+                "instruction_fidelity": 0.0,
+                "fullness_and_organs": 0.6667
+              },
+              "generation_human_composite": 3.5,
+              "generation_vlm_composite": 4.0
+            },
+            "gemini-4-neon-medium": {
+              "n": 6,
+              "human_composite": 3.5556,
+              "vlm_composite": 3.6111,
+              "signed_bias": 0.0556,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1667,
+                "instruction_fidelity": 0.0,
+                "fullness_and_organs": 0.0
+              },
+              "generation_human_composite": 4.1667,
+              "generation_vlm_composite": 3.8333
+            }
+          },
+          "ranking": {
+            "human_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-4-neon-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "overall_strict_match": false,
+            "overall_no_inversion": false,
+            "overall_human_has_tie": false,
+            "overall_vlm_has_tie": false,
+            "overall_inversions": 1,
+            "human_generation": [
+              "gemini-4-neon-medium",
+              "gemini-4-carbon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_generation": [
+              "gemini-4-hydrogen-medium",
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "generation_strict_match": false,
+            "generation_no_inversion": false,
+            "generation_human_has_tie": false,
+            "generation_vlm_has_tie": true,
+            "generation_inversions": 2
+          }
+        },
+        "held_out": {
+          "n": 156,
+          "axes": {
+            "botanical_plausibility": {
+              "n": 156,
+              "human_mean": 3.0769,
+              "vlm_mean": 3.3397,
+              "mean_bias": 0.2628,
+              "mae": 0.3526,
+              "rmse": 0.6455,
+              "spearman_rho": 0.6943,
+              "pearson_r": 0.7474,
+              "qwk": 0.6975
+            },
+            "instruction_fidelity": {
+              "n": 156,
+              "human_mean": 3.8718,
+              "vlm_mean": 3.7115,
+              "mean_bias": -0.1603,
+              "mae": 0.3782,
+              "rmse": 0.6554,
+              "spearman_rho": 0.5549,
+              "pearson_r": 0.779,
+              "qwk": 0.7314
+            },
+            "fullness_and_organs": {
+              "n": 156,
+              "human_mean": 3.0897,
+              "vlm_mean": 3.3333,
+              "mean_bias": 0.2436,
+              "mae": 0.4744,
+              "rmse": 0.7596,
+              "spearman_rho": 0.6775,
+              "pearson_r": 0.7182,
+              "qwk": 0.6574
+            }
+          },
+          "composite": {
+            "n": 156,
+            "human_mean": 3.3462,
+            "vlm_mean": 3.4615,
+            "mean_bias": 0.1154,
+            "mae": 0.3205,
+            "rmse": 0.5106,
+            "spearman_rho": 0.7459,
+            "pearson_r": 0.8234,
+            "sum_qwk": 0.7864
+          },
+          "per_model": {
+            "gemini-3.5-flash-lite": {
+              "n": 39,
+              "human_composite": 2.4359,
+              "vlm_composite": 2.8376,
+              "signed_bias": 0.4017,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.4872,
+                "instruction_fidelity": 0.2308,
+                "fullness_and_organs": 0.4872
+              },
+              "generation_human_composite": 1.5641,
+              "generation_vlm_composite": 2.5128
+            },
+            "gemini-4-carbon-medium": {
+              "n": 39,
+              "human_composite": 3.7949,
+              "vlm_composite": 3.6752,
+              "signed_bias": -0.1197,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1026,
+                "instruction_fidelity": -0.4872,
+                "fullness_and_organs": 0.0256
+              },
+              "generation_human_composite": 4.2821,
+              "generation_vlm_composite": 3.7692
+            },
+            "gemini-4-hydrogen-medium": {
+              "n": 39,
+              "human_composite": 3.4872,
+              "vlm_composite": 3.641,
+              "signed_bias": 0.1538,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.2821,
+                "instruction_fidelity": -0.1282,
+                "fullness_and_organs": 0.3077
+              },
+              "generation_human_composite": 3.4615,
+              "generation_vlm_composite": 3.7949
+            },
+            "gemini-4-neon-medium": {
+              "n": 39,
+              "human_composite": 3.6667,
+              "vlm_composite": 3.6923,
+              "signed_bias": 0.0256,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1795,
+                "instruction_fidelity": -0.2564,
+                "fullness_and_organs": 0.1538
+              },
+              "generation_human_composite": 4.0,
+              "generation_vlm_composite": 3.8205
+            }
+          },
+          "ranking": {
+            "human_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_overall": [
+              "gemini-4-neon-medium",
+              "gemini-4-carbon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "overall_strict_match": false,
+            "overall_no_inversion": false,
+            "overall_human_has_tie": false,
+            "overall_vlm_has_tie": false,
+            "overall_inversions": 1,
+            "human_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_generation": [
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-4-carbon-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "generation_strict_match": false,
+            "generation_no_inversion": false,
+            "generation_human_has_tie": false,
+            "generation_vlm_has_tie": false,
+            "generation_inversions": 2
+          }
+        },
+        "held_out_rendered": {
+          "n": 149,
+          "axes": {
+            "botanical_plausibility": {
+              "n": 149,
+              "human_mean": 3.1745,
+              "vlm_mean": 3.4497,
+              "mean_bias": 0.2752,
+              "mae": 0.3691,
+              "rmse": 0.6605,
+              "spearman_rho": 0.6401,
+              "pearson_r": 0.6347,
+              "qwk": 0.5474
+            },
+            "instruction_fidelity": {
+              "n": 149,
+              "human_mean": 4.0067,
+              "vlm_mean": 3.8389,
+              "mean_bias": -0.1678,
+              "mae": 0.396,
+              "rmse": 0.6706,
+              "spearman_rho": 0.4276,
+              "pearson_r": 0.6057,
+              "qwk": 0.5049
+            },
+            "fullness_and_organs": {
+              "n": 149,
+              "human_mean": 3.1879,
+              "vlm_mean": 3.443,
+              "mean_bias": 0.255,
+              "mae": 0.4966,
+              "rmse": 0.7772,
+              "spearman_rho": 0.6238,
+              "pearson_r": 0.6374,
+              "qwk": 0.5293
+            }
+          },
+          "composite": {
+            "n": 149,
+            "human_mean": 3.4564,
+            "vlm_mean": 3.5772,
+            "mean_bias": 0.1208,
+            "mae": 0.3356,
+            "rmse": 0.5224,
+            "spearman_rho": 0.7057,
+            "pearson_r": 0.7316,
+            "sum_qwk": 0.6154
+          },
+          "per_model": {
+            "gemini-3.5-flash-lite": {
+              "n": 32,
+              "human_composite": 2.75,
+              "vlm_composite": 3.2396,
+              "signed_bias": 0.4896,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.5938,
+                "instruction_fidelity": 0.2812,
+                "fullness_and_organs": 0.5938
+              },
+              "generation_human_composite": 1.6667,
+              "generation_vlm_composite": 2.7879
+            },
+            "gemini-4-carbon-medium": {
+              "n": 39,
+              "human_composite": 3.7949,
+              "vlm_composite": 3.6752,
+              "signed_bias": -0.1197,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1026,
+                "instruction_fidelity": -0.4872,
+                "fullness_and_organs": 0.0256
+              },
+              "generation_human_composite": 4.2821,
+              "generation_vlm_composite": 3.7692
+            },
+            "gemini-4-hydrogen-medium": {
+              "n": 39,
+              "human_composite": 3.4872,
+              "vlm_composite": 3.641,
+              "signed_bias": 0.1538,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.2821,
+                "instruction_fidelity": -0.1282,
+                "fullness_and_organs": 0.3077
+              },
+              "generation_human_composite": 3.4615,
+              "generation_vlm_composite": 3.7949
+            },
+            "gemini-4-neon-medium": {
+              "n": 39,
+              "human_composite": 3.6667,
+              "vlm_composite": 3.6923,
+              "signed_bias": 0.0256,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1795,
+                "instruction_fidelity": -0.2564,
+                "fullness_and_organs": 0.1538
+              },
+              "generation_human_composite": 4.0,
+              "generation_vlm_composite": 3.8205
+            }
+          },
+          "ranking": {
+            "human_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_overall": [
+              "gemini-4-neon-medium",
+              "gemini-4-carbon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "overall_strict_match": false,
+            "overall_no_inversion": false,
+            "overall_human_has_tie": false,
+            "overall_vlm_has_tie": false,
+            "overall_inversions": 1,
+            "human_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_generation": [
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-4-carbon-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "generation_strict_match": false,
+            "generation_no_inversion": false,
+            "generation_human_has_tie": false,
+            "generation_vlm_has_tie": false,
+            "generation_inversions": 2
+          }
+        },
+        "all": {
+          "n": 180,
+          "axes": {
+            "botanical_plausibility": {
+              "n": 180,
+              "human_mean": 3.0889,
+              "vlm_mean": 3.3333,
+              "mean_bias": 0.2444,
+              "mae": 0.3556,
+              "rmse": 0.6412,
+              "spearman_rho": 0.6875,
+              "pearson_r": 0.741,
+              "qwk": 0.6934
+            },
+            "instruction_fidelity": {
+              "n": 180,
+              "human_mean": 3.85,
+              "vlm_mean": 3.7,
+              "mean_bias": -0.15,
+              "mae": 0.4056,
+              "rmse": 0.6708,
+              "spearman_rho": 0.5723,
+              "pearson_r": 0.7712,
+              "qwk": 0.7234
+            },
+            "fullness_and_organs": {
+              "n": 180,
+              "human_mean": 3.0722,
+              "vlm_mean": 3.3389,
+              "mean_bias": 0.2667,
+              "mae": 0.5,
+              "rmse": 0.7817,
+              "spearman_rho": 0.6697,
+              "pearson_r": 0.7065,
+              "qwk": 0.6372
+            }
+          },
+          "composite": {
+            "n": 180,
+            "human_mean": 3.337,
+            "vlm_mean": 3.4574,
+            "mean_bias": 0.1204,
+            "mae": 0.3426,
+            "rmse": 0.5265,
+            "spearman_rho": 0.7359,
+            "pearson_r": 0.8134,
+            "sum_qwk": 0.7711
+          },
+          "per_model": {
+            "gemini-3.5-flash-lite": {
+              "n": 45,
+              "human_composite": 2.4222,
+              "vlm_composite": 2.8148,
+              "signed_bias": 0.3926,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.4444,
+                "instruction_fidelity": 0.2222,
+                "fullness_and_organs": 0.5111
+              },
+              "generation_human_composite": 1.6,
+              "generation_vlm_composite": 2.4889
+            },
+            "gemini-4-carbon-medium": {
+              "n": 45,
+              "human_composite": 3.8074,
+              "vlm_composite": 3.6889,
+              "signed_bias": -0.1185,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.0667,
+                "instruction_fidelity": -0.4889,
+                "fullness_and_organs": 0.0667
+              },
+              "generation_human_composite": 4.2444,
+              "generation_vlm_composite": 3.7778
+            },
+            "gemini-4-hydrogen-medium": {
+              "n": 45,
+              "human_composite": 3.4667,
+              "vlm_composite": 3.6444,
+              "signed_bias": 0.1778,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.2889,
+                "instruction_fidelity": -0.1111,
+                "fullness_and_organs": 0.3556
+              },
+              "generation_human_composite": 3.4667,
+              "generation_vlm_composite": 3.8222
+            },
+            "gemini-4-neon-medium": {
+              "n": 45,
+              "human_composite": 3.6519,
+              "vlm_composite": 3.6815,
+              "signed_bias": 0.0296,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1778,
+                "instruction_fidelity": -0.2222,
+                "fullness_and_organs": 0.1333
+              },
+              "generation_human_composite": 4.0222,
+              "generation_vlm_composite": 3.8222
+            }
+          },
+          "ranking": {
+            "human_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "overall_strict_match": true,
+            "overall_no_inversion": true,
+            "overall_human_has_tie": false,
+            "overall_vlm_has_tie": false,
+            "overall_inversions": 0,
+            "human_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_generation": [
+              "gemini-4-hydrogen-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-carbon-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "generation_strict_match": false,
+            "generation_no_inversion": false,
+            "generation_human_has_tie": false,
+            "generation_vlm_has_tie": true,
+            "generation_inversions": 2
+          }
+        },
+        "all_rendered": {
+          "n": 173,
+          "axes": {
+            "botanical_plausibility": {
+              "n": 173,
+              "human_mean": 3.1734,
+              "vlm_mean": 3.4277,
+              "mean_bias": 0.2543,
+              "mae": 0.3699,
+              "rmse": 0.654,
+              "spearman_rho": 0.6402,
+              "pearson_r": 0.6442,
+              "qwk": 0.5656
+            },
+            "instruction_fidelity": {
+              "n": 173,
+              "human_mean": 3.9653,
+              "vlm_mean": 3.8092,
+              "mean_bias": -0.1561,
+              "mae": 0.422,
+              "rmse": 0.6843,
+              "spearman_rho": 0.4769,
+              "pearson_r": 0.6403,
+              "qwk": 0.5518
+            },
+            "fullness_and_organs": {
+              "n": 173,
+              "human_mean": 3.1561,
+              "vlm_mean": 3.4335,
+              "mean_bias": 0.2775,
+              "mae": 0.5202,
+              "rmse": 0.7974,
+              "spearman_rho": 0.6234,
+              "pearson_r": 0.6392,
+              "qwk": 0.5271
+            }
+          },
+          "composite": {
+            "n": 173,
+            "human_mean": 3.4316,
+            "vlm_mean": 3.5568,
+            "mean_bias": 0.1252,
+            "mae": 0.3565,
+            "rmse": 0.537,
+            "spearman_rho": 0.7005,
+            "pearson_r": 0.7373,
+            "sum_qwk": 0.6285
+          },
+          "per_model": {
+            "gemini-3.5-flash-lite": {
+              "n": 38,
+              "human_composite": 2.6842,
+              "vlm_composite": 3.1491,
+              "signed_bias": 0.4649,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.5263,
+                "instruction_fidelity": 0.2632,
+                "fullness_and_organs": 0.6053
+              },
+              "generation_human_composite": 1.6923,
+              "generation_vlm_composite": 2.7179
+            },
+            "gemini-4-carbon-medium": {
+              "n": 45,
+              "human_composite": 3.8074,
+              "vlm_composite": 3.6889,
+              "signed_bias": -0.1185,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.0667,
+                "instruction_fidelity": -0.4889,
+                "fullness_and_organs": 0.0667
+              },
+              "generation_human_composite": 4.2444,
+              "generation_vlm_composite": 3.7778
+            },
+            "gemini-4-hydrogen-medium": {
+              "n": 45,
+              "human_composite": 3.4667,
+              "vlm_composite": 3.6444,
+              "signed_bias": 0.1778,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.2889,
+                "instruction_fidelity": -0.1111,
+                "fullness_and_organs": 0.3556
+              },
+              "generation_human_composite": 3.4667,
+              "generation_vlm_composite": 3.8222
+            },
+            "gemini-4-neon-medium": {
+              "n": 45,
+              "human_composite": 3.6519,
+              "vlm_composite": 3.6815,
+              "signed_bias": 0.0296,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1778,
+                "instruction_fidelity": -0.2222,
+                "fullness_and_organs": 0.1333
+              },
+              "generation_human_composite": 4.0222,
+              "generation_vlm_composite": 3.8222
+            }
+          },
+          "ranking": {
+            "human_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "overall_strict_match": true,
+            "overall_no_inversion": true,
+            "overall_human_has_tie": false,
+            "overall_vlm_has_tie": false,
+            "overall_inversions": 0,
+            "human_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_generation": [
+              "gemini-4-hydrogen-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-carbon-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "generation_strict_match": false,
+            "generation_no_inversion": false,
+            "generation_human_has_tie": false,
+            "generation_vlm_has_tie": true,
+            "generation_inversions": 2
+          }
+        }
+      }
+    },
+    "neon_low_zero_shot": {
+      "judge_model": "gemini-4-neon",
+      "judge_provider": "gemini",
+      "judge_thinking_level": "low",
+      "judge_temperature": 0.0,
+      "judge_max_tokens": 4096,
+      "judge_prompt_sha256": "298a228a41685617f7aea1f5063255f6970be184966d6236e3f88f3ab0ae4edf",
+      "visual_anchors": null,
+      "visual_anchors_sha256": null,
+      "cost": {
+        "total_input_tokens": 613357,
+        "total_output_tokens": 93647,
+        "total_cached_tokens": 9316,
+        "estimated_usd": 3.218226
+      },
+      "acceptance_gate": {
+        "passed": false,
+        "checks": {
+          "held_out_coverage_complete": true,
+          "held_out_composite_spearman_ge_0_80": false,
+          "held_out_rendered_composite_spearman_ge_0_72": false,
+          "held_out_composite_mae_le_0_55": true,
+          "held_out_overall_strict_rank_match": true,
+          "held_out_generation_no_inversion": false
+        }
+      },
+      "slices": {
+        "dev": {
+          "n": 24,
+          "axes": {
+            "botanical_plausibility": {
+              "n": 24,
+              "human_mean": 3.1667,
+              "vlm_mean": 3.1667,
+              "mean_bias": 0.0,
+              "mae": 0.4167,
+              "rmse": 0.6455,
+              "spearman_rho": 0.6083,
+              "pearson_r": 0.6504,
+              "qwk": 0.5946
+            },
+            "instruction_fidelity": {
+              "n": 24,
+              "human_mean": 3.7083,
+              "vlm_mean": 3.625,
+              "mean_bias": -0.0833,
+              "mae": 0.5833,
+              "rmse": 0.7638,
+              "spearman_rho": 0.6611,
+              "pearson_r": 0.7237,
+              "qwk": 0.6725
+            },
+            "fullness_and_organs": {
+              "n": 24,
+              "human_mean": 2.9583,
+              "vlm_mean": 3.1667,
+              "mean_bias": 0.2083,
+              "mae": 0.5417,
+              "rmse": 0.8898,
+              "spearman_rho": 0.6176,
+              "pearson_r": 0.5808,
+              "qwk": 0.4623
+            }
+          },
+          "composite": {
+            "n": 24,
+            "human_mean": 3.2778,
+            "vlm_mean": 3.3194,
+            "mean_bias": 0.0417,
+            "mae": 0.4861,
+            "rmse": 0.6346,
+            "spearman_rho": 0.6485,
+            "pearson_r": 0.7164,
+            "sum_qwk": 0.6324
+          },
+          "per_model": {
+            "gemini-3.5-flash-lite": {
+              "n": 6,
+              "human_composite": 2.3333,
+              "vlm_composite": 2.6111,
+              "signed_bias": 0.2778,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.0,
+                "instruction_fidelity": 0.1667,
+                "fullness_and_organs": 0.6667
+              },
+              "generation_human_composite": 1.8333,
+              "generation_vlm_composite": 2.3333
+            },
+            "gemini-4-carbon-medium": {
+              "n": 6,
+              "human_composite": 3.8889,
+              "vlm_composite": 3.6111,
+              "signed_bias": -0.2778,
+              "axis_signed_bias": {
+                "botanical_plausibility": -0.1667,
+                "instruction_fidelity": -0.5,
+                "fullness_and_organs": -0.1667
+              },
+              "generation_human_composite": 4.0,
+              "generation_vlm_composite": 3.6667
+            },
+            "gemini-4-hydrogen-medium": {
+              "n": 6,
+              "human_composite": 3.3333,
+              "vlm_composite": 3.5,
+              "signed_bias": 0.1667,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1667,
+                "instruction_fidelity": 0.0,
+                "fullness_and_organs": 0.3333
+              },
+              "generation_human_composite": 3.5,
+              "generation_vlm_composite": 3.5
+            },
+            "gemini-4-neon-medium": {
+              "n": 6,
+              "human_composite": 3.5556,
+              "vlm_composite": 3.5556,
+              "signed_bias": 0.0,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.0,
+                "instruction_fidelity": 0.0,
+                "fullness_and_organs": 0.0
+              },
+              "generation_human_composite": 4.1667,
+              "generation_vlm_composite": 3.6667
+            }
+          },
+          "ranking": {
+            "human_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "overall_strict_match": true,
+            "overall_no_inversion": true,
+            "overall_human_has_tie": false,
+            "overall_vlm_has_tie": false,
+            "overall_inversions": 0,
+            "human_generation": [
+              "gemini-4-neon-medium",
+              "gemini-4-carbon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "generation_strict_match": false,
+            "generation_no_inversion": true,
+            "generation_human_has_tie": false,
+            "generation_vlm_has_tie": true,
+            "generation_inversions": 0
+          }
+        },
+        "held_out": {
+          "n": 156,
+          "axes": {
+            "botanical_plausibility": {
+              "n": 156,
+              "human_mean": 3.0769,
+              "vlm_mean": 3.2628,
+              "mean_bias": 0.1859,
+              "mae": 0.3782,
+              "rmse": 0.6253,
+              "spearman_rho": 0.6473,
+              "pearson_r": 0.7412,
+              "qwk": 0.7105
+            },
+            "instruction_fidelity": {
+              "n": 156,
+              "human_mean": 3.8718,
+              "vlm_mean": 3.6795,
+              "mean_bias": -0.1923,
+              "mae": 0.3462,
+              "rmse": 0.6504,
+              "spearman_rho": 0.5403,
+              "pearson_r": 0.7891,
+              "qwk": 0.7454
+            },
+            "fullness_and_organs": {
+              "n": 156,
+              "human_mean": 3.0897,
+              "vlm_mean": 3.2628,
+              "mean_bias": 0.1731,
+              "mae": 0.5192,
+              "rmse": 0.7804,
+              "spearman_rho": 0.6042,
+              "pearson_r": 0.6782,
+              "qwk": 0.6313
+            }
+          },
+          "composite": {
+            "n": 156,
+            "human_mean": 3.3462,
+            "vlm_mean": 3.4017,
+            "mean_bias": 0.0556,
+            "mae": 0.3333,
+            "rmse": 0.4684,
+            "spearman_rho": 0.723,
+            "pearson_r": 0.8491,
+            "sum_qwk": 0.8205
+          },
+          "per_model": {
+            "gemini-3.5-flash-lite": {
+              "n": 39,
+              "human_composite": 2.4359,
+              "vlm_composite": 2.6838,
+              "signed_bias": 0.2479,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.3077,
+                "instruction_fidelity": 0.1282,
+                "fullness_and_organs": 0.3077
+              },
+              "generation_human_composite": 1.5641,
+              "generation_vlm_composite": 2.2051
+            },
+            "gemini-4-carbon-medium": {
+              "n": 39,
+              "human_composite": 3.7949,
+              "vlm_composite": 3.6923,
+              "signed_bias": -0.1026,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1282,
+                "instruction_fidelity": -0.4872,
+                "fullness_and_organs": 0.0513
+              },
+              "generation_human_composite": 4.2821,
+              "generation_vlm_composite": 3.7692
+            },
+            "gemini-4-hydrogen-medium": {
+              "n": 39,
+              "human_composite": 3.4872,
+              "vlm_composite": 3.5983,
+              "signed_bias": 0.1111,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.2564,
+                "instruction_fidelity": -0.1538,
+                "fullness_and_organs": 0.2308
+              },
+              "generation_human_composite": 3.4615,
+              "generation_vlm_composite": 3.7692
+            },
+            "gemini-4-neon-medium": {
+              "n": 39,
+              "human_composite": 3.6667,
+              "vlm_composite": 3.6325,
+              "signed_bias": -0.0342,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.0513,
+                "instruction_fidelity": -0.2564,
+                "fullness_and_organs": 0.1026
+              },
+              "generation_human_composite": 4.0,
+              "generation_vlm_composite": 3.7949
+            }
+          },
+          "ranking": {
+            "human_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "overall_strict_match": true,
+            "overall_no_inversion": true,
+            "overall_human_has_tie": false,
+            "overall_vlm_has_tie": false,
+            "overall_inversions": 0,
+            "human_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_generation": [
+              "gemini-4-neon-medium",
+              "gemini-4-carbon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "generation_strict_match": false,
+            "generation_no_inversion": false,
+            "generation_human_has_tie": false,
+            "generation_vlm_has_tie": true,
+            "generation_inversions": 1
+          }
+        },
+        "held_out_rendered": {
+          "n": 149,
+          "axes": {
+            "botanical_plausibility": {
+              "n": 149,
+              "human_mean": 3.1745,
+              "vlm_mean": 3.3691,
+              "mean_bias": 0.1946,
+              "mae": 0.396,
+              "rmse": 0.6398,
+              "spearman_rho": 0.5834,
+              "pearson_r": 0.6251,
+              "qwk": 0.5698
+            },
+            "instruction_fidelity": {
+              "n": 149,
+              "human_mean": 4.0067,
+              "vlm_mean": 3.8054,
+              "mean_bias": -0.2013,
+              "mae": 0.3624,
+              "rmse": 0.6655,
+              "spearman_rho": 0.4121,
+              "pearson_r": 0.6282,
+              "qwk": 0.5491
+            },
+            "fullness_and_organs": {
+              "n": 149,
+              "human_mean": 3.1879,
+              "vlm_mean": 3.3691,
+              "mean_bias": 0.1812,
+              "mae": 0.5436,
+              "rmse": 0.7985,
+              "spearman_rho": 0.5371,
+              "pearson_r": 0.5761,
+              "qwk": 0.4956
+            }
+          },
+          "composite": {
+            "n": 149,
+            "human_mean": 3.4564,
+            "vlm_mean": 3.5145,
+            "mean_bias": 0.0582,
+            "mae": 0.349,
+            "rmse": 0.4792,
+            "spearman_rho": 0.6793,
+            "pearson_r": 0.7715,
+            "sum_qwk": 0.6832
+          },
+          "per_model": {
+            "gemini-3.5-flash-lite": {
+              "n": 32,
+              "human_composite": 2.75,
+              "vlm_composite": 3.0521,
+              "signed_bias": 0.3021,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.375,
+                "instruction_fidelity": 0.1562,
+                "fullness_and_organs": 0.375
+              },
+              "generation_human_composite": 1.6667,
+              "generation_vlm_composite": 2.4242
+            },
+            "gemini-4-carbon-medium": {
+              "n": 39,
+              "human_composite": 3.7949,
+              "vlm_composite": 3.6923,
+              "signed_bias": -0.1026,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.1282,
+                "instruction_fidelity": -0.4872,
+                "fullness_and_organs": 0.0513
+              },
+              "generation_human_composite": 4.2821,
+              "generation_vlm_composite": 3.7692
+            },
+            "gemini-4-hydrogen-medium": {
+              "n": 39,
+              "human_composite": 3.4872,
+              "vlm_composite": 3.5983,
+              "signed_bias": 0.1111,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.2564,
+                "instruction_fidelity": -0.1538,
+                "fullness_and_organs": 0.2308
+              },
+              "generation_human_composite": 3.4615,
+              "generation_vlm_composite": 3.7692
+            },
+            "gemini-4-neon-medium": {
+              "n": 39,
+              "human_composite": 3.6667,
+              "vlm_composite": 3.6325,
+              "signed_bias": -0.0342,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.0513,
+                "instruction_fidelity": -0.2564,
+                "fullness_and_organs": 0.1026
+              },
+              "generation_human_composite": 4.0,
+              "generation_vlm_composite": 3.7949
+            }
+          },
+          "ranking": {
+            "human_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "overall_strict_match": true,
+            "overall_no_inversion": true,
+            "overall_human_has_tie": false,
+            "overall_vlm_has_tie": false,
+            "overall_inversions": 0,
+            "human_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_generation": [
+              "gemini-4-neon-medium",
+              "gemini-4-carbon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "generation_strict_match": false,
+            "generation_no_inversion": false,
+            "generation_human_has_tie": false,
+            "generation_vlm_has_tie": true,
+            "generation_inversions": 1
+          }
+        },
+        "all": {
+          "n": 180,
+          "axes": {
+            "botanical_plausibility": {
+              "n": 180,
+              "human_mean": 3.0889,
+              "vlm_mean": 3.25,
+              "mean_bias": 0.1611,
+              "mae": 0.3833,
+              "rmse": 0.628,
+              "spearman_rho": 0.6358,
+              "pearson_r": 0.7272,
+              "qwk": 0.6979
+            },
+            "instruction_fidelity": {
+              "n": 180,
+              "human_mean": 3.85,
+              "vlm_mean": 3.6722,
+              "mean_bias": -0.1778,
+              "mae": 0.3778,
+              "rmse": 0.6667,
+              "spearman_rho": 0.5598,
+              "pearson_r": 0.7793,
+              "qwk": 0.7354
+            },
+            "fullness_and_organs": {
+              "n": 180,
+              "human_mean": 3.0722,
+              "vlm_mean": 3.25,
+              "mean_bias": 0.1778,
+              "mae": 0.5222,
+              "rmse": 0.7958,
+              "spearman_rho": 0.608,
+              "pearson_r": 0.6654,
+              "qwk": 0.6116
+            }
+          },
+          "composite": {
+            "n": 180,
+            "human_mean": 3.337,
+            "vlm_mean": 3.3907,
+            "mean_bias": 0.0537,
+            "mae": 0.3537,
+            "rmse": 0.4938,
+            "spearman_rho": 0.7205,
+            "pearson_r": 0.8316,
+            "sum_qwk": 0.7979
+          },
+          "per_model": {
+            "gemini-3.5-flash-lite": {
+              "n": 45,
+              "human_composite": 2.4222,
+              "vlm_composite": 2.6741,
+              "signed_bias": 0.2519,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.2667,
+                "instruction_fidelity": 0.1333,
+                "fullness_and_organs": 0.3556
+              },
+              "generation_human_composite": 1.6,
+              "generation_vlm_composite": 2.2222
+            },
+            "gemini-4-carbon-medium": {
+              "n": 45,
+              "human_composite": 3.8074,
+              "vlm_composite": 3.6815,
+              "signed_bias": -0.1259,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.0889,
+                "instruction_fidelity": -0.4889,
+                "fullness_and_organs": 0.0222
+              },
+              "generation_human_composite": 4.2444,
+              "generation_vlm_composite": 3.7556
+            },
+            "gemini-4-hydrogen-medium": {
+              "n": 45,
+              "human_composite": 3.4667,
+              "vlm_composite": 3.5852,
+              "signed_bias": 0.1185,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.2444,
+                "instruction_fidelity": -0.1333,
+                "fullness_and_organs": 0.2444
+              },
+              "generation_human_composite": 3.4667,
+              "generation_vlm_composite": 3.7333
+            },
+            "gemini-4-neon-medium": {
+              "n": 45,
+              "human_composite": 3.6519,
+              "vlm_composite": 3.6222,
+              "signed_bias": -0.0296,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.0444,
+                "instruction_fidelity": -0.2222,
+                "fullness_and_organs": 0.0889
+              },
+              "generation_human_composite": 4.0222,
+              "generation_vlm_composite": 3.7778
+            }
+          },
+          "ranking": {
+            "human_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "overall_strict_match": true,
+            "overall_no_inversion": true,
+            "overall_human_has_tie": false,
+            "overall_vlm_has_tie": false,
+            "overall_inversions": 0,
+            "human_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_generation": [
+              "gemini-4-neon-medium",
+              "gemini-4-carbon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "generation_strict_match": false,
+            "generation_no_inversion": false,
+            "generation_human_has_tie": false,
+            "generation_vlm_has_tie": false,
+            "generation_inversions": 1
+          }
+        },
+        "all_rendered": {
+          "n": 173,
+          "axes": {
+            "botanical_plausibility": {
+              "n": 173,
+              "human_mean": 3.1734,
+              "vlm_mean": 3.341,
+              "mean_bias": 0.1676,
+              "mae": 0.3988,
+              "rmse": 0.6406,
+              "spearman_rho": 0.5794,
+              "pearson_r": 0.624,
+              "qwk": 0.5737
+            },
+            "instruction_fidelity": {
+              "n": 173,
+              "human_mean": 3.9653,
+              "vlm_mean": 3.7803,
+              "mean_bias": -0.185,
+              "mae": 0.3931,
+              "rmse": 0.68,
+              "spearman_rho": 0.4632,
+              "pearson_r": 0.6552,
+              "qwk": 0.5819
+            },
+            "fullness_and_organs": {
+              "n": 173,
+              "human_mean": 3.1561,
+              "vlm_mean": 3.341,
+              "mean_bias": 0.185,
+              "mae": 0.5434,
+              "rmse": 0.8118,
+              "spearman_rho": 0.5522,
+              "pearson_r": 0.5798,
+              "qwk": 0.4946
+            }
+          },
+          "composite": {
+            "n": 173,
+            "human_mean": 3.4316,
+            "vlm_mean": 3.4875,
+            "mean_bias": 0.0559,
+            "mae": 0.368,
+            "rmse": 0.5037,
+            "spearman_rho": 0.6829,
+            "pearson_r": 0.762,
+            "sum_qwk": 0.6767
+          },
+          "per_model": {
+            "gemini-3.5-flash-lite": {
+              "n": 38,
+              "human_composite": 2.6842,
+              "vlm_composite": 2.9825,
+              "signed_bias": 0.2982,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.3158,
+                "instruction_fidelity": 0.1579,
+                "fullness_and_organs": 0.4211
+              },
+              "generation_human_composite": 1.6923,
+              "generation_vlm_composite": 2.4103
+            },
+            "gemini-4-carbon-medium": {
+              "n": 45,
+              "human_composite": 3.8074,
+              "vlm_composite": 3.6815,
+              "signed_bias": -0.1259,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.0889,
+                "instruction_fidelity": -0.4889,
+                "fullness_and_organs": 0.0222
+              },
+              "generation_human_composite": 4.2444,
+              "generation_vlm_composite": 3.7556
+            },
+            "gemini-4-hydrogen-medium": {
+              "n": 45,
+              "human_composite": 3.4667,
+              "vlm_composite": 3.5852,
+              "signed_bias": 0.1185,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.2444,
+                "instruction_fidelity": -0.1333,
+                "fullness_and_organs": 0.2444
+              },
+              "generation_human_composite": 3.4667,
+              "generation_vlm_composite": 3.7333
+            },
+            "gemini-4-neon-medium": {
+              "n": 45,
+              "human_composite": 3.6519,
+              "vlm_composite": 3.6222,
+              "signed_bias": -0.0296,
+              "axis_signed_bias": {
+                "botanical_plausibility": 0.0444,
+                "instruction_fidelity": -0.2222,
+                "fullness_and_organs": 0.0889
+              },
+              "generation_human_composite": 4.0222,
+              "generation_vlm_composite": 3.7778
+            }
+          },
+          "ranking": {
+            "human_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_overall": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "overall_strict_match": true,
+            "overall_no_inversion": true,
+            "overall_human_has_tie": false,
+            "overall_vlm_has_tie": false,
+            "overall_inversions": 0,
+            "human_generation": [
+              "gemini-4-carbon-medium",
+              "gemini-4-neon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "vlm_generation": [
+              "gemini-4-neon-medium",
+              "gemini-4-carbon-medium",
+              "gemini-4-hydrogen-medium",
+              "gemini-3.5-flash-lite"
+            ],
+            "generation_strict_match": false,
+            "generation_no_inversion": false,
+            "generation_human_has_tie": false,
+            "generation_vlm_has_tie": false,
+            "generation_inversions": 1
+          }
+        }
+      }
+    }
+  }
+}
