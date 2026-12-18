@@ -206,7 +206,7 @@ def test_parse_judge_response_strict_validation() -> None:
     )
     assert parse_judge_response(prose_with_rp).botanical_plausibility == 4
 
-    # Conflicting duplicate JSON score objects must fail closed
+    # Conflicting duplicate JSON score objects must fail closed (both unfenced & separately fenced)
     conflicting = (
         '{"botanical_plausibility": 4, "instruction_fidelity": 4, '
         '"fullness_and_organs": 4, "rationale": "first"} '
@@ -215,6 +215,15 @@ def test_parse_judge_response_strict_validation() -> None:
     )
     with pytest.raises(JudgeParseError, match="conflicting"):
         parse_judge_response(conflicting)
+
+    conflicting_fenced = (
+        '```json\n{"botanical_plausibility": 1, "instruction_fidelity": 1, '
+        '"fullness_and_organs": 1, "rationale": "draft"}\n```\n'
+        '```json\n{"botanical_plausibility": 5, "instruction_fidelity": 5, '
+        '"fullness_and_organs": 5, "rationale": "final"}\n```'
+    )
+    with pytest.raises(JudgeParseError, match="conflicting"):
+        parse_judge_response(conflicting_fenced)
 
     long_rat = parse_judge_response(
         json.dumps(

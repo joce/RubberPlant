@@ -7,7 +7,6 @@ import hashlib
 import json
 import math
 import os
-import re
 import tempfile
 import threading
 import time
@@ -51,9 +50,6 @@ ACCEPTANCE_MIN_HELD_OUT_RENDERED_SPEARMAN = 0.72
 ACCEPTANCE_MAX_HELD_OUT_MAE = 0.55
 ACCEPTANCE_MIN_HELD_OUT_MODELS = 4
 ACCEPTANCE_MIN_HELD_OUT_SPECIMENS = 156
-
-_FENCE_TAGGED_JSON_RE = re.compile(r"```(?:json|JSON)\s*\n(.*?)```", re.DOTALL)
-_FENCE_ANY_RE = re.compile(r"```[^\n]*\n(.*?)```", re.DOTALL)
 
 _DEFAULT_RUBRIC_ANCHORS = "\n".join(
     [
@@ -518,41 +514,30 @@ def parse_judge_response(raw_text: str) -> ParsedJudgeScore:
     if not stripped:
         raise JudgeParseError("empty judge response")
 
-    # Prefer fenced JSON blocks first; fall back to raw-decoding every `{...}` in the response
-    # so RubberPlant polygon syntax `{ . }` in surrounding prose never corrupts extraction.
-    search_texts: list[str] = []
-    for m in _FENCE_TAGGED_JSON_RE.finditer(stripped):
-        search_texts.append(m.group(1).strip())
-    for m in _FENCE_ANY_RE.finditer(stripped):
-        body = m.group(1).strip()
-        if body not in search_texts:
-            search_texts.append(body)
-    search_texts.append(stripped)
+    # Scan the entire response (including all fenced blocks and prose) with `raw_decode` so
+    # RubberPlant `{ . }` syntax never corrupts extraction AND conflicting score objects across
+    # separate fenced/unfenced blocks are always detected and rejected.
+    objs, last_err = _decode_json_objects_in_text(stripped)
+    valid_scores: list[ParsedJudgeScore] = []
+    for obj in objs:
+        try:
+            valid_scores.append(_validate_score_dict(obj))
+        except JudgeParseError as exc:
+            last_err = exc
 
-    last_err: Exception | None = None
-    for block in search_texts:
-        objs, decode_err = _decode_json_objects_in_text(block)
-        if decode_err is not None:
-            last_err = decode_err
-        valid_scores: list[ParsedJudgeScore] = []
-        for obj in objs:
-            try:
-                valid_scores.append(_validate_score_dict(obj))
-            except JudgeParseError as exc:
-                last_err = exc
-        if len(valid_scores) == 1:
+    if len(valid_scores) == 1:
+        return valid_scores[0]
+    if len(valid_scores) > 1:
+        # Allow identical repeats; fail closed on conflicting score objects.
+        unique_tuples = {
+            (s.botanical_plausibility, s.instruction_fidelity, s.fullness_and_organs)
+            for s in valid_scores
+        }
+        if len(unique_tuples) == 1:
             return valid_scores[0]
-        if len(valid_scores) > 1:
-            # Allow identical repeats; fail closed on conflicting score objects.
-            unique_tuples = {
-                (s.botanical_plausibility, s.instruction_fidelity, s.fullness_and_organs)
-                for s in valid_scores
-            }
-            if len(unique_tuples) == 1:
-                return valid_scores[0]
-            raise JudgeParseError(
-                f"ambiguous judge response contained {len(valid_scores)} conflicting score objects"
-            )
+        raise JudgeParseError(
+            f"ambiguous judge response contained {len(valid_scores)} conflicting score objects"
+        )
 
     raise JudgeParseError(f"failed to parse judge JSON: {last_err or 'no JSON object found'}")
 
