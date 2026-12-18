@@ -1,0 +1,222 @@
+{
+  "schema_version": 1,
+  "benchmark_version": 2,
+  "split": "test",
+  "corpus_split_version": 2,
+  "eval_seed": 2026,
+  "targets": [
+    {
+      "item_id": "broadleaf_orchard_apple",
+      "family_id": "broadleaf_orchard_apple",
+      "category": "broadleaf",
+      "split": "test",
+      "starter_path": "benchmarks/v2/starters/full/broadleaf_orchard_apple.rp",
+      "starter_sha256": "c6bc8e1051e99c191ba3dfb24529dd50a0dafd1411dbbbad295c0b4638cf092b",
+      "engine_seed": 0,
+      "gt_params": {
+        "trunk_h": 0.860046,
+        "trunk_w": 0.339864,
+        "bough_spread": 38.886299,
+        "limb_len": 0.918877,
+        "gnarl": 13.730187,
+        "droop": 0.036308,
+        "sprout_len": 0.702378,
+        "leaf_size": 0.247882,
+        "apple_rad": 0.065153
+      },
+      "gt_azimuth_deg": 328.77
+    },
+    {
+      "item_id": "conifer_pyramidal_fir",
+      "family_id": "conifer_pyramidal_fir",
+      "category": "conifers",
+      "split": "test",
+      "starter_path": "benchmarks/v2/starters/full/conifer_pyramidal_fir.rp",
+      "starter_sha256": "7bb14773d40d978fae78ec4b202588da242b1b9fe0e7f6cf26c3e376eee03b35",
+      "engine_seed": 0,
+      "gt_params": {
+        "bare_base": 1.38013,
+        "tier_step": 0.485612,
+        "trunk_w": 0.313474,
+        "crown_width": 0.992588,
+        "whorl_pitch": 70.871734,
+        "tip_curl": 30.111105,
+        "spray_len": 0.260059,
+        "droop": 0.012838
+      },
+      "gt_azimuth_deg": 181.97
+    },
+    {
+      "item_id": "desert_gnarled_olive",
+      "family_id": "desert_gnarled_olive",
+      "category": "bonsai_desert",
+      "split": "test",
+      "starter_path": "benchmarks/v2/starters/full/desert_gnarled_olive.rp",
+      "starter_sha256": "c84c450e02ba7e86f9d9f4a65b528f77316e8ab2defaeb6707bd1e34f23c2a9f",
+      "engine_seed": 0,
+      "gt_params": {
+        "trunk_len": 1.025062,
+        "trunk_width": 1.142541,
+        "trunk_twist": 22.593613,
+        "bough_spread": 43.095194,
+        "taper_rate": 0.806484,
+        "leaf_scale": 0.523883,
+        "olive_scale": 0.910162
+      },
+      "gt_azimuth_deg": 32.87
+    },
+    {
+      "item_id": "fern_hartstongue_rosette",
+      "family_id": "fern_hartstongue_rosette",
+      "category": "ferns",
+      "split": "test",
+      "starter_path": "benchmarks/v2/starters/full/fern_hartstongue_rosette.rp",
+      "starter_sha256": "f45c4315f324ea95c6eff12d37fe61912c368c443e99fc61a1b888be1db21ef5",
+      "engine_seed": 0,
+      "gt_params": {
+        "frond_n": 19.986353,
+        "frond_len": 3.857316,
+        "blade_w": 0.583085,
+        "wave_amp": 0.201518,
+        "wave_freq": 7.239275,
+        "arch_deg": 42.864601,
+        "petiole_len": 0.748559
+      },
+      "gt_azimuth_deg": 299.64
+    },
+    {
+      "item_id": "flower_compound_umbel",
+      "family_id": "flower_compound_umbel",
+      "category": "flowers",
+      "split": "test",
+      "starter_path": "benchmarks/v2/starters/full/flower_compound_umbel.rp",
+      "starter_sha256": "ad0b949bf1c6f2c399a18bdc9cede05c967ebbf326d26712f75010cb40e04e18",
+      "engine_seed": 0,
+      "gt_params": {
+        "umbel_count": 4.354677,
+        "primary_rays": 14.046362,
+        "ray_len": 0.689292,
+        "umbel_spread": 59.018758,
+        "florets_per_umbellet": 8.20529,
+        "floret_scale": 0.188332,
+        "stem_height": 3.518874
+      },
+      "gt_azimuth_deg": 272.94
+    },
+    {
+      "item_id": "fruit_trailing_gourd",
+      "family_id": "fruit_trailing_gourd",
+      "category": "fruiting_herbs",
+      "split": "test",
+      "starter_path": "benchmarks/v2/starters/full/fruit_trailing_gourd.rp",
+      "starter_sha256": "a503f4d0431614df72d3eb604d9bbd859c2ca33184961ef9967defa87a7b0ac1",
+      "engine_seed": 0,
+      "gt_params": {
+        "vine_step": 0.543918,
+        "vine_zig": 37.073452,
+        "petiole_height": 0.751661,
+        "leaf_width": 0.766054,
+        "gourd_radius": 0.418598,
+        "gourd_height": 0.684632,
+        "tendril_curl": 0.121101
+      },
+      "gt_azimuth_deg": 175.53
+    },
+    {
+      "item_id": "grass_papyrus_umbel",
+      "family_id": "grass_papyrus_umbel",
+      "category": "grasses",
+      "split": "test",
+      "starter_path": "benchmarks/v2/starters/full/grass_papyrus_umbel.rp",
+      "starter_sha256": "6d5aa2be59a3956f58ba7a9cfaf70ac875921d457907224d97fb65a56cfd21ca",
+      "engine_seed": 0,
+      "gt_params": {
+        "stalk_count": 10.094641,
+        "stalk_height": 6.2955,
+        "stalk_radius": 0.072949,
+        "ray_count": 50.936038,
+        "ray_len": 1.025089,
+        "ray_droop": 10.595592,
+        "bract_scale": 0.580275
+      },
+      "gt_azimuth_deg": 324.85
+    },
+    {
+      "item_id": "palm_banana_clump",
+      "family_id": "palm_banana_clump",
+      "category": "palms",
+      "split": "test",
+      "starter_path": "benchmarks/v2/starters/full/palm_banana_clump.rp",
+      "starter_sha256": "516a6d7db4ae46347c03c4af021cc786676787bb04b3fdbabe1f938ff5ba5acf",
+      "engine_seed": 0,
+      "gt_params": {
+        "stem_n": 5.883219,
+        "main_h": 5.331038,
+        "stem_w": 0.480953,
+        "leaf_len": 3.714188,
+        "leaf_w": 1.194964,
+        "leaf_droop": 42.068835,
+        "heart_scale": 0.648638
+      },
+      "gt_azimuth_deg": 205.0
+    },
+    {
+      "item_id": "root_aerial_prop",
+      "family_id": "root_aerial_prop",
+      "category": "roots",
+      "split": "test",
+      "starter_path": "benchmarks/v2/starters/full/root_aerial_prop.rp",
+      "starter_sha256": "b481ce070b309bd0c3dea84bd9a056c6cb8e9937f0ed97f7ac0aa9cea94a04c0",
+      "engine_seed": 0,
+      "gt_params": {
+        "elev_height": 1.823328,
+        "trunk_height": 1.247149,
+        "prop_spread": 119.757904,
+        "prop_arch": 13.086687,
+        "feeder_depth": 2.453996,
+        "feeder_len": 0.274746,
+        "canopy_scale": 0.645299
+      },
+      "gt_azimuth_deg": 205.75
+    },
+    {
+      "item_id": "shrub_flowering_azalea",
+      "family_id": "shrub_flowering_azalea",
+      "category": "shrubs",
+      "split": "test",
+      "starter_path": "benchmarks/v2/starters/full/shrub_flowering_azalea.rp",
+      "starter_sha256": "cdf4180424c9ddc89d23513c5e8a695b0505656e320a887432b0870a8252d1f2",
+      "engine_seed": 0,
+      "gt_params": {
+        "tier_step": 0.346692,
+        "spread_angle": 27.376915,
+        "fork_weight": 1.731191,
+        "leaf_scale": 0.199516,
+        "flower_scale": 0.169597,
+        "lift_angle": 8.254619,
+        "twig_w": 0.064873
+      },
+      "gt_azimuth_deg": 314.87
+    },
+    {
+      "item_id": "weeping_pergola_wisteria",
+      "family_id": "weeping_pergola_wisteria",
+      "category": "weeping",
+      "split": "test",
+      "starter_path": "benchmarks/v2/starters/full/weeping_pergola_wisteria.rp",
+      "starter_sha256": "35df1000d91e063b1c57140f62a12ed20b6fc9c39e59d99701b025b9db8d8a69",
+      "engine_seed": 0,
+      "gt_params": {
+        "post_h": 3.57144,
+        "span_x": 3.6906,
+        "span_z": 2.289959,
+        "post_w": 0.157859,
+        "rafter_w": 0.079171,
+        "raceme_step": 0.09439,
+        "floret_size": 0.108837,
+        "leaf_size": 0.398912
+      },
+      "gt_azimuth_deg": 40.93
+    }
+  ]
+}

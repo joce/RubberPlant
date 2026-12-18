@@ -1,0 +1,103 @@
+(* Hero Tussock Sedge (Carex stricta / C. elata, STOCHASTIC):
+   Shaggy peat-and-sheath tussock hummock erupting into an overflowing fountain
+   of 190 stochastic V-keeled sedge blades and 14 triangular fruiting culms. *)
+
+let blade_count    = 190;
+let blade_len      = 3.8;
+let blade_bend     = 10.6;
+let hummock_radius = 0.64;
+let blade_width    = 0.068;
+let culm_count     = 14;
+let culm_height    = 4.1;
+
+settings { derivations = 50; width_scale = 1; }
+
+fn frac(v) = v - floor(v);
+fn hummock_y(u) = 0.46 * (1.0 - 0.50 * (clamp(u, 0, 1) ^ 1.6));
+fn blade_taper(t, w) = w * lerp(1.00, 0.05, smoothstep(0.16, 1.0, clamp(t, 0, 1)) ^ 1.15);
+
+axiom:
+  '(2) ContourSides(12) ContourCircle !(hummock_radius * 0.90) StartGC
+  F(0.14) !(hummock_radius * 0.84) F(0.14) !(hummock_radius * 0.68) F(0.12) !(0) F(0.04) EndGC
+  Span(0, 0, 76, 76)
+  Span(1, 0, max(48, round(blade_count)), max(48, round(blade_count)))
+  Span(2, 0, max(4, round(culm_count)), max(4, round(culm_count)));
+
+(* O(log N) range dispatcher: peat skirts (0), sedge blades (1), fruiting culms (2) *)
+Span(kind, lo, hi, n) :
+  when hi - lo > 1 -> Span(kind, lo, floor((lo + hi) / 2), n) Span(kind, floor((lo + hi) / 2), hi, n)
+  else -> Spawn(kind, lo, n);
+
+Spawn(kind, k, n) :
+  when kind == 0 ->
+    [ /(137.508 * k + 17) f(0.24 + 0.20 * frac(k * 0.618 + 0.13))
+      &(90) f(hummock_radius * (0.58 + 0.38 * frac(k * 0.43))) ^(90) &(44 + 42 * frac(k * 0.73))
+      '(lerp(2, 3, (k % 3) == 0)) ContourSides(4) ContourV(0.45) !(blade_width * lerp(1.24, 1.12, (k % 3) == 0)) StartGC
+      ?P(0, 0, 0) WispSeg(0, 0.65 + 0.48 * frac(k * 0.37), blade_width * lerp(1.24, 1.12, (k % 3) == 0)) ]
+  when kind == 1 -> SedgeSpawn(k, k / max(1, n - 1))
+  else -> CulmSpawn(k, k / max(1, n - 1));
+
+?P(x, y, z) < WispSeg(s, wlen, w) :
+  when s >= 6 || y <= 0.20 -> !(0) F(0.01) EndGC
+  else -> &(14.0) !(max(0.005, w * (1.0 - 0.82 * s / 6))) F(wlen / 6) ?P(0, 0, 0) WispSeg(s + 1, wlen, w);
+
+SedgeSpawn(k, u) :
+  weight 0.36 -> StartBlade(137.508 * k + 8 * sin(31 * k), u, 0.96, 6 + 56 * (u ^ 0.88),
+                            blade_len * (0.74 + 0.36 * sin(180 * u)), blade_width, blade_bend * (0.60 + 0.62 * u), 1, 2.6)
+  weight 0.34 -> StartBlade(137.508 * k - 10 * cos(37 * k), u, 0.94, 10 + 52 * (u ^ 0.84),
+                            blade_len * (0.80 + 0.30 * (1.0 - 0.4 * u)), blade_width * 1.08, blade_bend * (0.66 + 0.58 * u), 1, -2.4)
+  weight 0.30 -> StartBlade(137.508 * k + 15 * sin(59 * k), u, 0.92, 5 + 58 * (u ^ 0.96),
+                            blade_len * (0.68 + 0.42 * frac(k * 0.618 + 0.21)), blade_width * 0.94, blade_bend * (0.56 + 0.68 * u), k % 6, 1.8);
+
+StartBlade(yaw, u, rm, pitch, len, w, bend, tf, tw) ->
+  [ /(yaw) f(hummock_y(sqrt(u))) &(90) f(hummock_radius * rm * sqrt(u)) ^(90) &(pitch)
+    '(1) ContourSides(4) ContourV(0.62) !(w) StartGC ?P(0, 0, 0) SedgeBlade(0, len, w, bend, tf, tw) ];
+
+?P(x, y, z) < SedgeBlade(s, len, w, bend, tf, tw) :
+  when s >= 11 || (s >= 2 && y <= 0.38) -> !(0) F(0.01) EndGC
+  else ->
+    '(lerp(1, 3, s >= 9 && tf == 0)) /(tw)
+    &(bend * (0.56 + 0.94 * ((s / 11) ^ 1.15))) ContourV(0.62 * (1.0 - 0.55 * s / 11))
+    !(max(0.004, blade_taper((s + 0.6) / 11, w))) F(len / 11)
+    ?P(0, 0, 0) SedgeBlade(s + 1, len, w, bend, tf, tw);
+
+CulmSpawn(k, u) :
+  weight 0.5 -> StartCulm(137.508 * k + 31, u, 0.48, 6.0 + 16.0 * u, 0.42, culm_height * (0.76 + 0.26 * sin(180 * u)), 2.8 + 2.4 * u)
+  weight 0.5 -> StartCulm(137.508 * k + 43, u, 0.44, 8.0 + 17.0 * u, 0.40, culm_height * (0.72 + 0.28 * (1.0 - 0.4 * u)), 3.2 + 2.5 * u);
+
+StartCulm(yaw, u, rm, pitch, wm, h, arch) ->
+  [ /(yaw) f(hummock_y((rm + 0.02) * sqrt(u))) &(90) f(hummock_radius * rm * sqrt(u)) ^(90) &(pitch)
+    '(1) ContourSides(3) ContourCircle !(max(0.018, blade_width * wm)) StartGC SedgeCulm(0, h, arch) ];
+
+SedgeCulm(s, h, arch) :
+  when s < 9 ->
+    &(arch * (0.55 + 0.85 * ((s / 9) ^ 1.25))) !(max(0.010, blade_width * 0.42 * (1.0 - 0.42 * s / 9))) F(h / 9)
+    SedgeCulm(s + 1, h, arch)
+  else ->
+    !(max(0.009, blade_width * 0.24)) EndGC
+    [ +(36) BractLeaf(0.70) ] [ +(22) &(12) FemaleSpike(0, 6, 0.38) ] '(1) &(4) !(0.011) F(0.24) /(135)
+    [ +(34) BractLeaf(0.48) ] [ +(18) &(10) FemaleSpike(0, 5, 0.32) ] '(1) &(4) !(0.009) F(0.20)
+    MaleSpike(0, 7, 0.44);
+
+FemaleSpike(k, n, slen) :
+  when k < n ->
+    '(2) &(2.5) !(0.012) F(slen / max(1, n)) /(90)
+    [ +(36) Utricle(1.0 - 0.25 * (k / max(1, n))) ] [ -(36) Utricle(1.0 - 0.25 * (k / max(1, n))) ]
+    [ /(45) +(34) Utricle(0.90 - 0.20 * (k / max(1, n))) ] [ /(45) -(34) Utricle(0.90 - 0.20 * (k / max(1, n))) ]
+    FemaleSpike(k + 1, n, slen)
+  else -> Utricle(0.70);
+
+MaleSpike(k, n, slen) :
+  when k < n ->
+    '(2) &(2.2) !(0.010) F(slen / max(1, n)) /(72)
+    [ +(28) Utricle(0.75) ] [ -(28) '(3) !(0.005) F(0.055) ]
+    MaleSpike(k + 1, n, slen)
+  else -> '(2) !(0.006) F(0.05);
+
+BractLeaf(blen) as
+  '(1) ContourSides(4) ContourV(0.50) !(blade_width * 0.52) StartGC
+  &(10) !(blade_width * 0.40) F(blen * 0.35) &(14) !(blade_width * 0.22) F(blen * 0.35) &(16) !(0) F(blen * 0.30) EndGC;
+
+Utricle(sc) as
+  '(2) ContourSides(6) ContourCircle !(0) StartGC
+  !(0.022 * sc) F(0.036 * sc) !(0.018 * sc) F(0.032 * sc) !(0) F(0.026 * sc) EndGC;

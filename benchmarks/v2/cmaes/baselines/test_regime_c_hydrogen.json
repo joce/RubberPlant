@@ -1,0 +1,2067 @@
+{
+  "schema_version": 1,
+  "baseline_id": "test_regime_c_hydrogen",
+  "eval_manifest": {
+    "timestamp_utc": "2026-12-18T14:55:50.604170+00:00",
+    "regime": "C",
+    "split": "test",
+    "family_ids": null,
+    "eval_seed": 2026,
+    "targets_file": "benchmarks/v2/cmaes/targets.test.v2.json",
+    "targets_sha256": "ffc51836f48e84acad53d4ead001eb4b3f8dd798304148dfb28b6390d98fa54b",
+    "targets_per_family": 1,
+    "top_k": 3,
+    "adapt": false,
+    "thumbnail_sheets": [
+      {
+        "path": "benchmarks/v2/cmaes/catalog_sheet_1.png",
+        "sha256": "227a5c994d73370625779e72b8181c31ed042659850abb8bb039bc2ce7e5f76b"
+      },
+      {
+        "path": "benchmarks/v2/cmaes/catalog_sheet_2.png",
+        "sha256": "b3907795bd095864511b9e3c0760791b456efbb3ed3651a3a920ef8ab6ccbae3"
+      }
+    ],
+    "cmaes_config": {
+      "sigma0": 0.22,
+      "generations": 50,
+      "popsize": null,
+      "cma_seed": 42,
+      "silhouette_size": 256,
+      "workers": 4,
+      "loss_weights": {
+        "iou": 0.5,
+        "dt": 0.35,
+        "prop": 0.15
+      }
+    },
+    "model": "gemini:gemini-4-hydrogen",
+    "thinking_level": "medium"
+  },
+  "summary": {
+    "regime": "C",
+    "split": "test",
+    "item_count": 11,
+    "succeeded": 11,
+    "failed": 0,
+    "loss_weights": {
+      "iou": 0.5,
+      "dt": 0.35,
+      "prop": 0.15
+    },
+    "generations": 50,
+    "sigma0": 0.22,
+    "cma_seed": 42,
+    "mean_initial_loss": 0.2351,
+    "mean_best_loss": 0.125,
+    "mean_initial_iou": 0.5296,
+    "mean_canonical_iou": 0.7071,
+    "mean_dt": 0.0011,
+    "mean_unseen_3d_iou": 0.6594,
+    "mean_unseen_3d_dt": 0.0022,
+    "mean_continuous_param_unit_mae": 0.2126,
+    "mean_discrete_count_exact_rate": 0.0833,
+    "mean_azimuth_error_deg": 19.7946,
+    "vlm_top1_accuracy": 0.8182,
+    "vlm_topk_accuracy": 1.0,
+    "total_vlm_usd": 0.377958,
+    "mean_elapsed_s": 123.5085,
+    "targets_file": "benchmarks/v2/cmaes/targets.test.v2.json",
+    "targets_sha256": "ffc51836f48e84acad53d4ead001eb4b3f8dd798304148dfb28b6390d98fa54b",
+    "elapsed_s": 1363.406
+  },
+  "items": [
+    {
+      "item_id": "broadleaf_orchard_apple",
+      "regime": "C",
+      "gt_family_id": "broadleaf_orchard_apple",
+      "gt_category": "broadleaf",
+      "gt_split": "test",
+      "selected_family_id": "broadleaf_orchard_apple",
+      "vlm_top1_hit": true,
+      "vlm_topk_hit": true,
+      "initial_loss": 0.16743288989171384,
+      "initial_iou": 0.6983731081004478,
+      "best_loss": 0.0652495016125376,
+      "canonical_iou": 0.8667071756062531,
+      "dt": 0.0002731142665933074,
+      "ms_iou": 0.11719705240787584,
+      "prop": 0.043702569435280156,
+      "gt_azimuth_deg": 328.77,
+      "fitted_azimuth_deg": 328.5362661714077,
+      "unseen_views": {
+        "views": [
+          {
+            "name": "side_90",
+            "gt_camera": "58.7700,0.0000,fit",
+            "fitted_camera": "58.5363,0.0000,fit",
+            "breakdown": {
+              "total": 0.08889903381739221,
+              "ms_iou": 0.1619342645895442,
+              "dt": 0.0004132228285780177,
+              "prop": 0.0519151568841186,
+              "canonical_iou": 0.8112285417557579,
+              "raw_fg_pixels": 8010,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          },
+          {
+            "name": "iso_34",
+            "gt_camera": "3.7700,25.0000,fit",
+            "fitted_camera": "3.5363,25.0000,fit",
+            "breakdown": {
+              "total": 0.07443382112298523,
+              "ms_iou": 0.13564038492333863,
+              "dt": 0.00033168865872458265,
+              "prop": 0.04331691753841545,
+              "canonical_iou": 0.8416197319867935,
+              "raw_fg_pixels": 10152,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          },
+          {
+            "name": "top_down",
+            "gt_camera": "328.7700,90.0000,fit",
+            "fitted_camera": "328.5363,90.0000,fit",
+            "breakdown": {
+              "total": 0.08943976763708841,
+              "ms_iou": 0.1557100179806406,
+              "dt": 0.0003524763982437674,
+              "prop": 0.07640927938255197,
+              "canonical_iou": 0.8217846197202945,
+              "raw_fg_pixels": 11599,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          }
+        ],
+        "mean_canonical_iou": 0.8248776311542819,
+        "mean_dt": 0.0003657959618487893,
+        "mean_loss": 0.08425754085915528
+      },
+      "param_recovery": {
+        "discrete_params": [],
+        "continuous_params": [
+          {
+            "name": "trunk_h",
+            "scale": "linear",
+            "target": 0.860046,
+            "fitted": 0.9797188478305794,
+            "unit_abs_error": 0.13296983092286602,
+            "abs_error": 0.11967284783057941,
+            "rel_error": 0.13914703147340887
+          },
+          {
+            "name": "trunk_w",
+            "scale": "linear",
+            "target": 0.339864,
+            "fitted": 0.3415997908370444,
+            "unit_abs_error": 0.004821641214012212,
+            "abs_error": 0.001735790837044393,
+            "rel_error": 0.0051073100918143524
+          },
+          {
+            "name": "bough_spread",
+            "scale": "linear",
+            "target": 38.886299,
+            "fitted": 38.40823029673413,
+            "unit_abs_error": 0.01810866300249503,
+            "abs_error": 0.47806870326586903,
+            "rel_error": 0.012294013973041482
+          },
+          {
+            "name": "limb_len",
+            "scale": "linear",
+            "target": 0.918877,
+            "fitted": 0.8665936116606621,
+            "unit_abs_error": 0.05562062589291278,
+            "abs_error": 0.05228338833933799,
+            "rel_error": 0.05689922409564935
+          },
+          {
+            "name": "gnarl",
+            "scale": "linear",
+            "target": 13.730187,
+            "fitted": 12.106887085448008,
+            "unit_abs_error": 0.13527499287933273,
+            "abs_error": 1.6232999145519926,
+            "rel_error": 0.11822853647601395
+          },
+          {
+            "name": "droop",
+            "scale": "log",
+            "target": 0.036308,
+            "fitted": 0.030283764500135302,
+            "unit_abs_error": 0.25668160016121155,
+            "abs_error": 0.0060242354998646976,
+            "rel_error": 0.1659203343578467
+          },
+          {
+            "name": "sprout_len",
+            "scale": "log",
+            "target": 0.702378,
+            "fitted": 0.5550757090786861,
+            "unit_abs_error": 0.3327849996544045,
+            "abs_error": 0.14730229092131386,
+            "rel_error": 0.20971939742035467
+          },
+          {
+            "name": "leaf_size",
+            "scale": "log",
+            "target": 0.247882,
+            "fitted": 0.2854524242122544,
+            "unit_abs_error": 0.2000296141309123,
+            "abs_error": 0.03757042421225443,
+            "rel_error": 0.15156576198455082
+          },
+          {
+            "name": "apple_rad",
+            "scale": "log",
+            "target": 0.065153,
+            "fitted": 0.137888874977454,
+            "unit_abs_error": 0.6605489094517875,
+            "abs_error": 0.072735874977454,
+            "rel_error": 1.1163856610970178
+          }
+        ],
+        "discrete_exact_rate": null,
+        "discrete_int_mae": null,
+        "continuous_unit_mae": 0.1996489863677705,
+        "continuous_rel_mae": 0.21947414121885533,
+        "azimuth_error_deg": 0.23373382859227831,
+        "world_scale_note": "Single-view auto-fitted silhouettes (`--camera az,el,fit`, pad=1.15) are invariant to uniform global 3D scaling; absolute length/width parameters that scale the whole plant uniformly are unobservable up to a common scale factor, while ratios, angles, droop, and discrete counts remain identifiable."
+      },
+      "multi_seed": null,
+      "vlm_estimated_usd": 0.036108,
+      "elapsed_s": 156.204,
+      "error": null
+    },
+    {
+      "item_id": "conifer_pyramidal_fir",
+      "regime": "C",
+      "gt_family_id": "conifer_pyramidal_fir",
+      "gt_category": "conifers",
+      "gt_split": "test",
+      "selected_family_id": "conifer_pyramidal_fir",
+      "vlm_top1_hit": true,
+      "vlm_topk_hit": true,
+      "initial_loss": 0.18662410920892694,
+      "initial_iou": 0.6623024109851509,
+      "best_loss": 0.06375428697587306,
+      "canonical_iou": 0.8488726386349786,
+      "dt": 0.00023362424799154268,
+      "ms_iou": 0.11478925437393646,
+      "prop": 0.04185260868071854,
+      "gt_azimuth_deg": 181.97,
+      "fitted_azimuth_deg": 180.89620586692695,
+      "unseen_views": {
+        "views": [
+          {
+            "name": "side_90",
+            "gt_camera": "271.9700,0.0000,fit",
+            "fitted_camera": "270.8962,0.0000,fit",
+            "breakdown": {
+              "total": 0.07212800886105647,
+              "ms_iou": 0.1388244730641465,
+              "dt": 0.0003099122323770191,
+              "prop": 0.01738202031767509,
+              "canonical_iou": 0.8119284294234592,
+              "raw_fg_pixels": 4084,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          },
+          {
+            "name": "iso_34",
+            "gt_camera": "216.9700,25.0000,fit",
+            "fitted_camera": "215.8962,25.0000,fit",
+            "breakdown": {
+              "total": 0.09134058709224566,
+              "ms_iou": 0.16970023025200703,
+              "dt": 0.00034531902380739466,
+              "prop": 0.04246406871939708,
+              "canonical_iou": 0.7966708430284589,
+              "raw_fg_pixels": 3740,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          },
+          {
+            "name": "top_down",
+            "gt_camera": "181.9700,90.0000,fit",
+            "fitted_camera": "180.8962,90.0000,fit",
+            "breakdown": {
+              "total": 0.04865495757884844,
+              "ms_iou": 0.08847485729848042,
+              "dt": 0.00023194105899726938,
+              "prop": 0.028908997059727878,
+              "canonical_iou": 0.8947751242574857,
+              "raw_fg_pixels": 5426,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          }
+        ],
+        "mean_canonical_iou": 0.834458132236468,
+        "mean_dt": 0.00029572410506056103,
+        "mean_loss": 0.07070785117738353
+      },
+      "param_recovery": {
+        "discrete_params": [],
+        "continuous_params": [
+          {
+            "name": "bare_base",
+            "scale": "log",
+            "target": 1.38013,
+            "fitted": 1.1298059147920578,
+            "unit_abs_error": 0.28202098553816723,
+            "abs_error": 0.25032408520794225,
+            "rel_error": 0.18137717838750134
+          },
+          {
+            "name": "tier_step",
+            "scale": "linear",
+            "target": 0.485612,
+            "fitted": 0.4149523504700701,
+            "unit_abs_error": 0.477430064391418,
+            "abs_error": 0.07065964952992987,
+            "rel_error": 0.14550639096630616
+          },
+          {
+            "name": "trunk_w",
+            "scale": "linear",
+            "target": 0.313474,
+            "fitted": 0.2591473682440698,
+            "unit_abs_error": 0.493878470508456,
+            "abs_error": 0.054326631755930166,
+            "rel_error": 0.17330506439427248
+          },
+          {
+            "name": "crown_width",
+            "scale": "linear",
+            "target": 0.992588,
+            "fitted": 0.7878454020504304,
+            "unit_abs_error": 0.15279298354445492,
+            "abs_error": 0.20474259794956962,
+            "rel_error": 0.20627148217545407
+          },
+          {
+            "name": "whorl_pitch",
+            "scale": "linear",
+            "target": 70.871734,
+            "fitted": 67.31945887336599,
+            "unit_abs_error": 0.12686696880835768,
+            "abs_error": 3.552275126634015,
+            "rel_error": 0.05012259367936468
+          },
+          {
+            "name": "tip_curl",
+            "scale": "linear",
+            "target": 30.111105,
+            "fitted": 21.680030914907178,
+            "unit_abs_error": 0.5404534669931296,
+            "abs_error": 8.43107408509282,
+            "rel_error": 0.2799988271799664
+          },
+          {
+            "name": "spray_len",
+            "scale": "log",
+            "target": 0.260059,
+            "fitted": 0.2642625434128853,
+            "unit_abs_error": 0.022641770073952294,
+            "abs_error": 0.004203543412885313,
+            "rel_error": 0.016163806724186873
+          },
+          {
+            "name": "droop",
+            "scale": "log",
+            "target": 0.012838,
+            "fitted": 0.011631925359200056,
+            "unit_abs_error": 0.13957831142868382,
+            "abs_error": 0.001206074640799944,
+            "rel_error": 0.09394568007477364
+          }
+        ],
+        "discrete_exact_rate": null,
+        "discrete_int_mae": null,
+        "continuous_unit_mae": 0.2794578776608274,
+        "continuous_rel_mae": 0.14333637794772822,
+        "azimuth_error_deg": 1.0737941330730507,
+        "world_scale_note": "Single-view auto-fitted silhouettes (`--camera az,el,fit`, pad=1.15) are invariant to uniform global 3D scaling; absolute length/width parameters that scale the whole plant uniformly are unobservable up to a common scale factor, while ratios, angles, droop, and discrete counts remain identifiable."
+      },
+      "multi_seed": null,
+      "vlm_estimated_usd": 0.035276,
+      "elapsed_s": 128.906,
+      "error": null
+    },
+    {
+      "item_id": "desert_gnarled_olive",
+      "regime": "C",
+      "gt_family_id": "desert_gnarled_olive",
+      "gt_category": "bonsai_desert",
+      "gt_split": "test",
+      "selected_family_id": "desert_gnarled_olive",
+      "vlm_top1_hit": false,
+      "vlm_topk_hit": true,
+      "initial_loss": 0.12309455412616732,
+      "initial_iou": 0.7556517973148549,
+      "best_loss": 0.011301967579271295,
+      "canonical_iou": 0.9737776025236593,
+      "dt": 4.157217780225448e-05,
+      "ms_iou": 0.022109456988504046,
+      "prop": 0.0015512588185898832,
+      "gt_azimuth_deg": 32.87,
+      "fitted_azimuth_deg": 33.156418631986625,
+      "unseen_views": {
+        "views": [
+          {
+            "name": "side_90",
+            "gt_camera": "122.8700,0.0000,fit",
+            "fitted_camera": "123.1564,0.0000,fit",
+            "breakdown": {
+              "total": 0.026842389137853893,
+              "ms_iou": 0.05022926504809533,
+              "dt": 0.00010261131212589548,
+              "prop": 0.011278951030414435,
+              "canonical_iou": 0.9392698901945675,
+              "raw_fg_pixels": 9645,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          },
+          {
+            "name": "iso_34",
+            "gt_camera": "67.8700,25.0000,fit",
+            "fitted_camera": "68.1564,25.0000,fit",
+            "breakdown": {
+              "total": 0.02603580486596608,
+              "ms_iou": 0.04654564189395729,
+              "dt": 8.863191163687885e-05,
+              "prop": 0.018213084999430175,
+              "canonical_iou": 0.9431214327888211,
+              "raw_fg_pixels": 8767,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          },
+          {
+            "name": "top_down",
+            "gt_camera": "32.8700,90.0000,fit",
+            "fitted_camera": "33.1564,90.0000,fit",
+            "breakdown": {
+              "total": 0.029543147165544355,
+              "ms_iou": 0.0504572677146682,
+              "dt": 9.817966058294472e-05,
+              "prop": 0.02853433618004151,
+              "canonical_iou": 0.9367685253470998,
+              "raw_fg_pixels": 11009,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          }
+        ],
+        "mean_canonical_iou": 0.9397199494434961,
+        "mean_dt": 9.647429478190635e-05,
+        "mean_loss": 0.027473780389788108
+      },
+      "param_recovery": {
+        "discrete_params": [],
+        "continuous_params": [
+          {
+            "name": "trunk_len",
+            "scale": "linear",
+            "target": 1.025062,
+            "fitted": 0.9782302102339591,
+            "unit_abs_error": 0.07805298294340146,
+            "abs_error": 0.046831789766040854,
+            "rel_error": 0.045686787497771705
+          },
+          {
+            "name": "trunk_width",
+            "scale": "linear",
+            "target": 1.142541,
+            "fitted": 1.0883833352609174,
+            "unit_abs_error": 0.08205706778648891,
+            "abs_error": 0.05415766473908268,
+            "rel_error": 0.04740106896740045
+          },
+          {
+            "name": "trunk_twist",
+            "scale": "linear",
+            "target": 22.593613,
+            "fitted": 21.108237355227338,
+            "unit_abs_error": 0.04641798889914572,
+            "abs_error": 1.4853756447726632,
+            "rel_error": 0.06574316576869149
+          },
+          {
+            "name": "bough_spread",
+            "scale": "linear",
+            "target": 43.095194,
+            "fitted": 42.961250623365835,
+            "unit_abs_error": 0.003939511077475422,
+            "abs_error": 0.13394337663416422,
+            "rel_error": 0.003108081533039722
+          },
+          {
+            "name": "taper_rate",
+            "scale": "linear",
+            "target": 0.806484,
+            "fitted": 0.7173425291962475,
+            "unit_abs_error": 0.2829887962023888,
+            "abs_error": 0.08914147080375245,
+            "rel_error": 0.11053098487230058
+          },
+          {
+            "name": "leaf_scale",
+            "scale": "linear",
+            "target": 0.523883,
+            "fitted": 0.5161953522872609,
+            "unit_abs_error": 0.03592358744270607,
+            "abs_error": 0.00768764771273911,
+            "rel_error": 0.01467435994819284
+          },
+          {
+            "name": "olive_scale",
+            "scale": "linear",
+            "target": 0.910162,
+            "fitted": 0.935972098025354,
+            "unit_abs_error": 0.06295145859842421,
+            "abs_error": 0.025810098025353945,
+            "rel_error": 0.02835769678953191
+          }
+        ],
+        "discrete_exact_rate": null,
+        "discrete_int_mae": null,
+        "continuous_unit_mae": 0.08461877042143295,
+        "continuous_rel_mae": 0.04507173505384696,
+        "azimuth_error_deg": 0.28641863198663486,
+        "world_scale_note": "Single-view auto-fitted silhouettes (`--camera az,el,fit`, pad=1.15) are invariant to uniform global 3D scaling; absolute length/width parameters that scale the whole plant uniformly are unobservable up to a common scale factor, while ratios, angles, droop, and discrete counts remain identifiable."
+      },
+      "multi_seed": {
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "items": [
+          {
+            "seed": 1,
+            "breakdown": {
+              "total": 0.0772579980960331,
+              "ms_iou": 0.13475801424281217,
+              "dt": 0.00043424966652112214,
+              "prop": 0.06484669060896418,
+              "canonical_iou": 0.8540674325207808,
+              "raw_fg_pixels": 11446,
+              "is_penalty": false,
+              "penalty_reason": null
+            },
+            "aspect_ratio": 1.0319724881446644,
+            "height": 5.290093695142626,
+            "crown_width": 5.126196440230147
+          },
+          {
+            "seed": 2,
+            "breakdown": {
+              "total": 0.07665192327104876,
+              "ms_iou": 0.13286157962200734,
+              "dt": 0.0005550347985167209,
+              "prop": 0.06684580853709493,
+              "canonical_iou": 0.8570396785988353,
+              "raw_fg_pixels": 10917,
+              "is_penalty": false,
+              "penalty_reason": null
+            },
+            "aspect_ratio": 1.0007451882192726,
+            "height": 5.3801615240132294,
+            "crown_width": 5.376155276436249
+          },
+          {
+            "seed": 3,
+            "breakdown": {
+              "total": 0.08283577865807065,
+              "ms_iou": 0.13213619610612876,
+              "dt": 0.0005869677362446341,
+              "prop": 0.11041494598213769,
+              "canonical_iou": 0.8583439956132334,
+              "raw_fg_pixels": 11617,
+              "is_penalty": false,
+              "penalty_reason": null
+            },
+            "aspect_ratio": 0.9878517517454916,
+            "height": 5.4659394383233,
+            "crown_width": 5.533157610608292
+          },
+          {
+            "seed": 4,
+            "breakdown": {
+              "total": 0.09436025022240073,
+              "ms_iou": 0.17227134124533472,
+              "dt": 0.0007564170821496056,
+              "prop": 0.053065557473206654,
+              "canonical_iou": 0.8152404689375058,
+              "raw_fg_pixels": 10110,
+              "is_penalty": false,
+              "penalty_reason": null
+            },
+            "aspect_ratio": 0.9727130701708571,
+            "height": 5.294550861257215,
+            "crown_width": 5.44307568554335
+          },
+          {
+            "seed": 5,
+            "breakdown": {
+              "total": 0.13034752781858097,
+              "ms_iou": 0.21354264334921963,
+              "dt": 0.001196724277007012,
+              "prop": 0.15438235098012465,
+              "canonical_iou": 0.7785172860048069,
+              "raw_fg_pixels": 9875,
+              "is_penalty": false,
+              "penalty_reason": null
+            },
+            "aspect_ratio": 0.9603991325765119,
+            "height": 5.252549158875557,
+            "crown_width": 5.46913151075457
+          }
+        ],
+        "canonical_iou_mean": 0.8326417723350324,
+        "canonical_iou_std": 0.03145532198639371,
+        "dt_mean": 0.000705878712087819,
+        "dt_std": 0.0002661426460686983,
+        "loss_mean": 0.09229069561322685,
+        "loss_std": 0.020062672720401183,
+        "aspect_ratio_mean": 0.9907363261713596,
+        "aspect_ratio_std": 0.02471478187430377,
+        "height_mean": 5.336658935522385,
+        "height_std": 0.07696985080846423,
+        "crown_width_mean": 5.389543304714522,
+        "crown_width_std": 0.14096515706383403
+      },
+      "vlm_estimated_usd": 0.034698,
+      "elapsed_s": 105.86,
+      "error": null
+    },
+    {
+      "item_id": "fern_hartstongue_rosette",
+      "regime": "C",
+      "gt_family_id": "fern_hartstongue_rosette",
+      "gt_category": "ferns",
+      "gt_split": "test",
+      "selected_family_id": "fern_hartstongue_rosette",
+      "vlm_top1_hit": false,
+      "vlm_topk_hit": true,
+      "initial_loss": 0.23363435817466005,
+      "initial_iou": 0.5695384935930826,
+      "best_loss": 0.13169469307191714,
+      "canonical_iou": 0.7387316303382977,
+      "dt": 0.0008737333414815569,
+      "ms_iou": 0.2398322621808911,
+      "prop": 0.07648503541302026,
+      "gt_azimuth_deg": 299.64,
+      "fitted_azimuth_deg": 18.847011210169633,
+      "unseen_views": {
+        "views": [
+          {
+            "name": "side_90",
+            "gt_camera": "29.6400,0.0000,fit",
+            "fitted_camera": "108.8470,0.0000,fit",
+            "breakdown": {
+              "total": 0.2544990346811615,
+              "ms_iou": 0.4030209948998394,
+              "dt": 0.0033204346431959272,
+              "prop": 0.3455092340408212,
+              "canonical_iou": 0.570366699702676,
+              "raw_fg_pixels": 3647,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          },
+          {
+            "name": "iso_34",
+            "gt_camera": "334.6400,25.0000,fit",
+            "fitted_camera": "53.8470,25.0000,fit",
+            "breakdown": {
+              "total": 0.24859006571782724,
+              "ms_iou": 0.44319356782924896,
+              "dt": 0.00265536741864409,
+              "prop": 0.1737593547111823,
+              "canonical_iou": 0.5364993970874687,
+              "raw_fg_pixels": 4383,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          },
+          {
+            "name": "top_down",
+            "gt_camera": "299.6400,90.0000,fit",
+            "fitted_camera": "18.8470,90.0000,fit",
+            "breakdown": {
+              "total": 0.25439778832057125,
+              "ms_iou": 0.42195539804758053,
+              "dt": 0.0048497103452149375,
+              "prop": 0.2781512711730383,
+              "canonical_iou": 0.5713618531664487,
+              "raw_fg_pixels": 11286,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          }
+        ],
+        "mean_canonical_iou": 0.5594093166521978,
+        "mean_dt": 0.0036085041356849847,
+        "mean_loss": 0.25249562957318666
+      },
+      "param_recovery": {
+        "discrete_params": [
+          {
+            "name": "frond_n",
+            "kind": "round",
+            "target_raw": 19.986353,
+            "fitted_raw": 28.571909316774786,
+            "target_int": 20,
+            "fitted_int": 29,
+            "abs_int_error": 9,
+            "exact_match": false
+          }
+        ],
+        "continuous_params": [
+          {
+            "name": "frond_len",
+            "scale": "linear",
+            "target": 3.857316,
+            "fitted": 5.651068682861471,
+            "unit_abs_error": 0.40767106428669786,
+            "abs_error": 1.793752682861471,
+            "rel_error": 0.4650261173472619
+          },
+          {
+            "name": "blade_w",
+            "scale": "log",
+            "target": 0.583085,
+            "fitted": 1.0296489885023785,
+            "unit_abs_error": 0.5384582377607857,
+            "abs_error": 0.44656398850237855,
+            "rel_error": 0.7658643053797964
+          },
+          {
+            "name": "wave_amp",
+            "scale": "linear",
+            "target": 0.201518,
+            "fitted": 0.1252919792272912,
+            "unit_abs_error": 0.3464819126032217,
+            "abs_error": 0.07622602077270879,
+            "rel_error": 0.3782591171642672
+          },
+          {
+            "name": "wave_freq",
+            "scale": "linear",
+            "target": 7.239275,
+            "fitted": 5.483811877318626,
+            "unit_abs_error": 0.31917511321479525,
+            "abs_error": 1.7554631226813742,
+            "rel_error": 0.24249156478810022
+          },
+          {
+            "name": "arch_deg",
+            "scale": "linear",
+            "target": 42.864601,
+            "fitted": 43.72436419644637,
+            "unit_abs_error": 0.014823503387006415,
+            "abs_error": 0.859763196446373,
+            "rel_error": 0.020057650751172815
+          },
+          {
+            "name": "petiole_len",
+            "scale": "linear",
+            "target": 0.748559,
+            "fitted": 0.7721130014943011,
+            "unit_abs_error": 0.036803127334845476,
+            "abs_error": 0.02355400149430109,
+            "rel_error": 0.03146579159999558
+          }
+        ],
+        "discrete_exact_rate": 0.0,
+        "discrete_int_mae": 9.0,
+        "continuous_unit_mae": 0.2772354930978921,
+        "continuous_rel_mae": 0.3171940911717657,
+        "azimuth_error_deg": 79.20701121016964,
+        "world_scale_note": "Single-view auto-fitted silhouettes (`--camera az,el,fit`, pad=1.15) are invariant to uniform global 3D scaling; absolute length/width parameters that scale the whole plant uniformly are unobservable up to a common scale factor, while ratios, angles, droop, and discrete counts remain identifiable."
+      },
+      "multi_seed": null,
+      "vlm_estimated_usd": 0.035666,
+      "elapsed_s": 145.031,
+      "error": null
+    },
+    {
+      "item_id": "flower_compound_umbel",
+      "regime": "C",
+      "gt_family_id": "flower_compound_umbel",
+      "gt_category": "flowers",
+      "gt_split": "test",
+      "selected_family_id": "flower_compound_umbel",
+      "vlm_top1_hit": true,
+      "vlm_topk_hit": true,
+      "initial_loss": 0.41226248209553645,
+      "initial_iou": 0.14376876876876876,
+      "best_loss": 0.1533249203085315,
+      "canonical_iou": 0.5712562207811793,
+      "dt": 0.0009613932328319229,
+      "ms_iou": 0.2999373953541867,
+      "prop": 0.020131566666313487,
+      "gt_azimuth_deg": 272.94,
+      "fitted_azimuth_deg": 273.5186149068945,
+      "unseen_views": {
+        "views": [
+          {
+            "name": "side_90",
+            "gt_camera": "2.9400,0.0000,fit",
+            "fitted_camera": "3.5186,0.0000,fit",
+            "breakdown": {
+              "total": 0.16341127099337927,
+              "ms_iou": 0.3205470538897933,
+              "dt": 0.0010483018591588653,
+              "prop": 0.018472255985180028,
+              "canonical_iou": 0.5449894673487812,
+              "raw_fg_pixels": 3891,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          },
+          {
+            "name": "iso_34",
+            "gt_camera": "307.9400,25.0000,fit",
+            "fitted_camera": "308.5186,25.0000,fit",
+            "breakdown": {
+              "total": 0.20683655380295307,
+              "ms_iou": 0.39460416603466464,
+              "dt": 0.0014717994744293515,
+              "prop": 0.060128939797136446,
+              "canonical_iou": 0.4653013458162668,
+              "raw_fg_pixels": 3258,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          },
+          {
+            "name": "top_down",
+            "gt_camera": "272.9400,90.0000,fit",
+            "fitted_camera": "273.5186,90.0000,fit",
+            "breakdown": {
+              "total": 0.10685741486371703,
+              "ms_iou": 0.20525473922782053,
+              "dt": 0.0008283365019907526,
+              "prop": 0.026267516494066643,
+              "canonical_iou": 0.7703923900118906,
+              "raw_fg_pixels": 14965,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          }
+        ],
+        "mean_canonical_iou": 0.5935610677256462,
+        "mean_dt": 0.0011161459451929899,
+        "mean_loss": 0.1590350798866831
+      },
+      "param_recovery": {
+        "discrete_params": [
+          {
+            "name": "umbel_count",
+            "kind": "round",
+            "target_raw": 4.354677,
+            "fitted_raw": 3.8346128880135577,
+            "target_int": 4,
+            "fitted_int": 4,
+            "abs_int_error": 0,
+            "exact_match": true
+          },
+          {
+            "name": "primary_rays",
+            "kind": "round",
+            "target_raw": 14.046362,
+            "fitted_raw": 17.146246175926624,
+            "target_int": 14,
+            "fitted_int": 17,
+            "abs_int_error": 3,
+            "exact_match": false
+          },
+          {
+            "name": "florets_per_umbellet",
+            "kind": "round",
+            "target_raw": 8.20529,
+            "fitted_raw": 6.362986071641874,
+            "target_int": 8,
+            "fitted_int": 6,
+            "abs_int_error": 2,
+            "exact_match": false
+          }
+        ],
+        "continuous_params": [
+          {
+            "name": "ray_len",
+            "scale": "linear",
+            "target": 0.689292,
+            "fitted": 0.7289957588076524,
+            "unit_abs_error": 0.0794075176153049,
+            "abs_error": 0.03970375880765242,
+            "rel_error": 0.05760078284334132
+          },
+          {
+            "name": "umbel_spread",
+            "scale": "linear",
+            "target": 59.018758,
+            "fitted": 59.63189806432417,
+            "unit_abs_error": 0.020438002144139045,
+            "abs_error": 0.6131400643241705,
+            "rel_error": 0.010388901513721628
+          },
+          {
+            "name": "floret_scale",
+            "scale": "log",
+            "target": 0.188332,
+            "fitted": 0.18349792725931918,
+            "unit_abs_error": 0.03068931503507122,
+            "abs_error": 0.004834072740680817,
+            "rel_error": 0.025667824589983738
+          },
+          {
+            "name": "stem_height",
+            "scale": "linear",
+            "target": 3.518874,
+            "fitted": 3.541090321583879,
+            "unit_abs_error": 0.00615410570190561,
+            "abs_error": 0.022216321583879317,
+            "rel_error": 0.006313474589848718
+          }
+        ],
+        "discrete_exact_rate": 0.3333333333333333,
+        "discrete_int_mae": 1.6666666666666667,
+        "continuous_unit_mae": 0.034172235124105194,
+        "continuous_rel_mae": 0.02499274588422385,
+        "azimuth_error_deg": 0.5786149068945292,
+        "world_scale_note": "Single-view auto-fitted silhouettes (`--camera az,el,fit`, pad=1.15) are invariant to uniform global 3D scaling; absolute length/width parameters that scale the whole plant uniformly are unobservable up to a common scale factor, while ratios, angles, droop, and discrete counts remain identifiable."
+      },
+      "multi_seed": null,
+      "vlm_estimated_usd": 0.033295,
+      "elapsed_s": 88.484,
+      "error": null
+    },
+    {
+      "item_id": "fruit_trailing_gourd",
+      "regime": "C",
+      "gt_family_id": "fruit_trailing_gourd",
+      "gt_category": "fruiting_herbs",
+      "gt_split": "test",
+      "selected_family_id": "fruit_trailing_gourd",
+      "vlm_top1_hit": true,
+      "vlm_topk_hit": true,
+      "initial_loss": 0.30419632826423804,
+      "initial_iou": 0.4059894503998639,
+      "best_loss": 0.21311915086318786,
+      "canonical_iou": 0.5264545283374129,
+      "dt": 0.0017365603957288558,
+      "ms_iou": 0.42113454081058366,
+      "prop": 0.01296056212927297,
+      "gt_azimuth_deg": 175.53,
+      "fitted_azimuth_deg": 160.34875251040035,
+      "unseen_views": {
+        "views": [
+          {
+            "name": "side_90",
+            "gt_camera": "265.5300,0.0000,fit",
+            "fitted_camera": "250.3488,0.0000,fit",
+            "breakdown": {
+              "total": 0.2814410387024326,
+              "ms_iou": 0.5245922913232971,
+              "dt": 0.002854347006553886,
+              "prop": 0.12097247725660121,
+              "canonical_iou": 0.4110225763612218,
+              "raw_fg_pixels": 1807,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          },
+          {
+            "name": "iso_34",
+            "gt_camera": "210.5300,25.0000,fit",
+            "fitted_camera": "195.3488,25.0000,fit",
+            "breakdown": {
+              "total": 0.3123692198927252,
+              "ms_iou": 0.5821391953756045,
+              "dt": 0.008961013589924065,
+              "prop": 0.12108844965633002,
+              "canonical_iou": 0.39031005939297575,
+              "raw_fg_pixels": 4412,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          },
+          {
+            "name": "top_down",
+            "gt_camera": "175.5300,90.0000,fit",
+            "fitted_camera": "160.3488,90.0000,fit",
+            "breakdown": {
+              "total": 0.34744620718330577,
+              "ms_iou": 0.6370255876496026,
+              "dt": 0.011269087737173849,
+              "prop": 0.16659488433662423,
+              "canonical_iou": 0.3355401081319651,
+              "raw_fg_pixels": 7638,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          }
+        ],
+        "mean_canonical_iou": 0.3789575812953876,
+        "mean_dt": 0.007694816111217267,
+        "mean_loss": 0.31375215525948785
+      },
+      "param_recovery": {
+        "discrete_params": [],
+        "continuous_params": [
+          {
+            "name": "vine_step",
+            "scale": "log",
+            "target": 0.543918,
+            "fitted": 0.5114871969136126,
+            "unit_abs_error": 0.07467920618571278,
+            "abs_error": 0.03243080308638746,
+            "rel_error": 0.059624434356626295
+          },
+          {
+            "name": "vine_zig",
+            "scale": "linear",
+            "target": 37.073452,
+            "fitted": 24.522532316940726,
+            "unit_abs_error": 0.4183639894353092,
+            "abs_error": 12.550919683059277,
+            "rel_error": 0.3385419756180049
+          },
+          {
+            "name": "petiole_height",
+            "scale": "log",
+            "target": 0.751661,
+            "fitted": 0.6942624283321145,
+            "unit_abs_error": 0.09608982157862289,
+            "abs_error": 0.057398571667885534,
+            "rel_error": 0.07636231182392798
+          },
+          {
+            "name": "leaf_width",
+            "scale": "log",
+            "target": 0.766054,
+            "fitted": 0.6545475022835539,
+            "unit_abs_error": 0.191289351093118,
+            "abs_error": 0.11150649771644616,
+            "rel_error": 0.1455595789806543
+          },
+          {
+            "name": "gourd_radius",
+            "scale": "log",
+            "target": 0.418598,
+            "fitted": 0.6885636454746255,
+            "unit_abs_error": 0.571521032872706,
+            "abs_error": 0.2699656454746254,
+            "rel_error": 0.6449281780482119
+          },
+          {
+            "name": "gourd_height",
+            "scale": "log",
+            "target": 0.684632,
+            "fitted": 0.46667878260416173,
+            "unit_abs_error": 0.43532286151822197,
+            "abs_error": 0.21795321739583828,
+            "rel_error": 0.318350905882048
+          },
+          {
+            "name": "tendril_curl",
+            "scale": "log",
+            "target": 0.121101,
+            "fitted": 0.11450309206138706,
+            "unit_abs_error": 0.06267840701506694,
+            "abs_error": 0.0065979079386129375,
+            "rel_error": 0.0544826874973199
+          }
+        ],
+        "discrete_exact_rate": null,
+        "discrete_int_mae": null,
+        "continuous_unit_mae": 0.2642778099569654,
+        "continuous_rel_mae": 0.2339785817438276,
+        "azimuth_error_deg": 15.181247489599656,
+        "world_scale_note": "Single-view auto-fitted silhouettes (`--camera az,el,fit`, pad=1.15) are invariant to uniform global 3D scaling; absolute length/width parameters that scale the whole plant uniformly are unobservable up to a common scale factor, while ratios, angles, droop, and discrete counts remain identifiable."
+      },
+      "multi_seed": null,
+      "vlm_estimated_usd": 0.034863,
+      "elapsed_s": 104.453,
+      "error": null
+    },
+    {
+      "item_id": "grass_papyrus_umbel",
+      "regime": "C",
+      "gt_family_id": "grass_papyrus_umbel",
+      "gt_category": "grasses",
+      "gt_split": "test",
+      "selected_family_id": "grass_papyrus_umbel",
+      "vlm_top1_hit": true,
+      "vlm_topk_hit": true,
+      "initial_loss": 0.3312708970932594,
+      "initial_iou": 0.24427826875141628,
+      "best_loss": 0.2514506899735727,
+      "canonical_iou": 0.37231899514160444,
+      "dt": 0.0019204901732607187,
+      "ms_iou": 0.479059188364521,
+      "prop": 0.07499282820447312,
+      "gt_azimuth_deg": 324.85,
+      "fitted_azimuth_deg": 321.06752790365994,
+      "unseen_views": {
+        "views": [
+          {
+            "name": "side_90",
+            "gt_camera": "54.8500,0.0000,fit",
+            "fitted_camera": "51.0675,0.0000,fit",
+            "breakdown": {
+              "total": 0.3052461738684326,
+              "ms_iou": 0.5778976495352758,
+              "dt": 0.002890147915737927,
+              "prop": 0.10190531553524315,
+              "canonical_iou": 0.27219489341766223,
+              "raw_fg_pixels": 4107,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          },
+          {
+            "name": "iso_34",
+            "gt_camera": "359.8500,25.0000,fit",
+            "fitted_camera": "356.0675,25.0000,fit",
+            "breakdown": {
+              "total": 0.29968353874620224,
+              "ms_iou": 0.5617248359445614,
+              "dt": 0.0030675144555520365,
+              "prop": 0.11831660476318903,
+              "canonical_iou": 0.26643277267567844,
+              "raw_fg_pixels": 3667,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          },
+          {
+            "name": "top_down",
+            "gt_camera": "324.8500,90.0000,fit",
+            "fitted_camera": "321.0675,90.0000,fit",
+            "breakdown": {
+              "total": 0.3469957750863593,
+              "ms_iou": 0.6387513345134114,
+              "dt": 0.003657543707167413,
+              "prop": 0.1755997835476336,
+              "canonical_iou": 0.22869281045751633,
+              "raw_fg_pixels": 4032,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          }
+        ],
+        "mean_canonical_iou": 0.255773492183619,
+        "mean_dt": 0.0032050686928191256,
+        "mean_loss": 0.3173084959003314
+      },
+      "param_recovery": {
+        "discrete_params": [
+          {
+            "name": "stalk_count",
+            "kind": "round",
+            "target_raw": 10.094641,
+            "fitted_raw": 12.72567777088227,
+            "target_int": 10,
+            "fitted_int": 13,
+            "abs_int_error": 3,
+            "exact_match": false
+          },
+          {
+            "name": "ray_count",
+            "kind": "round",
+            "target_raw": 50.936038,
+            "fitted_raw": 65.80024964912755,
+            "target_int": 51,
+            "fitted_int": 66,
+            "abs_int_error": 15,
+            "exact_match": false
+          }
+        ],
+        "continuous_params": [
+          {
+            "name": "stalk_height",
+            "scale": "log",
+            "target": 6.2955,
+            "fitted": 6.920522070716487,
+            "unit_abs_error": 0.13655991212849627,
+            "abs_error": 0.6250220707164873,
+            "rel_error": 0.09928076732848659
+          },
+          {
+            "name": "stalk_radius",
+            "scale": "log",
+            "target": 0.072949,
+            "fitted": 0.07391983160972698,
+            "unit_abs_error": 0.014791136788496306,
+            "abs_error": 0.0009708316097269826,
+            "rel_error": 0.013308360768851973
+          },
+          {
+            "name": "ray_len",
+            "scale": "linear",
+            "target": 1.025089,
+            "fitted": 1.0814709033074468,
+            "unit_abs_error": 0.07047737913430857,
+            "abs_error": 0.05638190330744686,
+            "rel_error": 0.055001959154226475
+          },
+          {
+            "name": "ray_droop",
+            "scale": "linear",
+            "target": 10.595592,
+            "fitted": 10.454943981968922,
+            "unit_abs_error": 0.015627557559008687,
+            "abs_error": 0.14064801803107763,
+            "rel_error": 0.013274201010295378
+          },
+          {
+            "name": "bract_scale",
+            "scale": "linear",
+            "target": 0.580275,
+            "fitted": 0.40087533505109546,
+            "unit_abs_error": 0.4484991623722613,
+            "abs_error": 0.17939966494890452,
+            "rel_error": 0.30916318116221536
+          }
+        ],
+        "discrete_exact_rate": 0.0,
+        "discrete_int_mae": 9.0,
+        "continuous_unit_mae": 0.13719102959651425,
+        "continuous_rel_mae": 0.09800569388481516,
+        "azimuth_error_deg": 3.7824720963400864,
+        "world_scale_note": "Single-view auto-fitted silhouettes (`--camera az,el,fit`, pad=1.15) are invariant to uniform global 3D scaling; absolute length/width parameters that scale the whole plant uniformly are unobservable up to a common scale factor, while ratios, angles, droop, and discrete counts remain identifiable."
+      },
+      "multi_seed": null,
+      "vlm_estimated_usd": 0.033258,
+      "elapsed_s": 124.859,
+      "error": null
+    },
+    {
+      "item_id": "palm_banana_clump",
+      "regime": "C",
+      "gt_family_id": "palm_banana_clump",
+      "gt_category": "palms",
+      "gt_split": "test",
+      "selected_family_id": "palm_banana_clump",
+      "vlm_top1_hit": true,
+      "vlm_topk_hit": true,
+      "initial_loss": 0.2962742335703484,
+      "initial_iou": 0.4345707128216807,
+      "best_loss": 0.23245027677931263,
+      "canonical_iou": 0.5169724984825139,
+      "dt": 0.004040192282422691,
+      "ms_iou": 0.44863991272377796,
+      "prop": 0.04477502079050466,
+      "gt_azimuth_deg": 205.0,
+      "fitted_azimuth_deg": 319.73381236596174,
+      "unseen_views": {
+        "views": [
+          {
+            "name": "side_90",
+            "gt_camera": "295.0000,0.0000,fit",
+            "fitted_camera": "49.7338,0.0000,fit",
+            "breakdown": {
+              "total": 0.31993254946254956,
+              "ms_iou": 0.5442419209880379,
+              "dt": 0.005648561242878533,
+              "prop": 0.3055639502234873,
+              "canonical_iou": 0.41994435917114353,
+              "raw_fg_pixels": 8871,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          },
+          {
+            "name": "iso_34",
+            "gt_camera": "240.0000,25.0000,fit",
+            "fitted_camera": "354.7338,25.0000,fit",
+            "breakdown": {
+              "total": 0.2774359270060414,
+              "ms_iou": 0.45281830295717046,
+              "dt": 0.00461863655299303,
+              "prop": 0.3294016848927241,
+              "canonical_iou": 0.5292488245799468,
+              "raw_fg_pixels": 9580,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          },
+          {
+            "name": "top_down",
+            "gt_camera": "205.0000,90.0000,fit",
+            "fitted_camera": "319.7338,90.0000,fit",
+            "breakdown": {
+              "total": 0.2094209834370313,
+              "ms_iou": 0.3569921388146531,
+              "dt": 0.005738964276569231,
+              "prop": 0.19277517688603696,
+              "canonical_iou": 0.63919348156332,
+              "raw_fg_pixels": 11667,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          }
+        ],
+        "mean_canonical_iou": 0.5294622217714701,
+        "mean_dt": 0.005335387357480265,
+        "mean_loss": 0.26892981996854076
+      },
+      "param_recovery": {
+        "discrete_params": [
+          {
+            "name": "stem_n",
+            "kind": "round",
+            "target_raw": 5.883219,
+            "fitted_raw": 6.538107931374025,
+            "target_int": 6,
+            "fitted_int": 7,
+            "abs_int_error": 1,
+            "exact_match": false
+          }
+        ],
+        "continuous_params": [
+          {
+            "name": "main_h",
+            "scale": "linear",
+            "target": 5.331038,
+            "fitted": 7.542717472883732,
+            "unit_abs_error": 0.3813240470489193,
+            "abs_error": 2.2116794728837315,
+            "rel_error": 0.41486845017494367
+          },
+          {
+            "name": "stem_w",
+            "scale": "log",
+            "target": 0.480953,
+            "fitted": 0.6250775524287292,
+            "unit_abs_error": 0.27751914025650337,
+            "abs_error": 0.14412455242872918,
+            "rel_error": 0.29966452528361226
+          },
+          {
+            "name": "leaf_len",
+            "scale": "linear",
+            "target": 3.714188,
+            "fitted": 4.549581512928793,
+            "unit_abs_error": 0.1989032173639982,
+            "abs_error": 0.8353935129287926,
+            "rel_error": 0.22491955521066587
+          },
+          {
+            "name": "leaf_w",
+            "scale": "log",
+            "target": 1.194964,
+            "fitted": 1.8206477530062333,
+            "unit_abs_error": 0.4595444130987063,
+            "abs_error": 0.6256837530062334,
+            "rel_error": 0.5236005042881906
+          },
+          {
+            "name": "leaf_droop",
+            "scale": "linear",
+            "target": 42.068835,
+            "fitted": 73.43726188395684,
+            "unit_abs_error": 0.49791153784058473,
+            "abs_error": 31.368426883956836,
+            "rel_error": 0.7456452474606639
+          },
+          {
+            "name": "heart_scale",
+            "scale": "log",
+            "target": 0.648638,
+            "fitted": 1.1859151021392706,
+            "unit_abs_error": 0.5492339927183137,
+            "abs_error": 0.5372771021392706,
+            "rel_error": 0.8283157973157147
+          }
+        ],
+        "discrete_exact_rate": 0.0,
+        "discrete_int_mae": 1.0,
+        "continuous_unit_mae": 0.394072724721171,
+        "continuous_rel_mae": 0.5061690132889651,
+        "azimuth_error_deg": 114.73381236596174,
+        "world_scale_note": "Single-view auto-fitted silhouettes (`--camera az,el,fit`, pad=1.15) are invariant to uniform global 3D scaling; absolute length/width parameters that scale the whole plant uniformly are unobservable up to a common scale factor, while ratios, angles, droop, and discrete counts remain identifiable."
+      },
+      "multi_seed": null,
+      "vlm_estimated_usd": 0.03229,
+      "elapsed_s": 107.688,
+      "error": null
+    },
+    {
+      "item_id": "root_aerial_prop",
+      "regime": "C",
+      "gt_family_id": "root_aerial_prop",
+      "gt_category": "roots",
+      "gt_split": "test",
+      "selected_family_id": "root_aerial_prop",
+      "vlm_top1_hit": true,
+      "vlm_topk_hit": true,
+      "initial_loss": 0.26048046029624017,
+      "initial_iou": 0.4425186188219364,
+      "best_loss": 0.16753399006831218,
+      "canonical_iou": 0.5616904744282436,
+      "dt": 0.0011851206083194029,
+      "ms_iou": 0.326990842415749,
+      "prop": 0.024158510983505976,
+      "gt_azimuth_deg": 205.75,
+      "fitted_azimuth_deg": 207.00964112858748,
+      "unseen_views": {
+        "views": [
+          {
+            "name": "side_90",
+            "gt_camera": "295.7500,0.0000,fit",
+            "fitted_camera": "297.0096,0.0000,fit",
+            "breakdown": {
+              "total": 0.21131374963448832,
+              "ms_iou": 0.38890044591506345,
+              "dt": 0.0018411537532125218,
+              "prop": 0.10812748575554815,
+              "canonical_iou": 0.5176543893658266,
+              "raw_fg_pixels": 7496,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          },
+          {
+            "name": "iso_34",
+            "gt_camera": "240.7500,25.0000,fit",
+            "fitted_camera": "242.0096,25.0000,fit",
+            "breakdown": {
+              "total": 0.20257566280636144,
+              "ms_iou": 0.38313369339061953,
+              "dt": 0.0017077914806451896,
+              "prop": 0.06940726061883892,
+              "canonical_iou": 0.5338919030286381,
+              "raw_fg_pixels": 5781,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          },
+          {
+            "name": "top_down",
+            "gt_camera": "205.7500,90.0000,fit",
+            "fitted_camera": "207.0096,90.0000,fit",
+            "breakdown": {
+              "total": 0.106150403015702,
+              "ms_iou": 0.1865870144120819,
+              "dt": 0.0007453402328875193,
+              "prop": 0.08397351152100285,
+              "canonical_iou": 0.7994591367260211,
+              "raw_fg_pixels": 6880,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          }
+        ],
+        "mean_canonical_iou": 0.6170018097068286,
+        "mean_dt": 0.001431428488915077,
+        "mean_loss": 0.17334660515218392
+      },
+      "param_recovery": {
+        "discrete_params": [],
+        "continuous_params": [
+          {
+            "name": "elev_height",
+            "scale": "log",
+            "target": 1.823328,
+            "fitted": 1.5870293596104534,
+            "unit_abs_error": 0.14595470229145968,
+            "abs_error": 0.23629864038954662,
+            "rel_error": 0.12959743962114695
+          },
+          {
+            "name": "trunk_height",
+            "scale": "log",
+            "target": 1.247149,
+            "fitted": 1.7474814942628567,
+            "unit_abs_error": 0.40803701686246896,
+            "abs_error": 0.5003324942628566,
+            "rel_error": 0.4011810090557396
+          },
+          {
+            "name": "prop_spread",
+            "scale": "linear",
+            "target": 119.757904,
+            "fitted": 107.87921612829473,
+            "unit_abs_error": 0.42423885256090244,
+            "abs_error": 11.878687871705267,
+            "rel_error": 0.09918917645473545
+          },
+          {
+            "name": "prop_arch",
+            "scale": "linear",
+            "target": 13.086687,
+            "fitted": 14.145202695748907,
+            "unit_abs_error": 0.11761285508321195,
+            "abs_error": 1.0585156957489072,
+            "rel_error": 0.08088492494310495
+          },
+          {
+            "name": "feeder_depth",
+            "scale": "log",
+            "target": 2.453996,
+            "fitted": 1.3069807861410647,
+            "unit_abs_error": 0.6811166046828452,
+            "abs_error": 1.1470152138589353,
+            "rel_error": 0.46740712448550664
+          },
+          {
+            "name": "feeder_len",
+            "scale": "log",
+            "target": 0.274746,
+            "fitted": 0.49686541135563506,
+            "unit_abs_error": 0.6887599179246457,
+            "abs_error": 0.22211941135563507,
+            "rel_error": 0.8084536675898287
+          },
+          {
+            "name": "canopy_scale",
+            "scale": "log",
+            "target": 0.645299,
+            "fitted": 1.0109651467658436,
+            "unit_abs_error": 0.4899612683130132,
+            "abs_error": 0.36566614676584364,
+            "rel_error": 0.5666615735741782
+          }
+        ],
+        "discrete_exact_rate": null,
+        "discrete_int_mae": null,
+        "continuous_unit_mae": 0.4222401739597924,
+        "continuous_rel_mae": 0.36476784510346294,
+        "azimuth_error_deg": 1.2596411285874751,
+        "world_scale_note": "Single-view auto-fitted silhouettes (`--camera az,el,fit`, pad=1.15) are invariant to uniform global 3D scaling; absolute length/width parameters that scale the whole plant uniformly are unobservable up to a common scale factor, while ratios, angles, droop, and discrete counts remain identifiable."
+      },
+      "multi_seed": null,
+      "vlm_estimated_usd": 0.032538,
+      "elapsed_s": 169.625,
+      "error": null
+    },
+    {
+      "item_id": "shrub_flowering_azalea",
+      "regime": "C",
+      "gt_family_id": "shrub_flowering_azalea",
+      "gt_category": "shrubs",
+      "gt_split": "test",
+      "selected_family_id": "shrub_flowering_azalea",
+      "vlm_top1_hit": true,
+      "vlm_topk_hit": true,
+      "initial_loss": 0.10423399872155273,
+      "initial_iou": 0.8149762590488052,
+      "best_loss": 0.021164919150991307,
+      "canonical_iou": 0.9507431519469353,
+      "dt": 8.989553328659572e-05,
+      "ms_iou": 0.040738657984130025,
+      "prop": 0.005094178148506566,
+      "gt_azimuth_deg": 314.87,
+      "fitted_azimuth_deg": 314.95070500273044,
+      "unseen_views": {
+        "views": [
+          {
+            "name": "side_90",
+            "gt_camera": "44.8700,0.0000,fit",
+            "fitted_camera": "44.9507,0.0000,fit",
+            "breakdown": {
+              "total": 0.035187682843693856,
+              "ms_iou": 0.06263450106723525,
+              "dt": 0.00013159081496655166,
+              "prop": 0.025495836832252913,
+              "canonical_iou": 0.9261402027027027,
+              "raw_fg_pixels": 12537,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          },
+          {
+            "name": "iso_34",
+            "gt_camera": "349.8700,25.0000,fit",
+            "fitted_camera": "349.9507,25.0000,fit",
+            "breakdown": {
+              "total": 0.03099727115864145,
+              "ms_iou": 0.0565355200361029,
+              "dt": 0.00013042445985501583,
+              "prop": 0.01789241719760498,
+              "canonical_iou": 0.9304411304619877,
+              "raw_fg_pixels": 13668,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          },
+          {
+            "name": "top_down",
+            "gt_camera": "314.8700,90.0000,fit",
+            "fitted_camera": "314.9507,90.0000,fit",
+            "breakdown": {
+              "total": 0.03327262422497853,
+              "ms_iou": 0.06410568484801259,
+              "dt": 0.00019258430763242226,
+              "prop": 0.00768251528867258,
+              "canonical_iou": 0.922253303752291,
+              "raw_fg_pixels": 12731,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          }
+        ],
+        "mean_canonical_iou": 0.9262782123056604,
+        "mean_dt": 0.00015153319415132992,
+        "mean_loss": 0.03315252607577128
+      },
+      "param_recovery": {
+        "discrete_params": [],
+        "continuous_params": [
+          {
+            "name": "tier_step",
+            "scale": "linear",
+            "target": 0.346692,
+            "fitted": 0.3351401684486789,
+            "unit_abs_error": 0.06417684195178397,
+            "abs_error": 0.011551831551321112,
+            "rel_error": 0.03332015607894359
+          },
+          {
+            "name": "spread_angle",
+            "scale": "linear",
+            "target": 27.376915,
+            "fitted": 27.308247958668176,
+            "unit_abs_error": 0.0031212291514465806,
+            "abs_error": 0.06866704133182466,
+            "rel_error": 0.002508209611339505
+          },
+          {
+            "name": "fork_weight",
+            "scale": "linear",
+            "target": 1.731191,
+            "fitted": 1.1521285452736933,
+            "unit_abs_error": 0.38604163648420436,
+            "abs_error": 0.5790624547263066,
+            "rel_error": 0.3344879072998338
+          },
+          {
+            "name": "leaf_scale",
+            "scale": "log",
+            "target": 0.199516,
+            "fitted": 0.20516140993222723,
+            "unit_abs_error": 0.0357652953576556,
+            "abs_error": 0.00564540993222723,
+            "rel_error": 0.02829552483122772
+          },
+          {
+            "name": "flower_scale",
+            "scale": "log",
+            "target": 0.169597,
+            "fitted": 0.17561861002322962,
+            "unit_abs_error": 0.04055983419829057,
+            "abs_error": 0.006021610023229623,
+            "rel_error": 0.03550540412406837
+          },
+          {
+            "name": "lift_angle",
+            "scale": "linear",
+            "target": 8.254619,
+            "fitted": 8.618786039792498,
+            "unit_abs_error": 0.06069450663208306,
+            "abs_error": 0.3641670397924983,
+            "rel_error": 0.04411675933104827
+          },
+          {
+            "name": "twig_w",
+            "scale": "log",
+            "target": 0.064873,
+            "fitted": 0.07932072590182605,
+            "unit_abs_error": 0.2013641835999579,
+            "abs_error": 0.014447725901826053,
+            "rel_error": 0.22270784304450314
+          }
+        ],
+        "discrete_exact_rate": null,
+        "discrete_int_mae": null,
+        "continuous_unit_mae": 0.11310336105363172,
+        "continuous_rel_mae": 0.10013454347442349,
+        "azimuth_error_deg": 0.0807050027304399,
+        "world_scale_note": "Single-view auto-fitted silhouettes (`--camera az,el,fit`, pad=1.15) are invariant to uniform global 3D scaling; absolute length/width parameters that scale the whole plant uniformly are unobservable up to a common scale factor, while ratios, angles, droop, and discrete counts remain identifiable."
+      },
+      "multi_seed": {
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "items": [
+          {
+            "seed": 1,
+            "breakdown": {
+              "total": 0.06549631449607551,
+              "ms_iou": 0.12284182754268179,
+              "dt": 0.0004241801244655869,
+              "prop": 0.02617958454114448,
+              "canonical_iou": 0.8633344984271234,
+              "raw_fg_pixels": 12045,
+              "is_penalty": false,
+              "penalty_reason": null
+            },
+            "aspect_ratio": 0.6919192212270738,
+            "height": 1.7248126262781918,
+            "crown_width": 2.4927947849451972
+          },
+          {
+            "seed": 2,
+            "breakdown": {
+              "total": 0.056644707556099065,
+              "ms_iou": 0.1008040715372353,
+              "dt": 0.0003139811197557113,
+              "prop": 0.04088518930377943,
+              "canonical_iou": 0.8829066417819613,
+              "raw_fg_pixels": 11695,
+              "is_penalty": false,
+              "penalty_reason": null
+            },
+            "aspect_ratio": 0.651790958665932,
+            "height": 1.7248126262781918,
+            "crown_width": 2.64626657265773
+          },
+          {
+            "seed": 3,
+            "breakdown": {
+              "total": 0.06066218046780622,
+              "ms_iou": 0.10775388458302455,
+              "dt": 0.0004045223726566324,
+              "prop": 0.044291035639094145,
+              "canonical_iou": 0.8787110789283128,
+              "raw_fg_pixels": 11276,
+              "is_penalty": false,
+              "penalty_reason": null
+            },
+            "aspect_ratio": 0.6471787135815017,
+            "height": 1.7124043190616882,
+            "crown_width": 2.645952784177965
+          },
+          {
+            "seed": 4,
+            "breakdown": {
+              "total": 0.07329812974823643,
+              "ms_iou": 0.13009064267791082,
+              "dt": 0.000609472389077315,
+              "prop": 0.053596620487359775,
+              "canonical_iou": 0.8575073758073519,
+              "raw_fg_pixels": 11776,
+              "is_penalty": false,
+              "penalty_reason": null
+            },
+            "aspect_ratio": 0.6503434061125305,
+            "height": 1.699582806858828,
+            "crown_width": 2.6133620959089803
+          },
+          {
+            "seed": 5,
+            "breakdown": {
+              "total": 0.058752906358003815,
+              "ms_iou": 0.10410074502224771,
+              "dt": 0.0003441137005339424,
+              "prop": 0.043880627011287185,
+              "canonical_iou": 0.8819737268893935,
+              "raw_fg_pixels": 10837,
+              "is_penalty": false,
+              "penalty_reason": null
+            },
+            "aspect_ratio": 0.6411610185748933,
+            "height": 1.6909877949042005,
+            "crown_width": 2.6373839736276454
+          }
+        ],
+        "canonical_iou_mean": 0.8728866643668287,
+        "canonical_iou_std": 0.010437095845187167,
+        "dt_mean": 0.0004192539412978376,
+        "dt_std": 0.00010310457507633988,
+        "loss_mean": 0.06297084772524422,
+        "loss_std": 0.0059358530931233,
+        "aspect_ratio_mean": 0.6564786636323863,
+        "aspect_ratio_std": 0.018092917986693696,
+        "height_mean": 1.71052003467622,
+        "height_std": 0.013514719530112518,
+        "crown_width_mean": 2.6071520422635035,
+        "crown_width_std": 0.058421846603346456
+      },
+      "vlm_estimated_usd": 0.036363,
+      "elapsed_s": 130.515,
+      "error": null
+    },
+    {
+      "item_id": "weeping_pergola_wisteria",
+      "regime": "C",
+      "gt_family_id": "weeping_pergola_wisteria",
+      "gt_category": "weeping",
+      "gt_split": "test",
+      "selected_family_id": "weeping_pergola_wisteria",
+      "vlm_top1_hit": true,
+      "vlm_topk_hit": true,
+      "initial_loss": 0.16620377034914702,
+      "initial_iou": 0.6539866416197037,
+      "best_loss": 0.06421960295508648,
+      "canonical_iou": 0.8500410846343468,
+      "dt": 0.0002448752323151031,
+      "ms_iou": 0.11843538731377475,
+      "prop": 0.0327746864459255,
+      "gt_azimuth_deg": 40.93,
+      "fitted_azimuth_deg": 39.60716970397365,
+      "unseen_views": {
+        "views": [
+          {
+            "name": "side_90",
+            "gt_camera": "130.9300,0.0000,fit",
+            "fitted_camera": "129.6072,0.0000,fit",
+            "breakdown": {
+              "total": 0.13262250589287605,
+              "ms_iou": 0.24819189936233055,
+              "dt": 0.0008527026804630647,
+              "prop": 0.0548540684903247,
+              "canonical_iou": 0.7089533543764718,
+              "raw_fg_pixels": 9693,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          },
+          {
+            "name": "iso_34",
+            "gt_camera": "75.9300,25.0000,fit",
+            "fitted_camera": "74.6072,25.0000,fit",
+            "breakdown": {
+              "total": 0.08969437884431122,
+              "ms_iou": 0.16753483131110963,
+              "dt": 0.0004992845355499495,
+              "prop": 0.03834809067542612,
+              "canonical_iou": 0.7956291528239202,
+              "raw_fg_pixels": 9710,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          },
+          {
+            "name": "top_down",
+            "gt_camera": "40.9300,90.0000,fit",
+            "fitted_camera": "39.6072,90.0000,fit",
+            "breakdown": {
+              "total": 0.050539974249447374,
+              "ms_iou": 0.09844177512097055,
+              "dt": 0.00025461015225246677,
+              "prop": 0.008199820904491579,
+              "canonical_iou": 0.8765097960008079,
+              "raw_fg_pixels": 15067,
+              "is_penalty": false,
+              "penalty_reason": null
+            }
+          }
+        ],
+        "mean_canonical_iou": 0.7936974344004,
+        "mean_dt": 0.0005355324560884937,
+        "mean_loss": 0.09095228632887821
+      },
+      "param_recovery": {
+        "discrete_params": [],
+        "continuous_params": [
+          {
+            "name": "post_h",
+            "scale": "log",
+            "target": 3.57144,
+            "fitted": 3.5210461285831305,
+            "unit_abs_error": 0.020105315202258223,
+            "abs_error": 0.05039387141686946,
+            "rel_error": 0.01411023884395915
+          },
+          {
+            "name": "span_x",
+            "scale": "log",
+            "target": 3.6906,
+            "fitted": 3.631010816739035,
+            "unit_abs_error": 0.023015381230283127,
+            "abs_error": 0.05958918326096496,
+            "rel_error": 0.016146204752876217
+          },
+          {
+            "name": "span_z",
+            "scale": "log",
+            "target": 2.289959,
+            "fitted": 2.373973282796184,
+            "unit_abs_error": 0.050950964039012836,
+            "abs_error": 0.08401428279618406,
+            "rel_error": 0.03668811659780112
+          },
+          {
+            "name": "post_w",
+            "scale": "log",
+            "target": 0.157859,
+            "fitted": 0.16344489013830488,
+            "unit_abs_error": 0.04920494750642479,
+            "abs_error": 0.005585890138304878,
+            "rel_error": 0.035385313085125825
+          },
+          {
+            "name": "rafter_w",
+            "scale": "log",
+            "target": 0.079171,
+            "fitted": 0.11005995832187601,
+            "unit_abs_error": 0.46594509854734467,
+            "abs_error": 0.030888958321876006,
+            "rel_error": 0.3901549597943187
+          },
+          {
+            "name": "raceme_step",
+            "scale": "linear",
+            "target": 0.09439,
+            "fitted": 0.08473657358779667,
+            "unit_abs_error": 0.1072602934689259,
+            "abs_error": 0.009653426412203334,
+            "rel_error": 0.10227170687788255
+          },
+          {
+            "name": "floret_size",
+            "scale": "log",
+            "target": 0.108837,
+            "fitted": 0.14568325023077458,
+            "unit_abs_error": 0.3441332846665859,
+            "abs_error": 0.03684625023077458,
+            "rel_error": 0.3385452578697922
+          },
+          {
+            "name": "leaf_size",
+            "scale": "log",
+            "target": 0.398912,
+            "fitted": 0.39901082937521,
+            "unit_abs_error": 0.0003497908119369786,
+            "abs_error": 9.882937520999668e-05,
+            "rel_error": 0.00024774731071012325
+          }
+        ],
+        "discrete_exact_rate": null,
+        "discrete_int_mae": null,
+        "continuous_unit_mae": 0.13262063443409655,
+        "continuous_rel_mae": 0.11669369314155824,
+        "azimuth_error_deg": 1.3228302960263463,
+        "world_scale_note": "Single-view auto-fitted silhouettes (`--camera az,el,fit`, pad=1.15) are invariant to uniform global 3D scaling; absolute length/width parameters that scale the whole plant uniformly are unobservable up to a common scale factor, while ratios, angles, droop, and discrete counts remain identifiable."
+      },
+      "multi_seed": {
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "items": [
+          {
+            "seed": 1,
+            "breakdown": {
+              "total": 0.20573361633311213,
+              "ms_iou": 0.37736966555431795,
+              "dt": 0.002157647950800398,
+              "prop": 0.10862404515448673,
+              "canonical_iou": 0.5807195350401076,
+              "raw_fg_pixels": 11476,
+              "is_penalty": false,
+              "penalty_reason": null
+            },
+            "aspect_ratio": 0.7624514983285033,
+            "height": 4.193508350728058,
+            "crown_width": 5.50003293313915
+          },
+          {
+            "seed": 2,
+            "breakdown": {
+              "total": 0.29986891363225904,
+              "ms_iou": 0.5551794751618958,
+              "dt": 0.00746276255619806,
+              "prop": 0.1311147277109454,
+              "canonical_iou": 0.41775366998148866,
+              "raw_fg_pixels": 11043,
+              "is_penalty": false,
+              "penalty_reason": null
+            },
+            "aspect_ratio": 0.7532015512013422,
+            "height": 4.193508350728058,
+            "crown_width": 5.567577953124886
+          },
+          {
+            "seed": 3,
+            "breakdown": {
+              "total": 0.18339601192826985,
+              "ms_iou": 0.34035168782534353,
+              "dt": 0.0016943224479635543,
+              "prop": 0.08418103439207214,
+              "canonical_iou": 0.623486148565825,
+              "raw_fg_pixels": 11584,
+              "is_penalty": false,
+              "penalty_reason": null
+            },
+            "aspect_ratio": 0.7843832885504998,
+            "height": 4.193508350728058,
+            "crown_width": 5.346248972842661
+          },
+          {
+            "seed": 4,
+            "breakdown": {
+              "total": 0.1923828288102232,
+              "ms_iou": 0.36893206493554515,
+              "dt": 0.00196313446149442,
+              "prop": 0.04819799520618403,
+              "canonical_iou": 0.5901373870344251,
+              "raw_fg_pixels": 10595,
+              "is_penalty": false,
+              "penalty_reason": null
+            },
+            "aspect_ratio": 0.7290925235344533,
+            "height": 4.193508350728058,
+            "crown_width": 5.751682009299734
+          },
+          {
+            "seed": 5,
+            "breakdown": {
+              "total": 0.20414093180158627,
+              "ms_iou": 0.3684735420525975,
+              "dt": 0.0020653365771863778,
+              "prop": 0.12787528648848184,
+              "canonical_iou": 0.5946316985419429,
+              "raw_fg_pixels": 10815,
+              "is_penalty": false,
+              "penalty_reason": null
+            },
+            "aspect_ratio": 0.7421680143570795,
+            "height": 4.193508350728058,
+            "crown_width": 5.65034907137676
+          }
+        ],
+        "canonical_iou_mean": 0.5613456878327578,
+        "canonical_iou_std": 0.07320159951555986,
+        "dt_mean": 0.0030686407987285625,
+        "dt_std": 0.002202531658810913,
+        "loss_mean": 0.21710446050109006,
+        "loss_std": 0.04217753538124792,
+        "aspect_ratio_mean": 0.7542593751943756,
+        "aspect_ratio_std": 0.018736336132245582,
+        "height_mean": 4.193508350728058,
+        "height_std": 0.0,
+        "crown_width_mean": 5.5631781879566375,
+        "crown_width_std": 0.13725699915608078
+      },
+      "vlm_estimated_usd": 0.033603,
+      "elapsed_s": 96.968,
+      "error": null
+    }
+  ]
+}

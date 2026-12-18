@@ -48,6 +48,7 @@ from .cmaes import (
     CmaesConfig,
     LossWeights,
     fit_image,
+    load_cmaes_targets_file,
     run_cmaes_eval,
 )
 from .corpus import (
@@ -1004,10 +1005,34 @@ def _cmd_cmaes_eval(args: argparse.Namespace) -> int:
         run_dir = Path(args.out_dir)
     else:
         stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
-        tag = args.regime if args.regime == "real" else f"{args.regime}_{args.split}"
+        if args.targets_file:
+            tag = f"{args.regime}_{sanitize_task_id(Path(args.targets_file).stem)}"
+        else:
+            eff_split_tag = args.split or "val"
+            tag = args.regime if args.regime == "real" else f"{args.regime}_{eff_split_tag}"
         run_dir = repo_root / "ml" / "runs" / f"{stamp}_cmaes_{tag}"
 
     try:
+        targets_file_path = Path(args.targets_file) if args.targets_file else None
+        if targets_file_path is not None:
+            if args.regime == "real":
+                raise ValueError("--targets-file cannot be combined with regime='real'")
+            if args.targets_per_family != 1:
+                raise ValueError(
+                    f"--targets-file requires targets_per_family=1, got {args.targets_per_family}"
+                )
+            if args.split is not None or args.eval_seed is not None:
+                loaded_ts, _ = load_cmaes_targets_file(targets_file_path)
+                if args.split is not None and loaded_ts.split != args.split:
+                    raise ValueError(
+                        f"--split {args.split!r} disagrees with targets file "
+                        f"split {loaded_ts.split!r}"
+                    )
+                if args.eval_seed is not None and loaded_ts.eval_seed != args.eval_seed:
+                    raise ValueError(
+                        f"--eval-seed {args.eval_seed!r} disagrees with targets file "
+                        f"eval_seed {loaded_ts.eval_seed!r}"
+                    )
         bin_cfg = BinarizeConfig(
             mode=args.binarize_mode,
             invert=args.invert,
@@ -1063,6 +1088,7 @@ def _cmd_cmaes_eval(args: argparse.Namespace) -> int:
             split=args.split,
             family_ids=args.family,
             targets_per_family=args.targets_per_family,
+            targets_file=targets_file_path,
             real_dir=Path(args.real_dir) if args.real_dir else None,
             client=client,
             top_k=args.top_k,
@@ -1712,8 +1738,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_ce.add_argument(
         "--split",
         choices=("val", "test"),
-        default="val",
-        help="Corpus split for synthetic regimes A/B/C (default: val).",
+        default=None,
+        help="Corpus split for regimes A/B/C (default: val; inferred from --targets-file).",
+    )
+    p_ce.add_argument(
+        "--targets-file",
+        default=None,
+        help="Path to frozen CMA-ES target manifest JSON (benchmarks/v2/cmaes/targets.*.json).",
     )
     p_ce.add_argument(
         "--family",
@@ -1767,7 +1798,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_ce.add_argument("--popsize", type=int, default=None, help="Optional CMA-ES population size.")
     p_ce.add_argument("--sigma0", type=float, default=0.22, help="Initial CMA-ES sigma0 (0.22).")
     p_ce.add_argument("--cma-seed", type=int, default=42, help="Pinned pycma RNG seed (42).")
-    p_ce.add_argument("--eval-seed", type=int, default=1337, help="Synthetic target RNG seed.")
+    p_ce.add_argument(
+        "--eval-seed",
+        type=int,
+        default=None,
+        help="Synthetic target RNG seed (default: 1337; inferred from --targets-file).",
+    )
     p_ce.add_argument(
         "--weights",
         type=_parse_loss_weights,
