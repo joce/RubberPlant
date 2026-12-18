@@ -562,7 +562,15 @@ def test_calibration_metrics_qwk_rank_concordance_and_gate() -> None:
                 }
             )
 
-    rep_ok = compute_calibration_metrics(perfect_records)
+    # Partial synthetic dataset (<156 held-out specimens) MUST fail default acceptance gate
+    # unless coverage thresholds are explicitly overridden for unit tests.
+    rep_partial = compute_calibration_metrics(perfect_records)
+    assert rep_partial["acceptance_gate"]["checks"]["held_out_coverage_complete"] is False
+    assert rep_partial["acceptance_gate"]["passed"] is False
+
+    rep_ok = compute_calibration_metrics(
+        perfect_records, min_held_out_models=4, min_held_out_specimens=24
+    )
     assert rep_ok["acceptance_gate"]["passed"] is True
     ho = rep_ok["slices"]["held_out"]
     assert ho["composite"]["spearman_rho"] == 1.0
@@ -871,6 +879,53 @@ def test_parallel_cancellation_missing_starter_empty_retry_and_run_matching(
     )
     with pytest.raises(FileNotFoundError, match="thinking_level='high'"):
         _match_v1_runs_to_baselines(r_root, b_root)
+
+    # 4. Singleton run with mismatched provenance hash must raise ValueError
+    (b_root / "neon-high.json").unlink()
+    (b_root / "neon-high.human_scores.json").unlink()
+    (b_root / "neon-low.json").write_text(
+        json.dumps({"run_manifest": {"generation": {"thinking_level": "low"}}}),
+        encoding="utf-8",
+    )
+    (b_root / "neon-low.human_scores.json").write_text(
+        json.dumps(
+            {
+                "model": "gemini-4-neon",
+                "benchmark_sha256": "WRONG_BENCH_SHA",
+                "scores": {"t_0": {ax: 4 for ax in JUDGE_AXES}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="provenance mismatch"):
+        _match_v1_runs_to_baselines(r_root, b_root)
+
+    # 5. `bench-judge-calibrate -o *.human_scores.json` must fail fast before API calls
+    repo_root = find_repo_root()
+    proc_bad_out = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "rubberplant_ai.cli",
+            "bench-judge-calibrate",
+            "--v1-runs-dir",
+            str(r_root),
+            "--v1-baselines-dir",
+            str(b_root),
+            "--model",
+            "mock:never-called",
+            "-o",
+            str(tmp_path / "foo.human_scores.json"),
+        ],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+        timeout=20.0,
+        check=False,
+    )
+    assert proc_bad_out.returncode == 1
+    assert "refusing to write" in proc_bad_out.stderr
+    assert not (tmp_path / "foo.human_scores.json").exists()
 
 
 def test_committed_v1_calibration_artifact_integrity() -> None:

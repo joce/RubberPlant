@@ -30,7 +30,7 @@ from .bench import (
     run_benchmark,
     validate_benchmark_suites,
 )
-from .bench.judge import _atomic_write_json
+from .bench.judge import _atomic_write_json, _is_forbidden_human_scores_path
 from .bridge import (
     CMAES_BUDGET,
     BridgeError,
@@ -777,6 +777,11 @@ def _cmd_bench_judge_calibrate(args: argparse.Namespace) -> int:
         )
 
     try:
+        out_path = Path(args.output).resolve() if args.output else None
+        if out_path is not None and _is_forbidden_human_scores_path(out_path):
+            raise ValueError(
+                f"refusing to write calibration report into human scores file {out_path.name!r}"
+            )
         report = calibrate_judge_on_v1(
             v1_runs_dir=Path(args.v1_runs_dir),
             v1_baselines_dir=Path(args.v1_baselines_dir),
@@ -791,8 +796,8 @@ def _cmd_bench_judge_calibrate(args: argparse.Namespace) -> int:
             use_default_anchors=not bool(args.no_anchors),
             repo_root=repo_root,
         )
-        if args.output:
-            _atomic_write_json(Path(args.output).resolve(), report)
+        if out_path is not None:
+            _atomic_write_json(out_path, report)
     except (ClientError, OSError, RuntimeError, ValueError) as exc:
         if args.json:
             print(json.dumps({"ok": False, "error": str(exc)}, indent=2))

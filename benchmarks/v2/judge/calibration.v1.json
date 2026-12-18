@@ -81,6 +81,7 @@
     "acceptance_gate": {
       "passed": true,
       "checks": {
+        "held_out_coverage_complete": true,
         "held_out_composite_spearman_ge_0_80": true,
         "held_out_rendered_composite_spearman_ge_0_72": true,
         "held_out_composite_mae_le_0_55": true,
@@ -109,6 +110,7 @@
       "acceptance_gate": {
         "passed": true,
         "checks": {
+          "held_out_coverage_complete": true,
           "held_out_composite_spearman_ge_0_80": true,
           "held_out_rendered_composite_spearman_ge_0_72": true,
           "held_out_composite_mae_le_0_55": true,
@@ -832,6 +834,7 @@
       "acceptance_gate": {
         "passed": false,
         "checks": {
+          "held_out_coverage_complete": true,
           "held_out_composite_spearman_ge_0_80": false,
           "held_out_rendered_composite_spearman_ge_0_72": true,
           "held_out_composite_mae_le_0_55": true,
@@ -1555,6 +1558,7 @@
       "acceptance_gate": {
         "passed": false,
         "checks": {
+          "held_out_coverage_complete": true,
           "held_out_composite_spearman_ge_0_80": false,
           "held_out_rendered_composite_spearman_ge_0_72": false,
           "held_out_composite_mae_le_0_55": true,
@@ -2278,6 +2282,7 @@
       "acceptance_gate": {
         "passed": false,
         "checks": {
+          "held_out_coverage_complete": true,
           "held_out_composite_spearman_ge_0_80": false,
           "held_out_rendered_composite_spearman_ge_0_72": false,
           "held_out_composite_mae_le_0_55": true,

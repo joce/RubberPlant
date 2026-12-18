@@ -48,6 +48,8 @@ CalibrationSlice = Literal["dev", "held_out", "all"]
 ACCEPTANCE_MIN_HELD_OUT_SPEARMAN = 0.80
 ACCEPTANCE_MIN_HELD_OUT_RENDERED_SPEARMAN = 0.72
 ACCEPTANCE_MAX_HELD_OUT_MAE = 0.55
+ACCEPTANCE_MIN_HELD_OUT_MODELS = 4
+ACCEPTANCE_MIN_HELD_OUT_SPECIMENS = 156
 
 _FENCE_TAGGED_JSON_RE = re.compile(r"```(?:json|JSON)\s*\n(.*?)```", re.DOTALL)
 _FENCE_ANY_RE = re.compile(r"```[^\n]*\n(.*?)```", re.DOTALL)
@@ -1229,6 +1231,8 @@ def compute_calibration_metrics(
     paired_records: Sequence[Mapping[str, Any]],
     *,
     dev_task_ids: Sequence[str] = DEV_CALIBRATION_TASK_IDS,
+    min_held_out_models: int = ACCEPTANCE_MIN_HELD_OUT_MODELS,
+    min_held_out_specimens: int = ACCEPTANCE_MIN_HELD_OUT_SPECIMENS,
 ) -> dict[str, Any]:
     """Compute full stratified calibration statistics, per-model bias, and rank concordance."""
     dev_set = set(dev_task_ids)
@@ -1345,7 +1349,12 @@ def compute_calibration_metrics(
     ho_mae = (held.get("composite") or {}).get("mae")
     ho_rk = held.get("ranking") or {}
 
+    ho_n = int(held.get("n") or 0)
+    ho_models = len(held.get("per_model") or {})
+    coverage_ok = ho_models >= min_held_out_models and ho_n >= min_held_out_specimens
+
     gate_checks = {
+        "held_out_coverage_complete": coverage_ok,
         "held_out_composite_spearman_ge_0_80": (
             ho_rho is not None and ho_rho >= ACCEPTANCE_MIN_HELD_OUT_SPEARMAN
         ),
@@ -1392,8 +1401,8 @@ def _match_v1_runs_to_baselines(
     def _disambiguate(
         cands: list[tuple[Path, dict[str, Any]]], hs: Mapping[str, Any], hs_name: str
     ) -> Path:
-        if len(cands) == 1:
-            return cands[0][0]
+        # Always enforce every provenance hash present in `*.human_scores.json`, even on singletons,
+        # so a mismatched experiment run can never be silently paired with archived human grades.
         filtered = list(cands)
         for hs_field, path_keys in (
             ("benchmark_sha256", ("benchmark", "sha256")),
@@ -1408,10 +1417,14 @@ def _match_v1_runs_to_baselines(
                 for rd, m in filtered
                 if ((m.get(path_keys[0]) or {}).get(path_keys[1])) == want
             ]
-            if narrowed:
-                filtered = narrowed
-            if len(filtered) == 1:
-                return filtered[0][0]
+            if not narrowed:
+                raise ValueError(
+                    f"provenance mismatch for {hs_name}: no candidate run matches "
+                    f"{hs_field}={want!r} (checked {[rd.name for rd, _ in filtered]})"
+                )
+            filtered = narrowed
+        if len(filtered) == 1:
+            return filtered[0][0]
         raise ValueError(
             f"ambiguous v1 run directories for {hs_name}: "
             f"{[rd.name for rd, _ in filtered]}"
