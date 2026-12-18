@@ -159,6 +159,24 @@ def test_committed_v2_cmaes_targets_and_catalog_sheets_integrity() -> None:
             assert im.format == "PNG"
             assert im.size[0] >= 1000 and im.size[1] >= 1000
 
+    # Committed compact 4C baselines match frozen target digests and 11/11 coverage
+    baselines_dir = cmaes_dir / "baselines"
+    for fname, expected_split, expected_tsha in (
+        ("val_regime_a.json", "val", val_sha),
+        ("test_regime_a.json", "test", test_sha),
+        ("test_regime_b.json", "test", test_sha),
+        ("test_regime_c_neon.json", "test", test_sha),
+        ("test_regime_c_hydrogen.json", "test", test_sha),
+    ):
+        bp = baselines_dir / fname
+        assert bp.is_file(), f"missing committed baseline {bp}"
+        bdata = json.loads(bp.read_text(encoding="utf-8"))
+        assert bdata["summary"]["split"] == expected_split
+        assert bdata["summary"]["targets_sha256"] == expected_tsha
+        assert bdata["summary"]["item_count"] == 11
+        assert bdata["summary"]["succeeded"] == 11
+        assert len(bdata["items"]) == 11
+
 
 def test_cmaes_targets_adversarial_validation_failures(tmp_path: Path) -> None:
     repo_root = find_repo_root()
