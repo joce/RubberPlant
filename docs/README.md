@@ -7,6 +7,8 @@
 - [`v0.3-organs-animation.md`](v0.3-organs-animation.md): generalized cylinders (closed & open contours), predefined bicubic Bézier surfaces (`.s` / `~H`), ABOP Chapters 4–6 (phyllotaxis & timed L-systems), and viewer developmental stepping (BP.3 / v0.3).
 - [`bp3.5-language-polish.md`](bp3.5-language-polish.md): pinched-end closed generalized cylinders (`SweptMesh.fs`), `clamp`/`lerp`/`smoothstep`, pure non-recursive prelude `fn` helpers, and `?P`/`?H` environmentally-sensitive turtle queries (BP.3.5).
 - [`bp4-zero-training-ai.md`](bp4-zero-training-ai.md): Python (`uv`) `batch --json` bridge, provider-agnostic LLM/VLM client, 3-call agent loop, frozen 45-task benchmark, 67-family botanical seed corpus (`45/11/11`, see [`corpus/GALLERY.md`](../corpus/GALLERY.md)), and hybrid VLM + CMA-ES silhouette fitter (BP.4).
+- [`bp4-baseline-report.md`](bp4-baseline-report.md): BP.4 `benchmarks/v1/` zero-training baseline report and 180-specimen human visual grading analysis.
+- [`bp4-benchmark-v2.md`](bp4-benchmark-v2.md): frozen `benchmarks/v2/` specification (snapshotted hero starters, evaluator `v2`, Prompt Pack `v2`, calibrated VLM visual judge, and `4C` CMA-ES evaluation closeout).
 - [`roadmap.md`](roadmap.md): milestones.
 - [`battle-plan.md`](battle-plan.md): multi-phase plan from core hardening and 3D viewer through AI/ML workflows.
 - [`abop-notes.md`](abop-notes.md): ABOP errata candidates, `cpfg` verification findings, and modeling notes.
