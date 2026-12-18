@@ -1,0 +1,101 @@
+(* Madagascar Baobab (Adansonia grandidieri): monumental swaying barrel trunk
+   bifurcating into deeply asymmetric crooked "upside-down root" limbs with
+   seamless forked smooth-GC wood and frothy 5-leaflet palmate compound leaves. *)
+
+let trunk_h      = 8.6;
+let trunk_w      = 1.62;
+let arm_len      = 1.95;
+let elbow_kink   = 32.0;
+let fork_asym    = 42.0;
+let crown_spread = 1.08;
+let leaf_size    = 0.24;
+let droop        = 0.005;
+
+settings { derivations = 19; width_scale = 1; tropism = (0, -1, 0); elasticity = droop; }
+
+axiom:
+  '(2) /(72) !(trunk_w * 1.16) ContourSides(14) StartGC
+    (* Monumental slightly swaying barrel trunk *)
+    F(trunk_h * 0.08) +(1.2) !(trunk_w * 1.10) F(trunk_h * 0.18) -(0.8) !(trunk_w * 1.05) F(trunk_h * 0.22) +(1.4)
+    !(trunk_w * 1.00) F(trunk_h * 0.20) -(1.2) !(trunk_w * 0.94) F(trunk_h * 0.16) +(2.2) !(trunk_w * 0.88) F(trunk_h * 0.10)
+    (* Low crooked right shoulder elbow with underside snag & C-hook wrap *)
+    [ Shoulder(14, 28, trunk_w * 0.58, 0.31) !(trunk_w * 0.38) &(12) +(16) F(arm_len * 0.34)
+      [ &(38) +(24) !(trunk_w * 0.18) F(0.36) +(18) !(trunk_w * 0.08) F(0.28) !(0.02) F(0.10) ]
+      !(trunk_w * 0.34) ^(18) +(24) F(arm_len * 0.34)
+      [ -(52) ^(10) !(trunk_w * 0.24) F(arm_len * 0.26) -(18) $ CrookedFork(arm_len * 0.96 * crown_spread, trunk_w * 0.20, 2, -1) ]
+      !(trunk_w * 0.28) ^(12) +(20) F(arm_len * 0.32) GnarlyFlip(arm_len * 1.02, trunk_w * 0.24, 2, 1) ]
+    (* Asymmetric main bifurcation into massive unequal primary boughs *)
+    -(6.5) !(trunk_w * 0.78) F(0.62)
+    [ Shoulder(174, 25, trunk_w * 0.62, 0.35) !(trunk_w * 0.40) -(18) &(4) F(arm_len * 0.36)
+      [ -(46) ^(24) !(trunk_w * 0.28) F(arm_len * 0.34) -(20) ^(10) $ GnarlyFlip(arm_len * 1.04, trunk_w * 0.24, 2, -1) ]
+      !(trunk_w * 0.34) +(22) ^(8) F(arm_len * 0.38)
+      [ +(48) ^(14) !(trunk_w * 0.22) F(arm_len * 0.28) +(16) $ CrookedFork(arm_len * 0.90 * crown_spread, trunk_w * 0.19, 2, 1) ]
+      GnarlyFlip(arm_len * 1.08, trunk_w * 0.26, 2, -1) ]
+    +(9.0) !(trunk_w * 0.60) F(0.68)
+    [ Shoulder(284, 22, trunk_w * 0.44, 0.29) !(trunk_w * 0.28) +(24) ^(6) F(arm_len * 0.34) GnarlyFlip(arm_len * 1.06, trunk_w * 0.24, 3, -1) ]
+    -(8.0) !(trunk_w * 0.44) F(0.62)
+    [ Shoulder(104, 21, trunk_w * 0.34, 0.27) !(trunk_w * 0.22) -(22) ^(8) F(arm_len * 0.32) GnarlyFlip(arm_len * 0.98, trunk_w * 0.22, 2, 1) ]
+    (* Off-center gnarled summit bough curling over the highest parasol terrace *)
+    +(14) !(trunk_w * 0.30) F(0.46) +(16) !(trunk_w * 0.22) F(0.40)
+    [ /(218) &(30) !(0.16) F(0.26) &(26) $ CrookedFork(arm_len * 0.88 * crown_spread, 0.14, 2, -1) ]
+    [ /(48)  &(32) !(0.15) F(0.26) &(28) $ CrookedFork(arm_len * 0.82 * crown_spread, 0.13, 2, 1) ]
+    -(14) !(0.14) F(0.32)
+    [ /(320) &(36) !(0.10) F(0.20) &(34) $ TwigWeb(1.12 * crown_spread, 0.068, -1) ]
+    [ /(145) &(34) !(0.10) F(0.20) &(36) $ TwigWeb(1.04 * crown_spread, 0.064, 1) ]
+    !(0.04) F(0.14) EndGC;
+
+Shoulder(az, p, w, seg) -> /(az) &(p) !(w) F(seg) &(p + 2) !(w * 0.83) F(seg * 1.04) &(p - 2) !(w * 0.70) F(seg * 0.95) $;
+
+(* Stochastic sign/kink helpers collapsing mirrored limb branches *)
+GnarlyFlip(l, w, rem, sgn) :
+  weight 0.55 -> GnarlyArm(l, w, rem, sgn)
+  weight 0.45 -> GnarlyArm(l * 0.96, w, rem, -sgn);
+ForkFlip(l, w, rem, sgn) :
+  weight 0.55 -> CrookedFork(l, w, rem, sgn)
+  weight 0.45 -> CrookedFork(l * 0.96, w, rem, -sgn);
+KinkJit(a) :
+  weight 0.40 -> +(a) &(3)
+  weight 0.35 -> +(a * 0.72) ^(5)
+  weight 0.25 -> -(a * 0.45) ^(4);
+
+(* Meandering unequal smooth-GC baobab scaffold limbs & stepped parasol forks *)
+GnarlyArm(l, w, rem, sgn) :
+  when rem == 3 ->
+    '(2) !(w * 0.94) KinkJit(elbow_kink * 0.36 * sgn) F(l * 0.25) !(w * 0.83) +(elbow_kink * 0.32 * sgn) ^(4) F(l * 0.25)
+    [ +(fork_asym * 1.15 * sgn) ^(8) !(w * 0.55) F(l * 0.21) +(18 * sgn) $ ForkFlip(l * 0.88 * crown_spread, w * 0.45, 2, -sgn) ]
+    !(w * 0.72) -(elbow_kink * 0.36 * sgn) ^(6) F(l * 0.24) GnarlyFlip(l * 0.80, w * 0.63, 2, -sgn)
+  when rem == 2 ->
+    '(2) !(w * 0.92) +(elbow_kink * 0.33 * sgn) ^(4) F(l * 0.25) !(w * 0.80) -(elbow_kink * 0.25 * sgn) ^(3) F(l * 0.25)
+    [ +(fork_asym * 1.18 * sgn) ^(5) !(w * 0.58) F(l * 0.16) +(19 * sgn) $ ForkFlip(l * 0.89 * crown_spread, w * 0.46, 2, sgn) ]
+    [ -(fork_asym * 0.66 * sgn) ^(7) !(w * 0.47) F(l * 0.14) -(14 * sgn) $ CrookedFork(l * 0.65 * crown_spread, w * 0.38, 1, -sgn) ]
+    GnarlyFlip(l * 0.75, w * 0.55, 1, -sgn)
+  else -> CrookedFork(l * crown_spread, w, 1, sgn);
+
+CrookedFork(l, w, rem, sgn) :
+  when rem > 1 ->
+    '(2) !(w * 0.92) $ +(17 * sgn) ^(3) F(l * 0.25) !(w * 0.80) -(11 * sgn) ^(3) F(l * 0.25)
+    [ +(41 * sgn) !(w * 0.56) F(l * 0.14) +(17 * sgn) $ TwigWeb(l * 0.89, max(0.018, w * 0.44), sgn) ]
+    [ -(23 * sgn) !(w * 0.47) F(l * 0.12) -(16 * sgn) $ TwigWeb(l * 0.69, max(0.016, w * 0.40), -sgn) ]
+    ForkFlip(l * 0.75, max(0.020, w * 0.56), rem - 1, -sgn)
+  else ->
+    '(2) !(w * 0.88) $ +(13 * sgn) ^(2) F(l * 0.23) !(w * 0.73) -(9 * sgn) ^(2) F(l * 0.22)
+    [ +(39 * sgn) !(w * 0.50) F(l * 0.13) +(20 * sgn) $ TwigWeb(l * 0.89, max(0.016, w * 0.42), sgn) ]
+    [ -(25 * sgn) !(w * 0.45) F(l * 0.11) -(17 * sgn) $ TwigWeb(l * 0.74, max(0.015, w * 0.39), -sgn) ]
+    [ ^(9) +(8 * sgn) !(w * 0.41) F(l * 0.11) $ TwigWeb(l * 0.68, max(0.014, w * 0.37), sgn) ]
+    $ TwigWeb(l * 0.86, max(0.016, w * 0.40), -sgn);
+
+(* Terminal twig web carrying frothy 5-leaflet palmate compound Adansonia leaves *)
+TwigWeb(l, w, sgn) ->
+  '(2) !(w) $ ^(2) +(16 * sgn) F(l * 0.34)
+  [ +(56 * sgn) ^(8) PalmateCluster(leaf_size * 1.24, sgn) ] [ -(48 * sgn) ^(10) PalmateCluster(leaf_size * 1.18, -sgn) ]
+  !(max(0.010, w * 0.62)) -(20 * sgn) F(l * 0.32)
+  [ +(46 * sgn) ^(6) PalmateCluster(leaf_size * 1.28, -sgn) ] [ -(44 * sgn) ^(8) PalmateCluster(leaf_size * 1.22, sgn) ]
+  !(max(0.008, w * 0.48)) +(14 * sgn) F(l * 0.26) PalmateCluster(leaf_size * 1.32, -sgn);
+
+PalmateCluster(s, sgn) ->
+  '(1) [ +(34 * sgn) ^(12) /(18 * sgn)  !(0.007) F(s * 0.24) &(14) PalmateFan(0, s * 0.96) ]
+  f(s * 0.36) [ -(32 * sgn) ^(16) /(-22 * sgn) !(0.007) F(s * 0.24) &(16) PalmateFan(0, s * 0.92) ];
+PalmateFan(i, s) :
+  when i < 5 -> [ +(53.0 * (2 - i)) &(4.0 + 2.0 * abs(i - 2)) BaobabLeaflet(s * (1.04 - 0.08 * (i - 2) * (i - 2))) ] PalmateFan(i + 1, s)
+  else -> empty;
+BaobabLeaflet(s) as '(1) { . +(22.8) f(s * 0.412) -(22.8) f(s * 0.360) -(31.6) f(s * 0.305) -(116.8) f(s * 0.305) -(31.6) f(s * 0.360) -(22.8) f(s * 0.412) };

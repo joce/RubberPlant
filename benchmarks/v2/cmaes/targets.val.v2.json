@@ -1,0 +1,224 @@
+{
+  "schema_version": 1,
+  "benchmark_version": 2,
+  "split": "val",
+  "corpus_split_version": 2,
+  "eval_seed": 1337,
+  "targets": [
+    {
+      "item_id": "broadleaf_multistem_alder",
+      "family_id": "broadleaf_multistem_alder",
+      "category": "broadleaf",
+      "split": "val",
+      "starter_path": "benchmarks/v2/starters/smoke/broadleaf_multistem_alder.rp",
+      "starter_sha256": "2e9b0ded0d3e604869a2e17cb443d5eaa56812577a904c842e6c9c1284da7620",
+      "engine_seed": 0,
+      "gt_params": {
+        "collar_spread": 7.657371,
+        "stem_w": 0.260462,
+        "tier_step": 0.826663,
+        "bough_len": 1.912178,
+        "limb_pitch": 86.885551,
+        "tip_lift": 13.521546,
+        "leaf_size": 0.350611,
+        "crown_up": 0.023947
+      },
+      "gt_azimuth_deg": 279.34
+    },
+    {
+      "item_id": "conifer_drooping_larch",
+      "family_id": "conifer_drooping_larch",
+      "category": "conifers",
+      "split": "val",
+      "starter_path": "benchmarks/v2/starters/smoke/conifer_drooping_larch.rp",
+      "starter_sha256": "5ce4395a02d5af154962b0f1b98693eea950a6b316161e8240645fdf7ba13686",
+      "engine_seed": 0,
+      "gt_params": {
+        "bare_base": 0.718971,
+        "tier_step": 0.413515,
+        "trunk_w": 0.227576,
+        "bough_reach": 1.824016,
+        "limb_pitch": 103.596799,
+        "tip_curl": 31.910277,
+        "curtain_len": 0.335869,
+        "droop": 0.267758,
+        "needle_len": 0.235738
+      },
+      "gt_azimuth_deg": 122.26
+    },
+    {
+      "item_id": "desert_baobab_tree",
+      "family_id": "desert_baobab_tree",
+      "category": "bonsai_desert",
+      "split": "val",
+      "starter_path": "benchmarks/v2/starters/smoke/desert_baobab_tree.rp",
+      "starter_sha256": "b709057140ddb7627742462f294b352ab107efe2c8c4b9e9fa88ec5088789935",
+      "engine_seed": 0,
+      "gt_params": {
+        "trunk_h": 10.255589,
+        "trunk_w": 1.396312,
+        "arm_len": 1.632199,
+        "elbow_kink": 25.058933,
+        "fork_asym": 35.060111,
+        "crown_spread": 0.931541,
+        "leaf_size": 0.208781,
+        "droop": 0.005954
+      },
+      "gt_azimuth_deg": 272.45
+    },
+    {
+      "item_id": "fern_maidenhair",
+      "family_id": "fern_maidenhair",
+      "category": "ferns",
+      "split": "val",
+      "starter_path": "benchmarks/v2/starters/smoke/fern_maidenhair.rp",
+      "starter_sha256": "bff9b4df0200d6b98f4ec1a86c45feb6782de55ffead51f3a5b9259ddfc45546",
+      "engine_seed": 0,
+      "gt_params": {
+        "stipe_n": 13.69998,
+        "stipe_len": 3.627706,
+        "stipe_w": 0.04131,
+        "fork_angle": 51.458928,
+        "branch_droop": 42.978005,
+        "pinnule_size": 0.332492,
+        "pinnule_spacing": 0.29314
+      },
+      "gt_azimuth_deg": 189.01
+    },
+    {
+      "item_id": "flower_lupine_spike",
+      "family_id": "flower_lupine_spike",
+      "category": "flowers",
+      "split": "val",
+      "starter_path": "benchmarks/v2/starters/smoke/flower_lupine_spike.rp",
+      "starter_sha256": "972c06d3e78119a174378cb543da569ae143ef40f1483b7e257214cc539ad512",
+      "engine_seed": 0,
+      "gt_params": {
+        "spike_count": 4.079655,
+        "spike_tiers": 11.408951,
+        "whorl_florets": 7.895763,
+        "spike_height": 3.856352,
+        "floret_scale": 0.350332,
+        "palmate_leaves": 13.224244,
+        "leaflet_count": 7.650507
+      },
+      "gt_azimuth_deg": 45.7
+    },
+    {
+      "item_id": "fruit_currant_herb",
+      "family_id": "fruit_currant_herb",
+      "category": "fruiting_herbs",
+      "split": "val",
+      "starter_path": "benchmarks/v2/starters/smoke/fruit_currant_herb.rp",
+      "starter_sha256": "47a37a30fff7092f78c700b742e3d43558b74e250f67ef94964ad6f362757f08",
+      "engine_seed": 0,
+      "gt_params": {
+        "stem_step": 0.465373,
+        "branch_angle": 29.736895,
+        "leaf_scale": 0.836098,
+        "strig_step": 0.19066,
+        "strig_droop": 122.473005,
+        "berry_radius": 0.113683,
+        "berry_taper": 0.52756
+      },
+      "gt_azimuth_deg": 157.39
+    },
+    {
+      "item_id": "grass_tussock_sedge",
+      "family_id": "grass_tussock_sedge",
+      "category": "grasses",
+      "split": "val",
+      "starter_path": "benchmarks/v2/starters/smoke/grass_tussock_sedge.rp",
+      "starter_sha256": "958b3d6368eea8deecbb3f2f92661e807096cf45c2bea2b9a715c1e45e46fac3",
+      "engine_seed": 0,
+      "gt_params": {
+        "blade_count": 151.192893,
+        "blade_len": 4.381517,
+        "blade_bend": 8.780189,
+        "hummock_radius": 0.488283,
+        "blade_width": 0.057767,
+        "culm_count": 6.770411,
+        "culm_height": 3.473391
+      },
+      "gt_azimuth_deg": 234.83
+    },
+    {
+      "item_id": "palm_dragon_tree",
+      "family_id": "palm_dragon_tree",
+      "category": "palms",
+      "split": "val",
+      "starter_path": "benchmarks/v2/starters/smoke/palm_dragon_tree.rp",
+      "starter_sha256": "d3ddc754952defedac232988caed0d868977697c17c11387e9c930041388e507",
+      "engine_seed": 0,
+      "gt_params": {
+        "trunk_h": 4.589984,
+        "trunk_w": 0.731371,
+        "cap_r": 4.742713,
+        "cap_base": 6.597654,
+        "cap_h": 2.043349,
+        "fork_angle": 23.20693,
+        "branch_taper": 0.734892,
+        "leaf_len": 0.946163
+      },
+      "gt_azimuth_deg": 241.27
+    },
+    {
+      "item_id": "root_tuberous_stock",
+      "family_id": "root_tuberous_stock",
+      "category": "roots",
+      "split": "val",
+      "starter_path": "benchmarks/v2/starters/smoke/root_tuberous_stock.rp",
+      "starter_sha256": "6f8774fe5872d446dbdd6811520351741fdc9d3c297ae5e11f26e5acae462111",
+      "engine_seed": 0,
+      "gt_params": {
+        "tuber_len": 1.068064,
+        "tuber_radius": 0.318505,
+        "tuber_pitch": 55.683074,
+        "neck_len": 0.345782,
+        "absorptive_len": 0.31483,
+        "max_depth": 2.516823,
+        "collar_height": 0.554584
+      },
+      "gt_azimuth_deg": 261.4
+    },
+    {
+      "item_id": "shrub_prostrate_juniper",
+      "family_id": "shrub_prostrate_juniper",
+      "category": "shrubs",
+      "split": "val",
+      "starter_path": "benchmarks/v2/starters/smoke/shrub_prostrate_juniper.rp",
+      "starter_sha256": "e82e2d848ea8939f8ddd9227b0bca239e0c1df7aa5a08629780dd2a398f96d92",
+      "engine_seed": 0,
+      "gt_params": {
+        "limb_step": 0.349452,
+        "limb_spread": 26.621802,
+        "limb_w": 0.076102,
+        "needle_len": 0.18236,
+        "needle_lift": 29.167163,
+        "floor_clear": 0.071537,
+        "berry_size": 0.027529
+      },
+      "gt_azimuth_deg": 291.24
+    },
+    {
+      "item_id": "weeping_trailing_jasmine",
+      "family_id": "weeping_trailing_jasmine",
+      "category": "weeping",
+      "split": "val",
+      "starter_path": "benchmarks/v2/starters/smoke/weeping_trailing_jasmine.rp",
+      "starter_sha256": "550deafe5358fd7d2cd7a1f87b4e4a1515645a162c6243eed46caeb9200bd190",
+      "engine_seed": 0,
+      "gt_params": {
+        "trunk_h": 0.920366,
+        "trunk_w": 0.074935,
+        "arch_len": 0.559127,
+        "arch_pitch": 53.862687,
+        "raceme_step": 0.138497,
+        "gravity_pull": 0.199973,
+        "petal_size": 0.214219,
+        "leaf_len": 0.220652
+      },
+      "gt_azimuth_deg": 208.2
+    }
+  ]
+}

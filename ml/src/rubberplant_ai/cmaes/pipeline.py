@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import html
 import io
 import json
 import math
 import random
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -51,6 +52,11 @@ from .selector import (
     VlmSelectionResult,
     adapt_family_for_cmaes,
     select_families,
+)
+from .targets import (
+    load_cmaes_targets_file,
+    sample_synthetic_params,
+    validate_cmaes_targets,
 )
 
 EvalRegime = Literal["A", "B", "C", "real"]
@@ -355,6 +361,8 @@ def fit_image(
     engine_seed_override: int | None = None,
     thinking_level: str | None = None,
     validate_stochastic: bool = True,
+    family_source_overrides: Mapping[str, Path] | None = None,
+    family_seed_overrides: Mapping[str, int] | None = None,
     out_dir: Path | None = None,
     pool: ViewerWorkerPool | None = None,
     cli_binary: str | Path | Sequence[str] | None = None,
@@ -446,7 +454,11 @@ def fit_image(
             assert client is not None
             top_prop = proposals[0]
             starter_fam = by_id[top_prop.family_id]
-            starter_path = (corpus_dir / starter_fam.path).resolve()
+            starter_path = (
+                family_source_overrides[starter_fam.family_id].resolve()
+                if family_source_overrides and starter_fam.family_id in family_source_overrides
+                else (corpus_dir / starter_fam.path).resolve()
+            )
             starter_src = starter_path.read_text(encoding="utf-8")
             eff_agent_cfg = (
                 agent_config
@@ -493,9 +505,13 @@ def fit_image(
                 popsize=cfg.popsize,
                 cma_seed=cfg.cma_seed,
                 engine_seed=(
-                    starter_fam.default_seed
-                    if engine_seed_override is None
-                    else engine_seed_override
+                    engine_seed_override
+                    if engine_seed_override is not None
+                    else (
+                        family_seed_overrides[starter_fam.family_id]
+                        if family_seed_overrides and starter_fam.family_id in family_seed_overrides
+                        else starter_fam.default_seed
+                    )
                 ),
                 silhouette_size=cfg.silhouette_size,
                 workers=cfg.workers,
@@ -522,7 +538,11 @@ def fit_image(
         else:
             for prop in proposals:
                 fam = by_id[prop.family_id]
-                rp_path = (corpus_dir / fam.path).resolve()
+                rp_path = (
+                    family_source_overrides[fam.family_id].resolve()
+                    if family_source_overrides and fam.family_id in family_source_overrides
+                    else (corpus_dir / fam.path).resolve()
+                )
                 base_src = rp_path.read_text(encoding="utf-8")
                 eff_az = (
                     float(azimuth_deg)
@@ -546,9 +566,13 @@ def fit_image(
                     popsize=cfg.popsize,
                     cma_seed=cfg.cma_seed,
                     engine_seed=(
-                        fam.default_seed
-                        if engine_seed_override is None
-                        else engine_seed_override
+                        engine_seed_override
+                        if engine_seed_override is not None
+                        else (
+                            family_seed_overrides[fam.family_id]
+                            if family_seed_overrides and fam.family_id in family_seed_overrides
+                            else fam.default_seed
+                        )
                     ),
                     silhouette_size=cfg.silhouette_size,
                     workers=cfg.workers,
@@ -586,7 +610,12 @@ def fit_image(
         if not adapt:
             win_fam = by_id[best_fit.family_id]
             winning_stochastic = win_fam.stochastic
-            winning_base_dir = (corpus_dir / win_fam.path).resolve().parent
+            win_rp_path = (
+                family_source_overrides[win_fam.family_id].resolve()
+                if family_source_overrides and win_fam.family_id in family_source_overrides
+                else (corpus_dir / win_fam.path).resolve()
+            )
+            winning_base_dir = win_rp_path.parent
 
         multi_seed: MultiSeedValidationResult | None = None
         if validate_stochastic and winning_stochastic:
@@ -657,28 +686,6 @@ def fit_image(
     finally:
         if owns_pool:
             active_pool.close()
-
-
-def sample_synthetic_params(
-    family: FamilyEntry,
-    rng: random.Random,
-    *,
-    margin: float = 0.15,
-    min_default_delta: float = 0.15,
-) -> dict[str, float]:
-    """Deterministically sample a non-default parameter vector inside `[margin, 1-margin]^d`."""
-    params: dict[str, float] = {}
-    lo = margin
-    hi = 1.0 - margin
-    for name, spec in family.tunable_params.items():
-        u_def = spec.to_unit(spec.default)
-        chosen = rng.uniform(lo, hi)
-        for _ in range(8):
-            if abs(chosen - u_def) >= min_default_delta:
-                break
-            chosen = rng.uniform(lo, hi)
-        params[name] = spec.from_unit(chosen)
-    return params
 
 
 def _generate_eval_gallery(
@@ -827,9 +834,10 @@ def run_cmaes_eval(
     run_dir: Path,
     manifest_path: Path | None = None,
     corpus_dir: Path | None = None,
-    split: SplitName = "val",
+    split: SplitName | None = None,
     family_ids: Sequence[str] | None = None,
     targets_per_family: int = 1,
+    targets_file: Path | None = None,
     real_dir: Path | None = None,
     client: ModelClient | None = None,
     top_k: int = 3,
@@ -837,18 +845,25 @@ def run_cmaes_eval(
     thumbnail_sheets: Sequence[bytes | Path] = (),
     binarize_config: BinarizeConfig | None = None,
     cmaes_config: CmaesConfig | None = None,
-    eval_seed: int = 1337,
+    eval_seed: int | None = None,
     eval_unseen_views_flag: bool = True,
     validate_stochastic: bool = True,
     thinking_level: str | None = None,
     on_item_done: Callable[[int, int, EvalItemResult], None] | None = None,
+    pool: ViewerWorkerPool | None = None,
     cli_binary: str | Path | Sequence[str] | None = None,
     viewer_binary: str | Path | Sequence[str] | None = None,
     repo_root: Path | None = None,
 ) -> CmaesEvalReport:
-    """Run Stage 4C evaluation ladder (Regimes A, B, C on val/test or real silhouettes)."""
+    """Run Stage 4C evaluation ladder (Regimes A, B, C on val/test, frozen targets, or real)."""
     if regime == "C" and client is None:
         raise ValueError("Regime C requires a ModelClient")
+    if targets_file is not None and regime == "real":
+        raise ValueError("--targets-file cannot be combined with regime='real'")
+    if targets_file is not None and targets_per_family != 1:
+        raise ValueError(
+            f"--targets-file requires targets_per_family=1, got {targets_per_family}"
+        )
     if regime == "real":
         if real_dir is None or not Path(real_dir).is_dir():
             raise ValueError("regime='real' requires an existing --real-dir directory")
@@ -879,6 +894,64 @@ def run_cmaes_eval(
         if unknown:
             raise ValueError(f"unknown family_id(s) in --family: {', '.join(unknown)}")
 
+    # Load and validate frozen targets file BEFORE creating output directories or workers.
+    targets_file_label: str | None = None
+    targets_sha256: str | None = None
+    effective_eval_seed = 1337 if eval_seed is None else eval_seed
+    resolved_split: SplitName = "val" if split is None else split
+    frozen_work_items: list[
+        tuple[str, FamilyEntry, Path, str, int, dict[str, float], float]
+    ] | None = None
+    source_overrides: dict[str, Path] | None = None
+
+    if targets_file is not None:
+        resolved_tf = Path(targets_file).resolve()
+        target_set, targets_sha256 = load_cmaes_targets_file(resolved_tf)
+        if split is not None and split != target_set.split:
+            raise ValueError(
+                f"split={split!r} disagrees with targets file split={target_set.split!r}"
+            )
+        if eval_seed is not None and eval_seed != target_set.eval_seed:
+            raise ValueError(
+                f"eval_seed={eval_seed!r} disagrees with targets file "
+                f"eval_seed={target_set.eval_seed!r}"
+            )
+        resolved_all = validate_cmaes_targets(target_set, manifest=manifest, repo_root=root)
+        source_overrides = {rt.family.family_id: rt.starter_abs_path for rt in resolved_all}
+        if family_ids:
+            available_fids = {rt.family.family_id for rt in resolved_all}
+            missing_in_targets = [fid for fid in family_ids if fid not in available_fids]
+            if missing_in_targets:
+                raise ValueError(
+                    f"family_id(s) not present in {resolved_tf.name}: "
+                    f"{', '.join(missing_in_targets)}"
+                )
+            wanted_ids = set(family_ids)
+            filtered = [rt for rt in resolved_all if rt.family.family_id in wanted_ids]
+        else:
+            filtered = resolved_all
+        frozen_work_items = [
+            (
+                rt.target.item_id,
+                rt.family,
+                rt.starter_abs_path,
+                rt.base_source,
+                rt.target.engine_seed,
+                dict(rt.target.gt_params),
+                0.0 if regime == "A" else rt.target.gt_azimuth_deg,
+            )
+            for rt in filtered
+        ]
+        targets_file_label = (
+            resolved_tf.relative_to(root).as_posix()
+            if resolved_tf.is_relative_to(root)
+            else str(resolved_tf)
+        )
+        effective_eval_seed = target_set.eval_seed
+        effective_split: str | None = None if family_ids else target_set.split
+    else:
+        effective_split = None if (regime == "real" or family_ids) else resolved_split
+
     run_dir = Path(run_dir)
     run_dir.mkdir(parents=True, exist_ok=True)
     items_dir = run_dir / "items"
@@ -901,23 +974,28 @@ def run_cmaes_eval(
             parts.append(fit_res.adapted.agent_result.estimated_usd)
         return round(sum(parts), 6) if parts else None
 
-    effective_split: str | None = (
-        None if (regime == "real" or family_ids) else split
-    )
     effective_adapt = bool(adapt) if regime == "real" else False
 
     t0 = time.monotonic()
     results: list[EvalItemResult] = []
-    rng = random.Random(eval_seed)
+    rng = random.Random(effective_eval_seed)
 
-    with ViewerWorkerPool(
-        max_workers=cfg.workers,
-        binary=viewer_binary,
-        default_budget=cfg.budget,
-        silhouette_timeout_s=cfg.silhouette_timeout_s,
-        timeout_s=cfg.load_timeout_s,
-        repo_root=root,
-    ) as pool:
+    owns_pool = pool is None
+    active_pool = (
+        ViewerWorkerPool(
+            max_workers=cfg.workers,
+            binary=viewer_binary,
+            default_budget=cfg.budget,
+            silhouette_timeout_s=cfg.silhouette_timeout_s,
+            timeout_s=cfg.load_timeout_s,
+            repo_root=root,
+        )
+        if owns_pool
+        else pool
+    )
+    assert active_pool is not None
+
+    try:
         if regime == "real":
             assert real_dir is not None
             image_paths = sorted(
@@ -960,7 +1038,7 @@ def run_cmaes_eval(
                         thinking_level=thinking_level,
                         validate_stochastic=validate_stochastic,
                         out_dir=item_out,
-                        pool=pool,
+                        pool=active_pool,
                         cli_binary=cli_binary,
                         viewer_binary=viewer_binary,
                         repo_root=root,
@@ -1029,43 +1107,66 @@ def run_cmaes_eval(
                     )
                 _record_item(idx, total_n, item_res)
         else:
-            wanted_ids = set(family_ids) if family_ids else None
-            selected_families = [
-                f
-                for f in manifest.families
-                if (wanted_ids is not None and f.family_id in wanted_ids)
-                or (wanted_ids is None and f.split == split)
-            ]
-            if not selected_families:
-                raise ValueError(
-                    f"no families matched split={split!r} / family_ids={family_ids!r}"
-                )
+            if frozen_work_items is not None:
+                work_items = frozen_work_items
+            else:
+                wanted_ids = set(family_ids) if family_ids else None
+                selected_families = [
+                    f
+                    for f in manifest.families
+                    if (wanted_ids is not None and f.family_id in wanted_ids)
+                    or (wanted_ids is None and f.split == resolved_split)
+                ]
+                if not selected_families:
+                    raise ValueError(
+                        f"no families matched split={resolved_split!r} / family_ids={family_ids!r}"
+                    )
 
-            work_items: list[tuple[FamilyEntry, int, dict[str, float], float]] = []
-            for fam in selected_families:
-                for t_idx in range(targets_per_family):
-                    gt_params = sample_synthetic_params(fam, rng)
-                    gt_az = 0.0 if regime == "A" else round(rng.uniform(25.0, 335.0), 2)
-                    work_items.append((fam, t_idx, gt_params, gt_az))
+                work_items = []
+                for fam in selected_families:
+                    rp_path = (eff_corpus / fam.path).resolve()
+                    base_src = rp_path.read_text(encoding="utf-8")
+                    for t_idx in range(targets_per_family):
+                        item_id = (
+                            f"{fam.family_id}_t{t_idx}"
+                            if targets_per_family > 1
+                            else fam.family_id
+                        )
+                        gt_params = sample_synthetic_params(fam, rng)
+                        gt_az = 0.0 if regime == "A" else round(rng.uniform(25.0, 335.0), 2)
+                        work_items.append(
+                            (
+                                item_id,
+                                fam,
+                                rp_path,
+                                base_src,
+                                fam.default_seed,
+                                gt_params,
+                                gt_az,
+                            )
+                        )
 
             total_n = len(work_items)
-            for idx, (fam, t_idx, gt_params, gt_az) in enumerate(work_items, start=1):
-                item_id = (
-                    f"{fam.family_id}_t{t_idx}" if targets_per_family > 1 else fam.family_id
-                )
+            for idx, (
+                item_id,
+                fam,
+                rp_path,
+                base_src,
+                engine_seed,
+                gt_params,
+                gt_az,
+            ) in enumerate(work_items, start=1):
                 item_out = items_dir / item_id
-                rp_path = (eff_corpus / fam.path).resolve()
-                base_src = rp_path.read_text(encoding="utf-8")
                 gt_src = rewrite_let_values(base_src, gt_params)
                 item_t0 = time.monotonic()
 
                 # Render synthetic ground-truth target silhouette on one worker.
                 gt_cam = f"{gt_az:.4f},0.0000,fit"
                 try:
-                    load_resp, sil_resp = pool.load_and_silhouette(
+                    load_resp, sil_resp = active_pool.load_and_silhouette(
                         source=gt_src,
                         base_dir=rp_path.parent,
-                        load_args=["--seed", str(fam.default_seed)],
+                        load_args=["--seed", str(engine_seed)],
                         budget=cfg.budget,
                         inline_png=True,
                         size=cfg.silhouette_size,
@@ -1134,10 +1235,19 @@ def run_cmaes_eval(
                         azimuth_deg=0.0 if regime == "A" else None,
                         elevation_deg=0.0,
                         cmaes_config=cfg,
+                        engine_seed_override=engine_seed if regime in {"A", "B"} else None,
                         thinking_level=thinking_level,
                         validate_stochastic=validate_stochastic,
+                        family_source_overrides=(
+                            {**source_overrides, fam.family_id: rp_path}
+                            if source_overrides is not None
+                            else None
+                        ),
+                        family_seed_overrides=(
+                            {fam.family_id: engine_seed} if regime == "C" else None
+                        ),
                         out_dir=item_out,
-                        pool=pool,
+                        pool=active_pool,
                         cli_binary=cli_binary,
                         viewer_binary=viewer_binary,
                         repo_root=root,
@@ -1158,11 +1268,11 @@ def run_cmaes_eval(
                             fitted_source=wf.best_source,
                             gt_azimuth_deg=gt_az,
                             fitted_azimuth_deg=wf.best_azimuth_deg,
-                            gt_seed=fam.default_seed,
+                            gt_seed=engine_seed,
                             fitted_seed=wf.engine_seed,
                             base_dir=rp_path.parent,
                             config=cfg,
-                            pool=pool,
+                            pool=active_pool,
                         )
 
                     param_rec: ParamRecoveryReport | None = None
@@ -1241,6 +1351,9 @@ def run_cmaes_eval(
                         error=str(exc),
                     )
                 _record_item(idx, total_n, item_res)
+    finally:
+        if owns_pool:
+            active_pool.close()
 
     summary = _aggregate_eval_summary(
         regime=regime,
@@ -1248,17 +1361,38 @@ def run_cmaes_eval(
         items=results,
         config=cfg,
     )
+    if targets_file_label is not None:
+        summary["targets_file"] = targets_file_label
+        summary["targets_sha256"] = targets_sha256
+    if family_ids:
+        summary["family_ids"] = list(family_ids)
     elapsed_s = time.monotonic() - t0
     summary["elapsed_s"] = round(elapsed_s, 3)
+
+    sheet_records: list[dict[str, str]] = []
+    for sh in thumbnail_sheets:
+        if isinstance(sh, (bytes, bytearray)):
+            sheet_records.append(
+                {"path": "<bytes>", "sha256": hashlib.sha256(bytes(sh)).hexdigest()}
+            )
+        else:
+            sp = Path(sh).resolve()
+            label = sp.relative_to(root).as_posix() if sp.is_relative_to(root) else str(sp)
+            sha = hashlib.sha256(sp.read_bytes()).hexdigest() if sp.is_file() else ""
+            sheet_records.append({"path": label, "sha256": sha})
 
     manifest_out = {
         "timestamp_utc": datetime.now(UTC).isoformat(),
         "regime": regime,
         "split": effective_split,
-        "eval_seed": eval_seed,
+        "family_ids": list(family_ids) if family_ids else None,
+        "eval_seed": effective_eval_seed,
+        "targets_file": targets_file_label,
+        "targets_sha256": targets_sha256,
         "targets_per_family": targets_per_family,
         "top_k": top_k,
         "adapt": effective_adapt,
+        "thumbnail_sheets": sheet_records,
         "cmaes_config": {
             "sigma0": cfg.sigma0,
             "generations": cfg.generations,
@@ -1273,6 +1407,7 @@ def run_cmaes_eval(
             if client is not None
             else None
         ),
+        "thinking_level": thinking_level,
     }
     (run_dir / "eval_manifest.json").write_text(
         json.dumps(manifest_out, indent=2) + "\n", encoding="utf-8", newline="\n"

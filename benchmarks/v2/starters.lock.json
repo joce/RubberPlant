@@ -83,10 +83,20 @@
       "origin": "corpus_test",
       "source_family_id": "weeping_pergola_wisteria"
     },
+    "benchmarks/v2/starters/smoke/broadleaf_multistem_alder.rp": {
+      "sha256": "2e9b0ded0d3e604869a2e17cb443d5eaa56812577a904c842e6c9c1284da7620",
+      "origin": "corpus_val",
+      "source_family_id": "broadleaf_multistem_alder"
+    },
     "benchmarks/v2/starters/smoke/conifer_drooping_larch.rp": {
       "sha256": "5ce4395a02d5af154962b0f1b98693eea950a6b316161e8240645fdf7ba13686",
       "origin": "corpus_val",
       "source_family_id": "conifer_drooping_larch"
+    },
+    "benchmarks/v2/starters/smoke/desert_baobab_tree.rp": {
+      "sha256": "b709057140ddb7627742462f294b352ab107efe2c8c4b9e9fa88ec5088789935",
+      "origin": "corpus_val",
+      "source_family_id": "desert_baobab_tree"
     },
     "benchmarks/v2/starters/smoke/dev_hero_beech_starter.rp": {
       "sha256": "3648b9ace537ed340916d76f8d010b603737aaee224def2f267e2b3e31e4f918",
@@ -98,15 +108,45 @@
       "origin": "dev_hero_fixture",
       "source_family_id": null
     },
+    "benchmarks/v2/starters/smoke/fern_maidenhair.rp": {
+      "sha256": "bff9b4df0200d6b98f4ec1a86c45feb6782de55ffead51f3a5b9259ddfc45546",
+      "origin": "corpus_val",
+      "source_family_id": "fern_maidenhair"
+    },
     "benchmarks/v2/starters/smoke/flower_lupine_spike.rp": {
       "sha256": "972c06d3e78119a174378cb543da569ae143ef40f1483b7e257214cc539ad512",
       "origin": "corpus_val",
       "source_family_id": "flower_lupine_spike"
     },
+    "benchmarks/v2/starters/smoke/fruit_currant_herb.rp": {
+      "sha256": "47a37a30fff7092f78c700b742e3d43558b74e250f67ef94964ad6f362757f08",
+      "origin": "corpus_val",
+      "source_family_id": "fruit_currant_herb"
+    },
+    "benchmarks/v2/starters/smoke/grass_tussock_sedge.rp": {
+      "sha256": "958b3d6368eea8deecbb3f2f92661e807096cf45c2bea2b9a715c1e45e46fac3",
+      "origin": "corpus_val",
+      "source_family_id": "grass_tussock_sedge"
+    },
     "benchmarks/v2/starters/smoke/palm_dragon_tree.rp": {
       "sha256": "d3ddc754952defedac232988caed0d868977697c17c11387e9c930041388e507",
       "origin": "corpus_val",
       "source_family_id": "palm_dragon_tree"
+    },
+    "benchmarks/v2/starters/smoke/root_tuberous_stock.rp": {
+      "sha256": "6f8774fe5872d446dbdd6811520351741fdc9d3c297ae5e11f26e5acae462111",
+      "origin": "corpus_val",
+      "source_family_id": "root_tuberous_stock"
+    },
+    "benchmarks/v2/starters/smoke/shrub_prostrate_juniper.rp": {
+      "sha256": "e82e2d848ea8939f8ddd9227b0bca239e0c1df7aa5a08629780dd2a398f96d92",
+      "origin": "corpus_val",
+      "source_family_id": "shrub_prostrate_juniper"
+    },
+    "benchmarks/v2/starters/smoke/weeping_trailing_jasmine.rp": {
+      "sha256": "550deafe5358fd7d2cd7a1f87b4e4a1515645a162c6243eed46caeb9200bd190",
+      "origin": "corpus_val",
+      "source_family_id": "weeping_trailing_jasmine"
     }
   }
 }

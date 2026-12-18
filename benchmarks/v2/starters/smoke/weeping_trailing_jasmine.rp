@@ -1,0 +1,118 @@
+(* Hero Cascading Flowering Jasmine (Jasminum):
+   Short smooth-GC woody stem veiled by 3 tiers of softly arching fountain canes
+   weaving glossy pointed-ovate leaves and 5-petal star jasmine blossoms across
+   one continuous rounded dome spilling into trailing bud-tipped floral cascades. *)
+
+let trunk_h      = 1.15;
+let trunk_w      = 0.088;
+let arch_len     = 0.72;
+let arch_pitch   = 48.0;
+let raceme_step  = 0.165;
+let gravity_pull = 0.28;
+let petal_size   = 0.145;
+let leaf_len     = 0.26;
+
+settings { derivations = 26; width_scale = 1; tropism = (0, -1, 0); elasticity = gravity_pull; }
+
+fn wob(i) = sin(i * 73.0 + 13.0);
+
+axiom:
+  '(2) !(trunk_w * 1.28) ContourSides(12) StartGC
+    F(trunk_h * 0.20) !(trunk_w * 1.00) F(trunk_h * 0.32) !(trunk_w * 0.86) F(trunk_h * 0.28) !(trunk_w * 0.72) F(trunk_h * 0.20)
+  EndGC
+  JasRing(0, 6, 12.0, arch_pitch + 13.0, arch_len * 1.06, trunk_w * 0.37, 6,  1, 1)
+  !(trunk_w * 0.72) ContourSides(10) StartGC F(0.15) !(trunk_w * 0.50) F(0.15) EndGC
+  JasRing(0, 6, 42.0, arch_pitch - 3.0,  arch_len * 1.06, trunk_w * 0.34, 8, -1, 2)
+  !(trunk_w * 0.50) ContourSides(8) StartGC  F(0.12) !(trunk_w * 0.30) F(0.12) EndGC
+  JasRing(0, 5, 18.0, 38.5,              arch_len * 0.86, trunk_w * 0.26, 8,  1, 3)
+  JasRing(0, 3, 54.0, 46.5,              leaf_len * 0.94, 0.0,            0,  1, 4)
+  [ /(114) &(22) JasBlossom(petal_size * 1.08) ] [ /(234) &(24) JasBlossom(petal_size * 1.04) ];
+
+JasRing(i, m, a0, pitch, l, w, rn, s0, tier) :
+  when i < m && tier <= 3 ->
+    [ /(a0 + i * (360.0 / m)) &(pitch + wob(i + a0) * 2.5) $
+      JasArch(l * (1.0 + wob(i * 3.0 + a0) * 0.08), w, rn - (i % 2), s0 * (1 - 2 * (i % 2)), tier) ]
+    JasRing(i + 1, m, a0, pitch, l, w, rn, s0, tier)
+  when i < m ->
+    [ /(a0 + i * (360.0 / m)) &(pitch + wob(i + a0) * 2.5) $ JasTopSprig(l, s0 * (1 - 2 * (i % 2))) ]
+    JasRing(i + 1, m, a0, pitch, l, w, rn, s0, tier)
+  else -> empty;
+
+(* Unified lower, mid-dome & summit fountain canes with stochastic sway *)
+JasArch(l, w, rn, sgn, tier) :
+  weight 0.55 -> JasArchStep(l, w, rn,  sgn, tier)
+  weight 0.45 -> JasArchStep(l, w, rn, -sgn, tier);
+
+JasArchStep(l, w, rn, sgn, tier) ->
+  '(2) !(w) ^(lerp(13, 15, tier >= 2)) F(l * 0.46) +(10 * sgn)
+  LeafPair(lerp(52, 56, tier >= 2), lerp(18, 15, tier >= 2), leaf_len * 1.12)
+  [ /(lerp(90, 45, tier == 3)) +(42) JasBlossom(petal_size * 1.10) ]
+  ArchMidExtra(tier, sgn)
+  '(1) !(max(0.013, w * 0.68)) ^(lerp(6, 8, tier == 2)) F(l * 0.47) -(8 * sgn)
+  LeafPair(51, lerp(14, 10, tier >= 2), leaf_len * 1.06)
+  ArchEnd(tier, rn, sgn)
+  $ &(lerp(18, 21, tier >= 2)) RacemeCrest(raceme_step, rn, -sgn);
+
+ArchMidExtra(tier, sgn) :
+  when tier == 2 -> [ +(46 * sgn) &(4) $ JasTopSprig(leaf_len * 0.96, -sgn) ]
+  when tier == 3 -> [ /(225) +(44) JasLeaf(leaf_len * 1.06) ]
+  else -> empty;
+
+ArchEnd(tier, rn, sgn) :
+  when tier == 1 ->
+    [ /(90) +(26 * sgn) JasLeaf(leaf_len * 0.98) ]
+    [ +(28 * sgn) $ &(14) RacemeCrest(raceme_step * 0.96, max(4, rn - 1), -sgn) ]
+  when tier == 2 ->
+    [ /(90) +(48) JasBlossom(petal_size * 1.08) ]
+    [ -(26 * sgn) $ &(18) RacemeCrest(raceme_step * 0.98, max(6, rn - 1), sgn) ]
+  else ->
+    [ /(135) +(46) JasBlossom(petal_size * 1.10) ]
+    [ +(34 * sgn) &(6) $ JasTopSprig(leaf_len * 0.92, sgn) ];
+
+JasTopSprig(ls, d) ->
+  '(1) !(0.012) F(ls * 0.50) LeafPair(56, -10, ls * 1.05) [ /(90) +(40) JasBlossom(petal_size * 1.06) ]
+  /(84 * d) '(1) !(0.011) &(8) F(ls * 0.48) LeafPair(48, -10, ls * 0.97) [ /(90) +(38) JasBlossom(petal_size * 1.02) ]
+  '(1) !(0.010) &(10) F(ls * 0.36) LeafPair(36, 0, ls * 0.88) JasBlossom(petal_size * 0.96);
+
+LeafPair(a, p, s) ->
+  [ +(a) ^(p) JasLeaf(s) ] [ -(a) ^(p) JasLeaf(s * 0.98) ];
+
+(* Gravity-curved cascade shoulder transitioning into trailing floral plume *)
+RacemeCrest(ds, n, sgn) ->
+  '(1) !(0.014) &(16) F(ds * 0.82) LeafPair(62, 0, leaf_len * 1.07)
+  [ /(90) +(56) JasBlossom(petal_size * 1.08) ] [ /(270) +(56) JasBlossom(petal_size * 1.04) ]
+  &(20) F(ds * 0.86) LeafPair(56, 0, leaf_len * 0.96)
+  [ /(40) +(62) JasBlossom(petal_size * 1.06) ] [ /(220) +(62) JasBlossom(petal_size * 1.02) ]
+  RacemeDrop(ds, n, sgn);
+
+RacemeDrop(ds, n, sgn) :
+  when n > 1 ->
+    '(1) !(lerp(0.010, 0.012, n > 2)) +(2.5 * sgn) F(ds * 0.54)
+    [ /(137.5 * n) +(lerp(62, 66, n > 2)) JasBlossom(petal_size * lerp(0.80, 1.04, clamp(n / 6.0, 0, 1))) ]
+    DropLeaf(n)
+    '(1) !(lerp(0.009, 0.011, n > 2)) F(ds * 0.46)
+    [ /(137.5 * n + 180) +(lerp(58, 66, n > 2)) JasBlossom(petal_size * lerp(0.76, 1.00, clamp(n / 6.0, 0, 1))) ]
+    RacemeDrop(ds * 0.97, n - 1, -sgn)
+  else ->
+    '(1) !(0.009) F(ds * 0.52) [ /(40) +(46) JasBud(petal_size * 0.62) ] [ /(210) +(46) JasBud(petal_size * 0.58) ]
+    '(1) !(0.008) F(ds * 0.46) [ /(125) +(36) JasBud(petal_size * 0.50) ] [ /(295) +(36) JasBud(petal_size * 0.48) ]
+    '(1) !(0.007) F(ds * 0.36) JasBud(petal_size * 0.44);
+
+DropLeaf(n) :
+  when n > 5 -> [ /(137.5 * n + 95) +(56) JasLeaf(leaf_len * 0.88) ]
+  else -> empty;
+
+(* 5-petal star jasmine blossom with amber stamen center *)
+JasBlossom(s) ->
+  '(1) !(0.009) F(s * 0.34) [ '(7) !(s * 0.13) F(s * 0.12) ] '(3)
+  [ &(76) JasPetal(s) ] /(72) [ &(76) JasPetal(s) ] /(72) [ &(76) JasPetal(s) ]
+  /(72) [ &(76) JasPetal(s) ] /(72) [ &(76) JasPetal(s) ];
+
+JasLeaf(s) as
+  '(1) { . [ -(27) f(s * 0.44) ] [ -(14) f(s * 0.78) ] [ f(s * 1.00) ] [ +(14) f(s * 0.78) ] [ +(27) f(s * 0.44) ] };
+
+JasPetal(s) as
+  { . [ -(24) f(s * 0.52) ] [ -(12) f(s * 0.88) ] [ f(s * 1.00) ] [ +(12) f(s * 0.88) ] [ +(24) f(s * 0.52) ] };
+
+JasBud(s) as
+  '(1) !(0.009) F(s * 0.36) '(3) !(s * 0.16) F(s * 0.28) !(s * 0.08) F(s * 0.22);

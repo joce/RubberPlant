@@ -1,0 +1,85 @@
+(* Hero Red Currant Bush (Ribes rubrum): rounded multi-cane woody shrub clothed in
+   5-lobed serrated cordate leaves framing jewel-like pendulous crimson berry strigs. *)
+
+let stem_step    = 0.54;
+let branch_angle = 38.0;
+let leaf_scale   = 0.54;
+let strig_step   = 0.105;
+let strig_droop  = 112.0;
+let berry_radius = 0.064;
+let berry_taper  = 0.44;
+
+fn wob(i) = sin(i * 73.0 + 13.0);
+fn sgn_alt(i) = 1.0 - 2.0 * (i % 2);
+
+settings {
+  derivations = 26;
+  width_scale = 1;
+  elasticity = 0;
+}
+
+axiom:
+  '(2) ContourCircle ContourSides(8) !(0.15) StartGC F(0.06) !(0.12) F(0.05) EndGC
+  CaneRing(0, 5,   8, 35, 2.5, 0.069, 0)
+  CaneRing(0, 4,  44, 20, 2.0, 0.073, 1)
+  CaneRing(0, 2, 100,  8, 1.0, 0.075, 0);
+
+CaneRing(i, n, a0, pitch, pj, w0, phase) :
+  when i < n ->
+    [ /(a0 + i * (360.0 / n)) &(pitch + pj * wob(i + a0))
+      Cane(1, 5, stem_step * (1.0 + 0.03 * wob(i * 3 + a0)), w0, sgn_alt(i + phase), 1) ]
+    CaneRing(i + 1, n, a0, pitch, pj, w0, phase)
+  else -> empty;
+
+(* Unified main fruiting canes (main=1) and lateral spurs (main=0) *)
+Cane(idx, total, slen, w, sgn, main) :
+  when idx <= total ->
+    CaneSeg(slen, w, max(lerp(0.014, 0.020, main), w * lerp(0.84, 0.87, main)), lerp(5.0, 4.2, main), lerp(6, 5, main) * sgn, lerp(5, 6, main), main)
+    [ $ ^(lerp(34, 38, main)) +(28 * sgn) CurrantLeaf(leaf_scale * lerp(0.82, 0.98 - idx * 0.045, main)) ]
+    [ $ ^(lerp(26, 24, main)) -(lerp(28, 32, main) * sgn) CurrantLeaf(leaf_scale * lerp(0.78, 0.90 - idx * 0.045, main)) ]
+    LateralSlot(idx, slen, w, sgn, main)
+    ?P(0, 0, 0) StrigSlot(idx, sgn, main)
+    Cane(idx + 1, total, slen * lerp(0.84, 0.93, main), max(lerp(0.014, 0.020, main), w * lerp(0.82, 0.85, main)), -sgn, main)
+  when main == 1 ->
+    '(2) ContourCircle ContourSides(5) !(w) StartGC F(slen * 0.65) &(5) !(0.014) EndGC
+    [ $ ^(30) +(28) CurrantLeaf(leaf_scale * 0.74) ] [ $ ^(30) -(28) CurrantLeaf(leaf_scale * 0.72) ] CurrantLeaf(leaf_scale * 0.80)
+  else ->
+    '(2) !(w) F(slen * 0.45) [ $ +(32) ^(18) CurrantLeaf(leaf_scale * 0.68) ] [ $ -(32) ^(18) CurrantLeaf(leaf_scale * 0.66) ];
+
+CaneSeg(l, w0, w1, bend, yaw, sides, main) as
+  '(2) ContourCircle ContourSides(sides) !(w0) StartGC F(l * 0.52) &(bend) +(yaw) !(w1) F(l * 0.50) &(bend * main) EndGC;
+
+LateralSlot(idx, slen, w, sgn, main) :
+  when main == 1 && (idx == 2 || idx == 3) ->
+    [ $ +(branch_angle * sgn * lerp(1, -1, idx == 3)) ^(lerp(12, 14, idx == 3))
+      Cane(1, 2, slen * lerp(0.72, 0.68, idx == 3), max(0.018, w * lerp(0.68, 0.66, idx == 3)), sgn * lerp(-1, 1, idx == 3), 0) ]
+  else -> empty;
+
+(* Ground-clearance guarded pendulous ruby currant strigs *)
+?P(_, y, _) < StrigSlot(idx, sgn, main) :
+  when main == 1 && idx >= 2 && y >= 1.60 ->
+    [ $ &(strig_droop)     +(16 * sgn) CurrantStrig(0, 11, strig_step, berry_radius) ]
+    [ $ &(strig_droop + 6) -(22 * sgn) CurrantStrig(0,  9, strig_step * 0.95, berry_radius * 0.96) ]
+  when (main == 0 || idx >= 2) && y >= lerp(1.48, 1.18, main) ->
+    [ $ &(strig_droop + lerp(2, 4, main)) +(lerp(14, 18, main) * sgn) CurrantStrig(0, lerp(10, 8, main), strig_step * lerp(0.95, 0.92, main), berry_radius * 0.96) ]
+  when main == 0 && y >= 1.08 ->
+    [ $ &(strig_droop + 6) -(14 * sgn) CurrantStrig(0,  7, strig_step * 0.90, berry_radius * 0.92) ]
+  else -> empty;
+
+?P(_, _, _) -> empty;
+
+CurrantStrig(k, n, sstep, br) :
+  when k == 0 -> '(1) !(0.011) F(sstep * 1.45) CurrantStrig(1, n, sstep, br)
+  when k <= n ->
+    [ /(k * 137.5) &(56) '(1) !(0.007) F(br * 1.18) &(34) CurrantBerry(br * (1.0 - berry_taper * ((k - 1) / max(1, n)) * 0.62)) ]
+    '(1) !(max(0.006, 0.010 - k * 0.0004)) F(sstep) CurrantStrig(k + 1, n, sstep, br)
+  else -> '(1) !(0.006) F(sstep * 0.42) CurrantBerry(br * max(0.46, 1.0 - berry_taper * 0.70));
+
+CurrantBerry(r) as
+  '(4) ContourCircle ContourSides(8) StartGC
+    !(0.006) F(r * 0.16) !(r * 1.36) F(r * 0.28) !(r * 1.94) F(r * 0.42)
+    !(r * 2.00) F(r * 0.42) !(r * 1.82) F(r * 0.34) !(r * 1.18) F(r * 0.22) !(0.006) F(r * 0.10) EndGC '(0) !(r * 0.34) F(r * 0.16);
+
+CurrantLeaf(s) as
+  '(1) !(0.013) F(s * 0.34) &(24)
+  { . +(108.4) f(s * 0.190) -(48.7) f(s * 0.278) -(95.3) f(s * 0.172) +(88.7) f(s * 0.300) -(98.1) f(s * 0.141) +(63.4) f(s * 0.126) -(118.7) f(s * 0.224) +(106.0) f(s * 0.201) -(66.0) f(s * 0.161) +(11.4) f(s * 0.213) -(82.4) f(s * 0.213) +(11.4) f(s * 0.161) -(66.0) f(s * 0.201) +(106.0) f(s * 0.224) -(118.7) f(s * 0.126) +(63.4) f(s * 0.141) -(98.1) f(s * 0.300) +(88.7) f(s * 0.172) -(95.3) f(s * 0.278) -(48.7) f(s * 0.190) };

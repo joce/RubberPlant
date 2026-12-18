@@ -80,6 +80,16 @@ from .selector import (
     parse_selection_response,
     select_families,
 )
+from .targets import (
+    FrozenCmaesTarget,
+    FrozenCmaesTargetSet,
+    ResolvedCmaesTarget,
+    TargetSplit,
+    build_catalog_thumbnail_sheets,
+    build_cmaes_targets_set,
+    load_cmaes_targets_file,
+    validate_cmaes_targets,
+)
 
 __all__ = [
     "AdaptModeError",
@@ -102,6 +112,8 @@ __all__ = [
     "EvalRegime",
     "FamilyProposal",
     "FitPipelineResult",
+    "FrozenCmaesTarget",
+    "FrozenCmaesTargetSet",
     "GenerationSummary",
     "ImageSource",
     "LossBreakdown",
@@ -113,8 +125,10 @@ __all__ = [
     "ParamRecoveryReport",
     "ParamSpace",
     "PreparedTarget",
+    "ResolvedCmaesTarget",
     "SeedValidationItem",
     "SelectionParseError",
+    "TargetSplit",
     "UNSEEN_VIEWS",
     "UnseenViewScore",
     "UnseenViewsResult",
@@ -123,6 +137,8 @@ __all__ = [
     "adapt_family_for_cmaes",
     "binarize_image",
     "build_catalog_summary",
+    "build_catalog_thumbnail_sheets",
+    "build_cmaes_targets_set",
     "canonicalize_mask",
     "circular_azimuth_error_deg",
     "compute_bound_violation",
@@ -138,6 +154,7 @@ __all__ = [
     "evaluate_unseen_views",
     "fit_family",
     "fit_image",
+    "load_cmaes_targets_file",
     "load_pil_image",
     "make_binarizer",
     "normalize_binary_mask",
@@ -148,6 +165,7 @@ __all__ = [
     "run_cmaes_eval",
     "sample_synthetic_params",
     "select_families",
+    "validate_cmaes_targets",
     "validate_stochastic_seeds",
     "wrap_azimuth_deg",
 ]
