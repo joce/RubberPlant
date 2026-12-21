@@ -146,6 +146,9 @@ class CliWorkerPool(_WorkerPool[CliWorker]):
     def check(self, **kwargs: Any) -> Future[BatchResponse]:
         return self.submit(lambda w: w.check(**kwargs))
 
+    def fmt(self, **kwargs: Any) -> Future[BatchResponse]:
+        return self.submit(lambda w: w.fmt(**kwargs))
+
     def derive(self, **kwargs: Any) -> Future[BatchResponse]:
         return self.submit(lambda w: w.derive(**kwargs))
 

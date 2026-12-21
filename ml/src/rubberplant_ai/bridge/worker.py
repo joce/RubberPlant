@@ -664,7 +664,7 @@ class CliWorker(_JsonBatchWorker):
 
     def _run_model_cmd(
         self,
-        cmd: Literal["check", "derive", "stats", "render"],
+        cmd: Literal["check", "derive", "stats", "render", "fmt"],
         *,
         file: str | Path | None = None,
         source: str | None = None,
@@ -699,6 +699,24 @@ class CliWorker(_JsonBatchWorker):
             file=file,
             source=source,
             base_dir=base_dir,
+            args=args,
+            budget=None,
+            timeout_s=timeout_s,
+        )
+
+    def fmt(
+        self,
+        *,
+        file: str | Path | None = None,
+        source: str | None = None,
+        args: Sequence[str] = (),
+        timeout_s: float | None = None,
+    ) -> BatchResponse:
+        return self._run_model_cmd(
+            "fmt",
+            file=file,
+            source=source,
+            base_dir=None,
             args=args,
             budget=None,
             timeout_s=timeout_s,

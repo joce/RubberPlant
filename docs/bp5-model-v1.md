@@ -286,7 +286,7 @@ Extend [`src/RubberPlant.Cli/Program.fs`](../src/RubberPlant.Cli/Program.fs) (an
 
 ### 3.5 Self-Contained `linux-x64` Native AOT Binary for Colab
 
-- Add `scripts/build-linux-aot.sh` using Docker image **`mcr.microsoft.com/dotnet/sdk:10.0-jammy`** (Ubuntu 22.04, `glibc 2.35`, installing `clang` + `zlib1g-dev`) to publish `src/RubberPlant.Cli -c Release -r linux-x64 -o out/aot-linux-x64`. Building on Ubuntu 22.04 prevents `GLIBC_2.38+` loader errors on Google Colab (`Ubuntu 22.04` / `24.04`).
+- Add `scripts/build-linux-aot.sh` using Docker image **`ubuntu:22.04`** (`--platform linux/amd64`, `glibc 2.35`, installing `ca-certificates`, `curl`, `clang`, `zlib1g-dev`, `libicu70`, and the `.NET 10` SDK matching `global.json` via `dotnet-install.sh --jsonfile /src/global.json`) to publish `src/RubberPlant.Cli -c Release -r linux-x64 -o out/aot-linux-x64`. Building on Ubuntu 22.04 prevents `GLIBC_2.38+` loader errors on Google Colab (`Ubuntu 22.04` / `24.04`).
 - Enable Linux Native AOT golden verification in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml#L62-L68) (`ubuntu-latest`, installing `clang` + `zlib1g-dev` alongside `windows-latest`) so Linux AOT trimming parity is continuously guarded by CI.
 - In Colab GRPO, run `4–8` persistent `CliWorker` processes (`rubberplant batch --json`) alongside a bundled copy of `examples/surfaces/*.s` (`base_dir`), delivering **`~5–15 ms/rollout`** (`< 0.25 s` per 32-rollout GRPO batch) with zero `.NET` SDK install.
 
