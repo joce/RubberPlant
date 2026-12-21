@@ -598,3 +598,42 @@ def test_viewer_atomic_load_and_render_crash_retry_under_concurrency_no_deadlock
         assert load_b.ok and load_b.stdout == "MODEL_B"
         assert sil_b is not None and sil_b.ok and sil_b.png_bytes == b"PNG:MODEL_B"
         assert spawn_file.read_text() == "2"
+
+
+def test_cli_worker_fmt_omits_budget_args_and_pool_forwards(tmp_path: Path) -> None:
+    cmd = _write_mock_script(
+        tmp_path,
+        """
+        import json, sys
+        for raw in sys.stdin.buffer:
+            req = json.loads(raw.decode("utf-8"))
+            if req["cmd"] == "quit":
+                sys.stdout.buffer.write(b'{"exit":0,"stdout":"","stderr":""}\\n')
+                sys.stdout.buffer.flush()
+                break
+            resp = {"exit": 0, "stdout": json.dumps(req, sort_keys=True), "stderr": ""}
+            sys.stdout.buffer.write((json.dumps(resp) + "\\n").encode("utf-8"))
+            sys.stdout.buffer.flush()
+        """,
+    )
+
+    sample_file = tmp_path / "sample.rp"
+    with CliWorker(cmd, append_batch_args=False) as worker:
+        r_src = worker.fmt(source="axiom: F;")
+        assert r_src.ok
+        req_src = r_src.json_stdout()
+        assert req_src == {"cmd": "fmt", "source": "axiom: F;"}
+        assert "args" not in req_src
+        assert "base_dir" not in req_src
+
+        r_file = worker.fmt(file=sample_file)
+        assert r_file.ok
+        req_file = r_file.json_stdout()
+        assert req_file == {"cmd": "fmt", "file": str(sample_file)}
+        assert "args" not in req_file
+
+    with CliWorkerPool(max_workers=2, binary=cmd, append_batch_args=False) as pool:
+        fut = pool.fmt(source="axiom: G;")
+        resp = fut.result(timeout=5.0)
+        assert resp.ok
+        assert resp.json_stdout() == {"cmd": "fmt", "source": "axiom: G;"}

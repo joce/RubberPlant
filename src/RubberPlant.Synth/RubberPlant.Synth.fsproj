@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Pure F# library compiled into the Native AOT CLI: report this assembly's AOT
+         warnings one by one, and forbid %A and reflection-based ToString. -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <OtherFlags>$(OtherFlags) --reflectionfree</OtherFlags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="PrettyPrint.fs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RubberPlant.Core\RubberPlant.Core.fsproj" />
+  </ItemGroup>
+
+</Project>

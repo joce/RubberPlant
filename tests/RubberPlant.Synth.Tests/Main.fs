@@ -1,0 +1,7 @@
+module RubberPlant.Synth.Tests.Main
+
+open Expecto
+
+[<EntryPoint>]
+let main argv =
+    Tests.runTestsInAssemblyWithCLIArgs [] argv
