@@ -13,12 +13,42 @@ from .errors import ClientConfigError, ClientResponseError
 from .retry import RetryConfig, post_json_with_retry
 from .types import CompletionResult, ImagePart, Message, ModelProfile, TextPart, Usage
 
+_LOCAL_THINKING_FALSE = frozenset({"none", "off", "false", "0"})
+_LOCAL_THINKING_TRUE = frozenset({"on", "true", "1", "low", "medium", "high", "xhigh"})
+_LOCAL_THINKING_ACCEPTED = ", ".join(sorted(_LOCAL_THINKING_FALSE | _LOCAL_THINKING_TRUE))
+
+
+def _clone_extra_value(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {k: _clone_extra_value(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_clone_extra_value(item) for item in value]
+    return value
+
 
 def _has_enable_thinking_override(extra: Mapping[str, Any]) -> bool:
     if "enable_thinking" in extra:
         return True
     chat_kwargs = extra.get("chat_template_kwargs")
     return isinstance(chat_kwargs, Mapping) and "enable_thinking" in chat_kwargs
+
+
+def _parse_local_thinking_level(thinking_level: str | None) -> bool:
+    if thinking_level is None:
+        return False
+    if not isinstance(thinking_level, str):
+        raise ClientConfigError(
+            f"thinking_level must be a string or None, got {type(thinking_level).__name__}"
+        )
+    norm = thinking_level.strip().lower()
+    if norm in _LOCAL_THINKING_FALSE:
+        return False
+    if norm in _LOCAL_THINKING_TRUE:
+        return True
+    raise ClientConfigError(
+        f"unrecognized thinking_level {thinking_level!r} for local OpenAI-compatible client "
+        f"(accepted: {_LOCAL_THINKING_ACCEPTED})"
+    )
 
 
 def _extract_openai_text(raw_content: Any) -> str:
@@ -83,9 +113,12 @@ class OpenAICompatClient:
 
         self.profile = profile
         self._api_key = resolved_key
-        self._extra_body = dict(profile.default_extra_body)
+        self._extra_body: dict[str, Any] = {
+            k: _clone_extra_value(v) for k, v in profile.default_extra_body.items()
+        }
         if extra_body is not None:
-            self._extra_body.update(extra_body)
+            for k, v in extra_body.items():
+                self._extra_body[k] = _clone_extra_value(v)
         self._retry = RetryConfig() if retry is None else retry
         self._owns_client = http_client is None
         self._client = httpx.Client() if http_client is None else http_client
@@ -113,7 +146,6 @@ class OpenAICompatClient:
         if not messages:
             raise ClientConfigError("at least one message is required")
 
-        has_images = False
         wire_messages: list[dict[str, Any]] = []
         for msg in messages:
             if not msg.parts:
@@ -132,7 +164,6 @@ class OpenAICompatClient:
                         raise ClientConfigError(
                             "model profile has supports_vision=False; cannot send ImagePart"
                         )
-                    has_images = True
                     b64 = base64.b64encode(part.data).decode("ascii")
                     parts_out.append(
                         {
@@ -154,15 +185,27 @@ class OpenAICompatClient:
             payload["seed"] = seed
 
         for k, v in self._extra_body.items():
-            payload[k] = dict(v) if isinstance(v, Mapping) else v
+            payload[k] = _clone_extra_value(v)
 
         if self.profile.is_local:
             if not _has_enable_thinking_override(payload):
-                if thinking_level is None and has_images:
-                    payload["enable_thinking"] = False
-                elif thinking_level is not None:
-                    norm = thinking_level.strip().lower()
-                    payload["enable_thinking"] = norm not in {"none", "off", "false", "0"}
+                enabled = _parse_local_thinking_level(thinking_level)
+                if self.profile.provider_alias.strip().lower() == "ollama":
+                    payload["enable_thinking"] = enabled
+                else:
+                    if "chat_template_kwargs" in payload:
+                        existing_kwargs = payload["chat_template_kwargs"]
+                        if not isinstance(existing_kwargs, Mapping):
+                            raise ClientConfigError(
+                                "extra_body['chat_template_kwargs'] must be a mapping, "
+                                f"got {type(existing_kwargs).__name__}"
+                            )
+                        payload["chat_template_kwargs"] = {
+                            **existing_kwargs,
+                            "enable_thinking": enabled,
+                        }
+                    else:
+                        payload["chat_template_kwargs"] = {"enable_thinking": enabled}
         elif thinking_level is not None and "reasoning_effort" not in payload:
             payload["reasoning_effort"] = thinking_level
 
