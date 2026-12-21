@@ -1,0 +1,93 @@
+"""Leakage-proof synthetic dataset builder and validator for RubberPlant BP.5 (§5)."""
+
+from __future__ import annotations
+
+from .builder import (
+    FAULT_OPS,
+    GRPO_SLICE_WEIGHTS,
+    PARAM_OPS,
+    SFT_SLICE_WEIGHTS,
+    STRUCT_OPS,
+    PreparedSource,
+    RenderContactSheetFn,
+    SynthBuildConfig,
+    SynthBuildReport,
+    build_synth_dataset,
+)
+from .captions import (
+    UNSEEN_BENCH_BANNED_TOKENS,
+    CaptionOverride,
+    ParamDeltaAnalysis,
+    analyze_param_deltas,
+    load_caption_overrides,
+)
+from .sources import (
+    ALLOWED_SOURCE_ORIGINS,
+    EXCLUDED_ABOP_EXAMPLES,
+    SourceArchetype,
+    SourceInventory,
+    SourceOrigin,
+    is_eligible_abop_example,
+    load_training_sources,
+    partition_train_sft_dev,
+)
+from .tokens import (
+    CORPUS_TRAIN_GEN_CAP,
+    HELDOUT_SIMILARITY_THRESHOLD,
+    MAX_ASSISTANT_TRAINED_TOKENS,
+    MAX_GRPO_PROMPT_TOKENS,
+    MAX_SFT_TOTAL_TOKENS,
+    VISION_TOKENS_PER_IMAGE,
+    HeldoutSimilarityIndex,
+    estimate_grpo_prompt_tokens,
+    estimate_sft_record_tokens,
+    estimate_text_tokens,
+    extract_all_rp_blocks,
+)
+from .validate import (
+    DatasetValidationReport,
+    HeldoutGateContext,
+    load_heldout_gate_context,
+    validate_synth_dataset,
+)
+
+__all__ = [
+    "ALLOWED_SOURCE_ORIGINS",
+    "CORPUS_TRAIN_GEN_CAP",
+    "EXCLUDED_ABOP_EXAMPLES",
+    "FAULT_OPS",
+    "GRPO_SLICE_WEIGHTS",
+    "HELDOUT_SIMILARITY_THRESHOLD",
+    "MAX_ASSISTANT_TRAINED_TOKENS",
+    "MAX_GRPO_PROMPT_TOKENS",
+    "MAX_SFT_TOTAL_TOKENS",
+    "PARAM_OPS",
+    "SFT_SLICE_WEIGHTS",
+    "STRUCT_OPS",
+    "UNSEEN_BENCH_BANNED_TOKENS",
+    "VISION_TOKENS_PER_IMAGE",
+    "CaptionOverride",
+    "DatasetValidationReport",
+    "HeldoutGateContext",
+    "HeldoutSimilarityIndex",
+    "ParamDeltaAnalysis",
+    "PreparedSource",
+    "RenderContactSheetFn",
+    "SourceArchetype",
+    "SourceInventory",
+    "SourceOrigin",
+    "SynthBuildConfig",
+    "SynthBuildReport",
+    "analyze_param_deltas",
+    "build_synth_dataset",
+    "estimate_grpo_prompt_tokens",
+    "estimate_sft_record_tokens",
+    "estimate_text_tokens",
+    "extract_all_rp_blocks",
+    "is_eligible_abop_example",
+    "load_caption_overrides",
+    "load_heldout_gate_context",
+    "load_training_sources",
+    "partition_train_sft_dev",
+    "validate_synth_dataset",
+]

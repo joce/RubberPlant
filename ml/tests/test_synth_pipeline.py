@@ -1,0 +1,1084 @@
+"""Exhaustive offline & live-CLI tests for `ml/src/rubberplant_ai/synth/` (BP.5 PR 7)."""
+
+from __future__ import annotations
+
+import io
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+from PIL import Image
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+ML_DIR = REPO_ROOT / "ml"
+if str(ML_DIR) not in sys.path:
+    sys.path.insert(0, str(ML_DIR))
+
+from training.dataset import (  # noqa: E402
+    load_grpo_jsonl,
+    load_sft_jsonl,
+    resolve_image_path,
+    verify_loss_masking,
+)
+from training.grpo_reward import GrpoRewardEngine  # noqa: E402
+from training.smoke_test_local import DeterministicMockProcessor  # noqa: E402
+
+from rubberplant_ai.agent.prompts import (  # noqa: E402
+    build_critique_user_prompt,
+    build_edit_user_prompt,
+    build_generate_user_prompt,
+    build_repair_user_prompt,
+    load_prompt_pack,
+)
+from rubberplant_ai.bridge import BinaryNotFoundError, resolve_cli_binary  # noqa: E402
+from rubberplant_ai.cli import main as cli_main  # noqa: E402
+from rubberplant_ai.corpus.schema import load_split_lock  # noqa: E402
+from rubberplant_ai.corpus.synth_corpus import load_synth_manifest  # noqa: E402
+from rubberplant_ai.synth import (  # noqa: E402
+    CORPUS_TRAIN_GEN_CAP,
+    EXCLUDED_ABOP_EXAMPLES,
+    SynthBuildConfig,
+    build_synth_dataset,
+    is_eligible_abop_example,
+    load_caption_overrides,
+    load_heldout_gate_context,
+    load_training_sources,
+    validate_synth_dataset,
+)
+from rubberplant_ai.synth.builder import _load_extra_repair_traces  # noqa: E402
+
+# ---------------------------------------------------------------------------
+# Helpers for constructing minimal valid & adversarially corrupted datasets
+# ---------------------------------------------------------------------------
+
+CLEAN_RP_A = (
+    "settings { derivations = 4; angle = 24; step = 0.5; width = 0.08; }\n"
+    "let trunk_h = 1.6;\n"
+    "let twig_len = 0.45;\n"
+    "axiom: !(0.08) F(trunk_h) CrownA(3);\n"
+    "CrownA(n) :\n"
+    "  when n > 0 -> F(twig_len) [ +(28) F(twig_len) CrownA(n - 1) ] "
+    "[ -(28) /(137.5) F(twig_len) CrownA(n - 1) ]\n"
+    "  else -> { . +(20) f(0.22) . -(40) f(0.22) . };\n"
+)
+
+CLEAN_RP_B = (
+    "settings { derivations = 4; angle = 28; step = 0.5; width = 0.09; }\n"
+    "let trunk_h = 2.1;\n"
+    "let twig_len = 0.58;\n"
+    "axiom: !(0.09) F(trunk_h) CrownA(3);\n"
+    "CrownA(n) :\n"
+    "  when n > 0 -> F(twig_len) [ +(28) F(twig_len) CrownA(n - 1) ] "
+    "[ -(28) /(137.5) F(twig_len) CrownA(n - 1) ]\n"
+    "  else -> { . +(20) f(0.22) . -(40) f(0.22) . };\n"
+)
+
+
+def _tiny_png_bytes() -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), color=(52, 120, 64)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _pack_v2() -> Any:
+    return load_prompt_pack(REPO_ROOT, version="v2")
+
+
+def _make_clean_sft_record(
+    *,
+    record_id: str = "synth_gen_000001",
+    task_kind: str = "generation",
+    origin: str = "corpus_train",
+    family_ids: list[str] | None = None,
+    instruction: str = "Create a 3D layered evergreen conifer with tiered branches.",
+    assistant_rp: str = CLEAN_RP_A,
+    messages: list[dict[str, Any]] | None = None,
+    prompt_pack_sha256: str | None = None,
+    provenance_override: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    pack = _pack_v2()
+    sha = pack.sha256 if prompt_pack_sha256 is None else prompt_pack_sha256
+    fids = ["conifer_layered_cedar"] if family_ids is None else family_ids
+    if messages is None:
+        user_text = (
+            build_generate_user_prompt(instruction)
+            if task_kind == "generation"
+            else build_edit_user_prompt(CLEAN_RP_A, instruction)
+        )
+        asst_text = (
+            "I built the requested plant model with clean geometry.\n\n"
+            f"```rp\n{assistant_rp.rstrip()}\n```"
+        )
+        messages = [
+            {
+                "role": "system",
+                "train": False,
+                "parts": [{"type": "text", "text": pack.system_prompt}],
+            },
+            {"role": "user", "train": False, "parts": [{"type": "text", "text": user_text}]},
+            {"role": "assistant", "train": True, "parts": [{"type": "text", "text": asst_text}]},
+        ]
+    prov = (
+        provenance_override
+        if provenance_override is not None
+        else {
+            "origin": origin,
+            "source_family_ids": fids,
+            "mutation_ops": ["AlphaRename"],
+            "seed": 42,
+        }
+    )
+    return {
+        "id": record_id,
+        "schema_version": 1,
+        "task_kind": task_kind,
+        "prompt_pack_version": "v2",
+        "prompt_pack_sha256": sha,
+        "messages": messages,
+        "provenance": prov,
+    }
+
+
+def _make_clean_grpo_record(
+    *,
+    record_id: str = "grpo_param_000001",
+    category: str = "param_edit",
+    origin: str = "corpus_train",
+    family_ids: list[str] | None = None,
+    instruction: str = "Make the conifer taller by at least 20% while keeping crown width stable.",
+    starter_source: str | None = CLEAN_RP_A,
+    assertions: list[dict[str, Any]] | None = None,
+    prompt_messages: list[dict[str, Any]] | None = None,
+    base_dir: str = "examples",
+) -> dict[str, Any]:
+    pack = _pack_v2()
+    fids = ["conifer_layered_cedar"] if family_ids is None else family_ids
+    if category == "generation":
+        starter_source = None
+    if prompt_messages is None:
+        user_text = (
+            build_generate_user_prompt(instruction)
+            if category == "generation"
+            else build_edit_user_prompt(starter_source or CLEAN_RP_A, instruction)
+        )
+        prompt_messages = [
+            {"role": "system", "parts": [{"type": "text", "text": pack.system_prompt}]},
+            {"role": "user", "parts": [{"type": "text", "text": user_text}]},
+        ]
+    if assertions is None:
+        assertions = (
+            [{"kind": "stats_range", "metric": "geometry.height", "min": 2.0, "role": "target"}]
+            if category == "generation"
+            else [
+                {
+                    "kind": "stats_ratio_vs_starter",
+                    "metric": "geometry.height",
+                    "min_ratio": 1.2,
+                    "role": "target",
+                },
+                {"kind": "edit_preservation", "role": "preservation"},
+            ]
+        )
+    return {
+        "id": record_id,
+        "schema_version": 1,
+        "category": category,
+        "prompt_pack_version": "v2",
+        "prompt_pack_sha256": pack.sha256,
+        "base_dir": base_dir,
+        "prompt_messages": prompt_messages,
+        "starter_source": starter_source,
+        "starter_stats": None if category == "generation" else {"geometry": {"height": 2.0}},
+        "seed": 0,
+        "assertions": assertions,
+        "provenance": {
+            "origin": origin,
+            "source_family_ids": fids,
+            "mutation_ops": ["ParamLetSingle"],
+            "seed": 11,
+        },
+    }
+
+
+def _write_dataset(
+    ds_dir: Path,
+    *,
+    train: list[dict[str, Any]],
+    sft_dev: list[dict[str, Any]] | None = None,
+    grpo: list[dict[str, Any]] | None = None,
+) -> Path:
+    ds_dir.mkdir(parents=True, exist_ok=True)
+
+    def _dump(path: Path, rows: list[dict[str, Any]]) -> None:
+        text = "\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n"
+        path.write_text(text, encoding="utf-8", newline="\n")
+
+    _dump(ds_dir / "train.jsonl", train)
+    if sft_dev is not None:
+        _dump(ds_dir / "sft_dev.jsonl", sft_dev)
+    if grpo is not None:
+        _dump(ds_dir / "grpo_train.jsonl", grpo)
+    return ds_dir
+
+
+def _has_live_cli() -> bool:
+    try:
+        resolve_cli_binary(repo_root=REPO_ROOT)
+        return True
+    except BinaryNotFoundError:
+        return False
+
+
+# ---------------------------------------------------------------------------
+# 1. Source inventory tests (`sources.py`)
+# ---------------------------------------------------------------------------
+
+
+def test_source_inventory_strictly_train_only_and_disjoint_dev() -> None:
+    inv = load_training_sources(REPO_ROOT, ablation_45_only=False, seed=42)
+    split_lock = load_split_lock(REPO_ROOT / "corpus" / "splits.v2.lock.json")
+    heldout_ids = {fid for fid, sp in split_lock.splits.items() if sp in ("val", "test")}
+    synth_manifest = load_synth_manifest(REPO_ROOT / "synth_corpus" / "manifest.json")
+
+    assert inv.corpus_train_count == 45
+    assert inv.synth_corpus_count == len(synth_manifest.species)
+    assert inv.abop_example_count >= 20
+
+    all_ids = {s.family_id for s in inv.all_sources}
+    assert all_ids.isdisjoint(heldout_ids)
+
+    # Confirm ZERO excluded/2D/abstract/timed ABOP examples leaked in
+    example_filenames = {
+        s.source_path.name for s in inv.all_sources if s.origin == "abop_example"
+    }
+    must_exclude = {
+        "dragon.rp",
+        "hilbert-3d.rp",
+        "koch-island.rp",
+        "sierpinski.rp",
+        "lsystem-1-7.rp",
+        "fig1-30a.rp",
+        "fig1-31a.rp",
+        "fig4-11-cylinder.rp",
+        "fig6-3-anabaena.rp",
+        "fig6-4-timed-branching.rp",
+        "timed-flower-shoot.rp",
+        "lsystem-4-1-carex.rp",
+        "fig1-24a.rp",
+        "stochastic.rp",
+    }
+    assert example_filenames.isdisjoint(must_exclude)
+    assert example_filenames.isdisjoint(EXCLUDED_ABOP_EXAMPLES)
+
+    # Confirm representative 3D botanical non-timed examples are included with base_dir="examples"
+    for expected in (
+        "fig2-8a.rp",
+        "fig3-5-capsella.rp",
+        "fig4-4-sunflower.rp",
+        "query-crown-tree.rp",
+    ):
+        assert expected in example_filenames
+    for s in inv.all_sources:
+        if s.origin == "abop_example":
+            assert s.base_dir == "examples"
+
+    # Confirm internal sft_dev split is deterministic and 100% disjoint from train_sources
+    train_ids = {s.family_id for s in inv.train_sources}
+    dev_ids = {s.family_id for s in inv.dev_sources}
+    assert train_ids.isdisjoint(dev_ids)
+    assert len(dev_ids) >= 10
+    assert sum(1 for s in inv.dev_sources if s.origin == "corpus_train") == 3
+
+    inv_repeat = load_training_sources(REPO_ROOT, ablation_45_only=False, seed=42)
+    assert [s.family_id for s in inv.dev_sources] == [s.family_id for s in inv_repeat.dev_sources]
+
+
+def test_source_inventory_ablation_45_only() -> None:
+    inv = load_training_sources(REPO_ROOT, ablation_45_only=True, seed=42)
+    assert inv.ablation_45_only is True
+    assert inv.corpus_train_count == 45
+    assert inv.synth_corpus_count == 0
+    assert inv.abop_example_count == 0
+    assert all(s.origin == "corpus_train" for s in inv.all_sources)
+    assert len(inv.train_sources) + len(inv.dev_sources) == 45
+    assert len(inv.dev_sources) == 3
+
+
+def test_is_eligible_abop_example_auto_filters_timed_and_2d() -> None:
+    assert not is_eligible_abop_example("custom-2d.rp", "axiom: F;\nF -> F + F - F;\n")
+    assert not is_eligible_abop_example(
+        "custom-timed.rp", "settings { time = 2.0; }\naxiom: A;\nA at 1 -> F &(20) A;\n"
+    )
+    assert is_eligible_abop_example(
+        "custom-3d-tree.rp", "axiom: F;\nF -> F [ +(25) /(137.5) &(15) F ];\n"
+    )
+
+
+# ---------------------------------------------------------------------------
+# 2. Strict Two-Level Leakage & Integrity Gate tests (`validate.py`)
+# ---------------------------------------------------------------------------
+
+
+def test_synth_validate_clean_baseline_passes(tmp_path: Path) -> None:
+    pack = _pack_v2()
+    # Include a Critique <ACCEPT/> turn with an image to verify accept + image both pass
+    img_path = tmp_path / "images" / "crit_turn1.png"
+    img_path.parent.mkdir(parents=True, exist_ok=True)
+    img_path.write_bytes(_tiny_png_bytes())
+
+    crit_rec = _make_clean_sft_record(
+        record_id="synth_critique_000001",
+        task_kind="critique",
+        family_ids=["conifer_sugar_pine"],
+        messages=[
+            {
+                "role": "system",
+                "train": False,
+                "parts": [{"type": "text", "text": pack.system_prompt}],
+            },
+            {
+                "role": "user",
+                "train": False,
+                "parts": [
+                    {
+                        "type": "text",
+                        "text": build_generate_user_prompt("Create a tall sugar pine conifer."),
+                    }
+                ],
+            },
+            {
+                "role": "assistant",
+                "train": True,
+                "parts": [{"type": "text", "text": f"Created conifer.\n\n```rp\n{CLEAN_RP_A}```"}],
+            },
+            {
+                "role": "user",
+                "train": False,
+                "parts": [
+                    {
+                        "type": "text",
+                        "text": build_critique_user_prompt(
+                            instruction="Create a tall sugar pine conifer.",
+                            current_source=CLEAN_RP_A,
+                            stats_summary="- Geometry: height=4.0, crown_width=2.5",
+                            has_image=True,
+                        ),
+                    },
+                    {"type": "image", "path": "images/crit_turn1.png"},
+                ],
+            },
+            {
+                "role": "assistant",
+                "train": True,
+                "parts": [
+                    {
+                        "type": "text",
+                        "text": (
+                            "Telemetry and contact sheet confirm height=4.0 and 0 warnings.\n"
+                            "<ACCEPT/>"
+                        ),
+                    }
+                ],
+            },
+        ],
+    )
+
+    ds = _write_dataset(
+        tmp_path,
+        train=[_make_clean_sft_record(record_id="synth_gen_000001"), crit_rec],
+        sft_dev=[
+            _make_clean_sft_record(
+                record_id="sftdev_gen_000001", family_ids=["broadleaf_crowned_maple"]
+            )
+        ],
+        grpo=[_make_clean_grpo_record(record_id="grpo_param_000001")],
+    )
+    report = validate_synth_dataset(ds, repo_root=REPO_ROOT)
+    assert report.ok, f"unexpected errors: {report.errors}"
+    assert report.train_count == 2
+    assert report.sft_dev_count == 1
+    assert report.grpo_count == 1
+
+    # Verify CLI returns exit 0
+    assert cli_main(["synth-validate", str(ds), "--repo-root", str(REPO_ROOT), "--json"]) == 0
+
+
+def test_synth_validate_rejects_missing_provenance(tmp_path: Path) -> None:
+    rec = _make_clean_sft_record()
+    del rec["provenance"]
+    ds = _write_dataset(tmp_path, train=[rec])
+    rep = validate_synth_dataset(ds, repo_root=REPO_ROOT)
+    assert not rep.ok
+    assert any("provenance" in e for e in rep.errors)
+    assert cli_main(["synth-validate", str(ds), "--repo-root", str(REPO_ROOT)]) == 1
+
+
+@pytest.mark.parametrize("bad_fid", ["conifer_drooping_larch", "broadleaf_orchard_apple"])
+def test_synth_validate_rejects_val_and_test_family_ids(tmp_path: Path, bad_fid: str) -> None:
+    rec = _make_clean_sft_record(family_ids=[bad_fid])
+    ds = _write_dataset(tmp_path, train=[rec])
+    rep = validate_synth_dataset(ds, repo_root=REPO_ROOT)
+    assert not rep.ok
+    assert any("held-out" in e for e in rep.errors)
+
+
+def test_synth_validate_rejects_benchmarks_v2_path_and_starter_hash(tmp_path: Path) -> None:
+    starters_lock = json.loads((REPO_ROOT / "benchmarks/v2/starters.lock.json").read_text("utf-8"))
+    leaked_sha = next(iter(starters_lock["starters"].values()))["sha256"]
+
+    rec_path = _make_clean_sft_record(
+        record_id="r_path",
+        provenance_override={
+            "origin": "corpus_train",
+            "source_family_ids": ["conifer_layered_cedar"],
+            "source_path": "benchmarks/v2/starters/full/hero_oak_starter.rp",
+            "mutation_ops": [],
+            "seed": 0,
+        },
+    )
+    rec_hash = _make_clean_sft_record(
+        record_id="r_hash",
+        provenance_override={
+            "origin": "corpus_train",
+            "source_family_ids": ["conifer_layered_cedar"],
+            "starter_sha256": leaked_sha,
+            "mutation_ops": [],
+            "seed": 0,
+        },
+    )
+    ds = _write_dataset(tmp_path, train=[rec_path, rec_hash])
+    rep = validate_synth_dataset(ds, repo_root=REPO_ROOT)
+    assert not rep.ok
+    assert any("benchmarks/v2" in e for e in rep.errors)
+    assert any("SHA-256" in e for e in rep.errors)
+
+
+def test_synth_validate_rejects_cmaes_target_hash(tmp_path: Path) -> None:
+    cmaes_val = json.loads(
+        (REPO_ROOT / "benchmarks/v2/cmaes/targets.val.v2.json").read_text("utf-8")
+    )
+    leaked_sha = cmaes_val["targets"][0]["starter_sha256"]
+    rec = _make_clean_sft_record(
+        provenance_override={
+            "origin": "corpus_train",
+            "source_family_ids": ["conifer_layered_cedar"],
+            "note_hash": leaked_sha,
+            "mutation_ops": [],
+            "seed": 0,
+        }
+    )
+    ds = _write_dataset(tmp_path, train=[rec])
+    rep = validate_synth_dataset(ds, repo_root=REPO_ROOT)
+    assert not rep.ok
+    assert any("SHA-256" in e for e in rep.errors)
+
+
+def test_synth_validate_rejects_exact_sha_leak_in_user_and_assistant(tmp_path: Path) -> None:
+    heldout_src = (
+        REPO_ROOT / "benchmarks/v2/starters/full/hero_oak_starter.rp"
+    ).read_text(encoding="utf-8")
+    pack = _pack_v2()
+
+    rec_user = _make_clean_sft_record(
+        record_id="leak_user",
+        task_kind="param_edit",
+        messages=[
+            {
+                "role": "system",
+                "train": False,
+                "parts": [{"type": "text", "text": pack.system_prompt}],
+            },
+            {
+                "role": "user",
+                "train": False,
+                "parts": [
+                    {"type": "text", "text": build_edit_user_prompt(heldout_src, "Widen crown.")}
+                ],
+            },
+            {
+                "role": "assistant",
+                "train": True,
+                "parts": [{"type": "text", "text": f"Updated.\n\n```rp\n{CLEAN_RP_A}```"}],
+            },
+        ],
+    )
+    rec_asst = _make_clean_sft_record(
+        record_id="leak_asst",
+        task_kind="generation",
+        assistant_rp=heldout_src,
+    )
+    ds = _write_dataset(tmp_path, train=[rec_user, rec_asst])
+    rep = validate_synth_dataset(ds, repo_root=REPO_ROOT)
+    assert not rep.ok
+    assert any("leak_user" in e and "SHA-256" in e for e in rep.errors)
+    assert any("leak_asst" in e and "SHA-256" in e for e in rep.errors)
+
+
+def test_synth_validate_rejects_structural_similarity_ge_072(tmp_path: Path) -> None:
+    # Perturb comments & whitespace of a held-out val file so SHA-256 differs,
+    # while normalized rule tokens still score ~1.00 >= 0.72!
+    val_src = (
+        REPO_ROOT / "corpus/archetypes/conifer_drooping_larch.rp"
+    ).read_text(encoding="utf-8")
+    disguised = "(* disguised copy with different hash *)\n" + val_src.replace("0.5", "0.51")
+
+    rec = _make_clean_sft_record(record_id="sim_leak", assistant_rp=disguised)
+    ds = _write_dataset(tmp_path, train=[rec])
+    rep = validate_synth_dataset(ds, repo_root=REPO_ROOT)
+    assert not rep.ok
+    assert any("structural similarity" in e and "0.72" in e for e in rep.errors)
+
+
+@pytest.mark.parametrize("banned_word", ["ginkgo", "hydrangea", "joshua", "azalea", "baobab"])
+def test_synth_validate_rejects_banned_generation_subjects(
+    tmp_path: Path, banned_word: str
+) -> None:
+    rec = _make_clean_sft_record(
+        record_id=f"gen_{banned_word}",
+        task_kind="generation",
+        instruction=f"Create a lush 3D {banned_word} plant with broad foliage.",
+    )
+    ds = _write_dataset(tmp_path, train=[rec])
+    rep = validate_synth_dataset(ds, repo_root=REPO_ROOT)
+    assert not rep.ok
+    assert any("banned token" in e for e in rep.errors)
+
+
+def test_synth_validate_rejects_verbatim_benchmark_instruction(tmp_path: Path) -> None:
+    tasks = json.loads((REPO_ROOT / "benchmarks/v2/tasks.json").read_text("utf-8"))
+    verbatim = tasks["tasks"][0]["instruction"]
+    rec = _make_clean_sft_record(
+        record_id="verbatim_leak",
+        task_kind="param_edit",
+        instruction=verbatim,
+    )
+    ds = _write_dataset(tmp_path, train=[rec])
+    rep = validate_synth_dataset(ds, repo_root=REPO_ROOT)
+    assert not rep.ok
+    assert any("verbatim benchmark instruction" in e for e in rep.errors)
+
+
+def test_synth_validate_rejects_loss_masking_and_extractor_violations(tmp_path: Path) -> None:
+    pack = _pack_v2()
+
+    # 1. train=True on user turn
+    r_user_train = _make_clean_sft_record(record_id="user_train")
+    r_user_train["messages"][1]["train"] = True
+
+    # 2. zero train=True turns
+    r_zero_train = _make_clean_sft_record(record_id="zero_train")
+    r_zero_train["messages"][2]["train"] = False
+
+    # 3. extractor failure on train=True draft turn (no code block)
+    r_bad_ext = _make_clean_sft_record(record_id="bad_ext")
+    r_bad_ext["messages"][2]["parts"][0]["text"] = "No code block here.\n<ACCEPT/>"
+
+    # 4. broken Turn 1 of repair with train=True
+    r_repair_unmasked = _make_clean_sft_record(
+        record_id="repair_unmasked",
+        task_kind="repair",
+        messages=[
+            {
+                "role": "system",
+                "train": False,
+                "parts": [{"type": "text", "text": pack.system_prompt}],
+            },
+            {
+                "role": "user",
+                "train": False,
+                "parts": [{"type": "text", "text": build_generate_user_prompt("Create conifer.")}],
+            },
+            {
+                "role": "assistant",
+                "train": True,  # VIOLATION: broken draft must be train=false!
+                "parts": [{"type": "text", "text": f"Draft.\n\n```rp\n{CLEAN_RP_A}```"}],
+            },
+            {
+                "role": "user",
+                "train": False,
+                "parts": [
+                    {
+                        "type": "text",
+                        "text": build_repair_user_prompt(
+                            attempt_source=CLEAN_RP_A,
+                            status="compile_error",
+                            diagnostics=["<inline>:1:1: error RP0005"],
+                        ),
+                    }
+                ],
+            },
+            {
+                "role": "assistant",
+                "train": True,
+                "parts": [{"type": "text", "text": f"Fixed.\n\n```rp\n{CLEAN_RP_A}```"}],
+            },
+        ],
+    )
+
+    ds = _write_dataset(
+        tmp_path, train=[r_user_train, r_zero_train, r_bad_ext, r_repair_unmasked]
+    )
+    rep = validate_synth_dataset(ds, repo_root=REPO_ROOT)
+    assert not rep.ok
+    assert any("user_train" in e and "train=false" in e for e in rep.errors)
+    assert any("zero_train" in e and "at least one assistant turn" in e for e in rep.errors)
+    assert any("bad_ext" in e and "extractor failed" in e for e in rep.errors)
+    assert any("repair_unmasked" in e and "broken Turn 1" in e for e in rep.errors)
+
+
+def test_synth_validate_rejects_token_overflows(tmp_path: Path) -> None:
+    # 1. assistant_trained > 3,500 (~14,000 chars -> ~4,000 tokens)
+    huge_asst_rp = CLEAN_RP_A + ("(* pad *) " * 1400) + "\n"
+    r_asst_over = _make_clean_sft_record(record_id="asst_over", assistant_rp=huge_asst_rp)
+
+    # 2. total > 11,500 via massive user message
+    r_total_over = _make_clean_sft_record(record_id="total_over")
+    r_total_over["messages"][1]["parts"][0]["text"] += "\n" + ("word " * 7000)
+
+    # 3. GRPO prompt > 7,800
+    g_over = _make_clean_grpo_record(record_id="grpo_over")
+    g_over["prompt_messages"][1]["parts"][0]["text"] += "\n" + ("word " * 5000)
+
+    ds = _write_dataset(tmp_path, train=[r_asst_over, r_total_over], grpo=[g_over])
+    rep = validate_synth_dataset(ds, repo_root=REPO_ROOT)
+    assert not rep.ok
+    assert any("asst_over" in e and "3500" in e for e in rep.errors)
+    assert any("total_over" in e and "11500" in e for e in rep.errors)
+    assert any("grpo_over" in e and "7800" in e for e in rep.errors)
+
+
+def test_synth_validate_rejects_grpo_silhouette_and_images(tmp_path: Path) -> None:
+    g_sil = _make_clean_grpo_record(
+        record_id="grpo_sil",
+        assertions=[
+            {"kind": "silhouette_width_ratio_vs_starter", "min_ratio": 1.2, "role": "target"},
+            {"kind": "edit_preservation", "role": "preservation"},
+        ],
+    )
+    g_img = _make_clean_grpo_record(record_id="grpo_img")
+    g_img["prompt_messages"][1]["parts"].append({"type": "image", "path": "images/x.png"})
+
+    ds = _write_dataset(tmp_path, train=[_make_clean_sft_record()], grpo=[g_sil, g_img])
+    rep = validate_synth_dataset(ds, repo_root=REPO_ROOT)
+    assert not rep.ok
+    assert any("grpo_sil" in e and "silhouette_width_ratio_vs_starter" in e for e in rep.errors)
+    assert any("grpo_img" in e and "text-only" in e for e in rep.errors)
+
+
+def test_synth_validate_rejects_corpus_train_gen_cap_and_missing_image_and_dev_overlap(
+    tmp_path: Path,
+) -> None:
+    # 13 generation records for the same corpus_train family (> 12 cap!)
+    gen_records = [
+        _make_clean_sft_record(
+            record_id=f"gen_cap_{i:02d}",
+            task_kind="generation",
+            family_ids=["conifer_layered_cedar"],
+        )
+        for i in range(CORPUS_TRAIN_GEN_CAP + 1)
+    ]
+    # Attach missing image on record 0
+    gen_records[0]["messages"][1]["parts"].append({"type": "image", "path": "images/missing.png"})
+
+    # Put the SAME family into sft_dev.jsonl to test train/sft_dev overlap rejection
+    dev_overlap = _make_clean_sft_record(
+        record_id="dev_overlap_01",
+        task_kind="param_edit",
+        family_ids=["conifer_layered_cedar"],
+    )
+
+    ds = _write_dataset(tmp_path, train=gen_records, sft_dev=[dev_overlap])
+    rep = validate_synth_dataset(ds, repo_root=REPO_ROOT)
+    assert not rep.ok
+    assert any("anti-memorization cap exceeded" in e for e in rep.errors)
+    assert any("missing image file" in e for e in rep.errors)
+    assert any("sft_dev topology leakage" in e for e in rep.errors)
+
+
+def test_caption_overrides_loader(tmp_path: Path) -> None:
+    cap_path = tmp_path / "captions.json"
+    cap_path.write_text(
+        json.dumps(
+            {
+                "k1": "Natural botanical instruction.",
+                "k2": {
+                    "instruction": "Widen the spruce crown naturally.",
+                    "assistant_rationale": "Updated spread_ang to widen crown.",
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    loaded = load_caption_overrides(cap_path)
+    assert loaded["k1"].instruction == "Natural botanical instruction."
+    assert loaded["k2"].assistant_rationale == "Updated spread_ang to widen crown."
+
+
+# ---------------------------------------------------------------------------
+# 3. End-to-end live-CLI build + validate + ml/training/dataset.py round-trip
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not _has_live_cli(), reason="rubberplant CLI binary not built")
+def test_end_to_end_mini_build_validate_and_training_loader_roundtrip(tmp_path: Path) -> None:
+    out_dir = tmp_path / "mini_ds"
+    cfg = SynthBuildConfig(
+        out_dir=out_dir,
+        seed=123,
+        target_sft=25,
+        target_grpo=9,
+        target_sft_dev=5,
+        ablation_45_only=False,
+        workers=2,
+        render=False,
+        repo_root=REPO_ROOT,
+    )
+    report = build_synth_dataset(cfg)
+
+    assert report.train_count >= 20
+    assert report.sft_dev_count >= 4
+    assert report.grpo_count >= 6
+    assert report.images_written == 0
+
+    # Confirm all 5 SFT slices & all 3 GRPO categories are represented
+    for slice_name in ("param_edit", "struct_edit", "generation", "repair", "critique"):
+        assert report.train_slice_counts.get(slice_name, 0) >= 1, (
+            f"missing slice {slice_name}: {report.train_slice_counts}"
+        )
+    for cat in ("param_edit", "struct_edit", "generation"):
+        assert report.grpo_category_counts.get(cat, 0) >= 1, (
+            f"missing GRPO category {cat}: {report.grpo_category_counts}"
+        )
+
+    # Confirm LF UTF-8 without BOM on all written files
+    for fname in ("train.jsonl", "sft_dev.jsonl", "grpo_train.jsonl", "build_manifest.json"):
+        raw = (out_dir / fname).read_bytes()
+        assert not raw.startswith(b"\xef\xbb\xbf"), f"{fname} has BOM"
+        assert b"\r" not in raw, f"{fname} has CR/CRLF"
+
+    # 1. Strict `synth-validate` gate must PASS with 0 errors!
+    val_rep = validate_synth_dataset(out_dir, repo_root=REPO_ROOT)
+    assert val_rep.ok, f"synth-validate failed: {val_rep.errors}"
+    assert val_rep.train_count == report.train_count
+    assert val_rep.sft_dev_count == report.sft_dev_count
+    assert val_rep.grpo_count == report.grpo_count
+
+    # 2. Cross-validate directly against `ml/training/dataset.py` frozen §5.3 loaders!
+    train_sft = load_sft_jsonl(
+        out_dir / "train.jsonl", verify_prompt_pack=True, repo_root=REPO_ROOT
+    )
+    dev_sft = load_sft_jsonl(
+        out_dir / "sft_dev.jsonl", verify_prompt_pack=True, repo_root=REPO_ROOT
+    )
+    grpo_recs = load_grpo_jsonl(
+        out_dir / "grpo_train.jsonl", verify_prompt_pack=True, repo_root=REPO_ROOT
+    )
+    assert len(train_sft) == report.train_count
+    assert len(dev_sft) == report.sft_dev_count
+    assert len(grpo_recs) == report.grpo_count
+
+    # Verify repair records mask Turn 1 (train=False) and train Turn 2 (train=True)
+    repair_recs = [r for r in train_sft if r.task_kind == "repair"]
+    assert repair_recs
+    for r in repair_recs:
+        assert len(r.messages) == 5
+        assert r.messages[2].role == "assistant" and r.messages[2].train is False
+        assert r.messages[4].role == "assistant" and r.messages[4].train is True
+
+    # Verify critique records include BOTH <ACCEPT/> and refine turns
+    crit_recs = [r for r in train_sft if r.task_kind == "critique"]
+    assert len(crit_recs) >= 2
+    has_accept = any(
+        any("<ACCEPT/>" in p.text for p in r.messages[-1].parts if p.type == "text")
+        and r.messages[2].train is True
+        for r in crit_recs
+    )
+    has_refine = any(
+        r.messages[2].train is False and r.messages[-1].train is True
+        for r in crit_recs
+    )
+    assert has_accept, "expected at least one Critique <ACCEPT/> record"
+    assert has_refine, "expected at least one Critique refine record"
+
+    # Verify determinism: re-running with the same seed yields byte-identical train.jsonl
+    out_dir_2 = tmp_path / "mini_ds_repeat"
+    cfg2 = SynthBuildConfig(
+        out_dir=out_dir_2,
+        seed=123,
+        target_sft=25,
+        target_grpo=9,
+        target_sft_dev=5,
+        ablation_45_only=False,
+        workers=2,
+        render=False,
+        repo_root=REPO_ROOT,
+    )
+    build_synth_dataset(cfg2)
+    assert (out_dir / "train.jsonl").read_text("utf-8") == (out_dir_2 / "train.jsonl").read_text(
+        "utf-8"
+    )
+    assert (out_dir / "grpo_train.jsonl").read_text("utf-8") == (
+        out_dir_2 / "grpo_train.jsonl"
+    ).read_text("utf-8")
+
+    # 3. Cross-check GRPO records directly against live `ml/training/grpo_reward.py` engine
+    edit_grpo = [g for g in grpo_recs if g.starter_source is not None]
+    assert edit_grpo
+    sample_grpo = edit_grpo[0]
+    with GrpoRewardEngine(repo_root=REPO_ROOT, workers=1) as reward_engine:
+        noop_completion = f"Unchanged attempt.\n\n```rp\n{sample_grpo.starter_source}\n```"
+        scores = reward_engine.score_batch([(sample_grpo, noop_completion)])
+        assert len(scores) == 1
+        assert scores[0].reward <= 0.0, f"expected starter no-op penalty, got {scores[0]}"
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not _has_live_cli(), reason="rubberplant CLI binary not built")
+def test_end_to_end_mock_image_rendering_and_loss_masking(tmp_path: Path) -> None:
+    png_bytes = _tiny_png_bytes()
+    out_dir = tmp_path / "mini_img_ds"
+
+    cfg = SynthBuildConfig(
+        out_dir=out_dir,
+        seed=77,
+        target_sft=15,
+        target_grpo=6,
+        target_sft_dev=5,
+        ablation_45_only=False,
+        workers=2,
+        render=True,
+        repo_root=REPO_ROOT,
+    )
+    report = build_synth_dataset(
+        cfg,
+        render_fn=lambda _src, _bdir, _seed, _sz: png_bytes,
+    )
+    assert report.images_written > 0
+    assert (out_dir / "images").is_dir()
+
+    val_rep = validate_synth_dataset(out_dir, repo_root=REPO_ROOT)
+    assert val_rep.ok, f"synth-validate failed on rendered dataset: {val_rep.errors}"
+
+    sft_recs = load_sft_jsonl(out_dir / "train.jsonl", verify_prompt_pack=True, repo_root=REPO_ROOT)
+    img_paths = [
+        p.path
+        for rec in sft_recs
+        for msg in rec.messages
+        for p in msg.parts
+        if p.type == "image"
+    ]
+    assert img_paths, "expected rendered ImagePartSpec attachments in train.jsonl"
+    for rel in img_paths:
+        assert resolve_image_path(rel, out_dir).is_file()
+
+    # Cross-check exact per-message loss masking with ml/training's DeterministicMockProcessor!
+    proc = DeterministicMockProcessor()
+    mask_reports = verify_loss_masking(sft_recs[:6], proc, dataset_dir=out_dir)
+    assert len(mask_reports) == min(6, len(sft_recs))
+    assert all(mr.unmasked_tokens > 0 and mr.masked_tokens > 0 for mr in mask_reports)
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not _has_live_cli(), reason="rubberplant CLI binary not built")
+def test_end_to_end_ablation_45_only_and_cli_subcommands(tmp_path: Path) -> None:
+    out_dir = tmp_path / "ablation_45"
+    rc = cli_main(
+        [
+            "synth-build",
+            "--out-dir",
+            str(out_dir),
+            "--seed",
+            "99",
+            "--target-sft",
+            "15",
+            "--target-grpo",
+            "6",
+            "--ablation-45-only",
+            "--workers",
+            "2",
+            "--no-render",
+            "--json",
+        ]
+    )
+    assert rc == 0
+
+    manifest = json.loads((out_dir / "build_manifest.json").read_text("utf-8"))
+    assert manifest["ablation_45_only"] is True
+    assert set(manifest["origin_counts"].keys()) == {"corpus_train"}
+
+    rc_val = cli_main(["synth-validate", str(out_dir), "--repo-root", str(REPO_ROOT), "--json"])
+    assert rc_val == 0
+
+
+def test_synth_validate_rejects_unfenced_leak_wrong_sha_traversal_and_smoke_instr(
+    tmp_path: Path,
+) -> None:
+    pack = _pack_v2()
+    heldout_src = (
+        REPO_ROOT / "benchmarks/v2/starters/full/hero_oak_starter.rp"
+    ).read_text("utf-8")
+
+    # 1. Unfenced `.rp` leak in assistant turn (even without ```rp fence)
+    rec_unfenced = _make_clean_sft_record(
+        record_id="unfenced_leak",
+        messages=[
+            {
+                "role": "system",
+                "train": False,
+                "parts": [{"type": "text", "text": pack.system_prompt}],
+            },
+            {
+                "role": "user",
+                "train": False,
+                "parts": [{"type": "text", "text": build_generate_user_prompt("Build a pine.")}],
+            },
+            {
+                "role": "assistant",
+                "train": False,
+                "parts": [{"type": "text", "text": heldout_src}],
+            },
+            {
+                "role": "user",
+                "train": False,
+                "parts": [
+                    {
+                        "type": "text",
+                        "text": build_repair_user_prompt(
+                            attempt_source=CLEAN_RP_A,
+                            status="extract_error",
+                            diagnostics=["missing fence"],
+                        ),
+                    }
+                ],
+            },
+            {
+                "role": "assistant",
+                "train": True,
+                "parts": [{"type": "text", "text": f"Fixed.\n\n```rp\n{CLEAN_RP_A}```"}],
+            },
+        ],
+    )
+    ds1 = _write_dataset(tmp_path / "unfenced", train=[rec_unfenced])
+    rep1 = validate_synth_dataset(ds1, repo_root=REPO_ROOT)
+    assert not rep1.ok
+    assert any("Level-2 leak" in e for e in rep1.errors)
+
+    # 2. Wrong prompt_pack_sha256
+    rec_sha = _make_clean_sft_record(record_id="bad_sha", prompt_pack_sha256="0" * 64)
+    ds2 = _write_dataset(tmp_path / "bad_sha", train=[rec_sha])
+    rep2 = validate_synth_dataset(ds2, repo_root=REPO_ROOT)
+    assert not rep2.ok
+    assert any("prompt_pack_sha256" in e for e in rep2.errors)
+
+    # 3. Relative image path traversal escaping dataset_dir
+    escape_png = tmp_path / "escape.png"
+    escape_png.write_bytes(_tiny_png_bytes())
+    rec_trav = _make_clean_sft_record(record_id="img_traversal")
+    rec_trav["messages"][1]["parts"].append({"type": "image", "path": "../escape.png"})
+    ds3 = _write_dataset(tmp_path / "trav", train=[rec_trav])
+    rep3 = validate_synth_dataset(ds3, repo_root=REPO_ROOT)
+    assert not rep3.ok
+    assert any("escapes dataset_dir" in e for e in rep3.errors)
+
+    # 4. System turn train=True
+    rec_sys = _make_clean_sft_record(record_id="sys_train")
+    rec_sys["messages"][0]["train"] = True
+    ds4 = _write_dataset(tmp_path / "sys_train", train=[rec_sys])
+    rep4 = validate_synth_dataset(ds4, repo_root=REPO_ROOT)
+    assert not rep4.ok
+    assert any("'system' turn must have train=false" in e for e in rep4.errors)
+
+    # 5. Verbatim instruction from smoke.json & gen_unseen.json
+    for bench_fname in ("smoke.json", "gen_unseen.json"):
+        suite = json.loads((REPO_ROOT / "benchmarks" / "v2" / bench_fname).read_text("utf-8"))
+        instr = suite["tasks"][0]["instruction"]
+        rec_v = _make_clean_sft_record(
+            record_id=f"verb_{bench_fname}", task_kind="param_edit", instruction=instr
+        )
+        ds_v = _write_dataset(tmp_path / f"verb_{bench_fname}", train=[rec_v])
+        rep_v = validate_synth_dataset(ds_v, repo_root=REPO_ROOT)
+        assert not rep_v.ok
+        assert any("verbatim benchmark instruction" in e for e in rep_v.errors)
+
+
+def test_extra_repair_traces_filters_leaks_and_ingests_clean_train_trace(tmp_path: Path) -> None:
+    pack = _pack_v2()
+    gate_ctx = load_heldout_gate_context(REPO_ROOT)
+    heldout_src = (
+        REPO_ROOT / "benchmarks/v2/starters/full/hero_oak_starter.rp"
+    ).read_text("utf-8")
+    tasks_suite = json.loads((REPO_ROOT / "benchmarks" / "v2" / "tasks.json").read_text("utf-8"))
+    bench_instr = tasks_suite["tasks"][0]["instruction"]
+
+    traces_path = tmp_path / "extra_repairs.jsonl"
+    traces = [
+        # 1. Clean train-only trace -> MUST be accepted
+        {
+            "origin": "corpus_train",
+            "source_family_ids": ["conifer_layered_cedar"],
+            "instruction": "Build a layered 3D conifer with clean taper.",
+            "broken_source": CLEAN_RP_A.replace(";", "", 1),
+            "fixed_source": CLEAN_RP_A,
+            "status": "compile_error",
+            "diagnostics": ["RP0101: expected ';'"],
+            "seed": 11,
+        },
+        # 2. Held-out val family -> MUST be rejected
+        {
+            "origin": "corpus_train",
+            "source_family_ids": ["conifer_drooping_larch"],
+            "instruction": "Build a conifer.",
+            "broken_source": CLEAN_RP_A.replace(";", "", 1),
+            "fixed_source": CLEAN_RP_A,
+            "status": "compile_error",
+            "diagnostics": ["RP0101: expected ';'"],
+            "seed": 12,
+        },
+        # 3. Held-out starter `.rp` content -> MUST be rejected by Level-2 gate
+        {
+            "origin": "corpus_train",
+            "source_family_ids": ["conifer_layered_cedar"],
+            "instruction": "Fix this conifer.",
+            "broken_source": heldout_src,
+            "fixed_source": CLEAN_RP_A,
+            "status": "compile_error",
+            "diagnostics": ["RP0101: syntax error"],
+            "seed": 13,
+        },
+        # 4. Verbatim benchmark instruction -> MUST be rejected
+        {
+            "origin": "corpus_train",
+            "source_family_ids": ["conifer_layered_cedar"],
+            "instruction": bench_instr,
+            "broken_source": CLEAN_RP_A.replace(";", "", 1),
+            "fixed_source": CLEAN_RP_A,
+            "status": "compile_error",
+            "diagnostics": ["RP0101: expected ';'"],
+            "seed": 14,
+        },
+    ]
+    traces_path.write_text(
+        "\n".join(json.dumps(t) for t in traces) + "\n", encoding="utf-8", newline="\n"
+    )
+
+    drafts = _load_extra_repair_traces(
+        traces_path,
+        pack=pack,
+        allowed_train_family_ids={"conifer_layered_cedar"},
+        banned_tokens=gate_ctx.gen_banned_tokens,
+        gate_ctx=gate_ctx,
+    )
+    assert len(drafts) == 1
+    rec = drafts[0].payload
+    assert rec["task_kind"] == "repair"
+    assert rec["provenance"]["mutation_ops"] == ["RealRepairTrace"]
+    assert rec["messages"][2]["train"] is False
+    assert rec["messages"][4]["train"] is True
+    # Resulting record must pass full synth-validate cleanly!
+    rec["id"] = "extra_repair_000001"
+    ds = _write_dataset(tmp_path / "extra_ds", train=[rec])
+    rep = validate_synth_dataset(ds, repo_root=REPO_ROOT)
+    assert rep.ok, f"ingested clean repair trace failed synth-validate: {rep.errors}"
