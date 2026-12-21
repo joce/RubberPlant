@@ -1,0 +1,84 @@
+(* Eastern Black Walnut (Juglans nigra):
+   Stately open-crowned deciduous tree with dark furrowed trunk, stout ascending
+   limbs, and long pinnately compound leaf fans of opposing lanceolate leaflets. *)
+
+let trunk_h   = 2.80;
+let trunk_w   = 0.54;
+let crown_deg = 40.0;
+let limb_l    = 1.86;
+let frond_len = 1.04;
+let leaflet_s = 0.38;
+let kink_deg  = 13.0;
+
+settings { derivations = 11; width_scale = 1; }
+
+fn wal_wob(k)     = sin(k * 67.0 + 31.0);
+fn wal_trunk_r(t) = trunk_w * (lerp(1.0, 0.70, clamp(t, 0, 1)) + 0.38 * (1.0 - smoothstep(0.0, 0.34, clamp(t, 0, 1))) ^ 2.0);
+
+axiom:
+  '(0) !(wal_trunk_r(0.0)) ContourSides(12) StartGC
+    F(trunk_h * 0.26) +(1.5) !(wal_trunk_r(0.28)) F(trunk_h * 0.26) -(1.4)
+    !(wal_trunk_r(0.56)) F(trunk_h * 0.26) +(1.2) !(wal_trunk_r(0.84)) F(trunk_h * 0.22)
+  EndGC
+  [ /(15.0)  &(crown_deg + 10.0) WalLimb(limb_l * 1.02, trunk_w * 0.38, 3,  1) ]
+  [ /(138.0) &(crown_deg + 6.0)  WalLimb(limb_l * 1.05, trunk_w * 0.39, 3, -1) ]
+  [ /(260.0) &(crown_deg + 12.0) WalLimb(limb_l * 0.98, trunk_w * 0.37, 3,  1) ]
+  !(wal_trunk_r(0.84)) ContourSides(10) StartGC F(1.08) +(1.8) !(trunk_w * 0.44) F(0.95) EndGC
+  [ /(74.0)  &(crown_deg - 10.0) WalLimb(limb_l * 0.96, trunk_w * 0.34, 3, -1) ]
+  [ /(196.0) &(crown_deg - 8.0)  WalLimb(limb_l * 1.00, trunk_w * 0.35, 3,  1) ]
+  [ /(318.0) &(crown_deg - 14.0) WalLimb(limb_l * 0.92, trunk_w * 0.32, 3, -1) ]
+  [ /(34.0)  &(15.0)             WalLimb(limb_l * 0.94, trunk_w * 0.31, 3,  1) ]
+  [ /(184.0) &(18.0)             WalLimb(limb_l * 0.88, trunk_w * 0.29, 2, -1) ];
+
+WalLimb(len, w, depth, sgn) :
+  when depth == 3 ->
+    '(0) !(w) ContourSides(8) StartGC
+      F(len * 0.40) WalJog(kink_deg * sgn) ^(4.0) !(w * 0.78)
+      F(len * 0.36) WalJog(-kink_deg * 0.7 * sgn) ^(6.0) !(w * 0.62) F(len * 0.24)
+    EndGC
+    [ +(36.0 * sgn) &(6.0)  $ WalLimb(len * 0.82, w * 0.58, 2, -sgn) ]
+    [ -(38.0 * sgn) &(8.0)  $ WalLimb(len * 0.80, w * 0.56, 2,  sgn) ]
+    [ ^(16.0) WalCrownTip(len * 0.52, max(0.014, w * 0.40), sgn) ]
+  when depth == 2 ->
+    '(0) !(w) ContourSides(6) StartGC
+      F(len * 0.48) WalJog(kink_deg * 0.8 * sgn) ^(6.0) !(max(0.020, w * 0.66)) F(len * 0.52)
+    EndGC
+    [ +(42.0 * sgn) &(8.0)  $ WalLimb(len * 0.76, max(0.016, w * 0.58), 1, -sgn) ]
+    [ -(40.0 * sgn) &(10.0) $ WalLimb(len * 0.74, max(0.016, w * 0.56), 1,  sgn) ]
+    WalCrownTip(len * 0.58, max(0.014, w * 0.46), sgn)
+  else ->
+    '(0) !(w) ContourSides(6) StartGC
+      F(len * 0.52) WalJog(kink_deg * 0.6 * sgn) !(max(0.012, w * 0.64)) F(len * 0.48)
+    EndGC
+    [ +(46.0 * sgn) &(12.0) $ WalFrond(frond_len * 0.96, 4) ]
+    [ -(44.0 * sgn) &(10.0) $ WalFrond(frond_len * 0.92, 4) ]
+    [ /(68.0 * sgn) ^(12.0) WalFrond(frond_len * 1.04, 5) ]
+    &(8.0) WalFrond(frond_len * 1.00, 5);
+
+WalJog(a) : weight 0.56 -> +(a) weight 0.44 -> -(a);
+
+WalCrownTip(len, w, sgn) ->
+  '(0) !(w) F(len * 0.54)
+  [ +(48.0 * sgn) $ &(14.0) WalFrond(frond_len * 0.90, 4) ]
+  [ -(46.0 * sgn) $ &(12.0) WalFrond(frond_len * 0.88, 4) ]
+  F(len * 0.46)
+  WalFrond(frond_len * 0.98, 4);
+
+(* Pinnately compound walnut leaf: slender central rachis with opposite lance-ovate leaflets *)
+WalFrond(flen, pairs) ->
+  '(2) !(0.008) WalRachis(flen / pairs, pairs);
+
+WalRachis(seg, rem) :
+  when rem > 0 ->
+    F(seg) &(4.5)
+    [ +(68.0) &(10.0) WalLeaflet(leaflet_s * lerp(0.84, 1.06, sin(rem * 36.0))) ]
+    [ -(68.0) &(10.0) WalLeaflet(leaflet_s * lerp(0.84, 1.06, sin(rem * 36.0))) ]
+    WalRachis(seg, rem - 1)
+  else ->
+    WalLeaflet(leaflet_s * 0.92);
+
+(* Pointed lance-ovate walnut leaflet *)
+WalLeaflet(s) as
+  '(1) F(s * 0.08)
+  { . +(42.0) f(s * 0.25) -(22.0) f(s * 0.26) -(32.0) f(s * 0.22) -(28.0) f(s * 0.18)
+      -(98.0) f(s * 0.18) -(28.0) f(s * 0.22) -(32.0) f(s * 0.26) -(22.0) f(s * 0.25) };

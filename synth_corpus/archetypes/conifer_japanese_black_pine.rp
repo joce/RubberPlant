@@ -1,0 +1,98 @@
+(* Japanese Black Pine (Pinus thunbergii):
+   Sculptural leaning coastal conifer with bold asymmetric cloud-pad boughs
+   and crisp upright pale-tan spring needle candles poking from shoot tips. *)
+
+let trunk_len   = 5.6;
+let trunk_w     = 0.48;
+let lean_deg    = 20.0;
+let pad_reach   = 2.65;
+let candle_h    = 0.32;
+let needle_l    = 0.40;
+let droop       = 0.012;
+
+settings { derivations = 22; width_scale = 1; tropism = (0, -1, 0); elasticity = droop; }
+
+fn sea_wob(i) = sin(i * 79.0 + 13.0);
+
+axiom:
+  '(2) !(trunk_w * 1.24) ContourSides(10) StartGC
+    F(trunk_len * 0.16) +(lean_deg)
+    !(trunk_w * 1.04) F(trunk_len * 0.20) +(lean_deg * 0.38)
+    !(trunk_w * 0.88) F(trunk_len * 0.16) -(lean_deg * 0.80)
+    !(trunk_w * 0.78) F(trunk_len * 0.04)
+  EndGC
+  [ /(20) &(84) $ CloudArm(pad_reach * 1.18, trunk_w * 0.36, 3, 1) ]
+  [ /(155) &(82) $ CloudArm(pad_reach * 0.92, trunk_w * 0.30, 2, -1) ]
+  CoastUpper(trunk_len * 0.48, trunk_w * 0.78);
+
+CoastUpper(h, w) ->
+  '(2) !(w) ContourSides(10) StartGC
+    F(h * 0.26) -(lean_deg * 0.45) /(18)
+    !(w * 0.82) F(h * 0.24) +(lean_deg * 0.35)
+  EndGC
+  [ /(225) &(80) $ CloudArm(pad_reach * 1.08, w * 0.38, 3, -1) ]
+  [ /(78) &(76) $ CloudArm(pad_reach * 0.94, w * 0.32, 3, 1) ]
+  '(2) !(w * 0.80) ContourSides(9) StartGC
+    F(h * 0.28) +(lean_deg * 0.55)
+    !(w * 0.58) F(h * 0.22)
+  EndGC
+  [ /(130) &(72) $ CloudArm(pad_reach * 0.92, w * 0.30, 3, 1) ]
+  [ /(310) &(66) $ CloudArm(pad_reach * 0.86, w * 0.28, 3, -1) ]
+  [ /(15) &(54) $ CloudArm(pad_reach * 0.74, w * 0.24, 2, 1) ]
+  [ /(195) &(46) $ CloudArm(pad_reach * 0.68, w * 0.22, 2, -1) ]
+  [ &(24) $ CloudArm(pad_reach * 0.52, w * 0.20, 2, 1) ];
+
+CloudArm(l, w, rem, sgn) :
+  when rem > 1 ->
+    '(2) !(w) $ F(l * 0.40) CoastTurn(13.0 * sgn) ^(7.0)
+    [ +(48) ^(10) $ PadShelf(l * 0.62, max(0.022, w * 0.62), sgn) ]
+    [ -(46) ^(9) $ PadShelf(l * 0.58, max(0.022, w * 0.60), -sgn) ]
+    [ ^(20) CandleCluster(needle_l * 0.94, candle_h * 0.84) ]
+    CloudArm(l * 0.78, max(0.024, w * 0.70), rem - 1, -sgn)
+  else ->
+    '(2) !(w) $ F(l * 0.40) ^(12)
+    [ +(42) ^(12) CandleCluster(needle_l * 1.02, candle_h * 0.96) ]
+    [ -(42) ^(12) CandleCluster(needle_l * 1.00, candle_h * 0.92) ]
+    [ ^(26) CandleCluster(needle_l * 0.92, candle_h * 0.84) ]
+    CandleCluster(needle_l * 1.12, candle_h * 1.14);
+
+CoastTurn(a) :
+  weight 0.62 -> +(a)
+  weight 0.38 -> -(a * 0.65);
+
+PadShelf(l, w, sgn) ->
+  '(2) !(w) $ F(l * 0.42) +(10 * sgn) ^(10)
+  [ +(42) ^(12) CandleCluster(needle_l * 0.96, candle_h * 0.88) ]
+  [ -(42) ^(12) CandleCluster(needle_l * 0.94, candle_h * 0.84) ]
+  !(max(0.016, w * 0.66)) F(l * 0.34) ^(14)
+  [ +(30) ^(14) CandleCluster(needle_l * 0.92, candle_h * 0.82) ]
+  [ -(30) ^(14) CandleCluster(needle_l * 0.92, candle_h * 0.82) ]
+  CandleCluster(needle_l * 1.06, candle_h * 1.04);
+
+CandleCluster(s, ch) :
+  weight 0.72 ->
+    BurstFan(s)
+    [ ^(8) CandleSpike(ch) ]
+  weight 0.28 ->
+    BurstFan(s * 0.94)
+    [ +(18) ^(10) CandleSpike(ch * 0.86) ]
+    [ -(18) ^(10) CandleSpike(ch * 0.78) ];
+
+(* Horizontal sunburst tuft of stiff black-pine needles *)
+BurstFan(s) as
+  '(2) !(0.018) F(s * 0.16)
+  '(1) !(0.018)
+  [ +(68) F(s * 0.56) ] /(45) [ +(66) F(s * 0.58) ] /(45) [ +(70) F(s * 0.54) ] /(45)
+  [ +(66) F(s * 0.58) ] /(45) [ +(68) F(s * 0.56) ] /(45) [ +(64) F(s * 0.58) ] /(45)
+  [ +(68) F(s * 0.56) ] /(45) [ +(66) F(s * 0.56) ] F(s * 0.10)
+  /(22) [ +(48) F(s * 0.54) ] /(60) [ +(50) F(s * 0.52) ] /(60) [ +(46) F(s * 0.56) ] /(60)
+  [ +(48) F(s * 0.54) ] /(60) [ +(50) F(s * 0.52) ] /(60) [ +(48) F(s * 0.54) ] F(s * 0.14);
+
+(* Upright pale-tan spring pine candle *)
+CandleSpike(c) as
+  '(3) ContourSides(6) StartGC
+    !(0.018) F(c * 0.18)
+    !(c * 0.14) F(c * 0.42)
+    !(c * 0.10) F(c * 0.28)
+    !(0.0) F(c * 0.12)
+  EndGC;

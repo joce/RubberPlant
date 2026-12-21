@@ -1,0 +1,99 @@
+(* London Plane Tree (Platanus acerifolia):
+   Massive broad-crowned shade tree with crooked spreading scaffold limbs, wide
+   5-lobed maple-like leaves, and dangling spherical GC seed balls on thin stalks. *)
+
+let trunk_h  = 2.55;
+let trunk_w  = 0.62;
+let fork_deg = 48.0;
+let bough_l  = 1.82;
+let kink_deg = 17.0;
+let ball_r   = 0.14;
+let leaf_s   = 0.66;
+
+settings { derivations = 12; width_scale = 1; }
+
+fn pln_wob(k)     = sin(k * 83.0 + 23.0);
+fn pln_trunk_r(t) = trunk_w * (lerp(1.0, 0.72, clamp(t, 0, 1)) + 0.44 * (1.0 - smoothstep(0.0, 0.36, clamp(t, 0, 1))) ^ 2.0);
+
+axiom:
+  '(2) !(pln_trunk_r(0.0)) ContourSides(12) StartGC
+    F(trunk_h * 0.25) +(2.2) !(pln_trunk_r(0.28)) F(trunk_h * 0.28) -(2.0)
+    !(pln_trunk_r(0.58)) F(trunk_h * 0.24) +(1.6) !(pln_trunk_r(0.84)) F(trunk_h * 0.23)
+  EndGC
+  [ /(20.0)  &(fork_deg + 14.0) PlnLimb(bough_l * 1.04, trunk_w * 0.40, 3,  1) ]
+  [ /(136.0) &(fork_deg + 10.0) PlnLimb(bough_l * 1.08, trunk_w * 0.41, 3, -1) ]
+  [ /(248.0) &(fork_deg + 12.0) PlnLimb(bough_l * 1.00, trunk_w * 0.39, 3,  1) ]
+  !(pln_trunk_r(0.84)) ContourSides(10) StartGC F(0.95) -(2.6) !(trunk_w * 0.48) F(0.85) EndGC
+  [ /(78.0)  &(fork_deg - 10.0) PlnLimb(bough_l * 1.02, trunk_w * 0.36, 3, -1) ]
+  [ /(196.0) &(fork_deg - 8.0)  PlnLimb(bough_l * 0.98, trunk_w * 0.35, 3,  1) ]
+  [ /(312.0) &(fork_deg - 14.0) PlnLimb(bough_l * 0.96, trunk_w * 0.34, 3, -1) ]
+  [ /(14.0)  &(14.0)            PlnLimb(bough_l * 0.94, trunk_w * 0.32, 3,  1) ]
+  [ /(164.0) &(18.0)            PlnLimb(bough_l * 0.90, trunk_w * 0.30, 2, -1) ]
+  [ /(264.0) &(16.0)            PlnLimb(bough_l * 0.92, trunk_w * 0.30, 2,  1) ];
+
+PlnLimb(len, w, depth, sgn) :
+  when depth == 3 ->
+    '(2) !(w) ContourSides(8) StartGC
+      F(len * 0.34) PlnKink(kink_deg * sgn) &(5.0) !(w * 0.80)
+      F(len * 0.34) PlnKink(-kink_deg * 0.85 * sgn) ^(7.0) !(w * 0.64)
+      F(len * 0.32)
+    EndGC
+    [ +(44.0 * sgn) &(10.0) $ PlnLimb(len * 0.80, w * 0.60, 2, -sgn) ]
+    [ -(46.0 * sgn) &(8.0)  $ PlnLimb(len * 0.78, w * 0.58, 2,  sgn) ]
+    [ ^(18.0) PlnShoot(len * 0.56, max(0.015, w * 0.42), sgn) ]
+  when depth == 2 ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(len * 0.46) PlnKink(kink_deg * 0.80 * sgn) ^(6.0) !(w * 0.66) F(len * 0.54)
+    EndGC
+    [ +(48.0 * sgn) &(12.0) $ PlnLimb(len * 0.76, max(0.020, w * 0.60), 1, -sgn) ]
+    [ -(46.0 * sgn) &(10.0) $ PlnLimb(len * 0.74, max(0.020, w * 0.58), 1,  sgn) ]
+    [ $ &(160.0) PlnSeedDrop(ball_r * 1.00) ]
+    PlnShoot(len * 0.64, max(0.014, w * 0.48), sgn)
+  else ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(len * 0.50) PlnKink(kink_deg * 0.65 * sgn) ^(4.0) !(max(0.014, w * 0.66)) F(len * 0.50)
+    EndGC
+    [ +(46.0 * sgn) PlnShoot(len * 0.72, max(0.012, w * 0.58), -sgn) ]
+    [ -(44.0 * sgn) PlnShoot(len * 0.70, max(0.012, w * 0.56),  sgn) ]
+    [ $ &(168.0) PlnSeedDrop(ball_r * 0.94) ]
+    PlnFan(leaf_s * 1.02, sgn);
+
+PlnKink(a) : weight 0.55 -> +(a) weight 0.45 -> -(a);
+
+PlnShoot(len, w, sgn) ->
+  '(2) !(w) F(len * 0.44)
+  [ +(54.0 * sgn) ^(12.0) PlnLeaf(leaf_s * 0.94) ]
+  [ -(52.0 * sgn) ^(10.0) PlnLeaf(leaf_s * 0.92) ]
+  F(len * 0.44) PlnFan(leaf_s * 0.98, -sgn);
+
+PlnFan(s, sgn) ->
+  '(2) !(0.010) F(s * 0.24)
+  [ +(56.0 * sgn) &(10.0) PlnLeaf(s * 0.94) ]
+  [ -(54.0 * sgn) &(8.0)  PlnLeaf(s * 0.96) ]
+  [ /(78.0 * sgn) ^(16.0) PlnLeaf(s * 1.04) ]
+  PlnLeaf(s * 1.00);
+
+(* Dangling spherical GC seed ball (buttonball) hanging straight down on thin peduncle *)
+PlnSeedDrop(r) as
+  '(2) !(0.008) F(r * 3.8)
+  ContourCircle ContourSides(8) StartGC
+    !(0) F(0.001)
+    !(r * 0.76) F(r * 0.36)
+    !(r * 1.00) F(r * 0.50)
+    !(r * 0.76) F(r * 0.36)
+    !(0) F(0.001)
+  EndGC
+  !(0.008) F(r * 1.8)
+  ContourCircle ContourSides(8) StartGC
+    !(0) F(0.001)
+    !(r * 0.70) F(r * 0.34)
+    !(r * 0.92) F(r * 0.46)
+    !(r * 0.70) F(r * 0.34)
+    !(0) F(0.001)
+  EndGC;
+
+(* Broad 5-lobed Platanus acerifolia leaf *)
+PlnLeaf(s) as
+  '(1) F(s * 0.16)
+  { . +(86.0) f(s * 0.26) -(104.0) f(s * 0.10) +(84.0) f(s * 0.32) -(112.0) f(s * 0.16) +(98.0) f(s * 0.34)
+      -(126.0) f(s * 0.34) +(98.0) f(s * 0.16) -(112.0) f(s * 0.32) +(84.0) f(s * 0.10) -(104.0) f(s * 0.26) };

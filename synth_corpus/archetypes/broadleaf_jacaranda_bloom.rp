@@ -1,0 +1,102 @@
+(* Blue Jacaranda (Jacaranda mimosifolia):
+   Open spreading umbrella-crowned tropical tree draped in airy feathery green
+   twigs and vivid violet-purple blossom panicles hovering across the crown. *)
+
+let trunk_h   = 2.65;
+let trunk_w   = 0.48;
+let fork_deg  = 46.0;
+let limb_l    = 1.88;
+let sprig_s   = 0.24;
+let bloom_s   = 0.32;
+let kink_deg  = 16.0;
+
+settings { derivations = 12; width_scale = 1; }
+
+fn jac_r(t) = trunk_w * (lerp(1.0, 0.66, clamp(t, 0, 1)) + 0.40 * (1.0 - smoothstep(0.0, 0.34, clamp(t, 0, 1))) ^ 2.0);
+
+axiom:
+  '(2) !(jac_r(0.0)) ContourSides(12) StartGC
+    F(trunk_h * 0.28) +(2.6) !(jac_r(0.32)) F(trunk_h * 0.28) -(2.4)
+    !(jac_r(0.64)) F(trunk_h * 0.24) +(1.8) !(jac_r(0.90)) F(trunk_h * 0.20)
+  EndGC
+  [ /(14.0)  &(fork_deg + 10.0) JacScaffold(limb_l * 1.04, trunk_w * 0.38, 3,  1) ]
+  [ /(104.0) &(fork_deg + 6.0)  JacScaffold(limb_l * 1.08, trunk_w * 0.39, 3, -1) ]
+  [ /(196.0) &(fork_deg + 12.0) JacScaffold(limb_l * 1.00, trunk_w * 0.37, 3,  1) ]
+  [ /(288.0) &(fork_deg + 4.0)  JacScaffold(limb_l * 1.06, trunk_w * 0.38, 3, -1) ]
+  [ /(58.0)  &(22.0)            JacScaffold(limb_l * 0.96, trunk_w * 0.33, 3, -1) ]
+  [ /(184.0) &(18.0)            JacScaffold(limb_l * 0.92, trunk_w * 0.32, 3,  1) ]
+  [ /(296.0) &(20.0)            JacScaffold(limb_l * 0.90, trunk_w * 0.31, 2, -1) ];
+
+JacScaffold(len, w, depth, sgn) :
+  when depth == 3 ->
+    '(2) !(w) ContourSides(8) StartGC
+      F(len * 0.38) JacWiggle(kink_deg * sgn) ^(4.0) !(w * 0.78)
+      F(len * 0.36) JacWiggle(-kink_deg * 0.8 * sgn) &(6.0) !(w * 0.62) F(len * 0.26)
+    EndGC
+    [ +(42.0 * sgn) &(8.0)  $ JacScaffold(len * 0.82, w * 0.60, 2, -sgn) ]
+    [ -(44.0 * sgn) &(10.0) $ JacScaffold(len * 0.80, w * 0.58, 2,  sgn) ]
+    [ ^(18.0) JacSpray(len * 0.54, max(0.012, w * 0.42), sgn) ]
+  when depth == 2 ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(len * 0.48) JacWiggle(kink_deg * 0.85 * sgn) ^(6.0) !(max(0.018, w * 0.66)) F(len * 0.52)
+    EndGC
+    [ +(46.0 * sgn) &(10.0) $ JacScaffold(len * 0.78, max(0.015, w * 0.58), 1, -sgn) ]
+    [ -(44.0 * sgn) &(8.0)  $ JacScaffold(len * 0.76, max(0.015, w * 0.56), 1,  sgn) ]
+    [ ^(18.0) $ JacPanicle(bloom_s * 1.06) ]
+    JacSpray(len * 0.60, max(0.012, w * 0.46), sgn)
+  else ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(len * 0.50) JacWiggle(kink_deg * 0.65 * sgn) !(max(0.011, w * 0.64)) F(len * 0.50)
+    EndGC
+    [ +(48.0 * sgn) &(10.0) JacSpray(len * 0.62, max(0.009, w * 0.54), -sgn) ]
+    [ -(46.0 * sgn) &(8.0)  JacSpray(len * 0.60, max(0.009, w * 0.52),  sgn) ]
+    [ ^(16.0) $ JacPanicle(bloom_s * 1.12) ]
+    [ /(76.0 * sgn) ^(12.0) JacPanicle(bloom_s * 0.96) ];
+
+JacWiggle(a) : weight 0.52 -> +(a) weight 0.48 -> -(a);
+
+JacSpray(len, w, sgn) ->
+  '(2) !(w) F(len * 0.36)
+  [ +(54.0 * sgn) &(14.0) JacFern(sprig_s, 4) ]
+  [ -(54.0 * sgn) &(14.0) JacFern(sprig_s, 4) ]
+  F(len * 0.36)
+  [ +(46.0 * sgn) &(8.0)  JacFern(sprig_s * 0.94, 3) ]
+  [ -(46.0 * sgn) &(8.0)  JacFern(sprig_s * 0.94, 3) ]
+  JacPanicle(bloom_s * 0.88);
+
+JacFern(s, n) :
+  when n > 0 ->
+    '(1) !(0.005) F(s * 0.55)
+    [ +(68.0) JacTinyLeaf(s) ]
+    [ -(68.0) JacTinyLeaf(s) ]
+    JacFern(s * 0.92, n - 1)
+  else ->
+    JacTinyLeaf(s * 0.86);
+
+(* Delicate feathery leaflet pair *)
+JacTinyLeaf(s) as
+  '(1) F(s * 0.08)
+  { . +(34.0) f(s * 0.48) -(28.0) f(s * 0.42) -(126.0) f(s * 0.42) -(28.0) f(s * 0.48) };
+
+(* Vivid violet-purple upright jacaranda blossom panicle *)
+JacPanicle(s) ->
+  '(2) !(0.007) F(s * 0.40)
+  [ /(0)   &(38.0) JacBell(s) ]
+  [ /(72)  &(42.0) JacBell(s * 0.94) ]
+  [ /(144) &(36.0) JacBell(s * 1.02) ]
+  [ /(216) &(44.0) JacBell(s * 0.92) ]
+  [ /(288) &(38.0) JacBell(s * 0.98) ]
+  F(s * 0.36)
+  [ /(36)  &(28.0) JacBell(s * 0.92) ]
+  [ /(156) &(28.0) JacBell(s * 0.94) ]
+  [ /(276) &(28.0) JacBell(s * 0.90) ]
+  JacBell(s * 0.84);
+
+JacBell(s) as
+  '(6) ContourCircle ContourSides(6) StartGC
+    !(0) F(0.001)
+    !(s * 0.24) F(s * 0.46)
+    !(s * 0.52) F(s * 0.42)
+    !(s * 0.46) F(s * 0.24)
+    !(0) F(0.001)
+  EndGC;

@@ -1,0 +1,103 @@
+(* Southern Magnolia (Magnolia grandiflora):
+   Broad dense pyramidal evergreen tree with glossy leathery cupped leaves built
+   using ContourCup + ScaleContour and large creamy-gold multi-petal cup blossoms. *)
+
+let trunk_w     = 0.46;
+let tier_step   = 0.72;
+let base_reach  = 1.92;
+let bough_pitch = 68.0;
+let leaf_l      = 0.50;
+let leaf_w      = 0.18;
+let bloom_s     = 0.56;
+
+settings { derivations = 16; width_scale = 1; }
+
+fn mag_r(t)     = trunk_w * (lerp(1.0, 0.12, clamp(t, 0, 1) ^ 0.88) + 0.32 * (1.0 - smoothstep(0.0, 0.28, clamp(t, 0, 1))) ^ 2.0);
+fn mag_reach(t) = base_reach * lerp(1.05, 0.22, clamp(t, 0, 1) ^ 1.12);
+
+axiom:
+  '(2) !(mag_r(0.0)) ContourSides(12) StartGC
+    F(0.45) !(mag_r(0.05)) F(0.45) !(mag_r(0.10)) F(0.40)
+  EndGC
+  MagLeader(0, 8);
+
+MagLeader(k, n) :
+  when k < n ->
+    '(2) !(mag_r(0.10 + 0.84 * k / n)) ContourSides(lerp(10, 6, k >= 5)) StartGC
+      F(tier_step * 0.50) !(mag_r(0.10 + 0.84 * (k + 1) / n)) F(tier_step * 0.50)
+    EndGC
+    MagTier(k, k / n)
+    MagLeader(k + 1, n)
+  else ->
+    '(2) !(0.032) ContourSides(6) StartGC F(tier_step * 0.60) !(0.014) F(tier_step * 0.48) EndGC
+    MagRosette(leaf_l, 1)
+    MagBloom(bloom_s * 1.08);
+
+MagTier(k, t) ->
+  MagRing(0, lerp(5, 3, t >= 0.64), k * 137.508 + 15.0, lerp(bough_pitch, 34.0, t), mag_reach(t), max(0.022, mag_r(0.10 + 0.82 * t) * 0.40), lerp(2, 1, t >= 0.52));
+
+MagRing(i, m, a0, pitch, len, w, d) :
+  when i < m ->
+    [ /(a0 + i * (360.0 / m)) &(pitch)
+      MagLimb(len * (0.94 + 0.08 * sin(i * 111.0 + a0)), w, d, 1 - 2 * (i % 2)) ]
+    MagRing(i + 1, m, a0, pitch, len, w, d)
+  else -> empty;
+
+MagLimb(len, w, depth, sgn) :
+  when depth >= 2 ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(len * 0.48) ^(4.0) !(max(0.018, w * 0.72)) F(len * 0.52)
+    EndGC
+    [ +(44.0 * sgn) ^(8.0) $ MagLimb(len * 0.70, max(0.016, w * 0.62), 1, -sgn) ]
+    [ -(44.0 * sgn) ^(6.0) $ MagLimb(len * 0.68, max(0.016, w * 0.60), 1,  sgn) ]
+    ^(10.0) MagLimb(len * 0.76, max(0.016, w * 0.64), 1, sgn)
+  else ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(len * 0.52) ^(8.0) !(max(0.012, w * 0.66)) F(len * 0.48)
+    EndGC
+    [ +(48.0 * sgn) ^(10.0) MagRosette(leaf_l * 0.96, 0) ]
+    [ -(48.0 * sgn) ^(10.0) MagRosette(leaf_l * 0.94, 0) ]
+    MagRosette(leaf_l * 1.02, 1)
+    [ ^(16.0) $ MagBloom(bloom_s) ];
+
+(* Glossy spiral rosette of stiff leathery cupped magnolia leaves *)
+MagRosette(ll, has_extra) ->
+  '(2) !(0.010) F(ll * 0.14)
+  [ /(0)   &(42.0) MagLeaf(ll) ]
+  [ /(72)  &(46.0) MagLeaf(ll * 0.95) ]
+  [ /(144) &(40.0) MagLeaf(ll * 1.00) ]
+  [ /(216) &(44.0) MagLeaf(ll * 0.94) ]
+  [ /(288) &(38.0) MagLeaf(ll * 0.98) ]
+  MagExtraLeaf(ll, has_extra);
+
+MagExtraLeaf(ll, flag) :
+  when flag == 1 ->
+    [ /(36) &(26.0) MagLeaf(ll * 0.88) ]
+    [ /(216) &(26.0) MagLeaf(ll * 0.88) ]
+  else -> empty;
+
+(* Thick leathery evergreen blade shaped with ContourCup + ScaleContour *)
+MagLeaf(l) as
+  '(1) ContourCup(0.42) ScaleContour(1.0, 0.34) ContourSides(6) StartGC
+    !(leaf_w * 0.18) F(l * 0.14)
+    !(leaf_w * 0.86) F(l * 0.32)
+    !(leaf_w * 1.00) F(l * 0.30)
+    !(leaf_w * 0.56) F(l * 0.18)
+    !(leaf_w * 0.06) F(l * 0.08)
+  EndGC;
+
+(* Large creamy-gold multi-petal magnolia cup blossom with central cone *)
+MagBloom(s) as
+  '(2) !(0.012) F(s * 0.24)
+  [ /(0)   &(48.0) '(3) ContourCup(0.55) ScaleContour(1.0, 0.42) ContourSides(6) StartGC !(s * 0.10) F(s * 0.18) !(s * 0.36) F(s * 0.40) !(s * 0.28) F(s * 0.30) !(s * 0.04) F(s * 0.10) EndGC ]
+  [ /(60)  &(48.0) '(3) ContourCup(0.55) ScaleContour(1.0, 0.42) ContourSides(6) StartGC !(s * 0.10) F(s * 0.18) !(s * 0.36) F(s * 0.40) !(s * 0.28) F(s * 0.30) !(s * 0.04) F(s * 0.10) EndGC ]
+  [ /(120) &(48.0) '(3) ContourCup(0.55) ScaleContour(1.0, 0.42) ContourSides(6) StartGC !(s * 0.10) F(s * 0.18) !(s * 0.36) F(s * 0.40) !(s * 0.28) F(s * 0.30) !(s * 0.04) F(s * 0.10) EndGC ]
+  [ /(180) &(48.0) '(3) ContourCup(0.55) ScaleContour(1.0, 0.42) ContourSides(6) StartGC !(s * 0.10) F(s * 0.18) !(s * 0.36) F(s * 0.40) !(s * 0.28) F(s * 0.30) !(s * 0.04) F(s * 0.10) EndGC ]
+  [ /(240) &(48.0) '(3) ContourCup(0.55) ScaleContour(1.0, 0.42) ContourSides(6) StartGC !(s * 0.10) F(s * 0.18) !(s * 0.36) F(s * 0.40) !(s * 0.28) F(s * 0.30) !(s * 0.04) F(s * 0.10) EndGC ]
+  [ /(300) &(48.0) '(3) ContourCup(0.55) ScaleContour(1.0, 0.42) ContourSides(6) StartGC !(s * 0.10) F(s * 0.18) !(s * 0.36) F(s * 0.40) !(s * 0.28) F(s * 0.30) !(s * 0.04) F(s * 0.10) EndGC ]
+  '(7) ContourCircle ContourSides(6) StartGC
+    !(0) F(0.001)
+    !(s * 0.16) F(s * 0.18)
+    !(s * 0.10) F(s * 0.22)
+    !(0) F(0.001)
+  EndGC;

@@ -1,0 +1,72 @@
+(* String of Pearls Succulent (Curio rowleyanus):
+   Grounded terracotta-brown pedestal urn overflowing with a lush green crown
+   spilling dozens of delicate thread-like stems strung with pinched-GC
+   spherical pearl beads, halted cleanly above y = 0 via ?P queries. *)
+
+let stand_height  = 2.65;
+let bowl_radius   = 0.54;
+let strand_count  = 18;
+let bead_spacing  = 0.21;
+let pearl_radius  = 0.095;
+let ground_clear  = 0.22;
+
+settings { derivations = 34; width_scale = 1; tropism = (0, -1, 0); elasticity = 0.20; }
+
+fn strand_yaw(idx, total) = idx * (360.0 / total) + sin(idx * 71.0) * 6.0;
+fn pearl_size(rem, tot) = pearl_radius * (0.68 + 0.42 * clamp(rem / max(1.0, tot), 0.0, 1.0));
+
+axiom:
+  [ PedestalBowl ]
+  [ f(stand_height + 0.02) CrownMound(0, 7) RimStrands(0, strand_count) ];
+
+(* Ground-rooted pedestal urn providing elevated cascade clearance above y = 0 *)
+PedestalBowl ->
+  '(2) !(0.34) ContourSides(14) StartGC
+    F(0.10) !(0.22) F(0.16) !(0.11) F(0.28)
+    !(0.095) F(stand_height - 0.88)
+    !(0.18) F(0.16) !(bowl_radius * 0.82) F(0.18)
+    !(bowl_radius * 1.02) F(0.16) !(bowl_radius * 1.08) F(0.08)
+  EndGC;
+
+CrownMound(idx, total) :
+  when idx < total ->
+    [ /(idx * (360.0 / total) + 16.0) &(52) $
+      '(1) !(0.010) F(bowl_radius * 0.34) PearlBead(pearl_radius * 1.08)
+      &(24) F(bowl_radius * 0.30) PearlBead(pearl_radius * 1.02)
+      &(22) F(bowl_radius * 0.28) PearlBead(pearl_radius * 0.96) ]
+    CrownMound(idx + 1, total)
+  else -> empty;
+
+RimStrands(idx, total) :
+  when idx < total ->
+    [ /(strand_yaw(idx, total)) &(86) f(bowl_radius * 1.00) &(22) $
+      '(1) !(0.010) F(bead_spacing * 0.65) PearlBead(pearl_radius * 1.06)
+      &(28) ?P(0, 0, 0) PearlThread(bead_spacing, 8 + ((idx * 5) % 6), 13, 1 - 2 * (idx % 2)) ]
+    [ /(strand_yaw(idx, total) + 11.0) &(88) f(bowl_radius * 0.90) &(30) $
+      '(1) !(0.009) F(bead_spacing * 0.55) PearlBead(pearl_radius * 0.96)
+      &(32) ?P(0, 0, 0) PearlThread(bead_spacing * 0.96, 5 + ((idx * 3) % 5), 11, -1 + 2 * (idx % 2)) ]
+    RimStrands(idx + 1, total)
+  else -> empty;
+
+(* Delicate vertical green stem dotted with pinched-GC spherical pearl beads *)
+?P(_, py, _) < PearlThread(ds, rem, tot, dir) :
+  when py <= ground_clear -> empty
+  when py <= ground_clear + 0.24 || rem <= 1 ->
+    '(1) !(0.008) F(ds * 0.72) PearlBead(pearl_radius * 0.62)
+  else ->
+    '(1) !(0.009) +(3.8 * dir) F(ds * 0.50)
+    [ +(28 * dir) &(12) PearlBead(pearl_size(rem, tot)) ]
+    -(3.8 * dir) F(ds * 0.50) /(124.0)
+    ?P(0, 0, 0) PearlThread(ds * 0.99, rem - 1, tot, -dir);
+
+?P(_, _, _) -> empty;
+
+(* Pinched-GC watertight spherical green succulent pearl *)
+PearlBead(r) as
+  '(1) !(0) ContourSides(8) StartGC
+    F(r * 0.10) !(r * 0.68) F(r * 0.30)
+    !(r * 1.00) F(r * 0.50)
+    !(r * 0.96) F(r * 0.50)
+    !(r * 0.62) F(r * 0.30)
+    !(0) F(r * 0.12)
+  EndGC;

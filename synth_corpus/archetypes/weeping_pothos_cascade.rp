@@ -1,0 +1,78 @@
+(* Golden Pothos Cascade (Epipremnum aureum):
+   Grounded timber planter pedestal overflowing with a lush tropical crown and
+   cascading trailing vines of broad heart-shaped ContourCup leaves flecked
+   with golden variegation, halted cleanly above y = 0 via ?P queries. *)
+
+let stand_h       = 2.55;
+let pot_radius    = 0.48;
+let vine_count    = 14;
+let node_dist     = 0.28;
+let cup_leaf_len  = 0.38;
+let floor_margin  = 0.28;
+
+settings { derivations = 34; width_scale = 1; tropism = (0, -1, 0); elasticity = 0.20; }
+
+fn vine_azim(i, n) = i * (360.0 / n) + sin(i * 67.0) * 8.0;
+fn heart_scale(rem, tot) = cup_leaf_len * (0.68 + 0.40 * clamp(rem / max(1.0, tot), 0.0, 1.0));
+
+axiom:
+  [ PlanterStand ]
+  [ f(stand_h + 0.02) TopCushion(0, 6) VineRing(0, vine_count) ];
+
+PlanterStand ->
+  '(2) !(0.34) ContourSides(10) StartGC
+    F(0.10) !(0.18) F(0.18) !(0.12) F(stand_h - 0.72)
+    !(0.24) F(0.14) !(pot_radius * 0.88) F(0.18)
+    !(pot_radius * 1.06) F(0.18) !(pot_radius * 1.12) F(0.06)
+  EndGC;
+
+TopCushion(idx, total) :
+  when idx < total ->
+    [ /(idx * (360.0 / total) + 12.0) &(46) $
+      '(1) !(0.018) F(pot_radius * 0.38) [ +(40) CuppedHeart(cup_leaf_len * 0.96, idx % 3) ]
+      &(24) F(pot_radius * 0.36) CuppedHeart(cup_leaf_len * 1.04, 0) ]
+    TopCushion(idx + 1, total)
+  else -> empty;
+
+VineRing(idx, total) :
+  when idx < total ->
+    [ /(vine_azim(idx, total)) &(84) f(pot_radius * 0.96) &(26) $
+      '(1) !(0.018) F(node_dist * 0.58)
+      [ +(48) &(22) CuppedHeart(cup_leaf_len * 1.05, idx % 4) ]
+      &(28) ?P(0, 0, 0) PothosVine(node_dist, 7 + ((idx * 5) % 6), 12, 1 - 2 * (idx % 2), idx) ]
+    VineRing(idx + 1, total)
+  else -> empty;
+
+(* Cascading tropical vine bearing alternating broad cupped heart leaves *)
+?P(_, vy, _) < PothosVine(ds, rem, tot, dir, seed_k) :
+  when vy <= floor_margin -> empty
+  when vy <= floor_margin + 0.28 || rem <= 1 ->
+    '(1) !(0.011) F(ds * 0.65)
+    CuppedHeart(cup_leaf_len * 0.62, 0)
+  else ->
+    '(1) !(lerp(0.012, 0.020, rem / max(1.0, tot)))
+    +(6.5 * dir) F(ds * 0.50)
+    [ +(52 * dir) &(24) CuppedHeart(heart_scale(rem, tot), (rem + seed_k) % 4) ]
+    -(6.5 * dir) F(ds * 0.50) /(68.0 * dir)
+    ?P(0, 0, 0) PothosVine(ds * 0.98, rem - 1, tot, -dir, seed_k + 1);
+
+?P(_, _, _) -> empty;
+
+(* Broad heart-shaped cupped tropical leaf built with ContourCup GC *)
+CuppedHeart(ls, gold_flag) :
+  when gold_flag == 3 ->
+    '(1) !(0.010) F(ls * 0.24)
+    '(3) !(ls * 0.08) ContourCup(0.28) ContourSides(8) StartGC
+      F(ls * 0.14) !(ls * 0.34) F(ls * 0.28)
+      !(ls * 0.38) F(ls * 0.26)
+      !(ls * 0.22) F(ls * 0.22)
+      !(0) F(ls * 0.16)
+    EndGC
+  else ->
+    '(1) !(0.010) F(ls * 0.24)
+    !(ls * 0.08) ContourCup(0.30) ContourSides(8) StartGC
+      F(ls * 0.14) !(ls * 0.34) F(ls * 0.28)
+      !(ls * 0.38) F(ls * 0.26)
+      !(ls * 0.22) F(ls * 0.22)
+      !(0) F(ls * 0.16)
+    EndGC;

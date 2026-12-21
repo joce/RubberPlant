@@ -1,0 +1,79 @@
+(* Weeping Katsura (Cercidiphyllum japonicum Pendulum):
+   Sinuous sweeping trunk rising in graceful stepped pagoda arcs launching
+   cascading weeping tiers lined with neat opposite pairs of heart-shaped leaves. *)
+
+let pole_height  = 3.10;
+let pole_width   = 0.32;
+let tier_span    = 1.75;
+let cord_step    = 0.38;
+let heart_size   = 0.26;
+let ground_gap   = 0.38;
+
+settings { derivations = 32; width_scale = 1; tropism = (0, -1, 0); elasticity = 0.28; }
+
+fn tier_yaw(t_idx, k) = t_idx * 42.0 + k * 72.0 + sin(t_idx * 55.0 + k * 31.0) * 8.0;
+fn heart_taper(rem, tot) = heart_size * (0.66 + 0.42 * clamp(rem / max(1.0, tot), 0.0, 1.0));
+
+axiom:
+  '(2) !(pole_width * 1.24) ContourSides(10) StartGC
+    F(pole_height * 0.22) +(7.0) !(pole_width * 1.02) F(pole_height * 0.24)
+  EndGC
+  KatsuraTrunk(0, 4, pole_height * 0.22, pole_width * 0.88, 1);
+
+(* Stepped sinuous trunk launching tiered weeping arches *)
+KatsuraTrunk(step_i, total_s, seg, rad, dir) :
+  when step_i < total_s ->
+    '(2) !(rad) ContourSides(8) StartGC
+      +(8.5 * dir) F(seg * 0.50) -(10.5 * dir) !(max(0.05, rad * 0.78)) F(seg * 0.52)
+    EndGC
+    TierArcs(0, 5 - (step_i / 2), step_i, tier_span * (1.08 - step_i * 0.16), max(0.025, rad * 0.36))
+    KatsuraTrunk(step_i + 1, total_s, seg * 0.88, max(0.05, rad * 0.78), -dir)
+  else ->
+    '(2) !(rad) ContourSides(6) StartGC F(seg * 0.48) !(0.020) F(seg * 0.42) EndGC
+    TierArcs(0, 3, step_i, tier_span * 0.52, 0.022);
+
+TierArcs(k, count, t_idx, reach, rad) :
+  when k < count ->
+    [ /(tier_yaw(t_idx, k)) &(58 + t_idx * 4.0) $
+      KatsuraArch(reach * (0.94 + 0.10 * sin(k * 93.0)), rad, 2, 1 - 2 * (k % 2), t_idx) ]
+    TierArcs(k + 1, count, t_idx, reach, rad)
+  else -> empty;
+
+KatsuraArch(reach, rad, rem, sgn, t_idx) :
+  when rem > 1 ->
+    '(2) !(rad) ContourSides(6) StartGC
+      F(reach * 0.36) ^(8) !(max(0.016, rad * 0.70)) F(reach * 0.32)
+    EndGC
+    [ +(32 * sgn) &(32) ?P(0, 0, 0) KatsuraDrop(cord_step, 7 + (t_idx % 2), 8, sgn) ]
+    [ -(32 * sgn) &(32) ?P(0, 0, 0) KatsuraDrop(cord_step, 7, 8, -sgn) ]
+    KatsuraArch(reach * 0.78, max(0.016, rad * 0.70), rem - 1, -sgn, t_idx)
+  else ->
+    '(2) !(rad) ContourSides(6) StartGC F(reach * 0.38) &(24) !(0.012) F(reach * 0.34) EndGC
+    [ +(24 * sgn) &(36) ?P(0, 0, 0) KatsuraDrop(cord_step, 7, 8, sgn) ]
+    &(28) ?P(0, 0, 0) KatsuraDrop(cord_step, 8, 8, -sgn);
+
+(* Pendulous twig hung with crisp opposite pairs of heart-shaped leaves *)
+?P(_, ky, _) < KatsuraDrop(ds, rem, tot, sgn) :
+  when ky <= ground_gap -> empty
+  when ky <= ground_gap + 0.36 || rem <= 1 ->
+    '(2) !(0.008) F(ds * 0.60)
+    [ +(52 * sgn) &(16) HeartLeafTip(heart_size * 0.68) ]
+    [ -(52 * sgn) &(16) HeartLeafTip(heart_size * 0.68) ]
+  else ->
+    '(2) !(lerp(0.009, 0.015, rem / max(1.0, tot)))
+    F(ds * 0.48) +(3.5 * sgn)
+    [ +(70 * sgn) &(22) HeartLeaf(heart_taper(rem, tot)) ]
+    [ -(70 * sgn) &(22) HeartLeaf(heart_taper(rem, tot)) ]
+    F(ds * 0.52) /(90.0)
+    ?P(0, 0, 0) KatsuraDrop(ds * 0.98, rem - 1, tot, -sgn);
+
+?P(_, _, _) -> empty;
+
+(* Neat cordate heart-shaped polygon leaf; golden flush at the very outer tips *)
+HeartLeaf(hs) as
+  '(1) !(hs * 0.035) F(hs * 0.28) &(18)
+  { . +(118) f(hs * 0.20) -(48) f(hs * 0.26) -(38) f(hs * 0.30) -(32) f(hs * 0.34) -(76) f(hs * 0.34) -(32) f(hs * 0.30) -(38) f(hs * 0.26) -(48) f(hs * 0.20) };
+
+HeartLeafTip(hs) as
+  '(3) !(hs * 0.035) F(hs * 0.24) &(18)
+  { . +(118) f(hs * 0.20) -(48) f(hs * 0.26) -(38) f(hs * 0.30) -(32) f(hs * 0.34) -(76) f(hs * 0.34) -(32) f(hs * 0.30) -(38) f(hs * 0.26) -(48) f(hs * 0.20) };

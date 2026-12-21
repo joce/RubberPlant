@@ -1,0 +1,92 @@
+(* White Ash (Fraxinus americana):
+   Symmetrical oval-crowned deciduous tree characterized by strict opposite-paired
+   decussate stout boughs and airy 7-leaflet opposite pinnate foliage. *)
+
+let trunk_h    = 2.65;
+let trunk_w    = 0.50;
+let pair_pitch = 52.0;
+let pair_gap   = 0.90;
+let bough_l    = 1.80;
+let rachis_l   = 0.86;
+let leaflet_s  = 0.40;
+
+settings { derivations = 14; width_scale = 1; }
+
+fn ash_r(t)     = trunk_w * (lerp(1.0, 0.20, clamp(t, 0, 1) ^ 0.85) + 0.36 * (1.0 - smoothstep(0.0, 0.28, clamp(t, 0, 1))) ^ 2.0);
+fn ash_reach(t) = bough_l * (0.58 + 0.54 * sin(clamp(t, 0, 1) * 165.0 + 12.0));
+
+axiom:
+  '(2) !(ash_r(0.0)) ContourSides(12) StartGC
+    F(trunk_h * 0.32) !(ash_r(0.10)) F(trunk_h * 0.36) !(ash_r(0.20)) F(trunk_h * 0.32)
+  EndGC
+  AshLeader(0, 6);
+
+(* Strict opposite decussate pairing (alternating 90-degree roll each tier) *)
+AshLeader(k, total) :
+  when k < total ->
+    '(2) !(ash_r(0.20 + 0.72 * k / total)) ContourSides(8) StartGC
+      F(pair_gap * 0.50) AshSway(2.0) !(ash_r(0.20 + 0.72 * (k + 1) / total)) F(pair_gap * 0.50)
+    EndGC
+    /(90.0 * (k % 2) + 18.0 * k)
+    [ +(pair_pitch - k * 2.5) AshBough(ash_reach(k / total), max(0.032, ash_r(0.20 + 0.72 * k / total) * 0.44), lerp(3, 2, k >= 4),  1) ]
+    [ -(pair_pitch - k * 2.5) AshBough(ash_reach(k / total), max(0.032, ash_r(0.20 + 0.72 * k / total) * 0.44), lerp(3, 2, k >= 4), -1) ]
+    AshLeader(k + 1, total)
+  else ->
+    '(2) !(0.038) ContourSides(6) StartGC F(pair_gap * 0.65) !(0.018) F(pair_gap * 0.55) EndGC
+    [ +(28.0) AshBough(bough_l * 0.66, 0.024, 2,  1) ]
+    [ -(28.0) AshBough(bough_l * 0.66, 0.024, 2, -1) ]
+    AshSpray(rachis_l * 1.04, 3);
+
+AshSway(a) : weight 0.50 -> +(a) weight 0.50 -> -(a);
+
+AshBough(len, w, depth, sgn) :
+  when depth == 3 ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(len * 0.48) ^(6.0) !(w * 0.72) F(len * 0.52)
+    EndGC
+    /(90.0)
+    [ +(44.0) AshBough(len * 0.76, w * 0.60, 2,  sgn) ]
+    [ -(44.0) AshBough(len * 0.76, w * 0.60, 2, -sgn) ]
+    AshBough(len * 0.80, w * 0.62, 2, sgn)
+  when depth == 2 ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(len * 0.50) AshSway(7.0 * sgn) ^(5.0) !(max(0.015, w * 0.68)) F(len * 0.50)
+    EndGC
+    /(90.0)
+    [ +(42.0) AshTwig(len * 0.64, max(0.012, w * 0.56),  sgn) ]
+    [ -(42.0) AshTwig(len * 0.64, max(0.012, w * 0.56), -sgn) ]
+    AshTwig(len * 0.70, max(0.013, w * 0.58), sgn)
+  else -> empty;
+
+AshTwig(len, w, sgn) ->
+  '(2) !(w) F(len * 0.48)
+  [ +(48.0 * sgn) &(8.0) AshSpray(rachis_l * 0.96, 3) ]
+  [ -(48.0 * sgn) &(8.0) AshSpray(rachis_l * 0.92, 3) ]
+  F(len * 0.44)
+  AshSpray(rachis_l * 1.02, 3);
+
+AshSpray(rlen, pairs) ->
+  '(2) !(0.007) AshPinna(rlen / pairs, pairs);
+
+AshPinna(step_l, left) :
+  when left > 0 ->
+    F(step_l) &(3.0)
+    [ +(64.0) &(8.0) AshTone(left) AshLeaflet(leaflet_s * lerp(0.86, 1.06, left == 2)) ]
+    [ -(64.0) &(8.0) AshTone(left) AshLeaflet(leaflet_s * lerp(0.86, 1.06, left == 2)) ]
+    AshPinna(step_l, left - 1)
+  else ->
+    AshTone(0) AshLeaflet(leaflet_s * 1.04);
+
+AshTone(n) :
+  when n == 0 -> '(3)
+  else -> AshVarTone;
+
+AshVarTone :
+  weight 0.80 -> '(1)
+  weight 0.20 -> '(3);
+
+(* Clean ovate-lanceolate Fraxinus leaflet *)
+AshLeaflet(s) as
+  F(s * 0.12)
+  { . +(44.0) f(s * 0.26) -(22.0) f(s * 0.26) -(34.0) f(s * 0.22) -(36.0) f(s * 0.17)
+      -(94.0) f(s * 0.17) -(36.0) f(s * 0.22) -(34.0) f(s * 0.26) -(22.0) f(s * 0.26) };

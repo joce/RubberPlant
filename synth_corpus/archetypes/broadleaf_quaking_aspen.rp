@@ -1,0 +1,93 @@
+(* Quaking Aspen (Populus tremula):
+   Slender tall pale-barked trunk rising through high ascending golden-angle branches
+   into an airy oval shimmering crown of rounded fluttering leaves on long petioles. *)
+
+let bole_h      = 3.40;
+let trunk_w     = 0.30;
+let tier_gap    = 0.72;
+let bough_reach = 1.48;
+let rise_deg    = 46.0;
+let flutter_deg = 22.0;
+let blade_s     = 0.28;
+
+settings { derivations = 16; width_scale = 1; }
+
+fn asp_wob(k)      = sin(k * 113.0 + 7.0);
+fn asp_trunk_r(t)  = trunk_w * (lerp(1.0, 0.14, clamp(t, 0, 1) ^ 0.90) + 0.22 * (1.0 - smoothstep(0.0, 0.25, clamp(t, 0, 1))) ^ 2.0);
+fn asp_env(t)      = bough_reach * (0.42 + 0.74 * sin(clamp(t, 0, 1) * 168.0 + 18.0));
+
+axiom:
+  '(2) !(asp_trunk_r(0.0)) ContourSides(10) StartGC
+    F(bole_h * 0.25) +(1.1) !(asp_trunk_r(0.08)) F(bole_h * 0.25) -(0.8)
+    !(asp_trunk_r(0.16)) F(bole_h * 0.25) +(0.9) !(asp_trunk_r(0.24)) F(bole_h * 0.25)
+  EndGC
+  AspSpine(0, 8);
+
+AspSpine(idx, total) :
+  when idx < total ->
+    '(2) !(asp_trunk_r(0.24 + 0.72 * idx / total)) ContourSides(8) StartGC
+      F(tier_gap * 0.50) +(asp_wob(idx * 2.0) * 1.8)
+      !(asp_trunk_r(0.24 + 0.72 * (idx + 1) / total)) F(tier_gap * 0.50)
+    EndGC
+    AspWhorl(idx, idx / total)
+    AspSpine(idx + 1, total)
+  else ->
+    '(2) !(0.028) ContourSides(6) StartGC F(tier_gap * 0.55) +(2.0) !(0.014) F(tier_gap * 0.45) EndGC
+    AspTopCrown(bough_reach * 0.58, 0.014);
+
+AspWhorl(idx, t) ->
+  [ /(idx * 137.508 + asp_wob(idx) * 14.0) &(lerp(rise_deg + 10.0, rise_deg - 14.0, t))
+    AspBranch(asp_env(t) * 1.05, max(0.022, asp_trunk_r(0.24 + 0.70 * t) * 0.42), 2, 1 - 2 * (idx % 2)) ]
+  [ /(idx * 137.508 + 168.0 + asp_wob(idx + 5.0) * 16.0) &(lerp(rise_deg + 6.0, rise_deg - 12.0, t))
+    AspBranch(asp_env(t) * 0.88, max(0.020, asp_trunk_r(0.24 + 0.70 * t) * 0.36), 2, 2 * (idx % 2) - 1) ];
+
+AspTopCrown(l, w) ->
+  [ /(25)  &(28) AspTwig(l * 0.82, w,  1) ]
+  [ /(145) &(30) AspTwig(l * 0.80, w, -1) ]
+  [ /(265) &(26) AspTwig(l * 0.78, w,  1) ]
+  AspCluster(blade_s * 1.05, 1);
+
+AspBranch(len, w, depth, sgn) :
+  when depth > 1 ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(len * 0.46) AspJit(9.0 * sgn) ^(6.0) !(max(0.014, w * 0.68)) F(len * 0.54)
+    EndGC
+    [ +(44.0 * sgn) ^(12.0) $ AspBranch(len * 0.74, max(0.012, w * 0.64), depth - 1, -sgn) ]
+    [ -(42.0 * sgn) ^(8.0)  $ AspTwig(len * 0.66, max(0.011, w * 0.58), sgn) ]
+    ^(5.0) AspBranch(len * 0.78, max(0.013, w * 0.66), depth - 1, -sgn)
+  else ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(len * 0.52) AspJit(10.0 * sgn) ^(7.0) !(max(0.010, w * 0.65)) F(len * 0.48)
+    EndGC
+    [ +(36.0 * sgn) ^(10.0) AspTwig(len * 0.72, max(0.009, w * 0.60), -sgn) ]
+    [ -(38.0 * sgn) &(4.0)  AspTwig(len * 0.68, max(0.009, w * 0.58),  sgn) ]
+    AspCluster(blade_s * 1.02, sgn);
+
+AspJit(a) : weight 0.52 -> +(a) weight 0.48 -> -(a);
+
+AspTwig(len, w, sgn) ->
+  '(2) !(w) F(len * 0.42) AspJit(8.0 * sgn)
+  [ +(46.0 * sgn) /(flutter_deg * sgn) AspCluster(blade_s * 0.96, sgn) ]
+  [ -(44.0 * sgn) /(-flutter_deg * sgn) AspCluster(blade_s * 0.92, -sgn) ]
+  !(max(0.007, w * 0.68)) F(len * 0.48)
+  AspCluster(blade_s * 1.04, sgn);
+
+AspCluster(s, sgn) ->
+  '(2) !(0.006) F(s * 0.42)
+  [ +(42.0 * sgn) /(flutter_deg)       &(18.0) !(0.004) F(s * 0.34) AspLeafCol(1) AspLeaf(s * 0.98) ]
+  [ -(40.0 * sgn) /(-flutter_deg)      &(24.0) !(0.004) F(s * 0.32) AspLeafCol(2) AspLeaf(s * 0.94) ]
+  [ /(82.0 * sgn) +(22.0)              &(10.0) !(0.004) F(s * 0.36) AspLeafCol(3) AspLeaf(s * 1.06) ]
+  [ /(135.0 * sgn) -(26.0)             &(20.0) !(0.004) F(s * 0.30) AspLeafCol(1) AspLeaf(s * 0.90) ];
+
+AspLeafCol(k) :
+  when k == 3 -> '(3)
+  else -> AspRandCol;
+
+AspRandCol :
+  weight 0.58 -> '(3)
+  weight 0.42 -> '(1);
+
+(* Rounded scalloped aspen blade on long flattened trembling petiole *)
+AspLeaf(s) as
+  { . +(52.0) f(s * 0.16) +(22.0) f(s * 0.19) +(26.0) f(s * 0.18) +(22.0) f(s * 0.17) +(24.0) f(s * 0.16) +(14.0) f(s * 0.14)
+      -(40.0) f(s * 0.14) +(14.0) f(s * 0.16) +(24.0) f(s * 0.17) +(22.0) f(s * 0.18) +(26.0) f(s * 0.19) +(22.0) f(s * 0.16) };

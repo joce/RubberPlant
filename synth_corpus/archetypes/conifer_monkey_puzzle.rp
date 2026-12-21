@@ -1,0 +1,103 @@
+(* Monkey Puzzle Tree (Araucaria araucana):
+   Symmetrical prehistoric conifer with bare cylindrical GC trunk, candelabra-upturned
+   whorled boughs, and overlapping triangular armored scale leaves sheathing every arm. *)
+
+let bole_h      = 4.2;
+let trunk_w     = 0.44;
+let tier_count  = 7;
+let tier_gap    = 0.72;
+let arm_reach   = 2.65;
+let arm_pitch   = 92.0;
+let upturn_deg  = 42.0;
+let scale_len   = 0.24;
+let droop       = 0.008;
+
+settings { derivations = 34; width_scale = 1; tropism = (0, -1, 0); elasticity = droop; }
+
+fn az_jitter(i) = sin(i * 73.0 + 19.0);
+fn puzzle_reach(t) = arm_reach * lerp(1.08, 0.34, smoothstep(0.05, 0.96, clamp(t, 0, 1)));
+fn puzzle_pitch(t) = lerp(arm_pitch, 52.0, smoothstep(0.08, 0.98, clamp(t, 0, 1)));
+
+axiom:
+  '(2) !(trunk_w * 1.18) ContourSides(12) StartGC
+    F(bole_h * 0.14) !(trunk_w * 1.04) F(bole_h * 0.22)
+    +(0.9) !(trunk_w * 0.96) F(bole_h * 0.28)
+    -(0.6) !(trunk_w * 0.90) F(bole_h * 0.20)
+    !(trunk_w * 0.84) F(bole_h * 0.16)
+  EndGC
+  PuzzleCrown(0, round(tier_count));
+
+PuzzleCrown(k, n) :
+  when k < n ->
+    '(2) !(trunk_w * lerp(0.80, 0.22, k / max(1, n))) F(tier_gap * lerp(1.08, 0.76, k / max(1, n)))
+    ArmCount(k, k / max(1, n))
+    PuzzleCrown(k + 1, n)
+  else ->
+    '(2) !(trunk_w * 0.18) F(tier_gap * 0.56)
+    ArmRing(0, 5, 28.0, 48.0, arm_reach * 0.24, 0.065, 1.0)
+    !(trunk_w * 0.11) F(tier_gap * 0.42)
+    '(1) ScaleWhorl(scale_len * 0.92, 6, 1) F(0.14) ScaleWhorl(scale_len * 0.78, 5, 1)
+    DomeCone(0.20);
+
+ArmCount(k, ht) :
+  weight 0.65 -> ArmRing(0, 5, 137.5 * k + 17.0, puzzle_pitch(ht), puzzle_reach(ht), trunk_w * lerp(0.30, 0.15, ht), ht)
+  weight 0.35 -> ArmRing(0, 6, 137.5 * k + 41.0, puzzle_pitch(ht), puzzle_reach(ht) * 0.96, trunk_w * lerp(0.28, 0.14, ht), ht);
+
+ArmRing(i, m, a0, pitch, r, w, ht) :
+  when i < m ->
+    [ /(a0 + i * (360.0 / m) + az_jitter(i + a0) * 8.0) &(pitch + az_jitter(i * 3.0 + a0) * 4.0) $
+      PuzzleArm(r * (1.0 + az_jitter(i * 5.0 + a0) * 0.08), w, max(2, round(lerp(5.0, 2.0, ht))), 0, ht) ]
+    ArmRing(i + 1, m, a0, pitch, r, w, ht)
+  else -> empty;
+
+PuzzleArm(l, w, rem, st, ht) :
+  when rem > 1 ->
+    '(2) !(w) F(l * 0.19)
+    [ ScaleWhorl(scale_len * lerp(1.06, 0.84, ht), 6, 0) ]
+    '(2) !(w * 0.90) ^(upturn_deg * lerp(0.12, 0.36, st / 5.0)) F(l * 0.16)
+    [ ScaleWhorl(scale_len * lerp(1.02, 0.82, ht), 6, 0) ]
+    ArmBranch(l, w, st, ht)
+    PuzzleArm(l * 0.90, max(0.032, w * 0.84), rem - 1, st + 1, ht)
+  else ->
+    ClawTip(l * 0.85, max(0.028, w * 0.82), ht);
+
+ArmBranch(l, w, st, ht) :
+  when st >= 1 && st <= 3 ->
+    [ +(44) ^(18) $ SideArm(l * 0.44, max(0.022, w * 0.62), ht) ]
+    [ -(44) ^(18) $ SideArm(l * 0.44, max(0.022, w * 0.62), ht) ]
+  else -> empty;
+
+SideArm(l, w, ht) ->
+  '(2) !(w) F(l * 0.32) [ ScaleWhorl(scale_len * 0.88, 5, 0) ]
+  ^(14) !(w * 0.84) F(l * 0.30) [ ScaleWhorl(scale_len * 0.86, 5, 0) ]
+  ClawTip(l * 0.56, max(0.020, w * 0.72), ht);
+
+ClawTip(l, w, ht) ->
+  '(2) !(w) ^(upturn_deg * 0.55) F(l * 0.24) [ ScaleWhorl(scale_len * lerp(0.95, 0.78, ht), 6, 1) ]
+  ^(upturn_deg * 0.45) !(w * 0.78) F(l * 0.22) [ ScaleWhorl(scale_len * 0.84, 5, 1) ]
+  ^(18) !(w * 0.60) F(l * 0.16) [ ScaleWhorl(scale_len * 0.74, 5, 1) ]
+  MaybeApexCone;
+
+MaybeApexCone :
+  weight 0.32 -> DomeCone(0.16)
+  weight 0.68 -> ScaleWhorl(scale_len * 0.68, 4, 1);
+
+ScaleWhorl(s, m, up) :
+  when m > 0 ->
+    [ +(66 - 12 * up) ArmoredBlade(s) ] /(360.0 / 6.0)
+    ScaleWhorl(s, m - 1, up)
+  else -> empty;
+
+(* Overlapping triangular scale-leaf armor blade *)
+ArmoredBlade(s) as
+  '(1) { . +(22) F(s * 0.38) -(36) F(s * 0.56) -(152) F(s * 0.56) -(36) F(s * 0.38) };
+
+(* Globular green-brown monkey puzzle cone *)
+DomeCone(c) as
+  '(2) ContourSides(7) StartGC
+    !(0.01) F(c * 0.10)
+    '(1) !(c * 0.42) F(c * 0.28)
+    !(c * 0.50) F(c * 0.34)
+    '(2) !(c * 0.34) F(c * 0.24)
+    !(0.0) F(c * 0.10)
+  EndGC;

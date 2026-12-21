@@ -1,0 +1,100 @@
+(* Weeping Bottlebrush (Callistemon viminalis):
+   Graceful multi-limbed small tree whose arching green weeping shoots
+   terminate in vivid crimson cylindrical bottlebrush flower spikes tipped
+   with golden anther dots, halted cleanly above y = 0 via ?P queries. *)
+
+let stem_len      = 3.35;
+let stem_thick    = 0.17;
+let limb_reach    = 1.65;
+let trail_step    = 0.36;
+let brush_len     = 0.68;
+let leaf_size     = 0.34;
+let min_drop_y    = 0.90;
+let drape_pull    = 0.24;
+
+settings { derivations = 32; width_scale = 1; tropism = (0, -1, 0); elasticity = drape_pull; }
+
+fn stem_lean(i) = 18.0 + sin(i * 63.0 + 7.0) * 6.0;
+fn brush_scale(k, max_k) = brush_len * (0.76 + 0.30 * clamp(k / max(1.0, max_k), 0.0, 1.0));
+
+axiom:
+  [ /(12)  &(stem_lean(0)) $ MainStem(stem_len * 1.04, stem_thick * 1.05, 3,  1) ]
+  [ /(128) &(stem_lean(1)) $ MainStem(stem_len * 0.96, stem_thick * 0.96, 3, -1) ]
+  [ /(246) &(stem_lean(2)) $ MainStem(stem_len * 0.92, stem_thick * 0.90, 3,  1) ]
+  [ /(68)  &(stem_lean(3) * 0.65) $ MainStem(stem_len * 0.88, stem_thick * 0.82, 2, -1) ];
+
+MainStem(len, rad, rem, dir) :
+  when rem > 1 ->
+    '(2) !(rad) ContourSides(8) StartGC
+      F(len * 0.22) +(10 * dir) !(max(0.036, rad * 0.78)) F(len * 0.22)
+    EndGC
+    [ +(46 * dir) &(34) $ ArchSpray(limb_reach * 0.78, max(0.022, rad * 0.52), 2, dir) ]
+    [ -(38 * dir) &(38) $ ArchSpray(limb_reach * 0.66, max(0.020, rad * 0.46), 1, -dir) ]
+    MainStem(len * 0.84, max(0.036, rad * 0.78), rem - 1, -dir)
+  else ->
+    '(2) !(rad) ContourSides(6) StartGC F(len * 0.26) &(18) !(max(0.024, rad * 0.68)) F(len * 0.24) EndGC
+    [ +(36 * dir) &(32) $ ArchSpray(limb_reach * 0.82, max(0.020, rad * 0.56), 2, dir) ]
+    [ -(36 * dir) &(32) $ ArchSpray(limb_reach * 0.78, max(0.020, rad * 0.54), 2, -dir) ]
+    $ ArchSpray(limb_reach * 0.70, max(0.018, rad * 0.50), 1, dir);
+
+ArchSpray(reach, rad, rem, dir) :
+  when rem > 1 ->
+    '(2) !(rad) ContourSides(6) StartGC
+      F(reach * 0.34) +(8 * dir) &(16) !(max(0.014, rad * 0.68)) F(reach * 0.30)
+    EndGC
+    [ +(36 * dir) &(34) $ ?P(0, 0, 0) ShootDrop(trail_step, 8, 8, dir) ]
+    [ -(32 * dir) &(36) $ ?P(0, 0, 0) ShootDrop(trail_step, 7, 8, -dir) ]
+    [ /(90) &(42) $ ?P(0, 0, 0) ShootDrop(trail_step * 0.94, 7, 8, dir) ]
+    ArchSpray(reach * 0.78, max(0.014, rad * 0.68), rem - 1, -dir)
+  else ->
+    '(2) !(rad) ContourSides(6) StartGC F(reach * 0.36) &(24) !(0.012) F(reach * 0.32) EndGC
+    [ +(26 * dir) &(38) $ ?P(0, 0, 0) ShootDrop(trail_step, 6, 7, dir) ]
+    &(28) $ ?P(0, 0, 0) ShootDrop(trail_step, 7, 7, -dir);
+
+(* Stochastic pendulous leafy shoot culminating in a vivid crimson bottlebrush *)
+?P(_, by, _) < ShootDrop(ds, rem, tot, dir) :
+  when by <= min_drop_y weight 1.0 -> empty
+  when by > min_drop_y && (by <= min_drop_y + 0.42 || rem <= 1) weight 1.0 ->
+    '(2) !(0.010) F(ds * 0.50) CrimsonBrush(brush_scale(tot - rem, tot))
+  when by > min_drop_y + 0.42 && rem > 1 weight 0.55 ->
+    '(2) !(lerp(0.009, 0.014, rem / max(1.0, tot))) +(4.2 * dir) F(ds * 0.50)
+    [ +(44 * dir) &(24) RibbonLeaf(leaf_size) ]
+    F(ds * 0.50) /(137.508)
+    [ -(42 * dir) &(22) RibbonLeaf(leaf_size * 0.94) ]
+    ?P(0, 0, 0) ShootDrop(ds * 0.98, rem - 1, tot, -dir)
+  when by > min_drop_y + 0.42 && rem > 1 weight 0.45 ->
+    '(2) !(lerp(0.009, 0.014, rem / max(1.0, tot))) -(4.0 * dir) F(ds * 0.48)
+    [ -(46 * dir) &(22) RibbonLeaf(leaf_size * 0.96) ]
+    F(ds * 0.48) /(122.0)
+    [ +(42 * dir) &(24) RibbonLeaf(leaf_size * 0.90) ]
+    ?P(0, 0, 0) ShootDrop(ds * 0.96, rem - 1, tot, dir)
+  else -> empty;
+
+?P(_, _, _) -> empty;
+
+RibbonLeaf(ls) as
+  '(1) !(ls * 0.06) ContourFlat StartGC
+    F(ls * 0.25) !(ls * 0.14) F(ls * 0.45) !(0) F(ls * 0.30)
+  EndGC;
+
+(* Cylindrical crimson bottlebrush flower spike of radial stamen whorls *)
+CrimsonBrush(bl) ->
+  '(4) !(0.022) F(bl * 0.12)
+  BrushRing(bl * 0.18, 0) F(bl * 0.13)
+  BrushRing(bl * 0.22, 22) F(bl * 0.13)
+  BrushRing(bl * 0.24, 45) F(bl * 0.13)
+  BrushRing(bl * 0.24, 15) F(bl * 0.13)
+  BrushRing(bl * 0.20, 38) F(bl * 0.12)
+  BrushRing(bl * 0.15, 10) F(bl * 0.08)
+  '(1) [ +(32) RibbonLeaf(leaf_size * 0.62) ] [ -(32) RibbonLeaf(leaf_size * 0.62) ];
+
+BrushRing(r, phase) as
+  /(phase)
+  [ '(4) &(86) !(0.015) F(r * 0.88) '(3) !(0) ContourSides(5) StartGC F(0.004) !(0.018) F(0.012) !(0) F(0.008) EndGC ] /(45)
+  [ '(4) &(86) !(0.015) F(r * 0.88) '(3) !(0) ContourSides(5) StartGC F(0.004) !(0.018) F(0.012) !(0) F(0.008) EndGC ] /(45)
+  [ '(4) &(86) !(0.015) F(r * 0.88) '(3) !(0) ContourSides(5) StartGC F(0.004) !(0.018) F(0.012) !(0) F(0.008) EndGC ] /(45)
+  [ '(4) &(86) !(0.015) F(r * 0.88) '(3) !(0) ContourSides(5) StartGC F(0.004) !(0.018) F(0.012) !(0) F(0.008) EndGC ] /(45)
+  [ '(4) &(86) !(0.015) F(r * 0.88) '(3) !(0) ContourSides(5) StartGC F(0.004) !(0.018) F(0.012) !(0) F(0.008) EndGC ] /(45)
+  [ '(4) &(86) !(0.015) F(r * 0.88) '(3) !(0) ContourSides(5) StartGC F(0.004) !(0.018) F(0.012) !(0) F(0.008) EndGC ] /(45)
+  [ '(4) &(86) !(0.015) F(r * 0.88) '(3) !(0) ContourSides(5) StartGC F(0.004) !(0.018) F(0.012) !(0) F(0.008) EndGC ] /(45)
+  [ '(4) &(86) !(0.015) F(r * 0.88) '(3) !(0) ContourSides(5) StartGC F(0.004) !(0.018) F(0.012) !(0) F(0.008) EndGC ];

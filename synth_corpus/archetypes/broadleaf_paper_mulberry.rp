@@ -1,0 +1,80 @@
+(* Paper Mulberry (Broussonetia papyrifera):
+   Rounded multi-leader fast-growing tree with a short base trunk splitting low
+   into co-dominant crooked stems, alternate wide lobed leaves, and orange-red
+   spherical aggregate fruits borne right along leafy shoots. *)
+
+let trunk_h  = 2.10;
+let trunk_w  = 0.48;
+let fork_deg = 46.0;
+let limb_l   = 1.56;
+let kink_deg = 16.0;
+let leaf_s   = 0.62;
+let fruit_r  = 0.18;
+
+settings { derivations = 13; width_scale = 1; }
+
+fn ppm_base_w(t) = trunk_w * (lerp(1.0, 0.78, clamp(t, 0, 1)) + 0.36 * (1.0 - smoothstep(0.0, 0.45, clamp(t, 0, 1))) ^ 2.0);
+fn ppm_alt_roll(k) = k * 124.0 + 18.0;
+
+axiom:
+  '(2) !(ppm_base_w(0.0)) ContourSides(12) StartGC
+    F(trunk_h * 0.32) +(2.2) !(ppm_base_w(0.45)) F(trunk_h * 0.34) -(1.8) !(ppm_base_w(0.95)) F(trunk_h * 0.34)
+  EndGC
+  [ /(18.0)  &(fork_deg * 0.64) PpmCodom(limb_l * 0.98, trunk_w * 0.46, 0,  1) ]
+  [ /(108.0) &(fork_deg * 0.60) PpmCodom(limb_l * 1.02, trunk_w * 0.45, 0, -1) ]
+  [ /(198.0) &(fork_deg * 0.66) PpmCodom(limb_l * 0.96, trunk_w * 0.44, 0,  1) ]
+  [ /(288.0) &(fork_deg * 0.58) PpmCodom(limb_l * 1.00, trunk_w * 0.45, 0, -1) ];
+
+(* Sympodial co-dominant leaning stems throwing off alternate lateral fans *)
+PpmCodom(len, w, step_n, sgn) :
+  when step_n < 3 ->
+    '(2) !(w) ContourSides(lerp(8, 6, step_n >= 1)) StartGC
+      F(len * 0.46) PpmCrook(kink_deg * sgn) &(lerp(6.0, 10.0, step_n >= 1))
+      !(max(0.022, w * 0.76)) F(len * 0.44)
+    EndGC
+    [ /(ppm_alt_roll(step_n)) +(fork_deg * 0.88 * sgn) $ PpmLatBranch(len * 0.78, max(0.018, w * 0.58), 2, -sgn) ]
+    [ /(ppm_alt_roll(step_n + 2)) -(fork_deg * 0.76 * sgn) $ PpmLatBranch(len * 0.70, max(0.016, w * 0.50), 1, sgn) ]
+    PpmCodom(len * 0.84, max(0.020, w * 0.72), step_n + 1, -sgn)
+  else ->
+    PpmClusterHead(len * 0.64, max(0.014, w * 0.68), sgn);
+
+PpmLatBranch(len, w, ord, sgn) :
+  when ord >= 2 ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(len * 0.52) PpmCrook(kink_deg * 0.72 * sgn) ^(5.0) !(max(0.015, w * 0.68)) F(len * 0.48)
+    EndGC
+    [ +(44.0 * sgn) $ PpmLatBranch(len * 0.74, max(0.013, w * 0.58), 1, -sgn) ]
+    [ -(42.0 * sgn) $ PpmClusterHead(len * 0.62, max(0.012, w * 0.52), sgn) ]
+    PpmClusterHead(len * 0.66, max(0.013, w * 0.54), -sgn)
+  else ->
+    '(2) !(w) ContourSides(6) StartGC F(len * 0.54) ^(6.0) !(max(0.011, w * 0.64)) F(len * 0.46) EndGC
+    PpmClusterHead(len * 0.62, max(0.010, w * 0.54), sgn);
+
+PpmCrook(a) : weight 0.52 -> +(a) weight 0.48 -> -(a);
+
+(* Leafy rounded mulberry terminal sprig with sessile orange-red globe fruits *)
+PpmClusterHead(len, w, sgn) ->
+  '(2) !(w) F(len * 0.38)
+  [ +(52.0 * sgn) &(8.0) PpmLobeLeaf(leaf_s * 0.94) ]
+  [ -(50.0 * sgn) &(10.0) PpmBerry(fruit_r) PpmLobeLeaf(leaf_s * 0.92) ]
+  F(len * 0.36)
+  [ /(78.0 * sgn) +(38.0) PpmLobeLeaf(leaf_s * 1.00) ]
+  [ /(-76.0 * sgn) -(36.0) PpmBerry(fruit_r * 0.90) PpmLobeLeaf(leaf_s * 0.96) ]
+  PpmLobeLeaf(leaf_s * 1.04);
+
+(* Bright orange-red aggregate globe fruit tucked along the twig *)
+PpmBerry(r) as
+  '(2) !(0.006) F(r * 0.9)
+  '(7) ContourCircle ContourSides(8) StartGC
+    !(0) F(0.001)
+    !(r * 0.80) F(r * 0.34)
+    '(4) !(r * 1.00) F(r * 0.46)
+    '(7) !(r * 0.78) F(r * 0.34)
+    !(0) F(0.001)
+  EndGC;
+
+(* Broad rounded 3-lobed Broussonetia papyrifera mulberry leaf *)
+PpmLobeLeaf(s) as
+  '(1) F(s * 0.14)
+  { . +(72.0) f(s * 0.28) -(28.0) f(s * 0.24) -(98.0) f(s * 0.14) +(92.0) f(s * 0.34) -(34.0) f(s * 0.26)
+      -(78.0) f(s * 0.26) -(34.0) f(s * 0.34) +(92.0) f(s * 0.14) -(98.0) f(s * 0.24) -(28.0) f(s * 0.28) };

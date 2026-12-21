@@ -1,0 +1,89 @@
+(* Weeping Serbian Spruce (Picea omorika Pendula):
+   Tall narrow sinuous columnar conifer spire draped in tightly hugging
+   vertical skirts of pendulous needle shoots with characteristic upturned tips,
+   pruned cleanly above ground via ?P queries. *)
+
+let spire_h       = 7.20;
+let base_rad      = 0.25;
+let tier_count    = 14;
+let skirt_reach   = 0.62;
+let shoot_step    = 0.36;
+let needle_size   = 0.18;
+let ground_margin = 0.42;
+
+settings { derivations = 34; width_scale = 1; tropism = (0, -1, 0); elasticity = 0.22; }
+
+fn sway_curve(i) = sin(i * 44.0 + 18.0) * 6.5;
+fn tier_reach(i, n) = skirt_reach * (1.0 - 0.72 * clamp(i / max(1.0, n), 0.0, 1.0));
+fn needle_taper(rem, tot) = 0.62 + 0.42 * clamp(rem / max(1.0, tot), 0.0, 1.0);
+
+axiom:
+  '(2) !(base_rad * 1.24) ContourSides(10) StartGC
+    F(spire_h * 0.08) +(3.5) !(base_rad * 1.02) F(spire_h * 0.08)
+  EndGC
+  SpruceLeader(0, tier_count, spire_h * 0.064, base_rad * 0.92);
+
+(* Tall sinuous central leader emitting tightly spaced short reflexed skirt whorls *)
+SpruceLeader(idx, n, seg, rad) :
+  when idx < n ->
+    '(2) !(rad) ContourSides(8) StartGC
+      +(sway_curve(idx) * 0.42) F(seg * 0.55)
+      -(sway_curve(idx) * 0.50) !(max(0.022, rad * 0.86)) F(seg * 0.50)
+    EndGC
+    SkirtWhorl(0, 4 + (idx % 2), idx * 47.0, tier_reach(idx, n), max(0.016, rad * 0.34), 6 + ((n - idx) / 2))
+    /(137.508)
+    SpruceLeader(idx + 1, n, seg * 0.96, max(0.022, rad * 0.86))
+  else ->
+    '(2) !(rad) ContourSides(6) StartGC
+      ^(6) F(seg * 0.85) !(0.010) F(seg * 0.65)
+    EndGC
+    [ +(28) SpruceSprig(needle_size * 0.85) ]
+    [ -(28) SpruceSprig(needle_size * 0.85) ]
+    SpruceSprig(needle_size * 0.92);
+
+SkirtWhorl(k, m, phase, reach, wr, drop_n) :
+  when k < m ->
+    [ /(phase + k * (360.0 / m)) &(108 + sin(k * 71.0 + phase) * 5.0) $
+      ShortArm(reach * (0.90 + 0.14 * sin(k * 113.0)), wr, drop_n, 1 - 2 * (k % 2)) ]
+    SkirtWhorl(k + 1, m, phase, reach, wr, drop_n)
+  else -> empty;
+
+(* Short down-swept branch curving smoothly into a tightly hugging vertical spruce skirt *)
+ShortArm(reach, wr, drop_n, sgn) ->
+  '(2) !(wr) ContourSides(6) StartGC
+    F(reach * 0.52) &(18) !(max(0.012, wr * 0.72)) F(reach * 0.48)
+  EndGC
+  [ +(22 * sgn) SpruceSprig(needle_size * 0.98) ]
+  [ -(22 * sgn) SpruceSprig(needle_size * 0.98) ]
+  &(26) ?P(0, 0, 0) SkirtDrop(shoot_step, drop_n, drop_n, sgn);
+
+(* Narrow pendulous spruce shoot halting cleanly with a gentle upward J-hook near y = 0 *)
+?P(_, hy, _) < SkirtDrop(ds, rem, tot, sgn) :
+  when hy <= ground_margin -> empty
+  when hy <= ground_margin + 0.40 || rem <= 1 ->
+    '(2) !(0.009) F(ds * 0.45) ^(34) F(ds * 0.42)
+    [ +(30) SpruceSprig(needle_size * 0.72) ]
+    [ -(30) SpruceSprig(needle_size * 0.72) ]
+    SpruceSprig(needle_size * 0.75)
+  else ->
+    '(2) !(lerp(0.010, 0.016, rem / max(1.0, tot)))
+    F(ds * 0.52) +(3.2 * sgn)
+    [ +(44 * sgn) &(16) SpruceSprig(needle_size * needle_taper(rem, tot)) ]
+    [ -(44 * sgn) &(16) SpruceSprig(needle_size * needle_taper(rem, tot)) ]
+    F(ds * 0.48) /(88.0 * sgn)
+    ?P(0, 0, 0) SkirtDrop(ds * 0.98, rem - 1, tot, -sgn);
+
+?P(_, _, _) -> empty;
+
+(* Flat herringbone comb of dense dark-green spruce needles *)
+SpruceSprig(ns) as
+  '(1) !(ns * 0.04) F(ns * 0.35)
+  [ +(62) !(ns * 0.12) ContourSides(4) StartGC F(ns * 0.38) !(0) F(ns * 0.46) EndGC ]
+  [ -(62) !(ns * 0.12) ContourSides(4) StartGC F(ns * 0.38) !(0) F(ns * 0.46) EndGC ]
+  F(ns * 0.38)
+  [ +(56) !(ns * 0.13) ContourSides(4) StartGC F(ns * 0.42) !(0) F(ns * 0.50) EndGC ]
+  [ -(56) !(ns * 0.13) ContourSides(4) StartGC F(ns * 0.42) !(0) F(ns * 0.50) EndGC ]
+  F(ns * 0.38)
+  [ +(46) !(ns * 0.11) ContourSides(4) StartGC F(ns * 0.36) !(0) F(ns * 0.44) EndGC ]
+  [ -(46) !(ns * 0.11) ContourSides(4) StartGC F(ns * 0.36) !(0) F(ns * 0.44) EndGC ]
+  !(ns * 0.10) ContourSides(4) StartGC F(ns * 0.32) !(0) F(ns * 0.40) EndGC;

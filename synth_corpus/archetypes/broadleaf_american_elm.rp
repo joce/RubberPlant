@@ -1,0 +1,89 @@
+(* American Elm (Ulmus americana):
+   Iconic cathedral-vase silhouette: flared stout lower trunk splitting high into
+   steeply ascending fountain limbs that arch wide and spill weeping outer twigs. *)
+
+let bole_h    = 2.95;
+let trunk_w   = 0.56;
+let vase_deg  = 29.0;
+let limb_len  = 2.15;
+let arch_rate = 16.0;
+let weeping_n = 4;
+let droop_deg = 24.0;
+let leaf_s    = 0.44;
+
+settings { derivations = 16; width_scale = 1; }
+
+fn elm_wob(k)     = sin(k * 73.0 + 19.0);
+fn elm_trunk_r(t) = trunk_w * (lerp(1.0, 0.68, clamp(t, 0, 1)) + 0.54 * (1.0 - smoothstep(0.0, 0.38, clamp(t, 0, 1))) ^ 2.2);
+
+axiom:
+  '(2) !(elm_trunk_r(0.0)) ContourSides(14) StartGC
+    F(bole_h * 0.18) +(1.4) !(elm_trunk_r(0.22)) F(bole_h * 0.26) -(1.2)
+    !(elm_trunk_r(0.50)) F(bole_h * 0.28) +(1.0) !(elm_trunk_r(0.80)) F(bole_h * 0.28)
+  EndGC
+  ElmFountain(0, 6);
+
+ElmFountain(i, m) :
+  when i < m ->
+    [ /(i * (360.0 / m) + elm_wob(i) * 9.0) &(vase_deg + elm_wob(i * 3.0) * 4.0)
+      ElmArch(limb_len * (0.94 + 0.08 * elm_wob(i * 5.0)), trunk_w * 0.34, 4, 1 - 2 * (i % 2)) ]
+    ElmFountain(i + 1, m)
+  else ->
+    [ /(28.0)  &(14.0) ElmArch(limb_len * 0.94, trunk_w * 0.30, 3,  1) ]
+    [ /(148.0) &(16.0) ElmArch(limb_len * 0.90, trunk_w * 0.29, 3, -1) ]
+    [ /(268.0) &(12.0) ElmArch(limb_len * 0.92, trunk_w * 0.29, 3,  1) ];
+
+(* Overarching cathedral-vase scaffold limbs progressing outward then bending down *)
+ElmArch(l, w, stage, sgn) :
+  when stage == 4 ->
+    '(2) !(w) ContourSides(8) StartGC
+      F(l * 0.36) ElmTurn(7.0 * sgn) &(arch_rate * 0.45) !(w * 0.80)
+      F(l * 0.34) ElmTurn(6.0 * sgn) &(arch_rate * 0.55) !(w * 0.66)
+      F(l * 0.30)
+    EndGC
+    [ +(28.0 * sgn) &(8.0)  ElmArch(l * 0.82, w * 0.60, 3, -sgn) ]
+    [ -(28.0 * sgn) &(10.0) ElmArch(l * 0.80, w * 0.58, 3,  sgn) ]
+    [ ^(16.0) /(48.0 * sgn) ElmArch(l * 0.68, w * 0.46, 2,  sgn) ]
+  when stage == 3 ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(l * 0.48) ElmTurn(8.0 * sgn) &(arch_rate * 0.85) !(w * 0.72) F(l * 0.52)
+    EndGC
+    [ +(36.0 * sgn) &(10.0) ElmArch(l * 0.78, w * 0.62, 2, -sgn) ]
+    [ -(34.0 * sgn) &(12.0) ElmArch(l * 0.76, w * 0.60, 2,  sgn) ]
+    [ ^(12.0) ElmSpray(l * 0.55, max(0.012, w * 0.42), sgn) ]
+  when stage == 2 ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(l * 0.50) ElmTurn(9.0 * sgn) &(arch_rate * 1.10) !(max(0.018, w * 0.68)) F(l * 0.50)
+    EndGC
+    [ +(40.0 * sgn) $ &(20.0) ElmDrape(l * 0.62, max(0.012, w * 0.52), weeping_n, -sgn) ]
+    [ -(38.0 * sgn) $ &(22.0) ElmDrape(l * 0.60, max(0.012, w * 0.50), weeping_n,  sgn) ]
+    $ &(24.0) ElmDrape(l * 0.68, max(0.013, w * 0.54), weeping_n, sgn)
+  else -> empty;
+
+ElmTurn(a) : weight 0.54 -> +(a) weight 0.46 -> -(a);
+
+(* Outer weeping fountain twig cascading with alternating doubly-serrated leaves *)
+ElmDrape(l, w, rem, sgn) :
+  when rem > 1 ->
+    '(2) !(w) F(l * 0.44) &(droop_deg * 0.65) +(6.0 * sgn)
+    [ +(50.0 * sgn) /(18.0 * sgn) ElmLeaf(leaf_s * 1.00) ]
+    [ -(48.0 * sgn) /(-18.0 * sgn) ElmLeaf(leaf_s * 0.96) ]
+    !(max(0.008, w * 0.72)) F(l * 0.36) &(droop_deg * 0.55)
+    ElmDrape(l * 0.88, max(0.008, w * 0.72), rem - 1, -sgn)
+  else ->
+    '(2) !(max(0.007, w)) F(l * 0.42) &(droop_deg * 0.45)
+    [ +(46.0 * sgn) ElmLeaf(leaf_s * 0.92) ]
+    [ -(46.0 * sgn) ElmLeaf(leaf_s * 0.90) ]
+    ElmLeaf(leaf_s * 1.02);
+
+ElmSpray(l, w, sgn) ->
+  '(2) !(w) F(l * 0.48)
+  [ +(46.0 * sgn) ^(10.0) ElmLeaf(leaf_s * 0.98) ]
+  [ -(44.0 * sgn) ^(8.0)  ElmLeaf(leaf_s * 0.95) ]
+  F(l * 0.42) [ +(32.0 * sgn) ElmLeaf(leaf_s * 0.92) ] ElmLeaf(leaf_s * 1.04);
+
+(* Asymmetric doubly-serrated elliptic elm leaf *)
+ElmLeaf(s) as
+  '(1) F(s * 0.22)
+  { . +(42.0) f(s * 0.20) -(40.0) f(s * 0.08) +(58.0) f(s * 0.22) -(52.0) f(s * 0.09) +(54.0) f(s * 0.20) -(50.0) f(s * 0.08) +(52.0) f(s * 0.16)
+      -(102.0) f(s * 0.18) +(46.0) f(s * 0.08) -(48.0) f(s * 0.21) +(52.0) f(s * 0.09) -(54.0) f(s * 0.22) +(50.0) f(s * 0.08) -(48.0) f(s * 0.19) };
