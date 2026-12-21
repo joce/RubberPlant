@@ -16,8 +16,24 @@ AssertionRole = Literal["target", "preservation"]
 CombineMode = Literal["mean", "min", "max"]
 SpreadMetric = Literal["p90_p10", "median_span"]
 StarterOrigin = Literal["corpus_test", "corpus_val", "hero_fixture", "dev_hero_fixture"]
+GenUnseenOrigin = Literal["corpus_test_concept", "novel_species"]
+SubjectCategory = Literal[
+    "conifers",
+    "broadleaf",
+    "weeping",
+    "shrubs",
+    "palms",
+    "ferns",
+    "grasses",
+    "flowers",
+    "fruiting_herbs",
+    "roots",
+    "bonsai_desert",
+]
 
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+_SLUG_RE = re.compile(r"^[a-z][a-z0-9_]{1,63}$")
+_BANNED_TOKEN_RE = re.compile(r"^[a-z0-9][a-z0-9_]{0,47}$")
 
 
 def _reject_nonfinite_json_constant(constant: str) -> Any:
@@ -732,6 +748,87 @@ def load_benchmark_suite(path: Path) -> BenchmarkSuite:
     return BenchmarkSuite.model_validate(payload)
 
 
+class GenUnseenSubjectEntry(BaseModel):
+    """Subject metadata and banned-token blocklist for one `gen_unseen.json` task."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    subject_slug: str
+    category: SubjectCategory
+    origin: GenUnseenOrigin
+    source_family_id: str | None = None
+    banned_tokens: list[str]
+
+    @field_validator("subject_slug")
+    @classmethod
+    def _check_slug(cls, value: str) -> str:
+        s = value.strip()
+        if not _SLUG_RE.fullmatch(s):
+            raise ValueError(
+                f"invalid subject_slug {value!r}: expected lowercase snake_case matching "
+                f"{_SLUG_RE.pattern}"
+            )
+        return s
+
+    @field_validator("banned_tokens")
+    @classmethod
+    def _check_banned_tokens(cls, values: list[str]) -> list[str]:
+        if not values:
+            raise ValueError("banned_tokens must be non-empty")
+        seen: set[str] = set()
+        out: list[str] = []
+        for tok in values:
+            if not isinstance(tok, str) or not _BANNED_TOKEN_RE.fullmatch(tok):
+                raise ValueError(
+                    f"invalid banned_token {tok!r}: expected lowercase token matching "
+                    f"{_BANNED_TOKEN_RE.pattern}"
+                )
+            if tok in seen:
+                raise ValueError(f"duplicate banned_token {tok!r}")
+            seen.add(tok)
+            out.append(tok)
+        return out
+
+    @model_validator(mode="after")
+    def _check_origin_family(self) -> GenUnseenSubjectEntry:
+        if self.origin == "corpus_test_concept":
+            if not self.source_family_id or not self.source_family_id.strip():
+                raise ValueError("origin='corpus_test_concept' requires non-empty source_family_id")
+        elif self.source_family_id is not None:
+            raise ValueError(
+                f"origin={self.origin!r} must have source_family_id=null, "
+                f"got {self.source_family_id!r}"
+            )
+        return self
+
+
+class GenUnseenSubjectsLock(BaseModel):
+    """Companion blocklist lockfile (`benchmarks/v2/gen_unseen_subjects.json`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: Literal[1] = 1
+    suite_file: str
+    subjects: dict[str, GenUnseenSubjectEntry]
+
+    @field_validator("suite_file")
+    @classmethod
+    def _check_suite_file(cls, value: str) -> str:
+        s = value.strip()
+        if not s:
+            raise ValueError("suite_file must be non-empty")
+        return s
+
+    @field_validator("subjects")
+    @classmethod
+    def _check_subjects(
+        cls, subjects: dict[str, GenUnseenSubjectEntry]
+    ) -> dict[str, GenUnseenSubjectEntry]:
+        if not subjects:
+            raise ValueError("subjects must be non-empty")
+        return subjects
+
+
 def load_starters_lock(path: Path) -> StartersLock:
     """Load and strictly validate a `starters.lock.json` file."""
     raw = path.read_text(encoding="utf-8")
@@ -743,6 +840,17 @@ def load_starters_lock(path: Path) -> StartersLock:
     return StartersLock.model_validate(payload)
 
 
+def load_gen_unseen_subjects(path: Path) -> GenUnseenSubjectsLock:
+    """Load and strictly validate a `gen_unseen_subjects.json` blocklist file."""
+    raw = path.read_text(encoding="utf-8")
+    payload = json.loads(
+        raw,
+        parse_constant=_reject_nonfinite_json_constant,
+        object_pairs_hook=_reject_duplicate_json_keys,
+    )
+    return GenUnseenSubjectsLock.model_validate(payload)
+
+
 __all__ = [
     "AssertionRole",
     "AssertionSpec",
@@ -751,6 +859,9 @@ __all__ = [
     "BranchOrderGrowthAssertion",
     "CombineMode",
     "EditPreservationAssertion",
+    "GenUnseenOrigin",
+    "GenUnseenSubjectEntry",
+    "GenUnseenSubjectsLock",
     "MultiSeedDistinctAssertion",
     "QueryBoundaryResponseAssertion",
     "SilhouetteBandRatioAssertion",
@@ -763,9 +874,11 @@ __all__ = [
     "StatsDeltaVsStarterAssertion",
     "StatsRangeAssertion",
     "StatsRatioVsStarterAssertion",
+    "SubjectCategory",
     "TaskCategory",
     "compute_file_sha256",
     "compute_text_sha256",
     "load_benchmark_suite",
+    "load_gen_unseen_subjects",
     "load_starters_lock",
 ]

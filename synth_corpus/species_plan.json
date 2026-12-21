@@ -1,0 +1,2377 @@
+{
+  "schema_version": 1,
+  "target_count": 165,
+  "batches": {
+    "batch_1": 45,
+    "batch_2": 45,
+    "batch_3": 45,
+    "batch_4": 30
+  },
+  "species": [
+    {
+      "species_id": "conifer_monkey_puzzle",
+      "category": "conifers",
+      "batch": "batch_1",
+      "common_name": "Monkey Puzzle Tree",
+      "botanical_name": "Araucaria araucana",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "as",
+        "stochastic"
+      ],
+      "brief": "Tall symmetrical conifer with tiered horizontal-to-upturned whorled boughs armored in overlapping triangular scale leaves."
+    },
+    {
+      "species_id": "conifer_norfolk_pine",
+      "category": "conifers",
+      "batch": "batch_1",
+      "common_name": "Norfolk Island Pine",
+      "botanical_name": "Araucaria heterophylla",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "as"
+      ],
+      "brief": "Architectural tall conifer with widely spaced 5-spoke radial pagoda tiers and feathery upturned branchlet sprays."
+    },
+    {
+      "species_id": "conifer_stone_pine",
+      "category": "conifers",
+      "batch": "batch_1",
+      "common_name": "Mediterranean Stone Pine",
+      "botanical_name": "Pinus pinea",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Tall bare slightly curved trunk opening high into a broad umbrella-shaped flat-domed crown of dense needle tufts."
+    },
+    {
+      "species_id": "conifer_austrian_pine",
+      "category": "conifers",
+      "batch": "batch_1",
+      "common_name": "Austrian Black Pine",
+      "botanical_name": "Pinus nigra",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Sturdy broad-crowned conifer with dark furrowed bole, stout tiered spreading limbs, and dense clusters of long dark needles."
+    },
+    {
+      "species_id": "conifer_bristlecone_pine",
+      "category": "conifers",
+      "batch": "batch_1",
+      "common_name": "Great Basin Bristlecone Pine",
+      "botanical_name": "Pinus longaeva",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Ancient twisted subalpine conifer combining sculpted deadwood snags with dense dark-green bottlebrush needle shoots."
+    },
+    {
+      "species_id": "conifer_ponderosa_pine",
+      "category": "conifers",
+      "batch": "batch_1",
+      "common_name": "Ponderosa Pine",
+      "botanical_name": "Pinus ponderosa",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Towering straight-trunked conifer with a tall clear lower bole, stout open horizontal boughs, and long tufted needles."
+    },
+    {
+      "species_id": "conifer_japanese_black_pine",
+      "category": "conifers",
+      "batch": "batch_1",
+      "common_name": "Japanese Black Pine",
+      "botanical_name": "Pinus thunbergii",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Sculptural leaning coastal conifer with bold irregular spreading boughs and crisp upward-pointing needle candles."
+    },
+    {
+      "species_id": "conifer_bald_cypress",
+      "category": "conifers",
+      "batch": "batch_1",
+      "common_name": "Bald Cypress",
+      "botanical_name": "Taxodium distichum",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "as",
+        "query-position"
+      ],
+      "brief": "Swamp conifer with a strongly fluted buttressed trunk base, pyramidal-to-flat crown, feathery flat foliage sprays, and basal knees."
+    },
+    {
+      "species_id": "conifer_port_orford_cedar",
+      "category": "conifers",
+      "batch": "batch_1",
+      "common_name": "Port Orford Cedar",
+      "botanical_name": "Chamaecyparis lawsoniana",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "as"
+      ],
+      "brief": "Tall narrow pyramidal conifer with drooping feathery flat foliage plumes and a gracefully nodding apex leader."
+    },
+    {
+      "species_id": "conifer_eastern_hemlock",
+      "category": "conifers",
+      "batch": "batch_1",
+      "common_name": "Eastern Hemlock",
+      "botanical_name": "Tsuga canadensis",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Graceful pyramidal conifer with a characteristically nodding apex leader and layered drooping feathery boughs."
+    },
+    {
+      "species_id": "conifer_english_yew",
+      "category": "conifers",
+      "batch": "batch_1",
+      "common_name": "English Yew",
+      "botanical_name": "Taxus baccata",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Broad-crowned ancient evergreen conifer with a thick fluted trunk, spreading dark foliage sprays, and red pinched-GC berries."
+    },
+    {
+      "species_id": "conifer_japanese_sugi",
+      "category": "conifers",
+      "batch": "batch_1",
+      "common_name": "Japanese Sugi",
+      "botanical_name": "Cryptomeria japonica",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Towering narrow conical spire with fibrous tapered trunk and tufted drooping cord-like evergreen shoots."
+    },
+    {
+      "species_id": "conifer_arborvitae_column",
+      "category": "conifers",
+      "batch": "batch_1",
+      "common_name": "Eastern Arborvitae",
+      "botanical_name": "Thuja occidentalis",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "as"
+      ],
+      "brief": "Compact columnar evergreen spire clothed to the base in dense upright vertical fan-like scale-foliage sprays."
+    },
+    {
+      "species_id": "conifer_plum_pine",
+      "category": "conifers",
+      "batch": "batch_1",
+      "common_name": "Buddhist Plum Pine",
+      "botanical_name": "Podocarpus macrophyllus",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Upright dense evergreen conifer bearing spiraled whorls of broad lance-shaped flat needle blades."
+    },
+    {
+      "species_id": "conifer_umbrella_pine",
+      "category": "conifers",
+      "batch": "batch_1",
+      "common_name": "Japanese Umbrella Pine",
+      "botanical_name": "Sciadopitys verticillata",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "as"
+      ],
+      "brief": "Dense narrow conical conifer whose shoot tips carry distinctive radiating umbrella-spoke whorls of long thick needles."
+    },
+    {
+      "species_id": "broadleaf_quaking_aspen",
+      "category": "broadleaf",
+      "batch": "batch_1",
+      "common_name": "Quaking Aspen",
+      "botanical_name": "Populus tremula",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Slender pale-barked tall tree with high delicate ascending branches and airy fluttering rounded leaf clusters."
+    },
+    {
+      "species_id": "broadleaf_lombardy_poplar",
+      "category": "broadleaf",
+      "batch": "batch_1",
+      "common_name": "Lombardy Poplar",
+      "botanical_name": "Populus nigra Italica",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Dramatic tall fastigiate deciduous column with steep nearly-vertical branches hugging the straight trunk."
+    },
+    {
+      "species_id": "broadleaf_american_elm",
+      "category": "broadleaf",
+      "batch": "batch_1",
+      "common_name": "American Elm",
+      "botanical_name": "Ulmus americana",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Iconic cathedral-vase tree dividing into tall overarching fountain limbs with gracefully weeping outer leafy twigs."
+    },
+    {
+      "species_id": "broadleaf_london_plane",
+      "category": "broadleaf",
+      "batch": "batch_1",
+      "common_name": "London Plane Tree",
+      "botanical_name": "Platanus acerifolia",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Massive spreading shade tree with bold open crooked limbs, broad lobed leaves, and dangling spherical GC seed balls."
+    },
+    {
+      "species_id": "broadleaf_black_walnut",
+      "category": "broadleaf",
+      "batch": "batch_1",
+      "common_name": "Eastern Black Walnut",
+      "botanical_name": "Juglans nigra",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Stately open-crowned deciduous tree with stout dark ascending limbs and long pinnately compound leaf fans."
+    },
+    {
+      "species_id": "broadleaf_horse_chestnut",
+      "category": "broadleaf",
+      "batch": "batch_1",
+      "common_name": "Horse Chestnut",
+      "botanical_name": "Aesculus hippocastanum",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Broad domed shade tree with sweeping lower boughs, bold 7-leaflet palmate fans, and upright floral candles."
+    },
+    {
+      "species_id": "broadleaf_white_ash",
+      "category": "broadleaf",
+      "batch": "batch_1",
+      "common_name": "White Ash",
+      "botanical_name": "Fraxinus americana",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Symmetrical oval-crowned tree characterized by opposite-paired stout boughs and airy pinnate foliage."
+    },
+    {
+      "species_id": "broadleaf_sweetgum_star",
+      "category": "broadleaf",
+      "batch": "batch_1",
+      "common_name": "American Sweetgum",
+      "botanical_name": "Liquidambar styraciflua",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Pyramidal-to-oval tree with straight leader, horizontal tiered limbs, star-shaped autumn foliage, and hanging seed spheres."
+    },
+    {
+      "species_id": "broadleaf_yellow_poplar",
+      "category": "broadleaf",
+      "batch": "batch_1",
+      "common_name": "Yellow Poplar",
+      "botanical_name": "Liriodendron tulipifera",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Tall straight columnar trunk rising into a high oblong crown dotted with cupped yellow-green chalice blooms."
+    },
+    {
+      "species_id": "broadleaf_southern_magnolia",
+      "category": "broadleaf",
+      "batch": "batch_1",
+      "common_name": "Southern Magnolia",
+      "botanical_name": "Magnolia grandiflora",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour",
+        "as"
+      ],
+      "brief": "Broad pyramidal evergreen tree with glossy leathery cupped leaves and large creamy multi-petal cup blossoms."
+    },
+    {
+      "species_id": "broadleaf_jacaranda_bloom",
+      "category": "broadleaf",
+      "batch": "batch_1",
+      "common_name": "Blue Jacaranda",
+      "botanical_name": "Jacaranda mimosifolia",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Open spreading umbrella-crowned tropical tree draped in airy fern-like twigs and vivid violet-purple blossom clusters."
+    },
+    {
+      "species_id": "broadleaf_royal_poinciana",
+      "category": "broadleaf",
+      "batch": "batch_1",
+      "common_name": "Royal Poinciana",
+      "botanical_name": "Delonix regia",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Wide low-forking umbrella shade tree blazing with flat-topped scarlet-orange flower clusters and feathery foliage."
+    },
+    {
+      "species_id": "broadleaf_rainbow_eucalyptus",
+      "category": "broadleaf",
+      "batch": "batch_1",
+      "common_name": "Rainbow Eucalyptus",
+      "botanical_name": "Eucalyptus deglupta",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Tall slender ascending trunk with high airy open limbs and clusters of narrow drooping lance-shaped leaves."
+    },
+    {
+      "species_id": "broadleaf_banyan_fig",
+      "category": "broadleaf",
+      "batch": "batch_1",
+      "common_name": "Indian Banyan Fig",
+      "botanical_name": "Ficus benghalensis",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Monumental broad-canopied fig whose sprawling horizontal limbs drop vertical aerial prop pillars to y = 0 via ?P."
+    },
+    {
+      "species_id": "broadleaf_paper_mulberry",
+      "category": "broadleaf",
+      "batch": "batch_1",
+      "common_name": "Paper Mulberry",
+      "botanical_name": "Broussonetia papyrifera",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Fast-growing spreading rounded tree with crooked smooth boughs, broad lobed leaves, and orange-red globe fruits."
+    },
+    {
+      "species_id": "weeping_atlas_cedar",
+      "category": "weeping",
+      "batch": "batch_1",
+      "common_name": "Weeping Blue Atlas Cedar",
+      "botanical_name": "Cedrus atlantica Pendula",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Serpentine overarching conifer trunk spilling long vertical curtains of tufted needle-rosette shoots stopped near y = 0 via ?P."
+    },
+    {
+      "species_id": "weeping_serbian_spruce",
+      "category": "weeping",
+      "batch": "batch_1",
+      "common_name": "Weeping Serbian Spruce",
+      "botanical_name": "Picea omorika Pendula",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "as"
+      ],
+      "brief": "Narrow sinuous columnar conifer draped in tightly hugging vertical skirts of pendulous needle shoots pruned above ground via ?P."
+    },
+    {
+      "species_id": "weeping_white_mulberry",
+      "category": "weeping",
+      "batch": "batch_1",
+      "common_name": "Weeping White Mulberry",
+      "botanical_name": "Morus alba Pendula",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Compact mushroom-dome umbrella tree whose straight trunk bursts into vertical curtains of lobed leaves stopping near ground via ?P."
+    },
+    {
+      "species_id": "weeping_silver_pear",
+      "category": "weeping",
+      "batch": "batch_1",
+      "common_name": "Weeping Silver Pear",
+      "botanical_name": "Pyrus salicifolia Pendula",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Graceful mounding small tree with arching limbs and cascading curtains of narrow silvery willow-like foliage."
+    },
+    {
+      "species_id": "weeping_katsura_mound",
+      "category": "weeping",
+      "batch": "batch_1",
+      "common_name": "Weeping Katsura",
+      "botanical_name": "Cercidiphyllum japonicum Pendulum",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Sinuous sweeping trunk launching arching weeping tiers hung with neat pairs of heart-shaped leaves."
+    },
+    {
+      "species_id": "weeping_camperdown_elm",
+      "category": "weeping",
+      "batch": "batch_1",
+      "common_name": "Camperdown Weeping Elm",
+      "botanical_name": "Ulmus glabra Camperdownii",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Gnarled flat-topped arbor-like umbrella tree with heavy contorted weeping boughs and dense broad leafy curtains."
+    },
+    {
+      "species_id": "weeping_bottlebrush_tree",
+      "category": "weeping",
+      "batch": "batch_1",
+      "common_name": "Weeping Bottlebrush",
+      "botanical_name": "Callistemon viminalis",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Slender multi-limbed tree whose pendulous leafy shoots terminate in vivid crimson cylindrical bottlebrush flower spikes."
+    },
+    {
+      "species_id": "weeping_peashrub_standard",
+      "category": "weeping",
+      "batch": "batch_1",
+      "common_name": "Weeping Siberian Peashrub",
+      "botanical_name": "Caragana arborescens Pendula",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Slender erect trunk crowned by a tight weeping umbrella cascade of pinnate leaves and bright yellow pea blossoms."
+    },
+    {
+      "species_id": "weeping_golden_laburnum",
+      "category": "weeping",
+      "batch": "batch_1",
+      "common_name": "Golden Chain Laburnum",
+      "botanical_name": "Laburnum anagyroides",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Graceful arching multi-stem tree draped in dozens of long hanging golden-yellow flower racemes."
+    },
+    {
+      "species_id": "weeping_string_of_pearls",
+      "category": "weeping",
+      "batch": "batch_1",
+      "common_name": "String of Pearls Succulent",
+      "botanical_name": "Curio rowleyanus",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "as"
+      ],
+      "brief": "Elevated hanging succulent spilling trailing thread-like stems strung with pinched-GC spherical green beads."
+    },
+    {
+      "species_id": "weeping_spanish_moss",
+      "category": "weeping",
+      "batch": "batch_1",
+      "common_name": "Spanish Moss Festoon",
+      "botanical_name": "Tillandsia usneoides",
+      "target_features": [
+        "gc",
+        "query-position",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Horizontal woody host limb draped in long sinusoidal wavy silvery-green festooned epiphyte curtains."
+    },
+    {
+      "species_id": "weeping_burros_tail",
+      "category": "weeping",
+      "batch": "batch_1",
+      "common_name": "Burro's Tail Succulent",
+      "botanical_name": "Sedum morganianum",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "as"
+      ],
+      "brief": "Elevated succulent cluster spilling braided pendulous stems densely shingled with plump pinched-GC teardrop leaves."
+    },
+    {
+      "species_id": "weeping_pothos_cascade",
+      "category": "weeping",
+      "batch": "batch_1",
+      "common_name": "Golden Pothos Cascade",
+      "botanical_name": "Epipremnum aureum",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "query-position",
+        "as"
+      ],
+      "brief": "Hanging tropical vine overflowing an elevated crown with cascading stems of broad heart-shaped cupped leaves."
+    },
+    {
+      "species_id": "weeping_fuchsia_basket",
+      "category": "weeping",
+      "batch": "batch_1",
+      "common_name": "Trailing Lantern Fuchsia",
+      "botanical_name": "Fuchsia magellanica",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "query-position",
+        "as"
+      ],
+      "brief": "Arching pendulous woody vine curtains hung with dangling two-tone cupped lantern blossoms."
+    },
+    {
+      "species_id": "weeping_clematis_trellis",
+      "category": "weeping",
+      "batch": "batch_1",
+      "common_name": "Mountain Clematis Cascade",
+      "botanical_name": "Clematis montana",
+      "target_features": [
+        "gc",
+        "query-position",
+        "polygon-leaf",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Vigorous climbing woody vine scaling a vertical frame and spilling flowering curtains of 4-petal star blooms."
+    },
+    {
+      "species_id": "shrub_english_lavender",
+      "category": "shrubs",
+      "batch": "batch_2",
+      "common_name": "English Lavender Mound",
+      "botanical_name": "Lavandula angustifolia",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Compact rounded silvery-green woody mound bristling with dozens of erect purple flower-spike wands."
+    },
+    {
+      "species_id": "shrub_rosemary_upright",
+      "category": "shrubs",
+      "batch": "batch_2",
+      "common_name": "Upright Rosemary Bush",
+      "botanical_name": "Salvia rosmarinus",
+      "target_features": [
+        "gc",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Aromatic multi-stem woody bush with ascending branched stems densely clothed in short opposite needle-like leaves."
+    },
+    {
+      "species_id": "shrub_garden_camellia",
+      "category": "shrubs",
+      "batch": "batch_2",
+      "common_name": "Japanese Camellia Bush",
+      "botanical_name": "Camellia japonica",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Dense glossy-leaved evergreen shrub adorned with layered multi-ring red cupped rosette blossoms."
+    },
+    {
+      "species_id": "shrub_tropical_hibiscus",
+      "category": "shrubs",
+      "batch": "batch_2",
+      "common_name": "Tropical Hibiscus Bush",
+      "botanical_name": "Hibiscus rosa-sinensis",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Open multi-stem woody bush bearing broad leaves and bold wide-cupped crimson blossoms with protruding stamens."
+    },
+    {
+      "species_id": "shrub_bougainvillea_mound",
+      "category": "shrubs",
+      "batch": "batch_2",
+      "common_name": "Bougainvillea Mound",
+      "botanical_name": "Bougainvillea spectabilis",
+      "target_features": [
+        "gc",
+        "query-position",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Vigorous sprawling thorny canes arching outward in dense clusters of vivid magenta papery floral bracts."
+    },
+    {
+      "species_id": "shrub_red_osier_dogwood",
+      "category": "shrubs",
+      "batch": "batch_2",
+      "common_name": "Red Osier Dogwood",
+      "botanical_name": "Cornus sericea",
+      "target_features": [
+        "gc",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Multi-stemmed thicket shrub of glowing red upright-to-arching canes topped with opposite leafy shoots and white berry clusters."
+    },
+    {
+      "species_id": "shrub_winged_euonymus",
+      "category": "shrubs",
+      "batch": "batch_2",
+      "common_name": "Burning Bush Euonymus",
+      "botanical_name": "Euonymus alatus",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Broad flat-tiered horizontal-branching woody shrub blazing with densely layered crimson autumn foliage."
+    },
+    {
+      "species_id": "shrub_staghorn_sumac",
+      "category": "shrubs",
+      "batch": "batch_2",
+      "common_name": "Staghorn Sumac",
+      "botanical_name": "Rhus typhina",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Coarse open dichotomous Y-forked thicket shrub crowned by long pinnate leaf fans and upright velvety crimson fruit cones."
+    },
+    {
+      "species_id": "shrub_butterfly_bush",
+      "category": "shrubs",
+      "batch": "batch_2",
+      "common_name": "Butterfly Bush",
+      "botanical_name": "Buddleja davidii",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Fountain-shaped arching multi-stem shrub whose long tips carry dense conical purple floral plumes."
+    },
+    {
+      "species_id": "shrub_common_holly",
+      "category": "shrubs",
+      "batch": "batch_2",
+      "common_name": "English Holly Bush",
+      "botanical_name": "Ilex aquifolium",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Dense pyramidal evergreen shrub combining glossy dark-green leaves with clusters of pinched-GC scarlet berries."
+    },
+    {
+      "species_id": "shrub_mountain_laurel",
+      "category": "shrubs",
+      "batch": "batch_2",
+      "common_name": "Mountain Laurel",
+      "botanical_name": "Kalmia latifolia",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Sculptural gnarly twisted multi-stem woodland shrub crowned with clusters of angular cupped blossoms."
+    },
+    {
+      "species_id": "shrub_manzanita_twist",
+      "category": "shrubs",
+      "batch": "batch_2",
+      "common_name": "Pacific Manzanita",
+      "botanical_name": "Arctostaphylos manzanita",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Twisting sinuous mahogany-barked chaparral shrub with crooked gnarled limbs and compact rounded evergreen foliage."
+    },
+    {
+      "species_id": "shrub_sagebrush_desert",
+      "category": "shrubs",
+      "batch": "batch_2",
+      "common_name": "Big Sagebrush",
+      "botanical_name": "Artemisia tridentata",
+      "target_features": [
+        "gc",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Rugged gnarled twisted desert scrub shrub with fibrous irregular branching and tufted silvery-gray twig foliage."
+    },
+    {
+      "species_id": "shrub_creosote_bush",
+      "category": "shrubs",
+      "batch": "batch_2",
+      "common_name": "Creosote Bush",
+      "botanical_name": "Larrea tridentata",
+      "target_features": [
+        "gc",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Airy V-shaped desert clump of dozens of slender diverging woody stems dotted with fine leaflets and tiny yellow blooms."
+    },
+    {
+      "species_id": "shrub_japanese_barberry",
+      "category": "shrubs",
+      "batch": "batch_2",
+      "common_name": "Japanese Barberry",
+      "botanical_name": "Berberis thunbergii",
+      "target_features": [
+        "gc",
+        "query-position",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Dense arching dome-shaped spiny shrub with compact oval foliage and rows of dangling crimson oval GC berries."
+    },
+    {
+      "species_id": "palm_date_phoenix",
+      "category": "palms",
+      "batch": "batch_2",
+      "common_name": "Date Palm",
+      "botanical_name": "Phoenix dactylifera",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Stout ringed-trunk desert palm topped by a huge spherical fountain crown of stiff arching pinnate fronds and fruit bunches."
+    },
+    {
+      "species_id": "palm_royal_roystonea",
+      "category": "palms",
+      "batch": "batch_2",
+      "common_name": "Cuban Royal Palm",
+      "botanical_name": "Roystonea regia",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Tall smooth subtly bottle-waisted palm with a bright green upper crownshaft and lush plumose arching fronds."
+    },
+    {
+      "species_id": "palm_mexican_washingtonia",
+      "category": "palms",
+      "batch": "batch_2",
+      "common_name": "Mexican Fan Palm",
+      "botanical_name": "Washingtonia robusta",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Ultra-slender towering slightly curved palm trunk carrying a compact burst of palmate fan fronds above a dried leaf skirt."
+    },
+    {
+      "species_id": "palm_foxtail_wodyetia",
+      "category": "palms",
+      "batch": "batch_2",
+      "common_name": "Foxtail Palm",
+      "botanical_name": "Wodyetia bifurcata",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "as"
+      ],
+      "brief": "Smooth gray-trunked tropical palm crowned by lush 3D cylindrical plumose bottlebrush fronds radiating in all directions."
+    },
+    {
+      "species_id": "palm_travelers_fan",
+      "category": "palms",
+      "batch": "batch_2",
+      "common_name": "Traveler's Palm",
+      "botanical_name": "Ravenala madagascariensis",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour",
+        "as"
+      ],
+      "brief": "Architectural palm-like tree unfolding a dramatic flat single-plane peacock fan of long broad paddle-shaped blades."
+    },
+    {
+      "species_id": "palm_areca_clump",
+      "category": "palms",
+      "batch": "batch_2",
+      "common_name": "Areca Butterfly Palm",
+      "botanical_name": "Dypsis lutescens",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Multi-stemmed clustering clump of slender ringed golden canes arching outward into feathery pinnate crowns."
+    },
+    {
+      "species_id": "palm_parlor_chamaedorea",
+      "category": "palms",
+      "batch": "batch_2",
+      "common_name": "Parlor Palm Cluster",
+      "botanical_name": "Chamaedorea elegans",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Compact tropical understory cluster of slender upright ringed stems bearing delicate spreading pinnate fronds."
+    },
+    {
+      "species_id": "palm_bismarck_silver",
+      "category": "palms",
+      "batch": "batch_2",
+      "common_name": "Bismarck Fan Palm",
+      "botanical_name": "Bismarckia nobilis",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Stout architectural solitary palm supporting massive rigid pleated circular star-fan fronds on long stiff petioles."
+    },
+    {
+      "species_id": "palm_fishtail_caryota",
+      "category": "palms",
+      "batch": "batch_2",
+      "common_name": "Clustering Fishtail Palm",
+      "botanical_name": "Caryota mitis",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Clustered ringed tropical palm stems bearing tiered bipinnate fronds of jagged wedge-shaped fishtail leaflets."
+    },
+    {
+      "species_id": "palm_bottle_hyophorbe",
+      "category": "palms",
+      "batch": "batch_2",
+      "common_name": "Bottle Palm",
+      "botanical_name": "Hyophorbe lagenicaulis",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Dramatically swollen squat bottle-shaped smooth-GC trunk shaped with an fn curve, topped by 5-7 bold arching fronds."
+    },
+    {
+      "species_id": "palm_bird_of_paradise",
+      "category": "palms",
+      "batch": "batch_2",
+      "common_name": "Bird of Paradise Clump",
+      "botanical_name": "Strelitzia reginae",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour",
+        "as"
+      ],
+      "brief": "Stemless tropical clump of stiff upright paddle leaves surrounding sculptural crane-beaked orange and purple blooms."
+    },
+    {
+      "species_id": "palm_queen_syagrus",
+      "category": "palms",
+      "batch": "batch_2",
+      "common_name": "Queen Palm",
+      "botanical_name": "Syagrus romanzoffiana",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Tall smooth ringed solitary tropical palm topped by airy drooping plumose pinnate fronds fanning in 360 degrees."
+    },
+    {
+      "species_id": "palm_bromeliad_urn",
+      "category": "palms",
+      "batch": "batch_2",
+      "common_name": "Silver Vase Bromeliad",
+      "botanical_name": "Aechmea fasciata",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour",
+        "as"
+      ],
+      "brief": "Tight tubular water-holding basal rosette of recurved strap leaves cradling a central spiky pink-red flower bract."
+    },
+    {
+      "species_id": "palm_cordyline_ti",
+      "category": "palms",
+      "batch": "batch_2",
+      "common_name": "Cabbage Tree Cordyline",
+      "botanical_name": "Cordyline australis",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Slender forked woody trunks terminating in dense spherical pom-pom bursts of arching sword-like leaves."
+    },
+    {
+      "species_id": "palm_zamia_cardboard",
+      "category": "palms",
+      "batch": "batch_2",
+      "common_name": "Cardboard Cycad",
+      "botanical_name": "Zamia furfuracea",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "as"
+      ],
+      "brief": "Low squat bulbous caudex radiating stiff arched pinnate fronds lined with thick rounded overlapping leaflets."
+    },
+    {
+      "species_id": "fern_autumn_buckler",
+      "category": "ferns",
+      "batch": "batch_2",
+      "common_name": "Autumn Wood Fern",
+      "botanical_name": "Dryopteris erythrosora",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "polygon-leaf"
+      ],
+      "brief": "Layered woodland rosette of triangular arched bipinnate fronds unfolding coppery-bronze pinnae on slender scaly stipes."
+    },
+    {
+      "species_id": "fern_staghorn_epiphyte",
+      "category": "ferns",
+      "batch": "batch_2",
+      "common_name": "Staghorn Fern",
+      "botanical_name": "Platycerium bifurcatum",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour"
+      ],
+      "brief": "Epiphytic fern combining rounded basal shield fronds with bold dichotomously forked antler-like drooping fertile fronds."
+    },
+    {
+      "species_id": "fern_polypody_rock",
+      "category": "ferns",
+      "batch": "batch_2",
+      "common_name": "Common Rock Polypody",
+      "botanical_name": "Polypodium vulgare",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "polygon-leaf"
+      ],
+      "brief": "Creeping woodland mound of gracefully arching deeply-pinnate leathery fronds arising along a mossy surface rhizome."
+    },
+    {
+      "species_id": "fern_japanese_painted",
+      "category": "ferns",
+      "batch": "batch_2",
+      "common_name": "Japanese Painted Fern",
+      "botanical_name": "Athyrium niponicum",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Low spreading woodland mound of triangular bipinnate arching fronds with contrasting reddish rachises."
+    },
+    {
+      "species_id": "fern_royal_osmunda",
+      "category": "ferns",
+      "batch": "batch_2",
+      "common_name": "Royal Fern",
+      "botanical_name": "Osmunda regalis",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Tall stately upright clump of widely-spaced bipinnate fronds crowned by brown fertile tassel tips."
+    },
+    {
+      "species_id": "fern_cinnamon_plume",
+      "category": "ferns",
+      "batch": "batch_2",
+      "common_name": "Cinnamon Fern",
+      "botanical_name": "Osmundastrum cinnamomeum",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Outer shuttlecock vase of tall green pinnate fronds ringing upright central cinnamon-brown fertile spore plumes."
+    },
+    {
+      "species_id": "fern_lady_plume",
+      "category": "ferns",
+      "batch": "batch_2",
+      "common_name": "Northern Lady Fern",
+      "botanical_name": "Athyrium filix-femina",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Delicate feathery finely-divided lance-frond clump forming a tall airy fountain with gracefully out-curved tips."
+    },
+    {
+      "species_id": "fern_holly_cyrtomium",
+      "category": "ferns",
+      "batch": "batch_2",
+      "common_name": "Japanese Holly Fern",
+      "botanical_name": "Cyrtomium falcatum",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "as"
+      ],
+      "brief": "Stiff arching evergreen clump of bold pinnate fronds lined with broad glossy sickle-shaped leathery leaflets."
+    },
+    {
+      "species_id": "fern_rabbits_foot",
+      "category": "ferns",
+      "batch": "batch_2",
+      "common_name": "Rabbit's-Foot Fern",
+      "botanical_name": "Davallia fejeensis",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "polygon-leaf"
+      ],
+      "brief": "Mounded clump with creeping furry brown aerial rhizomes trailing around the base beneath lacy triangular fronds."
+    },
+    {
+      "species_id": "fern_silver_brake",
+      "category": "ferns",
+      "batch": "batch_2",
+      "common_name": "Cretan Brake Fern",
+      "botanical_name": "Pteris cretica",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Slender upright stalks dividing palmately into hand-like fingers of long narrow undulating ribbon pinnae."
+    },
+    {
+      "species_id": "fern_elkhorn_cluster",
+      "category": "ferns",
+      "batch": "batch_2",
+      "common_name": "Giant Elkhorn Fern",
+      "botanical_name": "Platycerium superbum",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour"
+      ],
+      "brief": "Broad scalloped upright basal crown mantle backing wide palmate cascading dichotomous antler fronds."
+    },
+    {
+      "species_id": "fern_sensitive_bead",
+      "category": "ferns",
+      "batch": "batch_2",
+      "common_name": "Sensitive Bead Fern",
+      "botanical_name": "Onoclea sensibilis",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Colony of broad deeply-lobed triangular sterile fronds paired with stiff upright beaded brown fertile spore stalks."
+    },
+    {
+      "species_id": "fern_christmas_rosette",
+      "category": "ferns",
+      "batch": "batch_2",
+      "common_name": "Christmas Fern",
+      "botanical_name": "Polystichum acrostichoides",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Low glossy evergreen rosette of arching lance-shaped pinnate fronds with distinctive boot-shaped leaflets."
+    },
+    {
+      "species_id": "fern_rattlesnake_botrychium",
+      "category": "ferns",
+      "batch": "batch_2",
+      "common_name": "Rattlesnake Fern",
+      "botanical_name": "Botrychium virginianum",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Single erect stalk dividing sharply into one horizontal triangular lacy sterile blade and one tall upright spore panicle."
+    },
+    {
+      "species_id": "fern_horsetail_scouring",
+      "category": "ferns",
+      "batch": "batch_2",
+      "common_name": "Scouring-Rush Horsetail",
+      "botanical_name": "Equisetum hyemale",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "as"
+      ],
+      "brief": "Architectural stand of tall jointed hollow segmented green stems marked by dark nodal rings and whorled side shoots."
+    },
+    {
+      "species_id": "grass_pampas_plume",
+      "category": "grasses",
+      "batch": "batch_3",
+      "common_name": "Pampas Grass",
+      "botanical_name": "Cortaderia selloana",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Monumental fountain tussock of long cascading blades topped by tall feathery cream-gold terminal flower plumes."
+    },
+    {
+      "species_id": "grass_maize_cornstalk",
+      "category": "grasses",
+      "batch": "batch_3",
+      "common_name": "Tall Maize Stalk",
+      "botanical_name": "Zea mays",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour",
+        "as"
+      ],
+      "brief": "Stout jointed tall cane with broad alternating arching ribbon leaves, husked side ears, and a branching apical tassel."
+    },
+    {
+      "species_id": "grass_sugarcane_clump",
+      "category": "grasses",
+      "batch": "batch_3",
+      "common_name": "Sugarcane Stand",
+      "botanical_name": "Saccharum officinarum",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Cluster of thick smooth jointed canes crowned by dense apical bursts of long gracefully arching ribbon blades."
+    },
+    {
+      "species_id": "grass_rice_panicle",
+      "category": "grasses",
+      "batch": "batch_3",
+      "common_name": "Paddy Rice Clump",
+      "botanical_name": "Oryza sativa",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Tufted upright slender culms bending heavily under gracefully nodding branching golden grain panicles."
+    },
+    {
+      "species_id": "grass_oat_panicle",
+      "category": "grasses",
+      "batch": "batch_3",
+      "common_name": "Wild Oat Clump",
+      "botanical_name": "Avena sativa",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Slender upright culms topped by airy open pyramidal branching panicles of dangling teardrop oat spikelets."
+    },
+    {
+      "species_id": "grass_barley_awn",
+      "category": "grasses",
+      "batch": "batch_3",
+      "common_name": "Bearded Barley Tuft",
+      "botanical_name": "Hordeum vulgare",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Dense upright tuft of jointed golden stems crowned by compact nodding barley heads bristling with long fine awns."
+    },
+    {
+      "species_id": "grass_sorghum_broom",
+      "category": "grasses",
+      "batch": "batch_3",
+      "common_name": "Grain Sorghum Stalks",
+      "botanical_name": "Sorghum bicolor",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "as"
+      ],
+      "brief": "Cluster of sturdy tall broad-leaved canes each bearing a dense heavy club-shaped reddish-gold seed head."
+    },
+    {
+      "species_id": "grass_blue_fescue",
+      "category": "grasses",
+      "batch": "batch_3",
+      "common_name": "Blue Fescue Dome",
+      "botanical_name": "Festuca glauca",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic"
+      ],
+      "brief": "Compact hemispherical hedgehog-like cushion dome of hundreds of fine radiating spiky needle blades."
+    },
+    {
+      "species_id": "grass_switchgrass_cloud",
+      "category": "grasses",
+      "batch": "batch_3",
+      "common_name": "Prairie Switchgrass",
+      "botanical_name": "Panicum virgatum",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Stiff upright columnar prairie grass clump exploding into fine airy multi-order seed-panicle clouds."
+    },
+    {
+      "species_id": "grass_giant_reed",
+      "category": "grasses",
+      "batch": "batch_3",
+      "common_name": "Giant Mediterranean Reed",
+      "botanical_name": "Arundo donax",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Towering hollow jointed leafy canes lined with broad alternating arching blades and tall feathery terminal plumes."
+    },
+    {
+      "species_id": "grass_common_rush",
+      "category": "grasses",
+      "batch": "batch_3",
+      "common_name": "Soft Marsh Rush",
+      "botanical_name": "Juncus effusus",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic"
+      ],
+      "brief": "Dense wetland sunburst of smooth cylindrical upright-to-curving rush stems with lateral sub-apical flower tufts."
+    },
+    {
+      "species_id": "grass_quaking_briza",
+      "category": "grasses",
+      "batch": "batch_3",
+      "common_name": "Greater Quaking Grass",
+      "botanical_name": "Briza maxima",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Graceful slender tufted culms holding airy panicles of plump dangling heart-shaped pinched-GC spikelets."
+    },
+    {
+      "species_id": "grass_foxtail_millet",
+      "category": "grasses",
+      "batch": "batch_3",
+      "common_name": "Foxtail Millet Clump",
+      "botanical_name": "Setaria italica",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Leafy arching culms crowned by thick drooping fuzzy cylindrical foxtail seed spikes."
+    },
+    {
+      "species_id": "grass_lemongrass_tuft",
+      "category": "grasses",
+      "batch": "batch_3",
+      "common_name": "Lemongrass Clump",
+      "botanical_name": "Cymbopogon citratus",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "query-position"
+      ],
+      "brief": "Bulbous clustered pale basal stalks fanning out into a lush arching fountain of sharp ribbon blades."
+    },
+    {
+      "species_id": "grass_black_mondo",
+      "category": "grasses",
+      "batch": "batch_3",
+      "common_name": "Mondo Grass Rosette",
+      "botanical_name": "Ophiopogon planiscapus",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Low dense rosette mound of smoothly recurved narrow strap blades interspersed with short dark berry spikes."
+    },
+    {
+      "species_id": "flower_giant_sunflower",
+      "category": "flowers",
+      "batch": "batch_3",
+      "common_name": "Giant Sunflower",
+      "botanical_name": "Helianthus annuus",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Tall stout stem with broad heart leaves crowned by a huge Fibonacci-disk flower head ringed in bright yellow ray petals."
+    },
+    {
+      "species_id": "flower_bearded_iris",
+      "category": "flowers",
+      "batch": "batch_3",
+      "common_name": "Tall Bearded Iris",
+      "botanical_name": "Iris germanica",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Flat planar fan of upright sword leaves backing a tall stalk with sculptural 3-upright and 3-drooping purple petals."
+    },
+    {
+      "species_id": "flower_calla_lily",
+      "category": "flowers",
+      "batch": "batch_3",
+      "common_name": "Calla Lily Clump",
+      "botanical_name": "Zantedeschia aethiopica",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour",
+        "as"
+      ],
+      "brief": "Lush cluster of glossy arrow-shaped leaves and smooth stalks bearing coiled funnel-shaped spathes around yellow spadices."
+    },
+    {
+      "species_id": "flower_oriental_lily",
+      "category": "flowers",
+      "batch": "batch_3",
+      "common_name": "Oriental Trumpet Lily",
+      "botanical_name": "Lilium orientalis",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "as"
+      ],
+      "brief": "Tall leafy stem whorled in lance leaves and topped by several dramatic outward-facing 6-petal recurved star blossoms."
+    },
+    {
+      "species_id": "flower_daffodil_clump",
+      "category": "flowers",
+      "batch": "batch_3",
+      "common_name": "Trumpet Daffodil Clump",
+      "botanical_name": "Narcissus pseudonarcissus",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "as"
+      ],
+      "brief": "Spring bulb clump of flat upright strap leaves and erect scapes bearing 6-petal star perianths with central trumpet cups."
+    },
+    {
+      "species_id": "flower_garden_rose",
+      "category": "flowers",
+      "batch": "batch_3",
+      "common_name": "Hybrid Tea Rose Bush",
+      "botanical_name": "Rosa hybrida",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Thorny branching woody stems with pinnate leaves supporting layered spiral multi-ring crimson cupped rose blossoms."
+    },
+    {
+      "species_id": "flower_oriental_poppy",
+      "category": "flowers",
+      "batch": "batch_3",
+      "common_name": "Oriental Poppy Clump",
+      "botanical_name": "Papaver orientale",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Deeply divided ferny basal foliage and gently curving stalks topped with wide scarlet cup blossoms and rounded seed capsules."
+    },
+    {
+      "species_id": "flower_purple_coneflower",
+      "category": "flowers",
+      "batch": "batch_3",
+      "common_name": "Purple Coneflower",
+      "botanical_name": "Echinacea purpurea",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "as"
+      ],
+      "brief": "Sturdy upright branching prairie stems crowned by raised domed orange seed cones ringed by reflexed purple ray petals."
+    },
+    {
+      "species_id": "flower_gladiolus_sword",
+      "category": "flowers",
+      "batch": "batch_3",
+      "common_name": "Sword Gladiolus",
+      "botanical_name": "Gladiolus hortulanus",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Flat vertical fan of upright sword leaves supporting a tall one-sided spike of tiered ruffled funnel blossoms."
+    },
+    {
+      "species_id": "flower_hyacinth_spike",
+      "category": "flowers",
+      "batch": "batch_3",
+      "common_name": "Garden Hyacinth",
+      "botanical_name": "Hyacinthus orientalis",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "as"
+      ],
+      "brief": "Cupped upright basal strap leaves framing a thick dense cylindrical column packed with starry purple florets."
+    },
+    {
+      "species_id": "flower_snapdragon_spire",
+      "category": "flowers",
+      "batch": "batch_3",
+      "common_name": "Garden Snapdragon",
+      "botanical_name": "Antirrhinum majus",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "as"
+      ],
+      "brief": "Branching leafy upright stems packed along the upper half with tiered two-lipped hooded colorful blossoms."
+    },
+    {
+      "species_id": "flower_allium_globe",
+      "category": "flowers",
+      "batch": "batch_3",
+      "common_name": "Giant Allium Globe",
+      "botanical_name": "Allium giganteum",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Recurved basal strap leaves beneath tall naked scapes crowned by dramatic dense spherical starburst purple flower globes."
+    },
+    {
+      "species_id": "flower_sacred_lotus",
+      "category": "flowers",
+      "batch": "batch_3",
+      "common_name": "Sacred Lotus Clump",
+      "botanical_name": "Nelumbo nucifera",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour",
+        "as"
+      ],
+      "brief": "Tall aquatic stems holding wide circular cupped saucer leaves alongside multi-layered pink-red domed lotus blossoms."
+    },
+    {
+      "species_id": "flower_bleeding_heart",
+      "category": "flowers",
+      "batch": "batch_3",
+      "common_name": "Asian Bleeding Heart",
+      "botanical_name": "Lamprocapnos spectabilis",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Mounded ferny compound foliage beneath gracefully overarching stalks hung with rows of dangling heart-shaped lockets."
+    },
+    {
+      "species_id": "flower_king_protea",
+      "category": "flowers",
+      "batch": "batch_3",
+      "common_name": "King Protea",
+      "botanical_name": "Protea cynaroides",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour",
+        "as"
+      ],
+      "brief": "Stout leafy woody stems crowned by huge architectural bowl-shaped blooms ringed with stiff pointed overlapping bracts."
+    },
+    {
+      "species_id": "fruit_chili_pepper",
+      "category": "fruiting_herbs",
+      "batch": "batch_3",
+      "common_name": "Cayenne Chili Pepper",
+      "botanical_name": "Capsicum annuum",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Compact dichotomously branching woody herb with ovate green leaves and glossy curved tapered hanging red chili pods."
+    },
+    {
+      "species_id": "fruit_eggplant_bush",
+      "category": "fruiting_herbs",
+      "batch": "batch_3",
+      "common_name": "Garden Eggplant Bush",
+      "botanical_name": "Solanum melongena",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Sturdy woody branching herb with broad lobed leaves and plump glossy purple teardrop pinched-GC aubergines."
+    },
+    {
+      "species_id": "fruit_blueberry_shrub",
+      "category": "fruiting_herbs",
+      "batch": "batch_3",
+      "common_name": "Highbush Blueberry",
+      "botanical_name": "Vaccinium corymbosum",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Twiggy multi-stemmed fruiting bush covered in oval leaves and dangling clusters of round pinched-GC blue berries."
+    },
+    {
+      "species_id": "fruit_raspberry_cane",
+      "category": "fruiting_herbs",
+      "batch": "batch_3",
+      "common_name": "Red Raspberry Canes",
+      "botanical_name": "Rubus idaeus",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Arching multi-cane bramble bearing trifoliate leaf sprays and clustered pinched-GC crimson aggregate berries."
+    },
+    {
+      "species_id": "fruit_pineapple_crown",
+      "category": "fruiting_herbs",
+      "batch": "batch_3",
+      "common_name": "Pineapple Plant",
+      "botanical_name": "Ananas comosus",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "scale-contour",
+        "as"
+      ],
+      "brief": "Spiky spiral rosette of arching sword leaves supporting a central plump barrel-shaped golden fruit topped by a leafy crown."
+    },
+    {
+      "species_id": "fruit_garden_pea_vine",
+      "category": "fruiting_herbs",
+      "batch": "batch_3",
+      "common_name": "Climbing Garden Pea",
+      "botanical_name": "Pisum sativum",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Slender climbing vine spiraling up a vertical stake with paired leaflets, curling tendrils, blooms, and plump hanging pods."
+    },
+    {
+      "species_id": "fruit_okra_stalk",
+      "category": "fruiting_herbs",
+      "batch": "batch_3",
+      "common_name": "Upright Okra Plant",
+      "botanical_name": "Abelmoschus esculentus",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Sturdy erect stalk with spiraled palmate leaves, creamy cup flowers, and upright pointed ribbed green okra pods."
+    },
+    {
+      "species_id": "fruit_artichoke_thistle",
+      "category": "fruiting_herbs",
+      "batch": "batch_3",
+      "common_name": "Globe Artichoke",
+      "botanical_name": "Cynara cardunculus",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Architectural rosette of deeply cut arching leaves sending up thick branched stalks topped by layered scaly globe buds."
+    },
+    {
+      "species_id": "fruit_rhubarb_clump",
+      "category": "fruiting_herbs",
+      "batch": "batch_3",
+      "common_name": "Garden Rhubarb Clump",
+      "botanical_name": "Rheum rhabarbarum",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour",
+        "as"
+      ],
+      "brief": "Cluster of thick arching crimson stalks holding a dense umbrella of huge heart-shaped corrugated green leaves."
+    },
+    {
+      "species_id": "fruit_sweet_basil",
+      "category": "fruiting_herbs",
+      "batch": "batch_3",
+      "common_name": "Sweet Genovese Basil",
+      "botanical_name": "Ocimum basilicum",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "as"
+      ],
+      "brief": "Compact bushy branching culinary herb covered in decussate opposite pairs of deeply cupped glossy green leaves."
+    },
+    {
+      "species_id": "fruit_garden_mint",
+      "category": "fruiting_herbs",
+      "batch": "batch_3",
+      "common_name": "Spearmint Clump",
+      "botanical_name": "Mentha spicata",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Spreading multi-stem square-stalked herb clump with tiered opposite serrated leaves and pointed terminal lilac flower spikes."
+    },
+    {
+      "species_id": "fruit_passionfruit_vine",
+      "category": "fruiting_herbs",
+      "batch": "batch_3",
+      "common_name": "Purple Passionfruit Vine",
+      "botanical_name": "Passiflora edulis",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Vigorous climbing woody vine spiraling an upright stake with 3-lobed leaves, curling tendrils, blooms, and oval purple GC fruits."
+    },
+    {
+      "species_id": "fruit_cape_gooseberry",
+      "category": "fruiting_herbs",
+      "batch": "batch_3",
+      "common_name": "Cape Gooseberry Lanterns",
+      "botanical_name": "Physalis peruviana",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Spreading fuzzy branching herb hung along its stems with inflated pointed papery orange lantern calyces."
+    },
+    {
+      "species_id": "fruit_pomegranate_dwarf",
+      "category": "fruiting_herbs",
+      "batch": "batch_3",
+      "common_name": "Dwarf Pomegranate",
+      "botanical_name": "Punica granatum Nana",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Twiggy multi-stem ornamental fruit shrub with narrow glossy leaves, scarlet blooms, and crowned round red pomegranates."
+    },
+    {
+      "species_id": "fruit_dragonfruit_cactus",
+      "category": "fruiting_herbs",
+      "batch": "batch_3",
+      "common_name": "Pitaya Dragonfruit Cactus",
+      "botanical_name": "Selenicereus undatus",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Climbing thick segmented succulent cactus spilling over a vertical post and hung with bright scaled magenta fruits."
+    },
+    {
+      "species_id": "root_turnip_bulb",
+      "category": "roots",
+      "batch": "batch_4",
+      "common_name": "Purple-Top Turnip Root",
+      "botanical_name": "Brassica rapa",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "query-position",
+        "as"
+      ],
+      "brief": "Plump globular subterranean storage root shaped via fn tapering into a deep slender taproot beneath upright leafy greens."
+    },
+    {
+      "species_id": "root_radish_cluster",
+      "category": "roots",
+      "batch": "batch_4",
+      "common_name": "Crimson Radish Cluster",
+      "botanical_name": "Raphanus sativus",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Cluster of bright red bulbous underground taproots trailing fine feeder rootlets beneath a compact rosette of lobed leaves."
+    },
+    {
+      "species_id": "root_ginger_hand",
+      "category": "roots",
+      "batch": "batch_4",
+      "common_name": "Ginger Rhizome Hand",
+      "botanical_name": "Zingiber officinale",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Chunky knobbly palmately branching horizontal underground rhizome sending fine roots down and slender reed shoots up."
+    },
+    {
+      "species_id": "root_sweet_potato_cluster",
+      "category": "roots",
+      "batch": "batch_4",
+      "common_name": "Sweet Potato Tubers",
+      "botanical_name": "Ipomoea batatas",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Trailing leafy surface runners anchored above radiating plump fusiform orange subterranean storage tubers."
+    },
+    {
+      "species_id": "root_onion_bulb_mat",
+      "category": "roots",
+      "batch": "batch_4",
+      "common_name": "Bulb Onion Root System",
+      "botanical_name": "Allium cepa",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "stochastic"
+      ],
+      "brief": "Plump rounded basal bulb sending a dense vertical beard of fibrous white roots into soil below hollow upright green tubes."
+    },
+    {
+      "species_id": "root_epiphyte_velamen",
+      "category": "roots",
+      "batch": "batch_4",
+      "common_name": "Vanda Aerial Root Curtain",
+      "botanical_name": "Vanda coerulea",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "query-position",
+        "stochastic"
+      ],
+      "brief": "Distichous leafy epiphyte crown suspending a long tangled waterfall of thick sinuous silvery aerial velamen roots."
+    },
+    {
+      "species_id": "root_cypress_knees",
+      "category": "roots",
+      "batch": "batch_4",
+      "common_name": "Pond Cypress Root Knees",
+      "botanical_name": "Taxodium ascendens",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "query-heading",
+        "as"
+      ],
+      "brief": "Flared trunk stump over spreading horizontal subterranean roots sending conical vertical breathing knees above y = 0 via ?P."
+    },
+    {
+      "species_id": "root_banyan_pillars",
+      "category": "roots",
+      "batch": "batch_4",
+      "common_name": "Curtain Fig Pillar Roots",
+      "botanical_name": "Ficus microcarpa",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "query-heading",
+        "as"
+      ],
+      "brief": "Elevated horizontal woody limbs dropping vertical aerial pillar roots that flare and branch underground below y = 0 via ?P."
+    },
+    {
+      "species_id": "root_strangler_lattice",
+      "category": "roots",
+      "batch": "batch_4",
+      "common_name": "Strangler Fig Root Lattice",
+      "botanical_name": "Ficus aurea",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Hollow cylindrical cage of braided twisting aerial roots descending into a wide subterranean flare beneath a leafy crown."
+    },
+    {
+      "species_id": "root_hemlock_heartroot",
+      "category": "roots",
+      "batch": "batch_4",
+      "common_name": "Mountain Hemlock Heartroot",
+      "botanical_name": "Tsuga mertensiana",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "query-heading",
+        "stochastic"
+      ],
+      "brief": "Basal stump emitting bold obliquely descending diagonal primary woody roots radiating in 3D beneath y = 0."
+    },
+    {
+      "species_id": "root_spruce_plate",
+      "category": "roots",
+      "batch": "batch_4",
+      "common_name": "Sitka Spruce Plate Root",
+      "botanical_name": "Picea sitchensis",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "query-heading",
+        "stochastic"
+      ],
+      "brief": "Wide shallow radiating woody root plate steered horizontally inside -0.8 <= y <= 0 via ?P/?H with fine vertical feeders."
+    },
+    {
+      "species_id": "root_corn_brace",
+      "category": "roots",
+      "batch": "batch_4",
+      "common_name": "Napier Grass Brace Roots",
+      "botanical_name": "Cenchrus purpureus",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "stochastic"
+      ],
+      "brief": "Stout basal stalk nodes emitting stacked conical rings of angled brace roots anchoring into dense subterranean fibrous roots."
+    },
+    {
+      "species_id": "root_lotus_rhizome",
+      "category": "roots",
+      "batch": "batch_4",
+      "common_name": "Water-Lily Aquatic Rhizome",
+      "botanical_name": "Nymphaea odorata",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "query-position",
+        "as"
+      ],
+      "brief": "Segmented sausage-linked horizontal submerged mud rhizome sprouting nodal root tufts below and cupped stems above."
+    },
+    {
+      "species_id": "root_cassava_radial",
+      "category": "roots",
+      "batch": "batch_4",
+      "common_name": "Cassava Storage Roots",
+      "botanical_name": "Manihot esculenta",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Woody stem base radiating thick elongated starchy storage roots obliquely into soil below palmate leafy branches."
+    },
+    {
+      "species_id": "root_tap_sinker",
+      "category": "roots",
+      "batch": "batch_4",
+      "common_name": "Hickory Lateral-Sinker Roots",
+      "botanical_name": "Carya ovata",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "query-heading",
+        "stochastic"
+      ],
+      "brief": "Woody stump sending wide shallow lateral roots that drop deep vertical sinker roots downward using ?P/?H."
+    },
+    {
+      "species_id": "bonsai_formal_upright",
+      "category": "bonsai_desert",
+      "batch": "batch_4",
+      "common_name": "Formal Upright Bonsai (Chokkan)",
+      "botanical_name": "Chokkan conifer",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "as"
+      ],
+      "brief": "Classical straight symmetrically tapered smooth-GC bonsai trunk with nebari root flare and graduated alternating foliage pads."
+    },
+    {
+      "species_id": "bonsai_informal_upright",
+      "category": "bonsai_desert",
+      "batch": "batch_4",
+      "common_name": "Informal Upright Bonsai (Moyogi)",
+      "botanical_name": "Moyogi pine",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Graceful S-curved smooth-GC bonsai trunk placing horizontal layered foliage clouds cleanly on each outer bend."
+    },
+    {
+      "species_id": "bonsai_slanting_shakan",
+      "category": "bonsai_desert",
+      "batch": "batch_4",
+      "common_name": "Slanting Bonsai (Shakan)",
+      "botanical_name": "Shakan bonsai",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "as"
+      ],
+      "brief": "Dramatically tilted 35-degree trunk anchored by strong counter-tension surface roots and stepped horizontal foliage pads."
+    },
+    {
+      "species_id": "bonsai_literati_bunjin",
+      "category": "bonsai_desert",
+      "batch": "batch_4",
+      "common_name": "Literati Bonsai (Bunjingi)",
+      "botanical_name": "Bunjingi pine",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Ultra-slender tall tortuously twisting bare trunk rising gracefully to a minimalist asymmetric upper cloud tuft."
+    },
+    {
+      "species_id": "bonsai_broom_hokidachi",
+      "category": "bonsai_desert",
+      "batch": "batch_4",
+      "common_name": "Broom Style Bonsai (Hokidachi)",
+      "botanical_name": "Hokidachi zelkova",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Straight smooth lower trunk fanning symmetrically from one height into a fine multi-order hemispherical broom crown."
+    },
+    {
+      "species_id": "bonsai_raft_ikadabuki",
+      "category": "bonsai_desert",
+      "batch": "batch_4",
+      "common_name": "Raft Style Bonsai (Ikadabuki)",
+      "botanical_name": "Ikadabuki conifer",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "as"
+      ],
+      "brief": "Horizontal sinuous fallen trunk resting along y = 0 sprouting a balanced row of 6 graduated upright mini-trees."
+    },
+    {
+      "species_id": "bonsai_twin_trunk",
+      "category": "bonsai_desert",
+      "batch": "batch_4",
+      "common_name": "Twin-Trunk Bonsai (Sokan)",
+      "botanical_name": "Sokan maple",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "brief": "Shared flared nebari base splitting into a tall dominant trunk and curved companion trunk sharing one triangular canopy."
+    },
+    {
+      "species_id": "bonsai_forest_yoseue",
+      "category": "bonsai_desert",
+      "batch": "batch_4",
+      "common_name": "Forest Group Bonsai (Yose-ue)",
+      "botanical_name": "Yose-ue grove",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Asymmetric miniature forest of 7 odd-numbered varied-height slender trees arranged in 3D depth across a flat plane."
+    },
+    {
+      "species_id": "desert_golden_barrel",
+      "category": "bonsai_desert",
+      "batch": "batch_4",
+      "common_name": "Golden Barrel Cactus",
+      "botanical_name": "Echinocactus grusonii",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "as"
+      ],
+      "brief": "Plump spherical deeply ribbed cactus globe ringed with golden radial spine clusters and an apical yellow flower crown."
+    },
+    {
+      "species_id": "desert_organ_pipe",
+      "category": "bonsai_desert",
+      "batch": "batch_4",
+      "common_name": "Organ Pipe Cactus",
+      "botanical_name": "Stenocereus thurberi",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Cluster of 11 tall curving upright smooth-GC ribbed columnar cactus arms emerging radially from ground level."
+    },
+    {
+      "species_id": "desert_ocotillo_whips",
+      "category": "bonsai_desert",
+      "batch": "batch_4",
+      "common_name": "Desert Ocotillo",
+      "botanical_name": "Fouquieria splendens",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Dramatic vase burst of 20+ slender unbranched arching spiny canes dotted with tiny leaves and scarlet flame tip clusters."
+    },
+    {
+      "species_id": "desert_cholla_tree",
+      "category": "bonsai_desert",
+      "batch": "batch_4",
+      "common_name": "Jumping Cholla Cactus",
+      "botanical_name": "Cylindropuntia fulgida",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Woody desert cactus trunk branching irregularly into cylindrical spiny segmented chain joints at lively 3D angles."
+    },
+    {
+      "species_id": "desert_palo_verde",
+      "category": "bonsai_desert",
+      "batch": "batch_4",
+      "common_name": "Blue Palo Verde",
+      "botanical_name": "Parkinsonia florida",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "brief": "Sculptural multi-stemmed green-barked desert tree with airy zigzag fine twigs enveloped in golden blossom clouds."
+    },
+    {
+      "species_id": "desert_pachypodium_bottle",
+      "category": "bonsai_desert",
+      "batch": "batch_4",
+      "common_name": "Madagascar Palm Caudex",
+      "botanical_name": "Pachypodium lamerei",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "brief": "Thick swollen spiny bottle-shaped succulent caudex shaped via fn topped by a fountain rosette of narrow lance leaves."
+    },
+    {
+      "species_id": "desert_welwitschia_ribbons",
+      "category": "bonsai_desert",
+      "batch": "batch_4",
+      "common_name": "Welwitschia Desert Plant",
+      "botanical_name": "Welwitschia mirabilis",
+      "target_features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour",
+        "query-position"
+      ],
+      "brief": "Squat woody desert crown unfurling two giant twisting ground-sprawling undulating strap ribbons kept above y = 0 via ?P."
+    }
+  ]
+}

@@ -136,5 +136,8 @@ jobs:
       - name: Corpus validation gate
         run: uv run --project ml rp-ai corpus-validate
 
+      - name: Synth corpus validation gate
+        run: uv run --project ml rp-ai synth-corpus-validate
+
       - name: Benchmark v2 validation gate
         run: xvfb-run -a -s "-screen 0 1280x1024x24" env LIBGL_ALWAYS_SOFTWARE=1 uv run --project ml rp-ai bench-validate --bench-version v2

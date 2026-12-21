@@ -56,8 +56,11 @@ from .corpus import (
     check_grammar_similarity,
     load_manifest,
     merge_fragments,
+    merge_synth_fragments,
     render_corpus_review,
+    render_synth_corpus_gallery,
     validate_corpus,
+    validate_synth_corpus,
 )
 
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -573,6 +576,127 @@ def _cmd_corpus_merge(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_synth_corpus_validate(args: argparse.Namespace) -> int:
+    repo_root = find_repo_root()
+    manifest_path = Path(args.manifest) if args.manifest else None
+    plan_path = Path(args.plan) if args.plan else None
+    synth_dir = Path(args.synth_dir) if args.synth_dir else None
+    try:
+        report = validate_synth_corpus(
+            manifest_path,
+            plan_path=plan_path,
+            synth_dir=synth_dir,
+            fragment=bool(args.fragment),
+            category=args.category,
+            batch=args.batch,
+            species_ids=args.species,
+            latin_samples=args.latin_samples,
+            max_workers=args.workers,
+            cli_binary=args.cli,
+            repo_root=repo_root,
+        )
+    except (BridgeError, OSError, ValueError) as exc:
+        if args.json:
+            print(json.dumps({"ok": False, "global_errors": [str(exc)], "species": []}, indent=2))
+        else:
+            print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        for err in report.global_errors:
+            print(f"[GLOBAL ERROR] {err}", file=sys.stderr)
+        for sp in report.species:
+            if sp.ok:
+                print(
+                    f"[PASS] {sp.species_id} ({sp.category}/{sp.batch}) "
+                    f"lines={sp.line_count} prims={sp.primitive_count} "
+                    f"probes={sp.probes_passed}/{sp.probes_run}"
+                )
+            else:
+                print(
+                    f"[FAIL] {sp.species_id} ({sp.category}/{sp.batch}): "
+                    + "; ".join(sp.errors),
+                    file=sys.stderr,
+                )
+        print(
+            f"synth-corpus-validate: ok={report.ok} plan={report.plan_count} "
+            f"landed={report.passed_count}/{len(report.species)} in {report.elapsed_s:.2f}s"
+        )
+    return 0 if report.ok else 1
+
+
+def _cmd_synth_corpus_merge(args: argparse.Namespace) -> int:
+    repo_root = find_repo_root()
+    output_path = (
+        Path(args.output) if args.output else (repo_root / "synth_corpus" / "manifest.json")
+    )
+    append_to = Path(args.append_to) if args.append_to else None
+    fragment_paths = [Path(p) for p in args.fragments]
+    try:
+        merged = merge_synth_fragments(
+            fragment_paths,
+            output_path,
+            append_to=append_to,
+            replace=bool(args.replace),
+        )
+    except (OSError, ValueError) as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+    print(f"Merged {len(merged.species)} synth_corpus species -> {output_path.resolve()}")
+    return 0
+
+
+def _cmd_synth_corpus_render(args: argparse.Namespace) -> int:
+    repo_root = find_repo_root()
+    manifest_path = Path(args.manifest) if args.manifest else None
+    synth_dir = Path(args.synth_dir) if args.synth_dir else None
+    out_dir = (
+        Path(args.out_dir)
+        if args.out_dir
+        else (repo_root / "ml" / "runs" / "synth-corpus-gallery")
+    )
+    try:
+        report = render_synth_corpus_gallery(
+            manifest_path,
+            out_dir,
+            synth_dir=synth_dir,
+            fragment=bool(args.fragment),
+            category=args.category,
+            batch=args.batch,
+            species_ids=args.species,
+            size=args.size,
+            max_workers=args.workers,
+            montage=not bool(args.no_montage),
+            viewer_binary=args.viewer,
+            repo_root=repo_root,
+        )
+    except (BridgeError, OSError, ValueError) as exc:
+        if args.json:
+            print(json.dumps({"ok": False, "error": str(exc), "species": []}, indent=2))
+        else:
+            print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        for sp in report.species:
+            if not sp.ok:
+                print(f"[RENDER FAIL] {sp.species_id}: {sp.error}", file=sys.stderr)
+        passed = sum(1 for s in report.species if s.ok)
+        print(
+            f"synth-corpus-render: {passed}/{len(report.species)} rendered to {report.out_dir} "
+            f"in {report.elapsed_s:.2f}s"
+        )
+        if report.html_gallery:
+            print(f"  gallery: {report.html_gallery}")
+        for sheet in report.batch_sheets:
+            print(f"  batch_sheet: {sheet}")
+    return 0 if report.ok else 1
+
+
 def _cmd_bench(args: argparse.Namespace) -> int:
     repo_root = find_repo_root()
     bench_ver = args.bench_version
@@ -582,6 +706,9 @@ def _cmd_bench(args: argparse.Namespace) -> int:
     elif args.suite == "full":
         suite_path = repo_root / "benchmarks" / bench_ver / "tasks.json"
         suite_label = "full"
+    elif args.suite == "gen_unseen":
+        suite_path = repo_root / "benchmarks" / bench_ver / "gen_unseen.json"
+        suite_label = "gen_unseen"
     else:
         suite_path = Path(args.suite)
         suite_label = sanitize_task_id(suite_path.stem)
@@ -870,9 +997,10 @@ def _cmd_bench_validate(args: argparse.Namespace) -> int:
             print(f"[ERROR] {err}", file=sys.stderr)
         for warn in report.warnings:
             print(f"[WARN] {warn}", file=sys.stderr)
+        unseen_part = f" gen_unseen={report.gen_unseen_count}" if report.gen_unseen_count else ""
         print(
             f"bench-validate: ok={report.ok} smoke={report.smoke_count} "
-            f"full={report.full_count} errors={len(report.errors)}"
+            f"full={report.full_count}{unseen_part} errors={len(report.errors)}"
         )
     return 0 if report.ok else 1
 
@@ -1318,20 +1446,137 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_cm.set_defaults(func=_cmd_corpus_merge)
 
+    p_scv = sub.add_parser(
+        "synth-corpus-validate",
+        help="Validate synth_corpus/ species_plan, manifest, .rp quality, and anti-leakage.",
+    )
+    p_scv.add_argument(
+        "--manifest",
+        default=None,
+        help="Path to synth_corpus manifest/fragment JSON (default: synth_corpus/manifest.json).",
+    )
+    p_scv.add_argument(
+        "--plan",
+        default=None,
+        help="Path to species_plan.json (default: <synth_dir>/species_plan.json).",
+    )
+    p_scv.add_argument(
+        "--synth-dir",
+        default=None,
+        help="Base synth_corpus directory containing `archetypes/`.",
+    )
+    p_scv.add_argument(
+        "--fragment",
+        action="store_true",
+        help="Validate a batch/category fragment without requiring a full 1:1 disk sweep.",
+    )
+    p_scv.add_argument(
+        "--category",
+        choices=CATEGORIES,
+        default=None,
+        help="Filter validation to one category slug.",
+    )
+    p_scv.add_argument(
+        "--batch", default=None, help="Filter validation to one batch (e.g. batch_1)."
+    )
+    p_scv.add_argument(
+        "--species",
+        action="append",
+        default=None,
+        help="Filter validation to specific species_id(s) (repeatable).",
+    )
+    p_scv.add_argument(
+        "--latin-samples",
+        type=int,
+        default=5,
+        help="Deterministic Latin-hypercube probes per species (default: 5).",
+    )
+    p_scv.add_argument("--workers", type=int, default=None, help="CliWorkerPool size.")
+    p_scv.add_argument("--cli", default=None, help="Explicit rubberplant CLI binary path.")
+    p_scv.add_argument("--json", action="store_true", help="Print machine-readable JSON summary.")
+    p_scv.set_defaults(func=_cmd_synth_corpus_validate)
+
+    p_scm = sub.add_parser(
+        "synth-corpus-merge",
+        help="Merge synth_corpus batch fragments into synth_corpus/manifest.json.",
+    )
+    p_scm.add_argument("fragments", nargs="+", help="Paths to synth_corpus fragment JSON files.")
+    p_scm.add_argument(
+        "-o",
+        "--output",
+        default=None,
+        help="Output manifest path (default: synth_corpus/manifest.json).",
+    )
+    p_scm.add_argument(
+        "--append-to",
+        default=None,
+        help="Optional existing manifest JSON to preserve and append new fragments into.",
+    )
+    p_scm.add_argument(
+        "--replace",
+        action="store_true",
+        help="Allow later fragments to overwrite duplicate species_ids.",
+    )
+    p_scm.set_defaults(func=_cmd_synth_corpus_merge)
+
+    p_scr = sub.add_parser(
+        "synth-corpus-render",
+        help="Render 2x2 contact sheets, montages, and HTML gallery for synth_corpus/.",
+    )
+    p_scr.add_argument(
+        "--manifest",
+        default=None,
+        help="Path to synth_corpus manifest/fragment JSON (default: synth_corpus/manifest.json).",
+    )
+    p_scr.add_argument(
+        "--synth-dir",
+        default=None,
+        help="Base synth_corpus directory containing `archetypes/`.",
+    )
+    p_scr.add_argument(
+        "--fragment",
+        action="store_true",
+        help="Resolve archetypes relative to `<repo>/synth_corpus` when --synth-dir is omitted.",
+    )
+    p_scr.add_argument(
+        "--category",
+        choices=CATEGORIES,
+        default=None,
+        help="Filter rendering to one category slug.",
+    )
+    p_scr.add_argument(
+        "--batch", default=None, help="Filter rendering to one batch (e.g. batch_1)."
+    )
+    p_scr.add_argument(
+        "--species",
+        action="append",
+        default=None,
+        help="Filter rendering to specific species_id(s) (repeatable).",
+    )
+    p_scr.add_argument(
+        "--out-dir", default=None, help="Output directory for PNGs and HTML gallery."
+    )
+    p_scr.add_argument("--size", type=int, default=512, help="Contact-sheet square size (px).")
+    p_scr.add_argument("--workers", type=int, default=4, help="ViewerWorkerPool size 1..8 (4).")
+    p_scr.add_argument("--no-montage", action="store_true", help="Skip montages and HTML gallery.")
+    p_scr.add_argument("--viewer", default=None, help="Explicit rubberplant-viewer binary path.")
+    p_scr.add_argument("--json", action="store_true", help="Print machine-readable JSON summary.")
+    p_scr.set_defaults(func=_cmd_synth_corpus_render)
+
     p_b = sub.add_parser(
         "bench",
-        help="Run the benchmark suite (smoke or full) and write run_manifest/summary/gallery.",
+        help="Run a benchmark suite (smoke, full, or gen_unseen) and write manifest/summary.",
     )
     p_b.add_argument(
         "--suite",
         default="smoke",
-        help="Benchmark suite: 'smoke', 'full', or path to suite JSON (default: smoke).",
+        help="Suite: 'smoke', 'full', 'gen_unseen', or path to suite JSON (default: smoke).",
     )
     p_b.add_argument(
         "--bench-version",
         choices=("v1", "v2"),
         default="v2",
-        help="Benchmark directory version for --suite smoke|full (default: v2).",
+        help="Benchmark directory version for --suite smoke|full|gen_unseen (default: v2).",
     )
     p_b.add_argument(
         "--prompt-pack",

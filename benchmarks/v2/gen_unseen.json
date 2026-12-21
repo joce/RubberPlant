@@ -1,0 +1,278 @@
+{
+  "version": 2,
+  "suite": "custom",
+  "description": "Frozen 15-task strictly unseen-species generation benchmark (BP.5 §2.3): 10 test-concept species + 5 novel out-of-corpus botanical species, zero overlap with corpus train, tasks.json generation, smoke.json generation, or synth_corpus/.",
+  "tasks": [
+    {
+      "id": "unseen_gen_pyramidal_fir",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a tall, conical boreal pyramidal fir tree (`height >= 5.0`, `aspect_ratio >= 1.5`) with a straight woody trunk (bare `F` or `StartGC`), tiered whorled boughs across `>= 3` branching orders, dense evergreen needle foliage (`total_primitives >= 150`), and upright pinched `!(0)` `ContourCircle` generalized-cylinder cones (`gc_count >= 8`).",
+      "seed": 0,
+      "tags": ["gen_unseen", "conifers", "gc", "cones"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "StartGC", "require_used": true },
+        { "kind": "source_contains_token", "token": "ContourCircle", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.height", "min": 5.0 },
+        { "kind": "stats_range", "metric": "geometry.aspect_ratio", "min": 1.5 },
+        { "kind": "stats_range", "metric": "geometry.gc_count", "min": 8 },
+        { "kind": "stats_range", "metric": "geometry.total_primitives", "min": 150 },
+        { "kind": "branch_order_growth", "min_populated_orders": 3, "require_order0_populated": false, "max_root_order": 1, "min_lateral_ratio": 0.12 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.25 }
+      ]
+    },
+    {
+      "id": "unseen_gen_orchard_apple",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a spreading vase-shaped orchard apple tree (`height >= 3.5`, `crown_width >= 3.0`, `aspect_ratio` in `[0.60, 1.45]`) using at least one `fn` shaping helper, a stout woody trunk rising into open multi-order limbs (`>= 3` orders), leafy canopy clusters (`foliage_primitives >= 50`), and hanging pinched `!(0)` `ContourCircle` generalized-cylinder apples (`gc_count >= 12`).",
+      "seed": 0,
+      "tags": ["gen_unseen", "broadleaf", "fn", "gc", "fruit"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "fn", "require_used": true },
+        { "kind": "source_contains_token", "token": "StartGC", "require_used": true },
+        { "kind": "source_contains_token", "token": "ContourCircle", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.height", "min": 3.5 },
+        { "kind": "stats_range", "metric": "geometry.crown_width", "min": 3.0 },
+        { "kind": "stats_range", "metric": "geometry.aspect_ratio", "min": 0.60, "max": 1.45 },
+        { "kind": "stats_range", "metric": "geometry.gc_count", "min": 12 },
+        { "kind": "stats_range", "metric": "geometry.foliage_primitives", "min": 50 },
+        { "kind": "branch_order_growth", "min_populated_orders": 3, "require_order0_populated": false, "max_root_order": 1, "min_lateral_ratio": 0.20 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.25 }
+      ]
+    },
+    {
+      "id": "unseen_gen_pergola_wisteria",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a flowering Japanese wisteria trained over a woody pergola arbor (`height >= 2.5`, `crown_width >= 2.8`) using gravity `tropism` and `as` interpretation rules to draw leaves and pendulous hanging clusters of purple blossom racemes (`foliage_primitives >= 80`, `axial_segment_count >= 60`, grounded near `y = 0`).",
+      "seed": 0,
+      "tags": ["gen_unseen", "weeping", "as", "tropism", "pergola"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "as", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.height", "min": 2.5 },
+        { "kind": "stats_range", "metric": "geometry.crown_width", "min": 2.8 },
+        { "kind": "stats_range", "metric": "geometry.axial_segment_count", "min": 60 },
+        { "kind": "stats_range", "metric": "geometry.foliage_primitives", "min": 80 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.25 }
+      ]
+    },
+    {
+      "id": "unseen_gen_banana_clump",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a tropical multi-stem banana clump (`height >= 3.0`, `crown_width >= 2.5`) with thick upright pseudostems (bare `F` or `StartGC`) crowned by broad arching paddle leaves built with `StartGC` and `ContourCup` generalized cylinders (`gc_count >= 18`, `width_max >= 0.25`, grounded near `y = 0`).",
+      "seed": 0,
+      "tags": ["gen_unseen", "palms", "gc", "contour_cup"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "StartGC", "require_used": true },
+        { "kind": "source_contains_token", "token": "ContourCup", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.height", "min": 3.0 },
+        { "kind": "stats_range", "metric": "geometry.crown_width", "min": 2.5 },
+        { "kind": "stats_range", "metric": "geometry.gc_count", "min": 18 },
+        { "kind": "stats_range", "metric": "geometry.width_max", "min": 0.25 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.25 }
+      ]
+    },
+    {
+      "id": "unseen_gen_hartstongue_fern",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a fountain rosette of undivided, gently wavy hart's-tongue fern strap fronds (`aspect_ratio <= 1.0`, `crown_width >= 1.5`) built with `StartGC` and `ContourCup` (or `ContourV`) generalized cylinders and an `fn` width/wave profile helper (`gc_count >= 14`, grounded near `y = 0`).",
+      "seed": 0,
+      "tags": ["gen_unseen", "ferns", "gc", "fn"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "StartGC", "require_used": true },
+        { "kind": "source_contains_token", "token": "fn", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.gc_count", "min": 14 },
+        { "kind": "stats_range", "metric": "geometry.crown_width", "min": 1.5 },
+        { "kind": "stats_range", "metric": "geometry.aspect_ratio", "min": 0.15, "max": 1.0 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.30, "max": 0.25 }
+      ]
+    },
+    {
+      "id": "unseen_gen_compound_umbel",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a tall herbaceous compound-umbel flowering plant (like wild carrot / Queen Anne's lace, `height >= 1.8`) whose upright stalk divides into radial primary rays and secondary umbellets (`>= 3` branching orders, `axial_segment_count >= 50`) topped by flat-topped dense white/yellow floret clusters (`foliage_primitives >= 60`).",
+      "seed": 0,
+      "tags": ["gen_unseen", "flowers", "umbel"],
+      "assertions": [
+        { "kind": "stats_range", "metric": "geometry.height", "min": 1.8 },
+        { "kind": "stats_range", "metric": "geometry.axial_segment_count", "min": 50 },
+        { "kind": "stats_range", "metric": "geometry.foliage_primitives", "min": 60 },
+        { "kind": "branch_order_growth", "min_populated_orders": 3, "require_order0_populated": false, "max_root_order": 1, "min_lateral_ratio": 0.15 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.25 }
+      ]
+    },
+    {
+      "id": "unseen_gen_trailing_gourd",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a low, sprawling ground-hugging squash/gourd vine (`aspect_ratio <= 0.65`, `crown_width >= 3.0`, `bbox.min[1]` in `[-0.35, 0.30]`) using environmental `?P` position queries to keep trailing runners near ground level, broad leafy petioles (`foliage_primitives >= 25`), and plump pinched `!(0)` `ContourCircle` generalized-cylinder gourds (`gc_count >= 3`).",
+      "seed": 0,
+      "tags": ["gen_unseen", "fruiting_herbs", "query_p", "gc"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "?P", "require_used": true },
+        { "kind": "source_contains_token", "token": "StartGC", "require_used": true },
+        { "kind": "source_contains_token", "token": "ContourCircle", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.crown_width", "min": 3.0 },
+        { "kind": "stats_range", "metric": "geometry.aspect_ratio", "min": 0.08, "max": 0.65 },
+        { "kind": "stats_range", "metric": "geometry.gc_count", "min": 3 },
+        { "kind": "stats_range", "metric": "geometry.foliage_primitives", "min": 25 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.35, "max": 0.30 }
+      ]
+    },
+    {
+      "id": "unseen_gen_papyrus_clump",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a marsh papyrus clump (`height >= 2.5`) of multiple upright smooth stems (`axial_segment_count >= 120`, `>= 3` branching orders) crowned by starburst radial umbels of slender arching green rays (`total_primitives >= 150`, grounded near `y = 0`).",
+      "seed": 0,
+      "tags": ["gen_unseen", "grasses", "umbel"],
+      "assertions": [
+        { "kind": "stats_range", "metric": "geometry.height", "min": 2.5 },
+        { "kind": "stats_range", "metric": "geometry.axial_segment_count", "min": 120 },
+        { "kind": "stats_range", "metric": "geometry.total_primitives", "min": 150 },
+        { "kind": "branch_order_growth", "min_populated_orders": 3, "require_order0_populated": false, "max_root_order": 1, "min_lateral_ratio": 0.15 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.25 }
+      ]
+    },
+    {
+      "id": "unseen_gen_mangrove_props",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a coastal red mangrove tree supported by arched aerial prop roots that plunge below `y = 0` (`bbox.min[1] <= -0.8`, `bbox.max[1] >= 2.5`) using environmental `?P` queries to transition or branch submerged roots below ground, topped by a multi-order leafy crown (`>= 3` orders, `foliage_primitives >= 40`).",
+      "seed": 0,
+      "tags": ["gen_unseen", "roots", "query_p"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "?P", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "max": -0.8 },
+        { "kind": "stats_range", "metric": "geometry.bbox.max[1]", "min": 2.5 },
+        { "kind": "stats_range", "metric": "geometry.foliage_primitives", "min": 40 },
+        { "kind": "branch_order_growth", "min_populated_orders": 3, "require_order0_populated": false, "max_root_order": 1, "min_lateral_ratio": 0.15 }
+      ]
+    },
+    {
+      "id": "unseen_gen_gnarled_olive",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create an ancient gnarled Mediterranean olive tree (`height >= 3.0`, `width_max >= 0.45`, `crown_width >= 2.8`) featuring a stout, twisted `StartGC` + `ContourCircle` trunk, crooked spreading limbs (`>= 3` branching orders), silvery-green lance leaves (`foliage_primitives >= 60`), and small olives.",
+      "seed": 0,
+      "tags": ["gen_unseen", "bonsai_desert", "gc"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "StartGC", "require_used": true },
+        { "kind": "source_contains_token", "token": "ContourCircle", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.height", "min": 3.0 },
+        { "kind": "stats_range", "metric": "geometry.crown_width", "min": 2.8 },
+        { "kind": "stats_range", "metric": "geometry.width_max", "min": 0.45 },
+        { "kind": "stats_range", "metric": "geometry.foliage_primitives", "min": 60 },
+        { "kind": "branch_order_growth", "min_populated_orders": 3, "require_order0_populated": false, "max_root_order": 1, "min_lateral_ratio": 0.20 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.25 }
+      ]
+    },
+    {
+      "id": "unseen_gen_hydrangea_shrub",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a rounded multi-stem woody garden hydrangea shrub (`height` in `[1.0, 3.0]`, `aspect_ratio <= 1.0`) with branching woody canes (`>= 2` orders), broad opposite green leaves, and large domed corymb flower heads built with `StartGC` + `ContourCup` petals (`gc_count >= 24`, `foliage_primitives >= 60`).",
+      "seed": 0,
+      "tags": ["gen_unseen", "shrubs", "gc", "contour_cup", "novel"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "StartGC", "require_used": true },
+        { "kind": "source_contains_token", "token": "ContourCup", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.height", "min": 1.0, "max": 3.0 },
+        { "kind": "stats_range", "metric": "geometry.aspect_ratio", "min": 0.30, "max": 1.0 },
+        { "kind": "stats_range", "metric": "geometry.gc_count", "min": 24 },
+        { "kind": "stats_range", "metric": "geometry.foliage_primitives", "min": 60 },
+        { "kind": "branch_order_growth", "min_populated_orders": 2, "require_order0_populated": false, "max_root_order": 1, "min_lateral_ratio": 0.20 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.25 }
+      ]
+    },
+    {
+      "id": "unseen_gen_ginkgo_tree",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a tall stochastic *Ginkgo biloba* tree using `weight` alternatives (`height >= 5.0`, `>= 3` branching orders) with a straight ascending trunk, ascending angular branches, and clusters of golden-yellow fan-shaped bilobed leaves (`foliage_primitives >= 60`, grounded near `y = 0`).",
+      "seed": 0,
+      "tags": ["gen_unseen", "broadleaf", "stochastic", "weight", "novel"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "weight", "require_used": true },
+        { "kind": "multi_seed_distinct", "seeds": [0, 1, 2, 3, 4, 5], "min_distinct": 2, "min_relative_delta": 0.025, "min_silhouette_diff": 0.05 },
+        { "kind": "stats_range", "metric": "geometry.height", "min": 5.0 },
+        { "kind": "stats_range", "metric": "geometry.foliage_primitives", "min": 60 },
+        { "kind": "branch_order_growth", "min_populated_orders": 3, "require_order0_populated": false, "max_root_order": 1, "min_lateral_ratio": 0.15 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.25 }
+      ]
+    },
+    {
+      "id": "unseen_gen_giant_sequoia",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a monumental giant sequoia tree (`height >= 8.0`, `width_max >= 1.0`, `aspect_ratio >= 1.8`) featuring a massive root-flared bare lower `StartGC` + `ContourCircle` trunk shaped with an `fn` taper profile helper, topped by high stout rounded crown boughs (`>= 3` orders) and dense scale foliage (`total_primitives >= 150`).",
+      "seed": 0,
+      "tags": ["gen_unseen", "conifers", "gc", "fn", "novel"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "StartGC", "require_used": true },
+        { "kind": "source_contains_token", "token": "ContourCircle", "require_used": true },
+        { "kind": "source_contains_token", "token": "fn", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.height", "min": 8.0 },
+        { "kind": "stats_range", "metric": "geometry.width_max", "min": 1.0 },
+        { "kind": "stats_range", "metric": "geometry.aspect_ratio", "min": 1.8 },
+        { "kind": "stats_range", "metric": "geometry.total_primitives", "min": 150 },
+        { "kind": "branch_order_growth", "min_populated_orders": 3, "require_order0_populated": false, "max_root_order": 1, "min_lateral_ratio": 0.10 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.25 }
+      ]
+    },
+    {
+      "id": "unseen_gen_monstera_clump",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a lush tropical *Monstera* plant clump (`height >= 1.5`, `crown_width >= 1.8`, `aspect_ratio <= 1.35`) with thick arching petioles, aerial roots, and broad cupped/lobed leaves built with `StartGC` and `ContourCup` generalized cylinders (`gc_count >= 14`, `foliage_primitives >= 20`, grounded near `y = 0`).",
+      "seed": 0,
+      "tags": ["gen_unseen", "palms", "gc", "contour_cup", "novel"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "StartGC", "require_used": true },
+        { "kind": "source_contains_token", "token": "ContourCup", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.height", "min": 1.5 },
+        { "kind": "stats_range", "metric": "geometry.crown_width", "min": 1.8 },
+        { "kind": "stats_range", "metric": "geometry.aspect_ratio", "min": 0.30, "max": 1.35 },
+        { "kind": "stats_range", "metric": "geometry.gc_count", "min": 14 },
+        { "kind": "stats_range", "metric": "geometry.foliage_primitives", "min": 20 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.25 }
+      ]
+    },
+    {
+      "id": "unseen_gen_joshua_tree",
+      "category": "generation",
+      "starter_path": null,
+      "base_dir": "examples",
+      "instruction": "Create a Mojave Joshua tree (*Yucca brevifolia*, `height >= 3.5`, `width_max >= 0.28`) built with a stout fibrous `StartGC` + `ContourCircle` trunk dividing into irregular dichotomous Y-forks (`>= 3` branching orders) whose tips terminate in spiky radial starburst tufts of dagger leaves (`total_primitives >= 120`, grounded near `y = 0`).",
+      "seed": 0,
+      "tags": ["gen_unseen", "bonsai_desert", "gc", "novel"],
+      "assertions": [
+        { "kind": "source_contains_token", "token": "StartGC", "require_used": true },
+        { "kind": "source_contains_token", "token": "ContourCircle", "require_used": true },
+        { "kind": "stats_range", "metric": "geometry.height", "min": 3.5 },
+        { "kind": "stats_range", "metric": "geometry.width_max", "min": 0.28 },
+        { "kind": "stats_range", "metric": "geometry.total_primitives", "min": 120 },
+        { "kind": "branch_order_growth", "min_populated_orders": 3, "require_order0_populated": false, "max_root_order": 1, "min_lateral_ratio": 0.15 },
+        { "kind": "stats_range", "metric": "geometry.bbox.min[1]", "min": -0.25, "max": 0.25 }
+      ]
+    }
+  ]
+}
