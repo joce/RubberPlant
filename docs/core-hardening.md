@@ -114,12 +114,12 @@ type RuleFiring =
       /// Strict predecessor parameter count.
       Arity: int
       /// Total times this production rule fired across all derivation steps.
-      Count: int }
+      Count: int64 }
 
 type DerivationTrace =
     { Steps: int
       FixedPointReached: bool
-      TotalRuleFirings: int
+      TotalRuleFirings: int64
       RuleFirings: RuleFiring list }
 
 type TurtleTrace =
@@ -147,7 +147,7 @@ type TurtleTrace =
 | `drawing_modules` | `int` | `Drawing.Length` (total `Sym` count after `as` interpretation) |
 | `max_bracket_depth` | `int` | Maximum `[` nesting depth reached anywhere in `Derived` (`0` if unbranched) |
 | `fixed_point_reached` | `bool` | `true` iff `steps > 0` and the final step left the L-string unchanged |
-| `total_rule_firings` | `int` | Total production rule firings across all derivation steps |
+| `total_rule_firings` | `int64` | Total production rule firings across all derivation steps |
 | `rule_firings` | `array` | One `{ "line", "predecessor", "arity", "count" }` object per production rule in source order (including `count: 0`) |
 
 #### `geometry` section

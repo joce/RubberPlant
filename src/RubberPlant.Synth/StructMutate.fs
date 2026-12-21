@@ -62,20 +62,34 @@ let private derivationEqualModuloLine (a: Stats.DerivationStats) (b: Stats.Deriv
     && a.TotalRuleFirings = b.TotalRuleFirings
     && normFirings a.RuleFirings = normFirings b.RuleFirings
 
+/// Shared evaluation-work budget across prelude `let` and weighted-branch
+/// evaluation so small adversarial inputs cannot monopolize a batch worker.
+type private EvalBudget =
+    { mutable RemainingSteps: int
+      mutable RemainingFnCalls: int
+      mutable Exhausted: bool }
+
+let private createEvalBudget () : EvalBudget =
+    { RemainingSteps = 50_000
+      RemainingFnCalls = 10_000
+      Exhausted = false }
+
 /// Pure prelude expression evaluator for constant weights (returns `None` if
-/// any rule parameter, work-budget overflow, or runtime error is encountered).
+/// any rule parameter, shared work-budget exhaustion, or runtime error occurs).
 let private tryEvalPreludeExpr
+    (budget: EvalBudget)
     (lets: Map<string, float>)
     (fns: Map<string, FnDecl>)
     (expr: Expr)
     : float option =
-    let mutable fnCalls = 0
-    let maxFnCalls = 10_000
-
     let rec eval (env: Map<string, float>) (depth: int) (e: Expr) : float option =
-        if depth > 32 || fnCalls > maxFnCalls then
+        if depth > 32 || budget.Exhausted then
+            None
+        elif budget.RemainingSteps <= 0 then
+            budget.Exhausted <- true
             None
         else
+            budget.RemainingSteps <- budget.RemainingSteps - 1
             match e with
             | Num v when Double.IsFinite v -> Some v
             | Num _ -> None
@@ -148,11 +162,11 @@ let private tryEvalPreludeExpr
                     | _ ->
                         match fns.TryFind name with
                         | Some decl when decl.Params.Length = vals.Length ->
-                            fnCalls <- fnCalls + 1
-
-                            if fnCalls > maxFnCalls then
+                            if budget.RemainingFnCalls <= 0 then
+                                budget.Exhausted <- true
                                 None
                             else
+                                budget.RemainingFnCalls <- budget.RemainingFnCalls - 1
                                 let mutable fnEnv = lets
 
                                 for j = 0 to decl.Params.Length - 1 do
@@ -163,14 +177,14 @@ let private tryEvalPreludeExpr
 
     eval lets 0 expr
 
-let private collectPreludeEnv (file: File) : Map<string, float> * Map<string, FnDecl> =
+let private collectPreludeEnv (budget: EvalBudget) (file: File) : Map<string, float> * Map<string, FnDecl> =
     let mutable lets = Map.empty<string, float>
     let mutable fns = Map.empty<string, FnDecl>
 
     for item in file do
         match item with
         | Let(name, e, _) ->
-            match tryEvalPreludeExpr lets fns e with
+            match tryEvalPreludeExpr budget lets fns e with
             | Some v -> lets <- lets.Add(name, v)
             | None -> ()
         | Fn d -> fns <- fns.Add(d.Name, d)
@@ -278,7 +292,8 @@ let mutateStripWeight (seed: int64) (file: File) : MutationOutcome =
         if not hasWeighted then
             NotApplicable "no weighted (`weight`) productions found"
         else
-            let lets, fns = collectPreludeEnv file
+            let evalBudget = createEvalBudget ()
+            let lets, fns = collectPreludeEnv evalBudget file
             let mutable rng = Rng.create seed
             let strippedRules = ResizeArray<string * int>()
 
@@ -306,7 +321,7 @@ let mutateStripWeight (seed: int64) (file: File) : MutationOutcome =
                 match grp with
                 | [ single ] -> single, 0
                 | _ ->
-                    let evals = grp |> List.map (fun b -> tryEvalPreludeExpr lets fns b.Weight)
+                    let evals = grp |> List.map (fun b -> tryEvalPreludeExpr evalBudget lets fns b.Weight)
 
                     if evals |> List.forall Option.isSome then
                         let ws = evals |> List.map Option.get
@@ -478,7 +493,7 @@ let mutateAddWeight (seed: int64) (file: File) : MutationOutcome =
         else
             let firedSet =
                 baseStats.Derivation.RuleFirings
-                |> List.filter (fun rf -> rf.Count > 0)
+                |> List.filter (fun rf -> rf.Count > 0L)
                 |> List.map (fun rf -> rf.Predecessor, rf.Arity)
                 |> Set.ofList
 
@@ -1728,7 +1743,7 @@ let mutateTruncateOrder (seed: int64) (file: File) : MutationOutcome =
 
             let firedSet =
                 baseStats.Derivation.RuleFirings
-                |> List.filter (fun rf -> rf.Count > 0)
+                |> List.filter (fun rf -> rf.Count > 0L)
                 |> List.map _.Predecessor
                 |> Set.ofList
 

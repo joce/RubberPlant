@@ -542,6 +542,47 @@ A(k) :
               let _ = expectApplied "bounded weight eval" (Mutate.mutate StructStripWeight 0L [] expSrc)
               sw.Stop()
               Expect.isLessThan sw.ElapsedMilliseconds 2000L "exponential weight DAG must not hang"
+
+              // Shared file-wide budget regression: prelude `let` calls consume the same
+              // 10,000 fn-call budget as `pickWinner`. One `let` calling `g12(1)` (8,191 calls)
+              // stays within budget so `pickWinner` always picks `F(2)`, whereas two `let`s
+              // calling `g12(1)` (16,382 > 10,000) exhaust the shared budget before `pickWinner`
+              // evaluates `weight 0.001` vs `weight 1000`, forcing RNG fallback across seeds.
+              let g12Fns =
+                  [ yield "fn g0(x) = x;"
+                    for i in 1..12 do
+                        yield $"fn g%d{i}(x) = g%d{i - 1}(x) + g%d{i - 1}(x);" ]
+                  |> String.concat "\n"
+
+              let withinBudgetSrc =
+                  g12Fns
+                  + "\nlet v1 = g12(1);\nsettings { derivations = 1; }\naxiom: A;\n"
+                  + "A :\n  weight 0.001 -> F(1)\n  weight 1000 -> F(2);\n"
+
+              let alwaysF2WithinBudget =
+                  [ 0L .. 7L ]
+                  |> List.forall (fun s ->
+                      let r = expectApplied $"within budget seed %d{s}" (Mutate.mutate StructStripWeight s [] withinBudgetSrc)
+                      r.BeforeSource.Contains "F(2)" && not (r.BeforeSource.Contains "F(1)"))
+
+              Expect.isTrue alwaysF2WithinBudget "within-budget prelude leaves pickWinner able to pick F(2)"
+
+              let sharedSrc =
+                  g12Fns
+                  + "\nlet v1 = g12(1);\nlet v2 = g12(1);\nsettings { derivations = 1; }\naxiom: A;\n"
+                  + "A :\n  weight 0.001 -> F(1)\n  weight 1000 -> F(2);\n"
+
+              let sw2 = System.Diagnostics.Stopwatch.StartNew()
+
+              let pickedF1 =
+                  [ 0L .. 15L ]
+                  |> List.exists (fun s ->
+                      let r = expectApplied $"shared budget seed %d{s}" (Mutate.mutate StructStripWeight s [] sharedSrc)
+                      r.BeforeSource.Contains "F(1)")
+
+              sw2.Stop()
+              Expect.isLessThan sw2.ElapsedMilliseconds 2000L "shared budget must bound multi-let/multi-branch eval"
+              Expect.isTrue pickedF1 "prelude exhaustion must propagate to pickWinner (RNG fallback can pick F(1))"
           }
 
           test "StructAddWeight adds RP0009-safe multi-seed stochasticity to deterministic files" {

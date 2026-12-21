@@ -62,7 +62,7 @@ b at 1 -> a(0);
               // Just past t = 0, a(1) divides immediately via A3
               let s, trace = deriveRawAt 0.25 src
               Expect.equal (LString.format s) "a(0.25)b(0.25)b(0.5)[+(45)s(2.25)]" "t = 0.25 divides a(1)"
-              Expect.equal trace.TotalRuleFirings 1 "one division"
+              Expect.equal trace.TotalRuleFirings 1L "one division"
           }
 
           test "ABOP eq 6.1: Anabaena catenula symmetric timed cell division" {
@@ -94,13 +94,13 @@ b at 1 -> a(0);
 
               let s1, t1 = deriveRawAt 1.25 src
               Expect.equal (LString.format s1) "a(0.25)b(0.75)" "t = 1.25"
-              Expect.equal t1.TotalRuleFirings 1 "1 division at t = 1.25"
+              Expect.equal t1.TotalRuleFirings 1L "1 division at t = 1.25"
 
               let s2, t2 = deriveRawAt 1.75 src
               Expect.equal (LString.format s2) "a(0.75)a(0.25)" "t = 1.75: b(0.5) divided at 1.5"
-              Expect.equal t2.TotalRuleFirings 2 "2 divisions at t = 1.75"
-              Expect.equal t2.RuleFirings[0].Count 1 "a fired once"
-              Expect.equal t2.RuleFirings[1].Count 1 "b fired once"
+              Expect.equal t2.TotalRuleFirings 2L "2 divisions at t = 1.75"
+              Expect.equal t2.RuleFirings[0].Count 1L "a fired once"
+              Expect.equal t2.RuleFirings[1].Count 1L "b fired once"
           }
 
           test "ABOP §6.2.1-6.2.2: branching, non-dividing internodes s, and continuous as growth" {
@@ -128,12 +128,12 @@ b(t) as F(t);
               Expect.equal output.DerivationTrace.Steps 0 "steps is 0"
               Expect.equal output.DerivationTrace.Time (Some 2.5) "time is 2.5"
               Expect.isFalse output.DerivationTrace.FixedPointReached "fixed_point_reached is false"
-              Expect.equal output.DerivationTrace.TotalRuleFirings 2 "2 divisions"
+              Expect.equal output.DerivationTrace.TotalRuleFirings 2L "2 divisions"
 
               Expect.equal
                   output.DerivationTrace.RuleFirings
-                  [ { Line = 4; Predecessor = "a"; Arity = 1; Count = 2 }
-                    { Line = 5; Predecessor = "b"; Arity = 1; Count = 0 } ]
+                  [ { Line = 4; Predecessor = "a"; Arity = 1; Count = 2L }
+                    { Line = 5; Predecessor = "b"; Arity = 1; Count = 0L } ]
                   "rule firings in source order including unused rule b"
 
               // Verify interpretation uses deterministic exp
@@ -223,7 +223,7 @@ b at 1.1 -> a(0.2) s(0);
                   for t in [ tExact; ta + tb ] do
                       let mT = { m with Settings = { m.Settings with Time = Some t } }
                       let direct, directTrace = Expect.wantOk (TimedDerivation.deriveWithTrace Limits.defaults mT) label
-                      Expect.equal directTrace.TotalRuleFirings expectedDivs $"%s{label} (t=%s{LString.formatNumber t}): division count"
+                      Expect.equal directTrace.TotalRuleFirings (int64 expectedDivs) $"%s{label} (t=%s{LString.formatNumber t}): division count"
                       Expect.equal direct.Length (expectedDivs + 1) $"%s{label} (t=%s{LString.formatNumber t}): symbol count"
 
                       match direct[expectedDivs] with
@@ -319,7 +319,7 @@ let budgetsAndSafety =
 
               let s, trace = Expect.wantOk (TimedDerivation.deriveWithTrace Limits.defaults m) "Double.MaxValue A3"
               Expect.equal (LString.format s) "empty" "A3 fires and erases a"
-              Expect.equal trace.TotalRuleFirings 1 "1 division"
+              Expect.equal trace.TotalRuleFirings 1L "1 division"
 
               // Boundary overflow in A2 when remT is within tol of Double.MaxValue stays finite
               let mTol, _ =
@@ -327,7 +327,7 @@ let budgetsAndSafety =
                       "settings { time = 1e293; }\naxiom: a(1.7976931348623157e308);\na at 1.7976931348623157e308 -> empty;\n"
 
               let sTol, traceTol = Expect.wantOk (TimedDerivation.deriveWithTrace Limits.defaults mTol) "Double.MaxValue A2 clamp"
-              Expect.equal traceTol.TotalRuleFirings 0 "within tolerance does not divide"
+              Expect.equal traceTol.TotalRuleFirings 0L "within tolerance does not divide"
               Expect.equal (LString.format sTol) "a(1.7976931348623157E+308)" "age clamps cleanly to Double.MaxValue"
           }
 

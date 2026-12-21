@@ -63,11 +63,11 @@ B as + F;
               Expect.equal s.Derivation.Steps 2 "steps"
               Expect.equal s.Derivation.DerivedModules 3 "derived_modules"
               Expect.equal s.Derivation.DrawingModules 6 "drawing_modules"
-              Expect.equal s.Derivation.TotalRuleFirings 2 "only production rules count, not as rules"
+              Expect.equal s.Derivation.TotalRuleFirings 2L "only production rules count, not as rules"
               Expect.equal s.Derivation.RuleFirings.Length 1 "one production rule"
               Expect.equal s.Derivation.RuleFirings[0].Predecessor "A" "pred"
               Expect.equal s.Derivation.RuleFirings[0].Arity 0 "arity"
-              Expect.equal s.Derivation.RuleFirings[0].Count 2 "count"
+              Expect.equal s.Derivation.RuleFirings[0].Count 2L "count"
           }
 
           test "max_bracket_depth measures nesting in Derived" {
@@ -84,18 +84,18 @@ B as + F;
               // derivations = 0 -> always false
               let s0 = analyzeOk "settings { derivations = 0; }\naxiom: A;\nA -> B;"
               Expect.isFalse s0.Derivation.FixedPointReached "derivations = 0 is false"
-              Expect.equal s0.Derivation.TotalRuleFirings 0 "no firings at step 0"
-              Expect.equal s0.Derivation.RuleFirings[0].Count 0 "dead rule still reported"
+              Expect.equal s0.Derivation.TotalRuleFirings 0L "no firings at step 0"
+              Expect.equal s0.Derivation.RuleFirings[0].Count 0L "dead rule still reported"
 
               // No matching rules on final step -> true
               let sNoMatch = analyzeOk "settings { derivations = 2; }\naxiom: A;\nA -> B;"
               Expect.isTrue sNoMatch.Derivation.FixedPointReached "step 2 matched nothing"
-              Expect.equal sNoMatch.Derivation.TotalRuleFirings 1 "fired once on step 1"
+              Expect.equal sNoMatch.Derivation.TotalRuleFirings 1L "fired once on step 1"
 
               // Identity rule A -> A -> true
               let sIdent = analyzeOk "settings { derivations = 1; }\naxiom: A;\nA -> A;"
               Expect.isTrue sIdent.Derivation.FixedPointReached "identity rule reaches fixed point"
-              Expect.equal sIdent.Derivation.TotalRuleFirings 1 "rule still counted as fired"
+              Expect.equal sIdent.Derivation.TotalRuleFirings 1L "rule still counted as fired"
 
               // Parametric identity rule A(x) -> A(x) -> true
               let sParamIdent = analyzeOk "settings { derivations = 1; }\naxiom: A(3);\nA(x) -> A(x);"
@@ -119,8 +119,8 @@ B as + F;
               // Guarded rule whose guard is false: does not fire and reaches fixed point
               let sFalseGuard = analyzeOk "settings { derivations = 1; }\naxiom: A(0);\nA(x) : when x > 0 -> B;"
               Expect.isTrue sFalseGuard.Derivation.FixedPointReached "false guard leaves string unchanged"
-              Expect.equal sFalseGuard.Derivation.TotalRuleFirings 0 "false guard did not fire"
-              Expect.equal sFalseGuard.Derivation.RuleFirings[0].Count 0 "rule count is 0"
+              Expect.equal sFalseGuard.Derivation.TotalRuleFirings 0L "false guard did not fire"
+              Expect.equal sFalseGuard.Derivation.RuleFirings[0].Count 0L "rule count is 0"
           }
 
           test "rule_firings preserves source order including dead and context rules" {
@@ -137,13 +137,38 @@ A -> A;
               // Context rule `A < B(x)` (line 5) takes precedence over `B(x)` (line 4),
               // so line 4 has count 0 while line 5 has count 2; output stays in source order!
               let expected =
-                  [ { Line = 3; Predecessor = "Z"; Arity = 0; Count = 0 }
-                    { Line = 4; Predecessor = "B"; Arity = 1; Count = 0 }
-                    { Line = 5; Predecessor = "B"; Arity = 1; Count = 2 }
-                    { Line = 6; Predecessor = "A"; Arity = 0; Count = 2 } ]
+                  [ { Line = 3; Predecessor = "Z"; Arity = 0; Count = 0L }
+                    { Line = 4; Predecessor = "B"; Arity = 1; Count = 0L }
+                    { Line = 5; Predecessor = "B"; Arity = 1; Count = 2L }
+                    { Line = 6; Predecessor = "A"; Arity = 0; Count = 2L } ]
 
               Expect.equal s.Derivation.RuleFirings expected "source order with dead rules"
-              Expect.equal s.Derivation.TotalRuleFirings 4 "sum of counts"
+              Expect.equal s.Derivation.TotalRuleFirings 4L "sum of counts"
+          }
+
+          test "int64 firing counters handle counts exceeding Int32.MaxValue without overflow" {
+              let emptyLStr: LString.LString = [||]
+              let bigCount = 1_500_000_000L
+
+              let wideTrace =
+                  { Steps = 5000
+                    Time = None
+                    FixedPointReached = true
+                    TotalRuleFirings = bigCount * 2L
+                    RuleFirings =
+                      [ { Line = 2; Predecessor = "A"; Arity = 0; Count = bigCount }
+                        { Line = 3; Predecessor = "B"; Arity = 0; Count = bigCount } ] }
+
+              let stats =
+                  Expect.wantOk (Stats.analyze emptyLStr emptyLStr wideTrace [] { PrimitiveDepths = [||] }) "wide stats"
+
+              Expect.equal stats.Derivation.TotalRuleFirings 3_000_000_000L "64-bit total_rule_firings preserved"
+              let json = Stats.toJson false stats
+              use doc = JsonDocument.Parse json
+              let jd = doc.RootElement.GetProperty "derivation"
+              Expect.equal (jd.GetProperty("total_rule_firings").GetInt64()) 3_000_000_000L "json 64-bit total"
+              let rf0 = (jd.GetProperty("rule_firings"))[0]
+              Expect.equal (rf0.GetProperty("count").GetInt64()) bigCount "json 64-bit count"
           } ]
 
 let geometryTests =
@@ -378,7 +403,7 @@ let geometryTests =
                   { Steps = 0
                     Time = Some -0.0
                     FixedPointReached = false
-                    TotalRuleFirings = 0
+                    TotalRuleFirings = 0L
                     RuleFirings = [] }
 
               let geom = [ Segment(Vec3.create -0.0 -0.0 -0.0, Vec3.create -0.0 1.0 -0.0, -0.0, 0) ]
@@ -489,7 +514,7 @@ let geometryTests =
 
           test "analyze validates TurtleTrace invariants" {
               let emptyLStr: LString.LString = [||]
-              let dTrace = { Steps = 0; Time = None; FixedPointReached = false; TotalRuleFirings = 0; RuleFirings = [] }
+              let dTrace = { Steps = 0; Time = None; FixedPointReached = false; TotalRuleFirings = 0L; RuleFirings = [] }
               let seg = Segment(Vec3.zero, Vec3.create 0.0 1.0 0.0, 1.0, 0)
 
               Expect.throwsT<ArgumentException>
@@ -508,8 +533,8 @@ let geometryTests =
                   { Steps = 0
                     Time = Some 2.5
                     FixedPointReached = false
-                    TotalRuleFirings = 3
-                    RuleFirings = [ { Line = 4; Predecessor = "a"; Arity = 1; Count = 3 } ] }
+                    TotalRuleFirings = 3L
+                    RuleFirings = [ { Line = 4; Predecessor = "a"; Arity = 1; Count = 3L } ] }
 
               let stats =
                   Expect.wantOk (Stats.analyze emptyLStr emptyLStr okTrace [] { PrimitiveDepths = [||] }) "timed stats"
@@ -549,7 +574,7 @@ let geometryTests =
                             mkSection (Vec3.create 2.0 4.0 0.0) 1.0 0.5 0.25 ] }
 
               let emptyLStr: LString.LString = [||]
-              let dTrace = { Steps = 0; Time = None; FixedPointReached = false; TotalRuleFirings = 0; RuleFirings = [] }
+              let dTrace = { Steps = 0; Time = None; FixedPointReached = false; TotalRuleFirings = 0L; RuleFirings = [] }
 
               let stats =
                   Expect.wantOk (Stats.analyze emptyLStr emptyLStr dTrace [ gc ] { PrimitiveDepths = [| 1 |] }) "gc stats"
@@ -622,7 +647,7 @@ let geometryTests =
                         Color = 0 }
 
               let emptyLStr: LString.LString = [||]
-              let dTrace = { Steps = 0; Time = None; FixedPointReached = false; TotalRuleFirings = 0; RuleFirings = [] }
+              let dTrace = { Steps = 0; Time = None; FixedPointReached = false; TotalRuleFirings = 0L; RuleFirings = [] }
 
               let stats =
                   Expect.wantOk (Stats.analyze emptyLStr emptyLStr dTrace [ inst ] { PrimitiveDepths = [| 0 |] }) "surface stats"
@@ -707,7 +732,7 @@ let geometryTests =
                           Color = 2 } ]
 
               let emptyLStr: LString.LString = [||]
-              let dTrace = { Steps = 0; Time = None; FixedPointReached = false; TotalRuleFirings = 0; RuleFirings = [] }
+              let dTrace = { Steps = 0; Time = None; FixedPointReached = false; TotalRuleFirings = 0L; RuleFirings = [] }
 
               let stats =
                   Expect.wantOk (Stats.analyze emptyLStr emptyLStr dTrace prims { PrimitiveDepths = [| 0; 1; 0; 1 |] }) "mixed"
@@ -858,12 +883,12 @@ s(t) as F(t);
               Expect.equal s.Derivation.Steps 0 "steps = 0"
               Expect.equal s.Derivation.Time (Some 2.5) "time = 2.5"
               Expect.isFalse s.Derivation.FixedPointReached "fixed_point_reached = false"
-              Expect.equal s.Derivation.TotalRuleFirings 2 "2 divisions"
+              Expect.equal s.Derivation.TotalRuleFirings 2L "2 divisions"
 
               Expect.equal
                   s.Derivation.RuleFirings
-                  [ { Line = 4; Predecessor = "a"; Arity = 1; Count = 2 }
-                    { Line = 5; Predecessor = "b"; Arity = 1; Count = 0 } ]
+                  [ { Line = 4; Predecessor = "a"; Arity = 1; Count = 2L }
+                    { Line = 5; Predecessor = "b"; Arity = 1; Count = 0L } ]
                   "rule_firings in source order"
 
               // s(1.5) s(0.5) a(0.5) -> F(1.5) F(0.5) a(0.5)
