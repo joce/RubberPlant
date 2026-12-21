@@ -1,0 +1,114 @@
+(* Prairie Switchgrass (Panicum virgatum, STOCHASTIC):
+   Stiff upright columnar sheaf of V-keeled blades and straight culms exploding
+   overhead into wide airy multi-order clouds of fine golden-amber seed panicles. *)
+
+let switch_culms  = 16;
+let switch_blades = 64;
+let clump_height  = 5.2;
+let cloud_span    = 1.95;
+let cloud_spread  = 34.0;
+let blade_len_s   = 3.45;
+let blade_w_s     = 0.068;
+
+settings { derivations = 52; width_scale = 1; }
+
+fn sw_frac(v) = v - floor(v);
+fn sw_blade_w(u, w0) =
+  w0 * lerp(0.90, 1.04, smoothstep(0.0, 0.22, clamp(u, 0, 1)))
+     * lerp(1.00, 0.04, smoothstep(0.54, 1.0, clamp(u, 0, 1)) ^ 1.32);
+fn cloud_env(u) =
+  lerp(1.00, 0.30, smoothstep(0.0, 1.0, clamp(u, 0, 1)) ^ 1.08);
+
+axiom:
+  '(2) ContourSides(10) ContourCircle !(0.30) StartGC F(0.05) !(0.22) F(0.04) !(0) F(0.02) EndGC
+  SwGrid(0, 0, max(20, round(switch_blades)), max(20, round(switch_blades)))
+  SwGrid(1, 0, max(6, round(switch_culms)), max(6, round(switch_culms)));
+
+SwGrid(cat, lo, hi, total) :
+  when hi - lo > 1 ->
+    SwGrid(cat, lo, floor((lo + hi) / 2), total)
+    SwGrid(cat, floor((lo + hi) / 2), hi, total)
+  else -> SwSpawn(cat, lo, total);
+
+SwSpawn(cat, k, total) :
+  when cat == 0 -> SwBladePick(k, k / max(1, total - 1))
+  else -> SwCulmPick(k, k / max(1, total - 1));
+
+SwBladePick(k, u) :
+  weight 0.50 ->
+    [ /(137.508 * k + 14 * sin(37 * k)) &(90) f(0.06 + 0.34 * sqrt(u)) ^(90)
+      &(3 + 16 * (u ^ 0.96))
+      SwBlade(0, blade_len_s * (0.72 + 0.34 * sin(180 * u)), blade_w_s, 3.8 + 4.4 * u, 1) ]
+  weight 0.32 ->
+    [ /(137.508 * k - 12 * cos(53 * k)) &(90) f(0.08 + 0.36 * sqrt(u)) ^(90)
+      &(5 + 18 * (u ^ 0.92))
+      SwBlade(0, blade_len_s * (0.68 + 0.36 * (1.0 - 0.35 * u)), blade_w_s * 0.94, 4.2 + 4.8 * u, 1) ]
+  weight 0.18 ->
+    [ /(137.508 * k + 19 * sin(67 * k)) &(90) f(0.05 + 0.38 * sqrt(u)) ^(90)
+      &(6 + 22 * (u ^ 0.88))
+      SwBlade(0, blade_len_s * (0.58 + 0.30 * sw_frac(k * 0.618)), blade_w_s * 0.88, 5.2 + 5.0 * u, 3) ];
+
+SwCulmPick(k, u) :
+  weight 0.52 ->
+    [ /(137.508 * k + 21 * sin(43 * k)) &(90) f(0.05 + 0.28 * sqrt(u)) ^(90)
+      &(1.4 + 6.8 * (u ^ 0.92))
+      SwCulm(0, clump_height * (0.82 + 0.24 * sin(180 * u)), 0.7 + 0.8 * u) ]
+  weight 0.48 ->
+    [ /(137.508 * k + 31 - 14 * cos(59 * k)) &(90) f(0.06 + 0.30 * sqrt(u)) ^(90)
+      &(2.4 + 7.6 * (u ^ 0.90))
+      SwCulm(0, clump_height * (0.78 + 0.28 * (1.0 - 0.3 * u)), 0.9 + 0.9 * u) ];
+
+SwBlade(s, blen, bw, bend, col) :
+  when s == 0 ->
+    '(col) ContourSides(5) ContourV(0.42) !(bw) StartGC
+    &(bend * 0.32) F(blen / 8) SwBlade(1, blen, bw, bend, col)
+  when s < 8 ->
+    /(1.4 * sin(85 * s)) &(bend * (0.45 + 0.95 * ((s / 8) ^ 1.25)))
+    ContourV(0.42 * (1.0 - 0.56 * s / 8)) !(max(0.004, sw_blade_w(s / 8, bw))) F(blen / 8)
+    SwBlade(s + 1, blen, bw, bend, col)
+  else -> &(bend) !(0) F(0.03) EndGC;
+
+SwCulm(s, h, sway) :
+  when s == 0 ->
+    '(1) ContourSides(7) ContourCircle !(0.032) StartGC
+    &(sway * 0.3) F(h * 0.68 / 8) SwCulm(1, h, sway)
+  when s == 3 || s == 5 ->
+    &(sway * (0.4 + 0.2 * s / 8)) !(max(0.017, 0.032 * (1.0 - 0.35 * s / 8))) F(h * 0.68 / 8) EndGC
+    [ /(180 * s + 15) &(14) SwBlade(0, h * 0.42, blade_w_s * 0.78, 5.2, 1) ]
+    '(1) ContourSides(7) ContourCircle !(max(0.017, 0.032 * (1.0 - 0.35 * s / 8))) StartGC
+    SwCulm(s + 1, h, sway)
+  when s < 8 ->
+    &(sway * (0.4 + 0.25 * s / 8)) !(max(0.014, 0.032 * (1.0 - 0.45 * s / 8))) F(h * 0.68 / 8)
+    SwCulm(s + 1, h, sway)
+  else ->
+    !(0.011) EndGC
+    SwCloud(0, 7, cloud_span * (h / max(1, clump_height)));
+
+SwCloud(p, n, plen) :
+  when p < n ->
+    '(7) &(1.6 + 0.8 * p) !(max(0.004, 0.010 * (1.0 - 0.52 * p / max(1, n)))) F(plen / max(1, n))
+    [ /(137.508 * p)       +(cloud_spread * cloud_env(p / max(1, n))) SwSpray(plen * 0.62 * cloud_env(p / max(1, n)), 2) ]
+    [ /(137.508 * p + 120) +(cloud_spread * 0.88 * cloud_env(p / max(1, n))) SwSpray(plen * 0.54 * cloud_env(p / max(1, n)), 2) ]
+    [ /(137.508 * p + 240) +(cloud_spread * 0.94 * cloud_env(p / max(1, n))) SwSpray(plen * 0.56 * cloud_env(p / max(1, n)), 2) ]
+    SwCloud(p + 1, n, plen)
+  else ->
+    [ SwSeed(7) ] [ /(120) +(22) SwSeed(4) ] [ /(240) +(22) SwSeed(3) ];
+
+SwSpray(slen, lvl) :
+  when lvl > 1 ->
+    '(7) &(4) !(0.0038) F(slen * 0.50)
+    [ +(32) SwSpray(slen * 0.62, lvl - 1) ]
+    [ -(30) SwSpray(slen * 0.58, lvl - 1) ]
+    [ &(24) SwSeed(4) ]
+  when lvl == 1 ->
+    '(7) &(6) !(0.0034) F(slen * 0.52)
+    [ +(28) SwSpray(slen * 0.58, 0) ]
+    [ -(28) SwSpray(slen * 0.55, 0) ]
+    [ &(18) SwSeed(7) ]
+  else ->
+    '(7) !(0.0030) F(slen * 0.52)
+    [ +(24) SwSeed(3) ] [ -(24) SwSeed(7) ] SwSeed(4);
+
+SwSeed(col) as
+  '(col) ContourSides(5) ContourCircle !(0) StartGC
+  !(0.022) F(0.024) !(0.025) F(0.028) !(0) F(0.022) EndGC;

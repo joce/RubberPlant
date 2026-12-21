@@ -1,0 +1,89 @@
+(* Asian Bleeding Heart (Lamprocapnos spectabilis):
+   Lush mounded ferny compound polygon foliage beneath tall gracefully
+   overarching stalks hung with plumb rows of plump dangling heart lockets. *)
+
+let arch_count   = 5;
+let arch_nodes   = 8;
+let arch_step    = 0.36;
+let arch_bend    = 9.5;
+let locket_scale = 1.08;
+let foliage_cnt  = 15;
+let leaf_scale   = 1.28;
+
+settings { derivations = 60; width_scale = 1; }
+
+fn frac(v) = v - floor(v);
+
+axiom:
+  HeartFoliage(0, max(6, round(foliage_cnt)))
+  HeartArches(0, max(3, round(arch_count)));
+
+HeartFoliage(i, n) :
+  when i < n ->
+    [ /(137.508 * i + 18 * sin(43 * i))
+      &(90) f(0.14 + 0.44 * sqrt((i + 0.3) / max(1, n))) ^(90)
+      &(20 + 28 * (i / max(1, n)))
+      '(1) ContourSides(6) ContourCircle !(0.034) StartGC
+      &(10) F(0.58 * leaf_scale) !(0.024) &(14) F(0.54 * leaf_scale) EndGC
+      CompoundFern(leaf_scale * (0.86 + 0.32 * frac(i * 0.618 + 0.21))) ]
+    HeartFoliage(i + 1, n)
+  else -> empty;
+
+HeartArches(k, n) :
+  when k < n ->
+    [ /(137.508 * k + 24 * sin(67 * k))
+      &(90) f(0.12 + 0.26 * frac(k * 0.618 + 0.17)) ^(90)
+      &(8 + 8 * frac(k * 0.43 + 0.23))
+      '(1) ContourSides(8) ContourCircle !(0.056) StartGC
+      HeartRise(0, 5, 0.90 + 0.26 * frac(k * 0.61803 + 0.19), k, 8 + 8 * frac(k * 0.43 + 0.23)) ]
+    HeartArches(k + 1, n)
+  else -> empty;
+
+HeartRise(s, segs, hsc, idx, pitch) :
+  when s < segs ->
+    &(2.8 + 1.8 * (s / segs)) '(lerp(1, 4, s >= 3))
+    !(lerp(0.056, 0.036, s / segs)) F(0.56 * hsc)
+    HeartRise(s + 1, segs, hsc, idx, pitch + 2.8 + 1.8 * (s / segs))
+  else ->
+    HeartArc(0, max(5, round(arch_nodes)), hsc, idx, pitch);
+
+(* Overarching raceme tracking exact cumulative pitch so every locket hangs plumb -Y *)
+HeartArc(t, total, hsc, idx, pitch) :
+  when t < total ->
+    &(arch_bend * lerp(0.92, 1.08, t / max(1, total)))
+    '(4) !(lerp(0.034, 0.016, t / max(1, total))) F(arch_step * hsc)
+    !(lerp(0.034, 0.016, t / max(1, total))) EndGC
+    [ &(180 - (pitch + arch_bend * lerp(0.92, 1.08, t / max(1, total))))
+      '(4) !(0.012) F(0.18 * locket_scale * lerp(1.06, 0.72, t / max(1, total)))
+      HeartLocket(locket_scale * lerp(1.08, 0.66, t / max(1, total))) ]
+    '(4) ContourSides(6) ContourCircle !(lerp(0.034, 0.016, t / max(1, total))) StartGC
+    HeartArc(t + 1, total, hsc, idx, pitch + arch_bend * lerp(0.92, 1.08, t / max(1, total)))
+  else ->
+    !(0.014) EndGC &(180 - pitch)
+    '(4) !(0.010) F(0.12 * locket_scale) HeartLocket(locket_scale * 0.56);
+
+(* Unmistakable plump dangling heart-shaped locket: two crimson lobes + gold teardrop *)
+HeartLocket(s) as
+  [ &(90) f(0.04 * s) ^(90) &(16) '(4) ContourSides(8) ContourCup(0.46) !(0.085 * s) StartGC
+    ^(18) !(0.18 * s) F(0.14 * s) &(22) !(0.21 * s) F(0.18 * s) &(24) !(0.14 * s) F(0.16 * s) &(14) !(0) F(0.11 * s) EndGC ]
+  [ &(90) f(-0.04 * s) ^(90) ^(-16) '(4) ContourSides(8) ContourCup(0.46) !(0.085 * s) StartGC
+    &(18) !(0.18 * s) F(0.14 * s) ^(22) !(0.21 * s) F(0.18 * s) ^(24) !(0.14 * s) F(0.16 * s) ^(14) !(0) F(0.11 * s) EndGC ]
+  [ f(0.24 * s) '(3) ContourSides(8) ContourCircle !(0.092 * s) StartGC
+    !(0.086 * s) F(0.22 * s) !(0.058 * s) F(0.16 * s) !(0) F(0.10 * s) EndGC ]
+  [ f(0.32 * s) +(28) '(4) ContourSides(4) ContourCup(0.32) !(0.055 * s) StartGC
+    &(36) !(0.095 * s) F(0.15 * s) &(22) !(0) F(0.12 * s) EndGC ]
+  [ f(0.32 * s) -(28) '(4) ContourSides(4) ContourCup(0.32) !(0.055 * s) StartGC
+    &(36) !(0.095 * s) F(0.15 * s) &(22) !(0) F(0.12 * s) EndGC ];
+
+(* Lush three-parted compound ferny bleeding-heart foliage *)
+CompoundFern(s) as
+  [ /(0) '(1) !(0.018 * s) F(0.38 * s)
+    { . +(34) f(0.22 * s) -(42) f(0.20 * s) -(36) f(0.14 * s) -(94) f(0.14 * s) -(36) f(0.20 * s) -(42) f(0.22 * s) } ]
+  [ +(52) '(1) !(0.016 * s) F(0.32 * s)
+    { . +(32) f(0.18 * s) -(38) f(0.17 * s) -(36) f(0.12 * s) -(94) f(0.12 * s) -(36) f(0.17 * s) -(38) f(0.18 * s) } ]
+  [ -(52) '(1) !(0.016 * s) F(0.32 * s)
+    { . +(32) f(0.18 * s) -(38) f(0.17 * s) -(36) f(0.12 * s) -(94) f(0.12 * s) -(36) f(0.17 * s) -(38) f(0.18 * s) } ]
+  [ +(84) '(1) !(0.014 * s) F(0.22 * s)
+    { . +(28) f(0.15 * s) -(42) f(0.14 * s) -(96) f(0.14 * s) -(42) f(0.15 * s) } ]
+  [ -(84) '(1) !(0.014 * s) F(0.22 * s)
+    { . +(28) f(0.15 * s) -(42) f(0.14 * s) -(96) f(0.14 * s) -(42) f(0.15 * s) } ];

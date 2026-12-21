@@ -1,0 +1,92 @@
+(* Pitaya Dragonfruit Cactus (Selenicereus undatus): climbing thick segmented
+   3-winged succulent cactus spilling over a sturdy vertical post via ?P and
+   hung with bright magenta/crimson dragonfruits studded with green scales. *)
+
+let post_h    = 1.85;
+let seg_len   = 0.44;
+let arm_w     = 0.165;
+let spill_ang = 54.0;
+let fruit_len = 0.34;
+let fruit_rad = 0.135;
+let scale_sz  = 0.14;
+
+fn wob(i) = sin(i * 61.0 + 17.0);
+fn pit_r(u) = sin(clamp(u, 0.0, 1.0) * 180.0);
+
+settings {
+  derivations = 20;
+  width_scale = 1;
+  elasticity = 0;
+}
+
+axiom:
+  [ '(2) ContourCircle ContourSides(8) !(0.115) StartGC F(post_h * 0.55) !(0.105) F(post_h * 0.45) !(0.095) EndGC
+    [ /(0)   &(90) '(2) ContourCircle ContourSides(6) !(0.055) StartGC F(0.38) !(0) EndGC ]
+    [ /(90)  &(90) '(2) ContourCircle ContourSides(6) !(0.055) StartGC F(0.38) !(0) EndGC ]
+    [ /(180) &(90) '(2) ContourCircle ContourSides(6) !(0.055) StartGC F(0.38) !(0) EndGC ]
+    [ /(270) &(90) '(2) ContourCircle ContourSides(6) !(0.055) StartGC F(0.38) !(0) EndGC ] ]
+  [ /(24)  &(90) f(0.115) ^(90) CactusClimb(0, 6, seg_len, arm_w, 1) ]
+  [ /(198) &(90) f(0.115) ^(90) CactusClimb(0, 6, seg_len * 0.96, arm_w * 0.95, -1) ];
+
+CactusClimb(k, maxk, sl, w, sg) :
+  when k < maxk ->
+    ?P(0, 0, 0) CactusStep(k, maxk, sl, w, sg)
+  else -> empty;
+
+?P(_, py, _) < CactusStep(k, maxk, sl, w, sg) :
+  when py < post_h * 0.90 ->
+    RibSeg(sl, w, w * 0.96, 6.0 * sg, 0.0)
+    CactusClimb(k + 1, maxk, sl, w, -sg)
+  else ->
+    [ /(0)   &(spill_ang) SpillArm(0, 4, sl * 0.96, w * 0.94, 1) ]
+    [ /(120) &(spill_ang + 5) SpillArm(0, 4, sl * 0.92, w * 0.92, -1) ]
+    [ /(240) &(spill_ang + 2) SpillArm(0, 4, sl * 0.94, w * 0.90, 1) ];
+
+?P(_, _, _) -> empty;
+
+SpillArm(k, maxk, sl, w, sg) :
+  when k < maxk ->
+    RibSeg(sl, w, max(0.088, w * 0.92), 8.0 * wob(k + sg), 16.0 + k * 6.0)
+    PitayaFork(k, maxk, sl, w, sg)
+    PitayaSlot(k, sg)
+    SpillArm(k + 1, maxk, sl * 0.94, max(0.088, w * 0.90), -sg)
+  else ->
+    RibSeg(sl * 0.80, w, 0.055, 4.0 * sg, 14.0)
+    [ $ &(116) PitayaFruit(fruit_len * 0.92, fruit_rad * 0.92) ];
+
+PitayaFork(k, maxk, sl, w, sg) :
+  when k == 0 ->
+    [ +(36 * sg) &(10) SpillArm(2, maxk, sl * 0.88, max(0.085, w * 0.84), -sg) ]
+  else -> empty;
+
+PitayaSlot(k, sg) :
+  when k == 1 ->
+    [ $ &(122) +(22 * sg) PitayaFruit(fruit_len * 1.04, fruit_rad * 1.04) ]
+  when k == 2 ->
+    [ $ &(126) -(18 * sg) PitayaFruit(fruit_len * 0.96, fruit_rad * 0.96) ]
+  else -> empty;
+
+RibSeg(sl, w0, w1, jw, pt) as
+  '(1) ContourV(0.62) ContourSides(6) !(w0 * 0.56) StartGC F(sl * 0.12)
+    !(w0) F(sl * 0.36) +(jw) &(pt * 0.55)
+    !(w1) F(sl * 0.36) &(pt * 0.45)
+    !(w1 * 0.52) F(sl * 0.16)
+  EndGC;
+
+PitayaFruit(fl, fr) as
+  [ '(4) ContourCircle ContourSides(11) !(0) StartGC F(fl * 0.08)
+      !(fr * 1.48 * pit_r(0.20)) F(fl * 0.22)
+      !(fr * 1.98 * pit_r(0.45)) F(fl * 0.26)
+      !(fr * 1.94 * pit_r(0.68)) F(fl * 0.24)
+      !(fr * 1.32 * pit_r(0.86)) F(fl * 0.14)
+      !(0) F(fl * 0.06)
+    EndGC ]
+  [ f(fl * 0.28) /(0)   &(90) f(fr * 0.88) ^(42) '(1) { . -(36) f(scale_sz * 0.52) +(72) f(scale_sz * 0.52) } ]
+  [ f(fl * 0.28) /(120) &(90) f(fr * 0.88) ^(42) '(1) { . -(36) f(scale_sz * 0.52) +(72) f(scale_sz * 0.52) } ]
+  [ f(fl * 0.28) /(240) &(90) f(fr * 0.88) ^(42) '(1) { . -(36) f(scale_sz * 0.52) +(72) f(scale_sz * 0.52) } ]
+  [ f(fl * 0.58) /(60)  &(90) f(fr * 0.96) ^(40) '(1) { . -(36) f(scale_sz * 0.62) +(72) f(scale_sz * 0.62) } ]
+  [ f(fl * 0.58) /(180) &(90) f(fr * 0.96) ^(40) '(1) { . -(36) f(scale_sz * 0.62) +(72) f(scale_sz * 0.62) } ]
+  [ f(fl * 0.58) /(300) &(90) f(fr * 0.96) ^(40) '(1) { . -(36) f(scale_sz * 0.62) +(72) f(scale_sz * 0.62) } ]
+  [ f(fl * 0.84) /(25)  &(90) f(fr * 0.66) ^(32) '(3) { . -(36) f(scale_sz * 0.50) +(72) f(scale_sz * 0.50) } ]
+  [ f(fl * 0.84) /(145) &(90) f(fr * 0.66) ^(32) '(3) { . -(36) f(scale_sz * 0.50) +(72) f(scale_sz * 0.50) } ]
+  [ f(fl * 0.84) /(265) &(90) f(fr * 0.66) ^(32) '(3) { . -(36) f(scale_sz * 0.50) +(72) f(scale_sz * 0.50) } ];

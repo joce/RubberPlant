@@ -1,0 +1,99 @@
+(* Sacred Lotus Clump (Nelumbo nucifera):
+   Tall slender aquatic stalks holding wide circular peltate cupped saucer
+   leaves alongside sculptural multi-layered rose-crimson domed lotus blossoms. *)
+
+let bloom_count  = 4;
+let pad_count    = 6;
+let stalk_height = 3.85;
+let pad_radius   = 0.92;
+let petal_len    = 0.96;
+let clump_spread = 22.0;
+
+settings { derivations = 60; width_scale = 1; }
+
+fn frac(v) = v - floor(v);
+fn lotus_w(t, w) =
+  w * (0.16 + 0.88 * (sin(180 * clamp(t, 0, 1)) ^ 0.46) * lerp(0.88, 1.18, smoothstep(0.24, 0.72, clamp(t, 0, 1))));
+fn pad_w(t, r) =
+  r * (0.08 + 0.48 * clamp(t, 0, 1)) * lerp(1.0, 0.74, smoothstep(0.84, 1.0, clamp(t, 0, 1)));
+
+axiom:
+  LotusPads(0, max(3, round(pad_count)))
+  LotusBlooms(0, max(2, round(bloom_count)));
+
+LotusPads(i, n) :
+  when i < n ->
+    [ /(137.508 * i + 20 * sin(47 * i))
+      &(90) f(0.20 + 0.52 * sqrt((i + 0.3) / max(1, n))) ^(90)
+      &(18 + 18 * (i / max(1, n)))
+      '(1) ContourSides(8) ContourCircle !(0.048) StartGC
+      LotusPadStalk(0, 7, stalk_height * (0.46 + 0.32 * frac(i * 0.618 + 0.21)), pad_radius * (0.78 + 0.34 * frac(i * 0.41 + 0.13)), i) ]
+    LotusPads(i + 1, n)
+  else -> empty;
+
+LotusPadStalk(s, segs, h, r, idx) :
+  when s < segs ->
+    &(1.1 + 0.5 * sin(52 * s + idx * 41)) !(lerp(0.048, 0.036, s / segs)) F(h / segs)
+    LotusPadStalk(s + 1, segs, h, r, idx)
+  else ->
+    !(0.036) EndGC
+    ^(14 + 6 * sin(73 * idx))
+    SaucerPad(0, 14, r);
+
+(* Wide circular peltate cupped lotus saucer pad via ScaleContour wedge spokes *)
+SaucerPad(i, n, r) :
+  when i < n ->
+    [ /(360 * i / max(1, n)) &(76 + 3 * sin(180 * i / max(1, n)))
+      '(1) ContourSides(6) ContourCup(0.18) ScaleContour(1.18, 0.78) !(0.06 * r) StartGC
+      ^(6) !(pad_w(0.30, r)) F(0.34 * r)
+      ^(7) !(pad_w(0.68, r)) F(0.36 * r)
+      ^(10) ContourCup(0.24) !(pad_w(0.95, r)) F(0.24 * r)
+      ^(14) !(0) F(0.08 * r) EndGC ]
+    SaucerPad(i + 1, n, r)
+  else ->
+    [ '(3) ContourSides(10) ContourCircle !(0.05 * r) StartGC !(0.08 * r) F(0.03 * r) !(0) F(0.02 * r) EndGC ];
+
+LotusBlooms(k, n) :
+  when k < n ->
+    [ /(lerp(0, 360 * (k - 1) / max(1, n - 1) + 28 * sin(67 * k), k > 0))
+      &(90) f(lerp(0.0, 0.44 + 0.24 * frac(k * 0.618 + 0.19), k > 0)) ^(90)
+      &(lerp(4.0, clump_spread * (0.48 + 0.52 * frac(k * 0.43 + 0.23)), k > 0))
+      '(1) ContourSides(10) ContourCircle !(0.056) StartGC
+      LotusBloomStalk(0, 8, stalk_height * lerp(1.02, 0.70 + 0.24 * frac(k * 0.61803 + 0.17), k > 0), lerp(1.06, 0.76 + 0.22 * frac(k * 0.53 + 0.11), k > 0), k) ]
+    LotusBlooms(k + 1, n)
+  else -> empty;
+
+LotusBloomStalk(s, segs, h, bsc, idx) :
+  when s < segs ->
+    &(1.2 + 0.5 * sin(48 * s + idx * 33)) !(lerp(0.056, 0.042, s / segs)) F(h / segs)
+    LotusBloomStalk(s + 1, segs, h, bsc, idx)
+  else ->
+    !(0.042) EndGC &(14 + 10 * frac(idx * 0.49))
+    LotusHead(bsc);
+
+(* Multi-layered domed lotus blossom surrounding a golden flat-topped seed pod *)
+LotusHead(s) ->
+  [ '(1) ContourSides(12) ContourCircle !(0.044 * s) StartGC
+    !(0.18 * s) F(0.10 * s) !(0.15 * s) F(0.08 * s) EndGC ]
+  f(0.12 * s)
+  [ '(3) ContourSides(14) ContourCircle !(0.10 * s) StartGC
+    !(0.24 * s) F(0.24 * s) !(0.30 * s) F(0.16 * s) !(0) F(0.03 * s) EndGC ]
+  LotusRing(0, 10, s, 24, 0.68, 0.70, 0.16, 0.04, 7)
+  LotusRing(0, 12, s, 42, 0.88, 0.86, 0.12, 0.02, 4)
+  LotusRing(0, 10, s, 60, 1.00, 0.96, 0.08, 0.00, 4)
+  LotusRing(0, 8,  s, 76, 0.94, 0.86, 0.04, 0.00, 4);
+
+LotusRing(i, n, s, tilt, lsc, wsc, rad, h_off, col) :
+  when i < n ->
+    [ /(360 * i / max(1, n) + 137.508 * (n - 8))
+      f(h_off * s) &(90) f(rad * s) ^(90) &(tilt)
+      LotusBoatPetal(s * lsc, s * wsc, col) ]
+    LotusRing(i + 1, n, s, tilt, lsc, wsc, rad, h_off, col)
+  else -> empty;
+
+LotusBoatPetal(ls, ws, col) as
+  '(col) ContourSides(8) ContourCup(0.46) ScaleContour(1.16, 0.90) !(0.09 * ws) StartGC
+  ^(8)  ContourCup(0.48) !(lotus_w(0.22, 0.44 * ws)) F(petal_len * 0.24 * ls)
+  ^(5)  ContourCup(0.42) !(lotus_w(0.50, 0.44 * ws)) F(petal_len * 0.28 * ls)
+  ^(10) ContourCup(0.30) !(lotus_w(0.78, 0.44 * ws)) F(petal_len * 0.26 * ls)
+  ^(16) ContourCup(0.14) !(0) F(petal_len * 0.18 * ls) EndGC;

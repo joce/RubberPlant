@@ -1,0 +1,66 @@
+(* Blue Fescue Dome (Festuca glauca, STOCHASTIC):
+   Compact hemispherical hedgehog cushion dome of hundreds of fine radiating
+   spiky glaucous-blue needle blades emerging over a tidy basal mound. *)
+
+let needle_count  = 240;
+let needle_len    = 1.65;
+let needle_width  = 0.038;
+let dome_curve    = 2.6;
+let cushion_rad   = 0.34;
+let dry_ring      = 32;
+
+settings { derivations = 26; width_scale = 1; }
+
+fn fmod_b(v) = v - floor(v);
+fn spike_w(u, w0) =
+  max(0.003, w0 * lerp(1.00, 0.06, smoothstep(0.18, 1.0, clamp(u, 0, 1)) ^ 1.15));
+
+axiom:
+  '(2) ContourSides(12) ContourCircle !(cushion_rad * 1.15) StartGC
+  F(0.06) !(cushion_rad * 0.92) F(0.07) !(0) F(0.05) EndGC
+  FescueSplit(0, 0, max(12, round(dry_ring)), max(12, round(dry_ring)))
+  FescueSplit(1, 0, max(80, round(needle_count)), max(80, round(needle_count)));
+
+FescueSplit(kind, lo, hi, n) :
+  when hi - lo > 1 ->
+    FescueSplit(kind, lo, floor((lo + hi) / 2), n)
+    FescueSplit(kind, floor((lo + hi) / 2), hi, n)
+  else -> FescueEmit(kind, lo, n);
+
+FescueEmit(kind, k, n) :
+  when kind == 0 ->
+    [ /(137.508 * k + 11) &(90) f(cushion_rad * (0.68 + 0.42 * sqrt((k + 0.3) / max(1, n)))) ^(90)
+      &(64 + 18 * fmod_b(k * 0.618))
+      NeedleBlade(0, needle_len * (0.36 + 0.14 * fmod_b(k * 0.47)), needle_width * 0.78, dome_curve * 1.2, 3) ]
+  else -> NeedleChoice(k, (k + 0.5) / max(1, n));
+
+NeedleChoice(k, u) :
+  weight 0.52 ->
+    [ /(137.508 * k + 9 * sin(43 * k))
+      &(90) f(cushion_rad * 0.98 * sqrt(u)) ^(90)
+      &(4 + 78 * (u ^ 0.78))
+      NeedleBlade(0, needle_len * (0.86 + 0.28 * fmod_b(k * 0.61803 + 0.13)),
+                  needle_width * (0.90 + 0.22 * fmod_b(k * 0.37)), dome_curve * (0.45 + 0.95 * u), 5) ]
+  weight 0.32 ->
+    [ /(137.508 * k - 11 * cos(59 * k))
+      &(90) f(cushion_rad * 0.95 * sqrt(u)) ^(90)
+      &(2 + 76 * (u ^ 0.82))
+      NeedleBlade(0, needle_len * (0.80 + 0.32 * fmod_b(k * 0.41421 + 0.27)),
+                  needle_width * (0.84 + 0.24 * fmod_b(k * 0.29)), dome_curve * (0.38 + 0.85 * u), 5) ]
+  weight 0.16 ->
+    [ /(137.508 * k + 17 * sin(71 * k))
+      &(90) f(cushion_rad * 0.92 * sqrt(u)) ^(90)
+      &(6 + 72 * (u ^ 0.76))
+      NeedleBlade(0, needle_len * (0.92 + 0.24 * fmod_b(k * 0.732)),
+                  needle_width * 0.88, dome_curve * (0.42 + 0.80 * u), 1) ];
+
+NeedleBlade(s, nlen, nw, curve, col) :
+  when s == 0 ->
+    '(col) ContourSides(4) ContourCircle !(nw) StartGC
+    &(curve * 0.45) F(nlen / 5) NeedleBlade(1, nlen, nw, curve, col)
+  when s < 5 ->
+    &(curve * (0.55 + 0.65 * s / 5))
+    !(spike_w(s / 5, nw)) F(nlen / 5)
+    NeedleBlade(s + 1, nlen, nw, curve, col)
+  else ->
+    &(curve * 0.8) !(0) F(nlen * 0.12) EndGC;

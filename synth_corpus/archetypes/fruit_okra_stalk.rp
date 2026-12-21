@@ -1,0 +1,79 @@
+(* Upright Okra Plant (Abelmoschus esculentus): sturdy erect stalk with
+   spiraled 5-lobed palmate leaves, creamy cup flowers with red throat,
+   and upright pointed 5-ribbed green okra pods. *)
+
+let node_step   = 0.26;
+let stem_w      = 0.095;
+let petiole_len = 0.62;
+let leaf_sz     = 0.58;
+let pod_len     = 0.48;
+let pod_rad     = 0.084;
+let bloom_sz    = 0.36;
+
+fn wob(i) = sin(i * 63.0 + 9.0);
+fn pod_taper(u) = 1.0 - clamp(u, 0.0, 1.0) * 0.88;
+
+settings {
+  derivations = 14;
+  width_scale = 1;
+  elasticity = 0;
+}
+
+axiom:
+  '(2) ContourCircle ContourSides(8) !(stem_w * 1.12) StartGC F(0.18) !(stem_w) F(0.14) EndGC
+  OkraAxis(0, 10, stem_w);
+
+OkraAxis(k, maxk, w) :
+  when k < maxk ->
+    '(1) ContourCircle ContourSides(7) !(w) StartGC
+      F(node_step * 0.52) +(2.5 * wob(k)) !(max(0.024, w * 0.93)) F(node_step * 0.48)
+    EndGC
+    [ /(k * 137.508 + 14.0)
+      [ &(72.0 + 3.5 * wob(k * 3)) PalmateLeaf(petiole_len * (1.06 - k * 0.042), leaf_sz * (1.06 - k * 0.050)) ]
+      AxilOrgan(k, pod_len, pod_rad, bloom_sz) ]
+    OkraAxis(k + 1, maxk, max(0.024, w * 0.91))
+  else ->
+    '(1) ContourCircle ContourSides(6) !(w) StartGC F(node_step * 0.85) !(0.016) EndGC
+    [ /(20) &(42) PalmateLeaf(petiole_len * 0.62, leaf_sz * 0.66) ]
+    [ /(145) &(40) PalmateLeaf(petiole_len * 0.58, leaf_sz * 0.62) ]
+    [ /(265) &(44) PalmateLeaf(petiole_len * 0.56, leaf_sz * 0.60) ]
+    [ &(16) OkraPod(pod_len * 0.64, pod_rad * 0.72) ];
+
+AxilOrgan(k, pl, pr, bs) :
+  when k >= 2 && k <= 6 ->
+    [ &(28.0) f(0.05) OkraPod(pl * (1.04 - (k - 2) * 0.06), pr * (1.02 - (k - 2) * 0.05)) ]
+  when k >= 7 ->
+    [ &(46.0) f(0.08) OkraBloom(bs * (0.98 - (k - 7) * 0.08)) ]
+  else -> empty;
+
+PalmateLeaf(plen, lsz) ->
+  '(1) ContourCircle ContourSides(5) !(0.018) StartGC
+    F(plen * 0.55) &(10) !(0.014) F(plen * 0.45) &(12)
+  EndGC
+  [ /(0)   &(10) OkraLobe(lsz * 1.00) ]
+  [ +(46)  &(12) OkraLobe(lsz * 0.86) ]
+  [ -(46)  &(12) OkraLobe(lsz * 0.86) ]
+  [ +(92)  &(14) OkraLobe(lsz * 0.66) ]
+  [ -(92)  &(14) OkraLobe(lsz * 0.66) ];
+
+OkraPod(pl, pr) as
+  '(1) ContourCircle ContourSides(5) !(pr * 0.34) StartGC F(pl * 0.14) &(6) EndGC
+  '(1) ContourSides(5) ScaleContour(1.18, 1.18) !(0) StartGC F(pl * 0.04)
+    !(pr * 1.24 * pod_taper(0.10)) F(pl * 0.18)
+    !(pr * 1.32 * pod_taper(0.24)) F(pl * 0.20)
+    !(pr * 1.20 * pod_taper(0.46)) F(pl * 0.20)
+    !(pr * 0.92 * pod_taper(0.68)) F(pl * 0.18)
+    !(pr * 0.52 * pod_taper(0.84)) F(pl * 0.12)
+    !(0) F(pl * 0.08)
+  EndGC;
+
+OkraBloom(bs) as
+  [ /(0)   &(66) '(3) ContourCup(0.38) ContourSides(6) !(bs * 0.14) StartGC F(bs * 0.26) !(bs * 0.48) F(bs * 0.34) !(0) EndGC ]
+  [ /(72)  &(66) '(3) ContourCup(0.38) ContourSides(6) !(bs * 0.14) StartGC F(bs * 0.26) !(bs * 0.48) F(bs * 0.34) !(0) EndGC ]
+  [ /(144) &(66) '(3) ContourCup(0.38) ContourSides(6) !(bs * 0.14) StartGC F(bs * 0.26) !(bs * 0.48) F(bs * 0.34) !(0) EndGC ]
+  [ /(216) &(66) '(3) ContourCup(0.38) ContourSides(6) !(bs * 0.14) StartGC F(bs * 0.26) !(bs * 0.48) F(bs * 0.34) !(0) EndGC ]
+  [ /(288) &(66) '(3) ContourCup(0.38) ContourSides(6) !(bs * 0.14) StartGC F(bs * 0.26) !(bs * 0.48) F(bs * 0.34) !(0) EndGC ]
+  '(4) ContourCircle ContourSides(7) !(bs * 0.18) StartGC F(bs * 0.22) !(0) EndGC;
+
+OkraLobe(s) as
+  '(1) { . -(33.7) f(s * 0.216) +(14.0) f(s * 0.297) +(31.0) f(s * 0.306) +(22.4) f(s * 0.288) +(112.6) f(s * 0.288) +(22.4) f(s * 0.306) +(31.0) f(s * 0.297) };

@@ -1,0 +1,112 @@
+(* Oriental Poppy Clump (Papaver orientale):
+   Mound of deeply divided ferny basal polygon leaves beneath gently sinuous
+   stalks topped by huge wide scarlet cup blossoms with black basal blotches,
+   sculpted urn seed capsules, radial stigma stars, and nodding buds. *)
+
+let bloom_count  = 6;
+let stalk_height = 3.25;
+let leaf_count   = 12;
+let petal_len    = 0.96;
+let petal_width  = 0.88;
+let cup_open     = 58.0;
+let clump_spread = 20.0;
+
+settings { derivations = 58; width_scale = 1; }
+
+fn frac(v) = v - floor(v);
+fn poppy_w(t, w) =
+  w * (0.14 + 0.90 * (sin(180 * clamp(t, 0, 1)) ^ 0.42) * lerp(0.76, 1.24, smoothstep(0.32, 0.82, clamp(t, 0, 1))));
+
+axiom:
+  PoppyLeaves(0, max(6, round(leaf_count)))
+  PoppyStalks(0, max(3, round(bloom_count)))
+  [ /(42) &(90) f(0.24) ^(90) &(22) '(1) ContourSides(8) ContourCircle !(0.036) StartGC
+    PoppyPodStalk(0, 6, stalk_height * 0.72, 1.0) ]
+  [ /(218) &(90) f(0.28) ^(90) &(26) '(1) ContourSides(8) ContourCircle !(0.034) StartGC
+    PoppyPodStalk(0, 6, stalk_height * 0.62, 0.86) ];
+
+PoppyLeaves(i, n) :
+  when i < n ->
+    [ /(137.508 * i + 16 * sin(47 * i))
+      &(90) f(0.10 + 0.28 * sqrt((i + 0.3) / max(1, n))) ^(90)
+      &(38 + 24 * (i / max(1, n)))
+      '(1) ContourSides(6) ContourCircle !(0.028) StartGC
+      &(10) F(0.32) !(0.020) &(10) F(0.34) EndGC
+      PoppyFernLeaf(0.86 + 0.30 * frac(i * 0.618 + 0.19)) ]
+    PoppyLeaves(i + 1, n)
+  else -> empty;
+
+PoppyStalks(k, n) :
+  when k < n ->
+    [ /(360 * k / max(1, n) + 18 * sin(73 * k))
+      &(90) f(0.10 + 0.26 * frac(k * 0.618 + 0.21)) ^(90)
+      &(clump_spread * (0.28 + 0.72 * ((k + 0.4) / max(1, n))))
+      '(1) ContourSides(8) ContourCircle !(0.044) StartGC
+      PoppyStem(0, 8, stalk_height * (0.76 + 0.30 * frac(k * 0.61803 + 0.29)), 0.88 + 0.22 * frac(k * 0.43 + 0.13), k) ]
+    PoppyStalks(k + 1, n)
+  else -> empty;
+
+PoppyStem(s, segs, h, bsc, idx) :
+  when s < segs ->
+    /(9 * sin(67 * s + 41 * idx)) &(1.8 + 1.2 * sin(55 * s))
+    !(lerp(0.044, 0.032, s / segs)) F(h / segs)
+    PoppyStem(s + 1, segs, h, bsc, idx)
+  else ->
+    !(0.032) EndGC &(14 + 12 * frac(idx * 0.59)) PoppyBloom(bsc);
+
+PoppyPodStalk(s, segs, h, psc) :
+  when s < segs ->
+    &(1.6 + 1.0 * sin(60 * s)) !(lerp(0.036, 0.026, s / segs)) F(h / segs)
+    PoppyPodStalk(s + 1, segs, h, psc)
+  else ->
+    !(0.026) EndGC &(8) SeedCapsule(psc);
+
+(* Wide scarlet poppy saucer with black blotches, central green urn pod, and black stamen ring *)
+PoppyBloom(s) ->
+  [ '(1) ContourSides(10) ContourCircle !(0.034 * s) StartGC
+    !(0.12 * s) F(0.09 * s) !(0.18 * s) F(0.11 * s) !(0.15 * s) F(0.08 * s) !(0.06 * s) F(0.03 * s) EndGC ]
+  [ f(0.30 * s) '(0) ContourSides(12) ContourCircle !(0) StartGC !(0.19 * s) F(0.024 * s) !(0) F(0.018 * s) EndGC ]
+  PoppyStamens(0, 18, s)
+  PoppyPetals(0, 3, s, 0)
+  PoppyPetals(0, 3, s, 1);
+
+PoppyPetals(i, n, s, inner) :
+  when i < n ->
+    [ /(120 * i + lerp(0, 60, inner))
+      &(90) f(lerp(0.09, 0.05, inner) * s) ^(90)
+      &(cup_open - lerp(0, 10, inner))
+      PoppyPetal(s * lerp(1.0, 0.90, inner), s * lerp(1.0, 0.88, inner)) ]
+    PoppyPetals(i + 1, n, s, inner)
+  else -> empty;
+
+PoppyStamens(i, n, s) :
+  when i < n ->
+    [ /(360 * i / max(1, n)) &(90) f(0.17 * s) ^(90) &(22 + 12 * (i % 2))
+      '(0) !(0.012 * s) F(0.22 * s) '(2) !(0.022 * s) F(0.05 * s) ]
+    PoppyStamens(i + 1, n, s)
+  else -> empty;
+
+PoppyPetal(ls, ws) as
+  '(0) ContourSides(8) ContourCup(0.34) !(0.10 * ws) StartGC
+  '(0) &(4) ContourCup(0.36) !(poppy_w(0.20, petal_width * ws)) F(petal_len * 0.22 * ls)
+  '(4) &(8) ContourCup(0.32) !(poppy_w(0.46, petal_width * ws)) F(petal_len * 0.26 * ls)
+  &(10) ContourCup(0.24) !(poppy_w(0.74, petal_width * ws)) F(petal_len * 0.28 * ls)
+  &(12) ContourCup(0.12) !(0) F(petal_len * 0.22 * ls) EndGC;
+
+SeedCapsule(s) as
+  '(1) ContourSides(12) ContourCircle !(0.032 * s) StartGC
+  !(0.18 * s) F(0.12 * s) !(0.24 * s) F(0.18 * s) !(0.21 * s) F(0.14 * s) !(0.08 * s) F(0.04 * s) EndGC
+  f(0.46 * s) '(0) ContourSides(12) ContourCircle !(0) StartGC !(0.24 * s) F(0.04 * s) !(0) F(0.03 * s) EndGC;
+
+(* Deeply divided pinnatifid poppy leaf built with multiple polygon pinnae *)
+PoppyFernLeaf(s) as
+  [ /(0) '(1) !(0.018 * s) F(0.34 * s)
+    { . +(24) f(0.16 * s) -(42) f(0.14 * s) -(104) f(0.14 * s) -(42) f(0.16 * s) } ]
+  [ f(0.08 * s) +(62) '(1) !(0.014 * s) F(0.08 * s)
+    { . +(20) f(0.18 * s) -(48) f(0.14 * s) -(100) f(0.14 * s) -(48) f(0.18 * s) } ]
+  [ f(0.08 * s) -(62) '(1) !(0.014 * s) F(0.08 * s)
+    { . +(20) f(0.18 * s) -(48) f(0.14 * s) -(100) f(0.14 * s) -(48) f(0.18 * s) } ]
+  [ f(0.24 * s) +(52) '(1) !(0.012 * s) F(0.06 * s)
+    { . +(18) f(0.15 * s) -(46) f(0.12 * s) -(100) f(0.12 * s) -(46) f(0.15 * s) } ]
+  [ f(0.24 * s) -(52) '(1) !(0.012 * s) F(0.06 * s)
+    { . +(18) f(0.15 * s) -(46) f(0.12 * s) -(100) f(0.12 * s) -(46) f(0.15 * s) } ];

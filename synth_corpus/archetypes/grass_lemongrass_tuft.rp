@@ -1,0 +1,72 @@
+(* Lemongrass Clump (Cymbopogon citratus):
+   Tightly clustered bulbous pale cream-green basal pseudostems fanning outward
+   into a lush arching fountain of sharp ribbon blades pruned above ground via ?P. *)
+
+let stalk_count  = 16;
+let bulb_radius  = 0.145;
+let bulb_height  = 0.88;
+let blades_per   = 6;
+let blade_reach  = 3.45;
+let blade_wide   = 0.088;
+let blade_droop  = 10.6;
+
+settings { derivations = 34; width_scale = 1; }
+
+fn lfrac(v) = v - floor(v);
+fn bulb_prof(u, r0) =
+  max(0.010, r0 * lerp(0.84, 1.18, smoothstep(0.0, 0.32, clamp(u, 0, 1)))
+                * lerp(1.00, 0.42, smoothstep(0.38, 1.0, clamp(u, 0, 1)) ^ 1.15));
+fn lemon_w(u, w0) =
+  w0 * lerp(0.86, 1.06, smoothstep(0.0, 0.22, clamp(u, 0, 1)))
+     * lerp(1.00, 0.04, smoothstep(0.46, 1.0, clamp(u, 0, 1)) ^ 1.30);
+
+axiom:
+  '(2) ContourSides(10) ContourCircle !(0.36) StartGC F(0.04) !(0.28) F(0.03) !(0) F(0.02) EndGC
+  LemonSpan(0, max(6, round(stalk_count)), max(6, round(stalk_count)));
+
+LemonSpan(lo, hi, total) :
+  when hi - lo > 1 ->
+    LemonSpan(lo, floor((lo + hi) / 2), total)
+    LemonSpan(floor((lo + hi) / 2), hi, total)
+  else -> LemonStalk(lo, total);
+
+LemonStalk(idx, total) ->
+  [ /(137.508 * idx + 15 * sin(51 * idx))
+    &(90) f(0.06 + 0.36 * sqrt((idx + 0.25) / max(1, total))) ^(90)
+    &(4 + 18 * (((idx + 0.4) / max(1, total)) ^ 0.92))
+    BulbSeg(0, bulb_height * (0.82 + 0.28 * lfrac(idx * 0.618)), bulb_radius * (0.86 + 0.24 * lfrac(idx * 0.37)), idx) ];
+
+BulbSeg(s, bh, br, idx) :
+  when s == 0 ->
+    '(3) ContourSides(9) ContourCircle !(bulb_prof(0.0, br)) StartGC
+    F(bh / 5) BulbSeg(1, bh, br, idx)
+  when s < 3 ->
+    '(3) &(1.4) !(bulb_prof(s / 5, br)) F(bh / 5) BulbSeg(s + 1, bh, br, idx)
+  when s < 5 ->
+    '(1) &(2.0) !(bulb_prof(s / 5, br)) F(bh / 5) BulbSeg(s + 1, bh, br, idx)
+  else ->
+    !(bulb_prof(1.0, br)) EndGC
+    LemonFan(0, max(3, round(blades_per)), idx);
+
+LemonFan(b, total, idx) :
+  when b < total ->
+    [ /(360 * b / max(1, total) + 21 * sin(idx * 47 + b * 31))
+      &(6 + 26 * (b / max(1, total)))
+      '(1) ContourSides(5) ContourV(0.48) !(blade_wide) StartGC
+      ?P(0, 0, 0)
+      LemonRibbon(0, blade_reach * (0.76 + 0.32 * lfrac(b * 0.618 + idx * 0.19)),
+                  blade_wide * (0.90 + 0.20 * lfrac(b * 0.37)),
+                  blade_droop * (0.62 + 0.64 * (b / max(1, total)))) ]
+    LemonFan(b + 1, total, idx)
+  else -> empty;
+
+?P(x, y, z) < LemonRibbon(s, blen, bw, droop) :
+  when s >= 10 || (s >= 2 && y <= 0.18) ->
+    !(0) F(0.02) EndGC
+  else ->
+    /(1.8 * sin(80 * s)) &(droop * (0.48 + 0.96 * ((s / 10) ^ 1.15)))
+    ContourV(0.48 * (1.0 - 0.56 * s / 10))
+    !(max(0.004, lemon_w((s + 0.4) / 10, bw))) F(blen / 10)
+    ?P(0, 0, 0) LemonRibbon(s + 1, blen, bw, droop);
+
+?P(_, _, _) -> empty;

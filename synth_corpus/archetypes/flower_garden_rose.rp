@@ -1,0 +1,107 @@
+(* Hybrid Tea Rose Bush (Rosa hybrida):
+   Thorny branching woody canes bearing 5-leaflet pinnate polygon leaves and
+   sculptural multi-ring spiral crimson cupped rose blossoms backed by sepals. *)
+
+let cane_count   = 6;
+let cane_height  = 3.05;
+let bloom_scale  = 0.96;
+let petal_len    = 0.68;
+let bush_spread  = 24.0;
+let leaf_scale   = 1.18;
+let thorn_scale  = 1.0;
+
+settings { derivations = 60; width_scale = 1; }
+
+fn frac(v) = v - floor(v);
+fn rose_w(t, w) =
+  w * (0.20 + 0.88 * (sin(180 * clamp(t, 0, 1)) ^ 0.44) * lerp(0.84, 1.26, smoothstep(0.28, 0.78, clamp(t, 0, 1))));
+fn cane_r(t) = lerp(0.068, 0.036, clamp(t, 0, 1));
+
+axiom:
+  RoseCanes(0, max(3, round(cane_count)));
+
+RoseCanes(k, n) :
+  when k < n ->
+    [ /(137.508 * k + 18 * sin(49 * k))
+      &(90) f(0.10 + 0.24 * sqrt((k + 0.3) / max(1, n))) ^(90)
+      &(bush_spread * (0.26 + 0.74 * ((k + 0.4) / max(1, n))))
+      '(2) ContourSides(8) ContourCircle !(cane_r(0.0)) StartGC
+      RoseCane(0, 7, cane_height * (0.76 + 0.30 * frac(k * 0.61803 + 0.23)), bloom_scale * (0.86 + 0.22 * frac(k * 0.43 + 0.17)), k) ]
+    RoseCanes(k + 1, n)
+  else -> empty;
+
+RoseCane(s, segs, h, bsc, idx) :
+  when s == 1 || s == 2 || s == 4 || s == 5 ->
+    /(12 * (1 - 2 * (s % 2))) &(2.2) '(lerp(2, 1, s >= 4))
+    !(cane_r(s / segs)) F(h / segs) !(cane_r(s / segs)) EndGC
+    [ /(137.508 * s + 52 * idx) &(66) RoseThorn(thorn_scale) ]
+    [ /(137.508 * s + 170 * idx) &(54) '(1) !(0.018) F(0.24 * leaf_scale)
+      &(8) RoseLeafSpray(leaf_scale * lerp(1.06, 0.84, s >= 4)) ]
+    '(lerp(2, 1, s >= 4)) ContourSides(8) ContourCircle !(cane_r(s / segs)) StartGC
+    RoseCane(s + 1, segs, h, bsc, idx)
+  when s == 3 && idx < 3 ->
+    /(10 * sin(73 * idx)) &(2.4) '(1) !(cane_r(s / segs)) F(h / segs) !(cane_r(s / segs)) EndGC
+    [ /(137.508 * idx + 95) &(38) '(1) ContourSides(6) ContourCircle !(0.032) StartGC
+      &(8) F(0.42) !(0.024) &(10) F(0.44) EndGC
+      &(10) RoseBloom(bsc * 0.80) ]
+    '(1) ContourSides(8) ContourCircle !(cane_r(s / segs)) StartGC
+    RoseCane(s + 1, segs, h, bsc, idx)
+  when s < segs ->
+    /(8 * sin(61 * s + 29 * idx)) &(1.8 + 0.8 * (s / segs)) '(lerp(2, 1, s >= 3))
+    !(cane_r(s / segs)) F(h / segs)
+    RoseCane(s + 1, segs, h, bsc, idx)
+  else ->
+    !(cane_r(1.0)) EndGC &(8 + 6 * frac(idx * 0.53)) RoseBloom(bsc);
+
+(* Tight high-centered hybrid tea rose goblet: spiraling vertical heart + 3 cupped whorls *)
+RoseBloom(s) ->
+  [ '(1) ContourSides(10) ContourCircle !(0.042 * s) StartGC
+    !(0.14 * s) F(0.12 * s) !(0.13 * s) F(0.08 * s) EndGC ]
+  f(0.17 * s)
+  RoseSepals(0, 5, s)
+  RoseRing(0, 4, s, 4,  0.66, 0.52, 0.032, 0.00)
+  RoseRing(0, 5, s, 14, 0.82, 0.68, 0.068, 0.01)
+  RoseRing(0, 6, s, 26, 0.94, 0.84, 0.112, 0.02)
+  RoseRing(0, 7, s, 40, 1.02, 0.98, 0.156, 0.03);
+
+RoseSepals(i, n, s) :
+  when i < n ->
+    [ /(360 * i / max(1, n)) &(104)
+      '(1) ContourSides(4) ContourV(0.32) !(0.045 * s) StartGC
+      &(12) !(0.085 * s) F(0.24 * s) &(16) !(0.055 * s) F(0.22 * s) &(14) !(0) F(0.16 * s) EndGC ]
+    RoseSepals(i + 1, n, s)
+  else -> empty;
+
+RoseRing(i, n, s, open_a, lsc, wsc, rad, h_off) :
+  when i < n ->
+    [ /(360 * i / max(1, n) + 137.508 * (n - 4))
+      f(h_off * s) &(90) f(rad * s) ^(90) &(open_a)
+      RosePetal(s * lsc, s * wsc, open_a) ]
+    RoseRing(i + 1, n, s, open_a, lsc, wsc, rad, h_off)
+  else -> empty;
+
+RosePetal(ls, ws, open_a) as
+  '(4) ContourSides(8) ContourCup(0.46) !(0.09 * ws) StartGC
+  ^(open_a * 0.24 + 4) ContourCup(0.50) !(rose_w(0.24, 0.46 * ws)) F(petal_len * 0.24 * ls)
+  ^(open_a * 0.14 + 2) ContourCup(0.44) !(rose_w(0.52, 0.46 * ws)) F(petal_len * 0.28 * ls)
+  &(open_a * 0.10) ContourCup(0.32) !(rose_w(0.78, 0.46 * ws)) F(petal_len * 0.25 * ls)
+  &(open_a * 0.34) ContourCup(0.16) !(0) F(petal_len * 0.18 * ls) EndGC;
+
+RoseThorn(s) as
+  '(2) ContourSides(4) ContourCircle !(0.026 * s) StartGC
+  &(18) !(0.016 * s) F(0.06 * s) &(22) !(0) F(0.07 * s) EndGC;
+
+(* 5-leaflet pinnate rose leaf built purely with polygon leaflets *)
+RoseLeafSpray(s) as
+  '(1) !(0.012 * s) F(0.18 * s)
+  [ +(68) '(1) !(0.011 * s) F(0.06 * s)
+    { . +(38) f(0.09 * s) +(14) f(0.11 * s) -(44) f(0.09 * s) -(94) f(0.09 * s) -(44) f(0.11 * s) +(14) f(0.09 * s) } ]
+  [ -(68) '(1) !(0.011 * s) F(0.06 * s)
+    { . +(38) f(0.09 * s) +(14) f(0.11 * s) -(44) f(0.09 * s) -(94) f(0.09 * s) -(44) f(0.11 * s) +(14) f(0.09 * s) } ]
+  '(1) !(0.013 * s) F(0.18 * s)
+  [ +(58) '(1) !(0.012 * s) F(0.08 * s)
+    { . +(36) f(0.11 * s) +(16) f(0.13 * s) -(44) f(0.11 * s) -(94) f(0.11 * s) -(44) f(0.13 * s) +(16) f(0.11 * s) } ]
+  [ -(58) '(1) !(0.012 * s) F(0.08 * s)
+    { . +(36) f(0.11 * s) +(16) f(0.13 * s) -(44) f(0.11 * s) -(94) f(0.11 * s) -(44) f(0.13 * s) +(16) f(0.11 * s) } ]
+  '(1) !(0.014 * s) F(0.14 * s)
+  { . +(34) f(0.14 * s) +(16) f(0.16 * s) -(42) f(0.14 * s) -(94) f(0.14 * s) -(42) f(0.16 * s) +(16) f(0.14 * s) };

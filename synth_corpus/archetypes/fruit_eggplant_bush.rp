@@ -1,0 +1,89 @@
+(* Garden Eggplant Bush (Solanum melongena): sturdy woody branching herb
+   with broad lobed leaves, violet star blooms, and plump glossy purple
+   teardrop pinched-GC aubergines wrapped by green star calyxes. *)
+
+let stem_h     = 0.62;
+let shoot_len  = 0.42;
+let branch_ang = 42.0;
+let leaf_sz    = 0.56;
+let egg_len    = 0.48;
+let egg_rad    = 0.165;
+let calyx_sz   = 0.19;
+
+fn wob(i) = sin(i * 71.0 + 11.0);
+fn drop_curve(u) = sin(clamp(u, 0.0, 1.0) * 145.0);
+
+settings {
+  derivations = 14;
+  width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = 0.035;
+}
+
+axiom:
+  '(2) ContourCircle ContourSides(9) !(0.095) StartGC
+    F(stem_h * 0.45) +(3) !(0.082) F(stem_h * 0.35) -(4) !(0.068) F(stem_h * 0.20)
+  EndGC
+  [ /(20)  &(48) EggLeaf(leaf_sz * 0.86) ]
+  [ /(150) &(46) EggLeaf(leaf_sz * 0.82) ]
+  [ /(278) &(50) EggLeaf(leaf_sz * 0.80) ]
+  MainFork(0, 3, 0.062, shoot_len, 1);
+
+MainFork(lv, lim, w, sl, sg) :
+  when lv < lim ->
+    SturdySeg(sl * 0.58, w, w * 0.88, 6.0 * sg)
+    [ /(lv * 137.5 + 38) &(44 + lv * 3) EggLeaf(leaf_sz * (1.02 - lv * 0.08)) ]
+    [ /(lv * 137.5 + 210) &(46 + lv * 2) EggLeaf(leaf_sz * (0.94 - lv * 0.07)) ]
+    AubergineSlot(lv, sg)
+    [ +(branch_ang + 5.0 * wob(lv * 3 + sg)) /(92.0 + lv * 26.0 * sg) &(8.0 + lv * 2.5)
+      MainFork(lv + 1, lim, max(0.022, w * 0.78), sl * 0.88, sg) ]
+    [ -(branch_ang + 4.0 * wob(lv * 5 - sg)) /(-86.0 - lv * 22.0 * sg) &(10.0 + lv * 2.0)
+      MainFork(lv + 1, lim, max(0.022, w * 0.78), sl * 0.88, -sg) ]
+  else ->
+    SturdySeg(sl * 0.72, w, 0.018, 5.0 * sg)
+    [ /(25 * sg)  &(38) EggLeaf(leaf_sz * 0.84) ]
+    [ /(-30 * sg) &(42) EggLeaf(leaf_sz * 0.78) ]
+    [ /(155 * sg) &(36) EggLeaf(leaf_sz * 0.74) ]
+    [ $ &(54) +(20 * sg) EggBloom(0.18) ];
+
+SturdySeg(bl, w0, w1, jw) as
+  '(1) ContourCircle ContourSides(7) !(w0) StartGC F(bl * 0.52) +(jw) !(w1) F(bl * 0.48) EndGC;
+
+AubergineSlot(lv, sg) :
+  when lv == 0 ->
+    [ $ &(136) +(22 * sg) Aubergine(egg_len * 1.06, egg_rad * 1.04) ]
+  when lv == 1 ->
+    [ $ &(140) -(18 * sg) Aubergine(egg_len * 0.98, egg_rad * 0.98) ]
+    [ $ &(52) +(34 * sg) EggBloom(0.19) ]
+  when lv == 2 ->
+    [ $ &(132) +(24 * sg) Aubergine(egg_len * 0.80, egg_rad * 0.84) ]
+  else -> empty;
+
+Aubergine(el, er) as
+  '(1) ContourCircle ContourSides(6) !(0.019) StartGC F(el * 0.14) &(14) !(0.024) F(el * 0.10) EndGC
+  [ /(0)   &(52) '(1) { . -(45.0) f(calyx_sz * 0.36) +(37.4) f(calyx_sz * 0.35) +(29.0) f(calyx_sz * 0.35) +(15.4) f(calyx_sz * 0.28) +(106.3) f(calyx_sz * 0.28) +(15.4) f(calyx_sz * 0.35) +(29.0) f(calyx_sz * 0.35) } ]
+  [ /(72)  &(52) '(1) { . -(45.0) f(calyx_sz * 0.36) +(37.4) f(calyx_sz * 0.35) +(29.0) f(calyx_sz * 0.35) +(15.4) f(calyx_sz * 0.28) +(106.3) f(calyx_sz * 0.28) +(15.4) f(calyx_sz * 0.35) +(29.0) f(calyx_sz * 0.35) } ]
+  [ /(144) &(52) '(1) { . -(45.0) f(calyx_sz * 0.36) +(37.4) f(calyx_sz * 0.35) +(29.0) f(calyx_sz * 0.35) +(15.4) f(calyx_sz * 0.28) +(106.3) f(calyx_sz * 0.28) +(15.4) f(calyx_sz * 0.35) +(29.0) f(calyx_sz * 0.35) } ]
+  [ /(216) &(52) '(1) { . -(45.0) f(calyx_sz * 0.36) +(37.4) f(calyx_sz * 0.35) +(29.0) f(calyx_sz * 0.35) +(15.4) f(calyx_sz * 0.28) +(106.3) f(calyx_sz * 0.28) +(15.4) f(calyx_sz * 0.35) +(29.0) f(calyx_sz * 0.35) } ]
+  [ /(288) &(52) '(1) { . -(45.0) f(calyx_sz * 0.36) +(37.4) f(calyx_sz * 0.35) +(29.0) f(calyx_sz * 0.35) +(15.4) f(calyx_sz * 0.28) +(106.3) f(calyx_sz * 0.28) +(15.4) f(calyx_sz * 0.35) +(29.0) f(calyx_sz * 0.35) } ]
+  '(6) ContourCircle ContourSides(12) !(0) StartGC F(el * 0.04)
+    !(er * 0.72) F(el * 0.14) &(4)
+    !(er * 1.18) F(el * 0.16) &(4)
+    !(er * 1.66 * (0.85 + 0.15 * drop_curve(0.55))) F(el * 0.18) &(3)
+    !(er * 2.00) F(el * 0.20)
+    !(er * 1.92) F(el * 0.14)
+    !(er * 1.32) F(el * 0.09)
+    !(0) F(el * 0.05)
+  EndGC;
+
+EggBloom(bs) as
+  [ /(0)   &(82) '(6) { . -(36.9) f(bs * 0.30) +(20.5) f(bs * 0.35) +(34.8) f(bs * 0.32) +(37.9) f(bs * 0.22) +(67.4) f(bs * 0.22) +(37.9) f(bs * 0.32) +(34.8) f(bs * 0.35) } ]
+  [ /(72)  &(82) '(6) { . -(36.9) f(bs * 0.30) +(20.5) f(bs * 0.35) +(34.8) f(bs * 0.32) +(37.9) f(bs * 0.22) +(67.4) f(bs * 0.22) +(37.9) f(bs * 0.32) +(34.8) f(bs * 0.35) } ]
+  [ /(144) &(82) '(6) { . -(36.9) f(bs * 0.30) +(20.5) f(bs * 0.35) +(34.8) f(bs * 0.32) +(37.9) f(bs * 0.22) +(67.4) f(bs * 0.22) +(37.9) f(bs * 0.32) +(34.8) f(bs * 0.35) } ]
+  [ /(216) &(82) '(6) { . -(36.9) f(bs * 0.30) +(20.5) f(bs * 0.35) +(34.8) f(bs * 0.32) +(37.9) f(bs * 0.22) +(67.4) f(bs * 0.22) +(37.9) f(bs * 0.32) +(34.8) f(bs * 0.35) } ]
+  [ /(288) &(82) '(6) { . -(36.9) f(bs * 0.30) +(20.5) f(bs * 0.35) +(34.8) f(bs * 0.32) +(37.9) f(bs * 0.22) +(67.4) f(bs * 0.22) +(37.9) f(bs * 0.32) +(34.8) f(bs * 0.35) } ]
+  '(3) ContourCircle ContourSides(6) !(bs * 0.19) StartGC F(bs * 0.24) !(0) EndGC;
+
+EggLeaf(s) as
+  '(1) !(0.016) F(s * 0.36) &(22)
+  { . -(69.0) f(s * 0.279) +(9.9) f(s * 0.233) +(94.6) f(s * 0.172) -(77.2) f(s * 0.241) +(90.4) f(s * 0.213) -(75.4) f(s * 0.134) +(88.0) f(s * 0.251) -(2.4) f(s * 0.233) +(61.9) f(s * 0.233) -(2.4) f(s * 0.251) +(88.0) f(s * 0.134) -(75.4) f(s * 0.213) +(90.4) f(s * 0.241) -(77.2) f(s * 0.172) +(94.6) f(s * 0.233) };
