@@ -249,11 +249,24 @@ def _remove_path(path: Path) -> None:
         shutil.rmtree(path)
 
 
+def _is_intact_checkpoint(entry: Path) -> bool:
+    """Return True iff `trainer_state.json` exists and parses as a valid JSON object."""
+    state_path = entry / "trainer_state.json"
+    if not state_path.is_file():
+        return False
+    try:
+        parsed = json.loads(state_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return False
+    return isinstance(parsed, dict)
+
+
 def _latest_step_checkpoint(root: Path | None) -> tuple[int, Path] | None:
     """Return `(step, path)` for the highest-step intact `checkpoint-<N>` directory under `root`.
 
-    Requires `trainer_state.json` (written last by HuggingFace `Trainer._save_checkpoint`) so
-    partial checkpoints left by Colab preemption or Drive FUSE disconnects are safely skipped.
+    Requires a valid JSON `trainer_state.json` (written last by HuggingFace
+    `Trainer._save_checkpoint`) so partial or truncated checkpoints left by Colab preemption
+    or Drive FUSE disconnects are safely skipped.
     """
     if root is None or not root.is_dir():
         return None
@@ -264,7 +277,7 @@ def _latest_step_checkpoint(root: Path | None) -> tuple[int, Path] | None:
         suffix = entry.name.split("-", 1)[1]
         if not (suffix.isascii() and suffix.isdigit()):
             continue
-        if not (entry / "trainer_state.json").is_file():
+        if not _is_intact_checkpoint(entry):
             continue
         step = int(suffix)
         if best is None or step > best[0]:

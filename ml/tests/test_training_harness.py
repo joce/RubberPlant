@@ -2045,11 +2045,14 @@ def test_sft_record_dataset_is_trl_list_subclass_and_resume_helper(tmp_path: Pat
     assert restored == (out_dir / "checkpoint-200").resolve()
     assert (restored / "trainer_state.json").is_file()
 
-    # Local advances to intact checkpoint-300 + partial checkpoint-400 (no trainer_state.json)
-    # -> prefers intact local checkpoint-300 over both Drive-200 and partial local-400.
+    # Local advances to intact checkpoint-300 + partial/truncated checkpoint-400 & checkpoint-450
+    # -> prefers intact local checkpoint-300 over Drive-200 and invalid local saves.
     (out_dir / "checkpoint-300").mkdir(parents=True)
     (out_dir / "checkpoint-300" / "trainer_state.json").write_text("{}", encoding="utf-8")
     (out_dir / "checkpoint-400").mkdir(parents=True)
+    (out_dir / "checkpoint-400" / "trainer_state.json").write_text("", encoding="utf-8")
+    (out_dir / "checkpoint-450").mkdir(parents=True)
+    (out_dir / "checkpoint-450" / "trainer_state.json").write_text("{truncated", encoding="utf-8")
     preferred = resolve_resume_checkpoint("auto", output_dir=out_dir, drive_dir=drive_dir)
     assert preferred == (out_dir / "checkpoint-300").resolve()
 
