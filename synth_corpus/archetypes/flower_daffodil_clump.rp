@@ -1,0 +1,107 @@
+(* Trumpet Daffodil Clump (Narcissus pseudonarcissus):
+   Spring bulb clump of flat upright strap leaves and erect scapes bearing
+   outward-facing 6-petal yellow star perianths with flared orange trumpet cups. *)
+
+let scape_count  = 7;
+let scape_height = 2.85;
+let leaf_count   = 15;
+let leaf_height  = 2.55;
+let petal_len    = 0.58;
+let trumpet_len  = 0.62;
+let clump_spread = 16.0;
+
+settings { derivations = 58; width_scale = 1; }
+
+fn frac(v) = v - floor(v);
+fn strap_w(t, w) =
+  w * (0.34 + 0.66 * (sin(180 * clamp(t, 0, 1)) ^ 0.42) * lerp(1.06, 0.58, smoothstep(0.35, 0.96, clamp(t, 0, 1))));
+fn tepal_w(t, w) =
+  w * (0.14 + 0.88 * (sin(180 * clamp(t, 0, 1)) ^ 0.58) * lerp(0.92, 1.14, smoothstep(0.20, 0.72, clamp(t, 0, 1))));
+fn cup_r(t, r) =
+  r * (0.18 + 0.82 * (clamp(t, 0, 1) ^ 0.85));
+
+axiom:
+  DaffLeaves(0, max(8, round(leaf_count)))
+  DaffScapes(0, max(3, round(scape_count)));
+
+DaffLeaves(i, n) :
+  when i < n ->
+    [ /(137.508 * i + 15 * sin(43 * i))
+      &(90) f(0.10 + 0.36 * sqrt((i + 0.3) / max(1, n))) ^(90)
+      &(6 + 18 * (i / max(1, n)))
+      '(1) ContourSides(6) ContourCup(0.24) !(0.09) StartGC
+      DaffStrapSeg(0, leaf_height * (0.76 + 0.34 * frac(i * 0.618 + 0.19)), 1.4 + 2.2 * (i / max(1, n))) ]
+    DaffLeaves(i + 1, n)
+  else -> empty;
+
+DaffStrapSeg(s, len, curve) :
+  when s < 7 ->
+    &(curve) ContourCup(0.22 - 0.02 * s) !(strap_w((s + 0.5) / 7.5, 0.14)) F(len / 7.2)
+    DaffStrapSeg(s + 1, len, curve)
+  else ->
+    &(curve) ContourCup(0.08) !(0) F(len * 0.08) EndGC;
+
+DaffScapes(k, n) :
+  when k < n ->
+    [ /(360 * k / max(1, n) + 16 * sin(61 * k))
+      &(90) f(0.14 + 0.28 * frac(k * 0.618 + 0.27)) ^(90)
+      &(clump_spread * (0.24 + 0.76 * ((k + 0.4) / max(1, n))))
+      '(1) ContourSides(8) ContourCircle !(0.044) StartGC
+      DaffStemSeg(0, 7, scape_height * (0.78 + 0.28 * frac(k * 0.61803 + 0.13)), 0.88 + 0.20 * frac(k * 0.41 + 0.29), k) ]
+    DaffScapes(k + 1, n)
+  else -> empty;
+
+DaffStemSeg(s, segs, h, bsc, idx) :
+  when s < segs ->
+    &(0.9 + 0.3 * sin(50 * s + idx * 35)) !(lerp(0.044, 0.030, s / segs)) F(h / segs)
+    DaffStemSeg(s + 1, segs, h, bsc, idx)
+  else ->
+    !(0.030) EndGC
+    [ /(180) &(16) PaperySpathe(0.38 * bsc) ]
+    &(84 + 10 * sin(83 * idx))
+    '(1) ContourSides(8) ContourCircle !(0.026 * bsc) StartGC
+    !(0.056 * bsc) F(0.16 * bsc) !(0.042 * bsc) F(0.06 * bsc) EndGC
+    DaffHead(bsc);
+
+(* 6-petal yellow star perianth + flared fluted orange-gold trumpet corona *)
+DaffHead(s) ->
+  [ /(0)   DaffPerianth(s, 0) ]
+  [ /(120) DaffPerianth(s, 0) ]
+  [ /(240) DaffPerianth(s, 0) ]
+  [ /(60)  DaffPerianth(s, 1) ]
+  [ /(180) DaffPerianth(s, 1) ]
+  [ /(300) DaffPerianth(s, 1) ]
+  DaffCorona(0, 8, s)
+  [ '(3) !(0.012 * s) F(trumpet_len * 0.62 * s) '(7) !(0.022 * s) F(0.06 * s) ];
+
+DaffCorona(i, n, s) :
+  when i < min(6, n) ->
+    [ /(360 * i / max(1, n)) &(90) f(0.072 * s) ^(90) &(10)
+      '(7) ContourSides(6) ContourCup(0.42) !(0.085 * s) StartGC
+      &(4) !(0.115 * s) F(trumpet_len * 0.36 * s)
+      &(9) !(0.148 * s) F(trumpet_len * 0.38 * s)
+      &(20) ContourCup(0.32) !(0.168 * s) F(trumpet_len * 0.18 * s)
+      &(24) !(0) F(trumpet_len * 0.10 * s) EndGC ]
+    [ /(360 * i / max(1, n) + 22) &(8) '(3) !(0.008 * s) F(trumpet_len * 0.56 * s) '(7) !(0.018 * s) F(0.05 * s) ]
+    DaffCorona(i + 1, n, s)
+  when i < n ->
+    [ /(360 * i / max(1, n)) &(90) f(0.072 * s) ^(90) &(10)
+      '(7) ContourSides(6) ContourCup(0.42) !(0.085 * s) StartGC
+      &(4) !(0.115 * s) F(trumpet_len * 0.36 * s)
+      &(9) !(0.148 * s) F(trumpet_len * 0.38 * s)
+      &(20) ContourCup(0.32) !(0.168 * s) F(trumpet_len * 0.18 * s)
+      &(24) !(0) F(trumpet_len * 0.10 * s) EndGC ]
+    DaffCorona(i + 1, n, s)
+  else -> empty;
+
+DaffPerianth(s, inner) as
+  &(lerp(84, 78, inner)) f(lerp(0.06, 0.04, inner) * s)
+  '(3) ContourSides(6) ContourCup(0.16) !(0.045 * s) StartGC
+  &(3) !(tepal_w(0.20, 0.32 * s)) F(petal_len * 0.24 * s)
+  &(5) !(tepal_w(0.48, 0.32 * s)) F(petal_len * 0.28 * s)
+  &(6) !(tepal_w(0.76, 0.32 * s)) F(petal_len * 0.26 * s)
+  &(8) !(0) F(petal_len * 0.22 * s) EndGC;
+
+PaperySpathe(len) as
+  '(2) ContourSides(4) ContourCup(0.32) !(0.04) StartGC
+  &(6) !(0.075) F(len * 0.50) &(10) !(0) F(len * 0.50) EndGC;

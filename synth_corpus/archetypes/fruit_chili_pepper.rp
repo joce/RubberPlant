@@ -1,0 +1,97 @@
+(* Cayenne Chili Pepper (Capsicum annuum): compact dichotomously branching
+   woody herb with ovate green leaves, small cream blossoms, and glossy
+   curved tapered hanging red chili pods. *)
+
+let trunk_h   = 0.56;
+let fork_len  = 0.34;
+let fork_ang  = 40.0;
+let leaf_sz   = 0.34;
+let pod_len   = 0.44;
+let pod_rad   = 0.044;
+let pod_curve = 14.0;
+
+fn wob(i) = sin(i * 67.0 + 19.0);
+fn ch_prof(u) = sin(clamp(u, 0.0, 1.0) * 180.0);
+
+settings {
+  derivations = 14;
+  width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = 0.03;
+}
+
+axiom:
+  '(2) ContourCircle ContourSides(8) !(0.068) StartGC
+    F(trunk_h * 0.42) +(4) &(2) !(0.058) F(trunk_h * 0.36) -(5) !(0.048) F(trunk_h * 0.22)
+  EndGC
+  [ /(24)  &(26) ChiliLeaf(leaf_sz * 0.78) ]
+  [ /(198) &(28) ChiliLeaf(leaf_sz * 0.74) ]
+  ForkNode(0, 4, 0.046, fork_len, 1);
+
+ForkNode(d, maxd, w, fl, sg) :
+  when d < maxd ->
+    StemBar(fl * 0.34, w, w * 0.90, 5.0 * sg)
+    LeafSpray(d, leaf_sz * (0.98 - d * 0.08), sg)
+    FruitOrBloom(d, sg)
+    [ +(fork_ang + 5.0 * wob(d * 3 + sg)) /(88.0 + d * 22.0 * sg) &(8.0 + d * 2.5)
+      ForkNode(d + 1, maxd, max(0.015, w * 0.76), fl * 0.86, sg) ]
+    [ -(fork_ang + 4.0 * wob(d * 5 - sg)) /(-86.0 - d * 20.0 * sg) &(9.0 + d * 2.0)
+      ForkNode(d + 1, maxd, max(0.015, w * 0.76), fl * 0.86, -sg) ]
+  else ->
+    StemBar(fl * 0.56, w, 0.012, 6.0 * sg)
+    [ /(28 * sg)  &(26) ChiliLeaf(leaf_sz * 0.66) ]
+    [ /(-32 * sg) &(30) ChiliLeaf(leaf_sz * 0.62) ]
+    [ /(145 * sg) &(24) ChiliLeaf(leaf_sz * 0.58) ]
+    [ $ &(52) PepperBloom(0.11) ];
+
+StemBar(bl, w0, w1, jw) as
+  '(1) ContourCircle ContourSides(6) !(w0) StartGC F(bl * 0.52) +(jw) !(w1) F(bl * 0.48) EndGC;
+
+LeafSpray(lv, sz, sg) :
+  when lv <= 1 ->
+    [ /(lv * 137.5 + 32) &(44) ChiliLeaf(sz * 0.94) ]
+    [ /(lv * 137.5 + 168) &(48) ChiliLeaf(sz * 0.88) ]
+  else ->
+    [ /(lv * 137.5 + 24) &(40) ChiliLeaf(sz * 0.92) ]
+    [ /(lv * 137.5 + 146) &(46) ChiliLeaf(sz * 0.86) ]
+    [ /(lv * 137.5 + 266) &(42) ChiliLeaf(sz * 0.82) ];
+
+FruitOrBloom(lv, sg) :
+  when lv == 1 ->
+    [ $ &(118) +(16 * sg) ChiliPod(pod_len * 0.96, pod_rad * 1.04, sg) ]
+  when lv == 2 ->
+    [ $ &(122) +(22 * sg) ChiliPod(pod_len * 1.00, pod_rad * 1.00, sg) ]
+    [ $ &(116) -(28 * sg) ChiliPod(pod_len * 0.82, pod_rad * 0.88, -sg) ]
+  when lv == 3 ->
+    [ $ &(126) -(18 * sg) ChiliPod(pod_len * 0.78, pod_rad * 0.84, sg) ]
+    [ $ &(48) +(24 * sg) PepperBloom(0.12) ]
+  else -> empty;
+
+ChiliPod(pl, pr, sg) as
+  '(1) ContourCircle ContourSides(5) !(0.011) StartGC F(pl * 0.14) &(10) !(0.013) F(pl * 0.08) EndGC
+  [ /(0)   &(66) '(1) { . -(45.0) f(pr * 0.85) +(30.0) f(pr * 0.95) +(110.0) f(pr * 0.95) } ]
+  [ /(72)  &(66) '(1) { . -(45.0) f(pr * 0.85) +(30.0) f(pr * 0.95) +(110.0) f(pr * 0.95) } ]
+  [ /(144) &(66) '(1) { . -(45.0) f(pr * 0.85) +(30.0) f(pr * 0.95) +(110.0) f(pr * 0.95) } ]
+  [ /(216) &(66) '(1) { . -(45.0) f(pr * 0.85) +(30.0) f(pr * 0.95) +(110.0) f(pr * 0.95) } ]
+  [ /(288) &(66) '(1) { . -(45.0) f(pr * 0.85) +(30.0) f(pr * 0.95) +(110.0) f(pr * 0.95) } ]
+  '(4) ContourCircle ContourSides(9) !(0) StartGC F(pl * 0.04)
+    !(pr * 1.32) F(pl * 0.14) +(pod_curve * 0.55 * sg) &(4)
+    !(pr * 1.54 * (0.72 + 0.28 * ch_prof(0.30))) F(pl * 0.18) +(pod_curve * 0.85 * sg) &(6)
+    !(pr * 1.24) F(pl * 0.20) +(pod_curve * 1.05 * sg) &(7)
+    !(pr * 0.88) F(pl * 0.18) +(pod_curve * 1.15 * sg) &(6)
+    !(pr * 0.48) F(pl * 0.14) +(pod_curve * 0.80 * sg) &(4)
+    !(pr * 0.18) F(pl * 0.09)
+    !(0) F(pl * 0.03)
+  EndGC;
+
+PepperBloom(bs) as
+  [ /(0)   &(86) '(3) { . -(36.9) f(bs * 0.30) +(20.5) f(bs * 0.35) +(34.8) f(bs * 0.32) +(37.9) f(bs * 0.22) +(67.4) f(bs * 0.22) +(37.9) f(bs * 0.32) +(34.8) f(bs * 0.35) } ]
+  [ /(72)  &(86) '(3) { . -(36.9) f(bs * 0.30) +(20.5) f(bs * 0.35) +(34.8) f(bs * 0.32) +(37.9) f(bs * 0.22) +(67.4) f(bs * 0.22) +(37.9) f(bs * 0.32) +(34.8) f(bs * 0.35) } ]
+  [ /(144) &(86) '(3) { . -(36.9) f(bs * 0.30) +(20.5) f(bs * 0.35) +(34.8) f(bs * 0.32) +(37.9) f(bs * 0.22) +(67.4) f(bs * 0.22) +(37.9) f(bs * 0.32) +(34.8) f(bs * 0.35) } ]
+  [ /(216) &(86) '(3) { . -(36.9) f(bs * 0.30) +(20.5) f(bs * 0.35) +(34.8) f(bs * 0.32) +(37.9) f(bs * 0.22) +(67.4) f(bs * 0.22) +(37.9) f(bs * 0.32) +(34.8) f(bs * 0.35) } ]
+  [ /(288) &(86) '(3) { . -(36.9) f(bs * 0.30) +(20.5) f(bs * 0.35) +(34.8) f(bs * 0.32) +(37.9) f(bs * 0.22) +(67.4) f(bs * 0.22) +(37.9) f(bs * 0.32) +(34.8) f(bs * 0.35) } ]
+  '(7) ContourCircle ContourSides(6) !(bs * 0.14) StartGC F(bs * 0.22) !(0) EndGC;
+
+ChiliLeaf(s) as
+  '(1) !(0.009) F(s * 0.24) &(16)
+  { . -(56.3) f(s * 0.216) +(27.7) f(s * 0.251) +(33.4) f(s * 0.241) +(19.7) f(s * 0.242) +(17.5) f(s * 0.269) +(96.0) f(s * 0.269) +(17.5) f(s * 0.242) +(19.7) f(s * 0.241) +(33.4) f(s * 0.251) };

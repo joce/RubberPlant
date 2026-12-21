@@ -1,0 +1,73 @@
+(* Sweet Genovese Basil (Ocimum basilicum): compact bushy branching
+   culinary herb with strictly decussate opposite pairs of deeply cupped
+   glossy green ContourCup leaves. *)
+
+let internode  = 0.20;
+let stem_w     = 0.048;
+let branch_ang = 46.0;
+let bush_tilt  = 32.0;
+let leaf_len   = 0.48;
+let leaf_w     = 0.32;
+let cup_depth  = 0.58;
+
+fn wob(i) = sin(i * 73.0 + 11.0);
+fn basil_prof(u) = sin(clamp(u, 0.0, 1.0) * 180.0);
+
+settings {
+  derivations = 12;
+  width_scale = 1;
+  elasticity = 0;
+}
+
+axiom:
+  '(2) ContourCircle ContourSides(7) !(stem_w * 1.18) StartGC F(0.14) !(stem_w) F(0.10) EndGC
+  BasilStem(0, 4, internode, stem_w, 1)
+  [ /(18)  &(bush_tilt + 10) BasilBranch(0, 3, internode * 0.90, stem_w * 0.76, 2) ]
+  [ /(108) &(bush_tilt + 14) BasilBranch(0, 3, internode * 0.88, stem_w * 0.74, 3) ]
+  [ /(198) &(bush_tilt + 11) BasilBranch(0, 3, internode * 0.90, stem_w * 0.74, 4) ]
+  [ /(288) &(bush_tilt + 13) BasilBranch(0, 3, internode * 0.86, stem_w * 0.72, 5) ];
+
+BasilStem(k, maxk, ds, w, sg) :
+  when k < maxk ->
+    '(1) ContourSides(4) !(w) StartGC F(ds * 0.52) +(3.5 * wob(k + sg)) !(max(0.016, w * 0.88)) F(ds * 0.48) EndGC
+    /(90.0)
+    [ +(68) &(44) /(10 * sg)  BasilLeaf(leaf_len * (1.06 - k * 0.09), leaf_w * (1.06 - k * 0.09)) ]
+    [ -(68) &(44) /(-10 * sg) BasilLeaf(leaf_len * (1.06 - k * 0.09), leaf_w * (1.06 - k * 0.09)) ]
+    BasilAxil(k, ds, w, sg)
+    BasilStem(k + 1, maxk, ds * 0.91, max(0.016, w * 0.85), -sg)
+  else ->
+    '(1) ContourSides(4) !(w) StartGC F(ds * 0.65) !(0.012) EndGC
+    /(90.0)
+    [ +(56) &(38) BasilLeaf(leaf_len * 0.58, leaf_w * 0.60) ]
+    [ -(56) &(38) BasilLeaf(leaf_len * 0.58, leaf_w * 0.60) ]
+    [ /(90) +(38) &(24) BasilLeaf(leaf_len * 0.42, leaf_w * 0.44) ]
+    [ /(90) -(38) &(24) BasilLeaf(leaf_len * 0.42, leaf_w * 0.44) ];
+
+BasilAxil(k, ds, w, sg) :
+  when k >= 0 && k <= 2 ->
+    [ +(branch_ang) &(10) BasilBranch(0, 2, ds * 0.80, max(0.012, w * 0.66), k + sg) ]
+    [ -(branch_ang) &(10) BasilBranch(0, 2, ds * 0.80, max(0.012, w * 0.66), k - sg) ]
+  else -> empty;
+
+BasilBranch(k, maxk, ds, w, sg) :
+  when k < maxk ->
+    '(1) ContourSides(4) !(w) StartGC F(ds * 0.52) +(4.0 * wob(k * 3 + sg)) !(max(0.012, w * 0.84)) F(ds * 0.48) EndGC
+    /(90.0)
+    [ +(64) &(40) BasilLeaf(leaf_len * (0.90 - k * 0.11), leaf_w * (0.90 - k * 0.11)) ]
+    [ -(64) &(40) BasilLeaf(leaf_len * (0.90 - k * 0.11), leaf_w * (0.90 - k * 0.11)) ]
+    BasilBranch(k + 1, maxk, ds * 0.86, max(0.012, w * 0.82), -sg)
+  else ->
+    '(1) ContourSides(4) !(w) StartGC F(ds * 0.58) !(0.010) EndGC
+    /(90.0)
+    [ +(48) &(20) BasilLeaf(leaf_len * 0.54, leaf_w * 0.56) ]
+    [ -(48) &(20) BasilLeaf(leaf_len * 0.54, leaf_w * 0.56) ]
+    [ /(90) &(12) BasilLeaf(leaf_len * 0.42, leaf_w * 0.44) ];
+
+BasilLeaf(ll, lw) as
+  '(1) ContourCircle ContourSides(4) !(0.010) StartGC F(ll * 0.18) &(10) EndGC
+  '(1) ContourCup(cup_depth) ScaleContour(1.75, 0.55) ContourSides(8) !(lw * 0.28) StartGC F(ll * 0.16) &(10)
+    !(lw * 0.58 * (0.82 + 0.18 * basil_prof(0.32))) F(ll * 0.24) &(14)
+    !(lw * 0.62 * (0.82 + 0.18 * basil_prof(0.56))) F(ll * 0.22) &(16)
+    !(lw * 0.42) F(ll * 0.14) &(14)
+    !(0) F(ll * 0.06)
+  EndGC;

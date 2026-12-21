@@ -1,0 +1,88 @@
+(* Globe Artichoke (Cynara cardunculus): architectural basal rosette of
+   deeply cut arching leaves sending up thick branched stalks topped by
+   layered scaly green-and-purple globe buds. *)
+
+let frond_len    = 1.18;
+let rosette_tilt = 36.0;
+let stalk_seg    = 0.38;
+let stalk_w      = 0.095;
+let side_ang     = 44.0;
+let bud_rad      = 0.25;
+let bract_len    = 0.29;
+
+fn wob(i) = sin(i * 53.0 + 15.0);
+
+settings {
+  derivations = 12;
+  width_scale = 1;
+  elasticity = 0;
+}
+
+axiom:
+  '(2) ContourCircle ContourSides(8) !(0.15) StartGC F(0.08) !(0.12) EndGC
+  FrondRing(0, 8, 6,  rosette_tilt + 10.0, frond_len * 1.06)
+  FrondRing(0, 7, 30, rosette_tilt - 8.0,  frond_len * 0.90)
+  '(1) ContourCircle ContourSides(8) !(stalk_w) StartGC
+    F(stalk_seg * 0.55) +(4) !(stalk_w * 0.90) F(stalk_seg * 0.45)
+  EndGC
+  [ /(26)  &(side_ang) ArtichokeBranch(stalk_seg * 1.05, stalk_w * 0.68, bud_rad * 0.78, bract_len * 0.80) ]
+  [ /(152) &(side_ang + 3) ArtichokeBranch(stalk_seg * 0.96, stalk_w * 0.66, bud_rad * 0.74, bract_len * 0.76) ]
+  [ /(276) &(side_ang - 2) ArtichokeBranch(stalk_seg * 0.88, stalk_w * 0.64, bud_rad * 0.70, bract_len * 0.72) ]
+  '(1) ContourCircle ContourSides(8) !(stalk_w * 0.88) StartGC
+    F(stalk_seg * 0.60) -(3) !(stalk_w * 0.82) F(stalk_seg * 0.58)
+  EndGC
+  GlobeBud(bud_rad, bract_len);
+
+FrondRing(k, cnt, a0, pt, fl) :
+  when k < cnt ->
+    [ /(a0 + k * (360.0 / cnt) + 6.0 * wob(k)) &(pt + 4.0 * wob(k * 3))
+      ArchFrond(fl * (0.94 + 0.09 * wob(k * 2)), 0.032) ]
+    FrondRing(k + 1, cnt, a0, pt, fl)
+  else -> empty;
+
+ArchFrond(fl, w) ->
+  [ '(1) ContourCircle ContourSides(5) !(w) StartGC
+      F(fl * 0.30) &(5) !(w * 0.82) F(fl * 0.28) &(7) !(w * 0.64) F(fl * 0.26) &(8) !(w * 0.44) F(fl * 0.16) !(0)
+    EndGC ]
+  f(fl * 0.28) &(5)
+  [ +(52) &(6) CutLobe(fl * 0.36) ] [ -(52) &(6) CutLobe(fl * 0.36) ]
+  f(fl * 0.26) &(7)
+  [ +(46) &(7) CutLobe(fl * 0.42) ] [ -(46) &(7) CutLobe(fl * 0.42) ]
+  f(fl * 0.26) &(8)
+  [ +(38) &(8) CutLobe(fl * 0.36) ] [ -(38) &(8) CutLobe(fl * 0.36) ]
+  f(fl * 0.18) &(6) CutLobe(fl * 0.30);
+
+ArtichokeBranch(sl, sw, br, bl) ->
+  '(1) ContourCircle ContourSides(7) !(sw) StartGC
+    F(sl * 0.55) ^(8) !(sw * 0.88) F(sl * 0.48) ^(10) !(sw * 0.84) F(sl * 0.38)
+  EndGC
+  GlobeBud(br, bl);
+
+GlobeBud(br, bl) ->
+  [ '(1) ContourCircle ContourSides(10) !(br * 0.42) StartGC F(br * 0.24)
+      !(br * 1.15) F(br * 0.36)
+      !(br * 1.38) F(br * 0.42)
+      !(br * 1.10) F(br * 0.36)
+      !(br * 0.56) F(br * 0.24)
+      !(0) F(br * 0.12)
+    EndGC ]
+  BractRing(0, 7, 0,  br * 0.10, br * 0.38, 62.0, bl * 0.94, 1)
+  BractRing(0, 8, 22, br * 0.34, br * 0.54, 46.0, bl * 1.00, 1)
+  BractRing(0, 8, 12, br * 0.64, br * 0.58, 30.0, bl * 0.92, 6)
+  BractRing(0, 7, 36, br * 0.96, br * 0.44, 18.0, bl * 0.78, 6);
+
+BractRing(k, cnt, a0, yh, rad, pt, bl, col) :
+  when k < cnt ->
+    [ f(yh) /(a0 + k * (360.0 / cnt)) &(90) f(rad) ^(90.0 - pt) ArtBract(bl, col) ]
+    BractRing(k + 1, cnt, a0, yh, rad, pt, bl, col)
+  else -> empty;
+
+ArtBract(bl, col) as
+  '(col) ContourCup(0.46) ContourSides(6) !(bl * 0.24) StartGC F(bl * 0.30)
+    !(bl * 0.30) F(bl * 0.36)
+    !(bl * 0.18) F(bl * 0.24)
+    !(0) F(bl * 0.10)
+  EndGC;
+
+CutLobe(s) as
+  '(1) { . -(45.0) f(s * 0.170) -(20.2) f(s * 0.286) +(130.8) f(s * 0.242) -(123.9) f(s * 0.305) +(127.4) f(s * 0.279) -(121.1) f(s * 0.228) +(117.7) f(s * 0.242) -(28.7) f(s * 0.200) +(106.3) f(s * 0.200) -(28.7) f(s * 0.242) +(117.7) f(s * 0.228) -(121.1) f(s * 0.279) +(127.4) f(s * 0.305) -(123.9) f(s * 0.242) +(130.8) f(s * 0.286) };

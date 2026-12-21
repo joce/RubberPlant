@@ -1,0 +1,99 @@
+(* Oriental Trumpet Lily (Lilium orientalis):
+   Tall stately leafy stem whorled in glossy lance-shaped leaves and topped by
+   an umbel of outward-facing 6-petal recurved star lilies with long stamens. *)
+
+let stem_height  = 4.55;
+let leaf_tiers   = 7;
+let bloom_count  = 5;
+let petal_len    = 1.12;
+let petal_width  = 0.42;
+let recurve_ang  = 16.0;
+let pedicel_len  = 0.62;
+
+settings { derivations = 58; width_scale = 1; }
+
+fn frac(v) = v - floor(v);
+fn lily_w(t, w) =
+  w * (0.14 + 0.88 * (sin(180 * clamp(t, 0, 1)) ^ 0.56) * lerp(0.95, 1.12, smoothstep(0.20, 0.62, clamp(t, 0, 1))));
+fn lance_w(t, w) =
+  w * (0.16 + 0.84 * (sin(180 * clamp(t, 0, 1)) ^ 0.64));
+
+axiom:
+  '(1) ContourSides(10) ContourCircle !(0.068) StartGC
+  LilyStalk(0, 10, stem_height);
+
+LilyStalk(s, segs, h) :
+  when s >= 1 && s <= round(leaf_tiers) && s < segs ->
+    &(0.6 * sin(42 * s)) !(lerp(0.068, 0.042, s / segs)) F(h / segs) !(lerp(0.068, 0.042, s / segs)) EndGC
+    /(36 * s) LilyLeafWhorl(0, 5, 0.92 + 0.24 * sin(180 * s / segs))
+    '(1) ContourSides(10) ContourCircle !(lerp(0.068, 0.042, s / segs)) StartGC
+    LilyStalk(s + 1, segs, h)
+  when s < segs ->
+    &(0.6 * sin(42 * s)) !(lerp(0.068, 0.042, s / segs)) F(h / segs)
+    LilyStalk(s + 1, segs, h)
+  else ->
+    !(0.042) EndGC
+    LilyCrown(0, max(3, round(bloom_count)))
+    [ /(40) &(22) '(1) !(0.026) F(0.46) LilyBud(0.72) ]
+    [ /(220) &(18) '(1) !(0.024) F(0.54) LilyBud(0.64) ];
+
+LilyLeafWhorl(i, n, lsc) :
+  when i < n ->
+    [ /(360 * i / max(1, n) + 12 * sin(59 * i)) &(48 + 10 * (i % 2))
+      LilyLance(lsc * (0.88 + 0.20 * frac(i * 0.618 + 0.13))) ]
+    LilyLeafWhorl(i + 1, n, lsc)
+  else -> empty;
+
+LilyCrown(k, n) :
+  when k < n ->
+    [ /(360 * k / max(1, n) + 14 * sin(71 * k)) &(56 + 12 * (k % 2))
+      '(1) ContourSides(8) ContourCircle !(0.028) StartGC &(12) F(pedicel_len * 0.55) !(0.024) &(16) F(pedicel_len * 0.45) EndGC
+      &(14) LilyStarBloom(0.92 + 0.14 * frac(k * 0.618 + 0.23)) ]
+    LilyCrown(k + 1, n)
+  else -> empty;
+
+(* Dramatic 6-tepal recurved star lily with throat glow, 6 anthers, and central pistil *)
+LilyStarBloom(s) ->
+  [ '(1) ContourSides(10) ContourCircle !(0.028 * s) StartGC !(0.072 * s) F(0.16 * s) EndGC ]
+  f(0.12 * s)
+  [ '(3) !(0.018 * s) F(0.84 * s)
+    ContourSides(8) ContourCircle !(0.024 * s) StartGC !(0.056 * s) F(0.06 * s) !(0.042 * s) F(0.05 * s) !(0) F(0.03 * s) EndGC ]
+  LilyTepals(0, 3, s);
+
+LilyTepals(i, n, s) :
+  when i < n ->
+    [ /(120 * i)      &(90) f(0.032 * s) ^(90) &(22) '(4) ContourSides(8) ContourCup(0.24) !(0.06 * s) StartGC
+      LilyPetalSeg(0, s * 1.00, 1.00) ]
+    [ /(120 * i + 60) &(90) f(0.056 * s) ^(90) &(30) '(4) ContourSides(8) ContourCup(0.20) !(0.06 * s) StartGC
+      LilyPetalSeg(0, s * 0.96, 0.88) ]
+    [ /(120 * i + 30) LilyStamen(s) ]
+    [ /(120 * i + 90) LilyStamen(s) ]
+    LilyTepals(i + 1, n, s)
+  else -> empty;
+
+LilyPetalSeg(k, s, wsc) :
+  when k < 7 ->
+    '(lerp(3, 4, k >= 2))
+    &(recurve_ang * lerp(0.45, 1.15, (k / 6) ^ 1.35))
+    ContourCup(lerp(0.28, 0.08, k / 6))
+    !(lily_w((k + 0.5) / 7.5, petal_width * wsc) * s)
+    F(petal_len * s / 7.0)
+    LilyPetalSeg(k + 1, s, wsc)
+  else ->
+    &(recurve_ang * 1.15) ContourCup(0.04) !(0) F(petal_len * s * 0.14) EndGC;
+
+LilyBud(s) as
+  '(1) ContourSides(10) ContourCircle !(0.032 * s) StartGC
+  '(4) !(0.18 * s) F(0.24 * s) !(0.22 * s) F(0.32 * s) !(0.14 * s) F(0.26 * s) !(0) F(0.14 * s) EndGC;
+
+LilyStamen(s) as
+  '(3) !(0.012 * s) &(14) F(0.56 * s) &(8) F(0.20 * s)
+  [ +(72) '(7) ContourSides(6) ContourCircle !(0.016 * s) StartGC !(0.030 * s) F(0.10 * s) !(0) F(0.04 * s) EndGC ]
+  [ -(72) '(7) ContourSides(6) ContourCircle !(0.016 * s) StartGC !(0.030 * s) F(0.10 * s) !(0) F(0.04 * s) EndGC ];
+
+LilyLance(s) as
+  '(1) ContourSides(6) ContourCup(0.24) !(0.06 * s) StartGC
+  &(6) !(lance_w(0.18, 0.24 * s)) F(0.24 * s)
+  &(9) !(lance_w(0.44, 0.24 * s)) F(0.26 * s)
+  &(12) !(lance_w(0.72, 0.24 * s)) F(0.24 * s)
+  &(14) !(0) F(0.18 * s) EndGC;

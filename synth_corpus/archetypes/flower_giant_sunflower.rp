@@ -1,0 +1,111 @@
+(* Giant Sunflower (Helianthus annuus):
+   Tall stout stem bearing broad spiraled heart-shaped polygon leaves on
+   stout petioles, crowned by a massive slightly nodding Fibonacci-disk head
+   packed with 192 micro-florets and ringed by 28 golden-yellow ray petals. *)
+
+let stalk_height = 5.4;
+let head_radius  = 0.72;
+let ray_count    = 28;
+let ray_len      = 0.94;
+let head_nod     = 32.0;
+let leaf_count   = 8;
+let leaf_size    = 1.24;
+let side_scale   = 0.64;
+
+settings { derivations = 60; width_scale = 1; }
+
+fn frac(v) = v - floor(v);
+fn stalk_r(t) = lerp(0.135, 0.082, clamp(t, 0, 1));
+fn ray_w(t, l) =
+  l * (0.055 + 0.21 * (sin(180 * clamp(t, 0, 1)) ^ 0.62) * lerp(0.92, 1.14, smoothstep(0.18, 0.68, clamp(t, 0, 1))));
+fn floret_r(k, n) = 0.94 * sqrt((k + 0.5) / max(1, n));
+fn disk_bulge(u, r) = r * 0.28 * (1.0 - (clamp(u, 0, 0.99) ^ 2));
+
+axiom:
+  [ /(24) &(90) f(0.14) ^(90) &(16) '(1) ContourSides(8) ContourCircle !(0.056) StartGC
+    SunSideStalk(0, 7, stalk_height * 0.52, side_scale) ]
+  '(1) ContourSides(10) ContourCircle !(stalk_r(0.0)) StartGC
+  SunMainStalk(0, 12, stalk_height);
+
+SunMainStalk(s, segs, h) :
+  when s >= 2 && s < segs - 1 && s < 2 + round(leaf_count) ->
+    ^(0.6 + 0.5 * (s / segs)) /(4 * sin(37 * s))
+    !(stalk_r(s / segs)) F(h / segs) !(stalk_r(s / segs)) EndGC
+    [ /(137.508 * s + 18 * sin(53 * s)) &(48 + 12 * (1.0 - s / segs))
+      '(1) ContourSides(6) ContourCircle !(0.032) StartGC &(10) F(0.26 * leaf_size) !(0.022) &(12) F(0.22 * leaf_size) EndGC
+      &(10) /(12 * sin(41 * s)) HeartLeaf(leaf_size * (0.88 + 0.28 * sin(180 * s / segs))) ]
+    '(1) ContourSides(10) ContourCircle !(stalk_r(s / segs)) StartGC
+    SunMainStalk(s + 1, segs, h)
+  when s < segs ->
+    ^(0.6 + 0.5 * (s / segs)) /(4 * sin(37 * s))
+    !(stalk_r(s / segs)) F(h / segs)
+    SunMainStalk(s + 1, segs, h)
+  else ->
+    !(stalk_r(1.0)) EndGC ^(head_nod) SunCapitulum(head_radius, 1.0);
+
+SunSideStalk(s, segs, h, sc) :
+  when s == 2 || s == 4 ->
+    ^(1.2 + 0.5 * (s / segs)) !(lerp(0.056, 0.036, s / segs)) F(h / segs) !(lerp(0.056, 0.036, s / segs)) EndGC
+    [ /(137.508 * s + 80) &(52) '(1) ContourSides(6) ContourCircle !(0.022) StartGC &(12) F(0.24) !(0.016) EndGC
+      &(10) HeartLeaf(leaf_size * 0.62) ]
+    '(1) ContourSides(8) ContourCircle !(lerp(0.056, 0.036, s / segs)) StartGC
+    SunSideStalk(s + 1, segs, h, sc)
+  when s < segs ->
+    ^(1.2 + 0.5 * (s / segs)) !(lerp(0.056, 0.036, s / segs)) F(h / segs)
+    SunSideStalk(s + 1, segs, h, sc)
+  else ->
+    !(0.036) EndGC ^(head_nod * 0.78) SunCapitulum(head_radius * sc, sc * 0.92);
+
+SunCapitulum(r, rsc) ->
+  [ '(1) ContourSides(14) ContourCircle !(0.14 * r) StartGC
+    !(0.64 * r) F(0.10 * r) !(1.00 * r) F(0.10 * r) !(0.92 * r) F(0.04 * r) EndGC ]
+  f(0.19 * r)
+  [ '(2) ContourSides(20) ContourCircle !(1.02 * r) StartGC
+    !(1.05 * r) F(0.08 * r) !(0.95 * r) F(0.08 * r) !(0.62 * r) F(0.07 * r) !(0) F(0.04 * r) EndGC ]
+  SunSpan(0, 0, 192, 192, r)
+  SunSpan(1, 0, 22, 22, r)
+  SunSpan(2, 0, max(16, round(ray_count)), max(16, round(ray_count)), rsc);
+
+(* O(log N) binary emitter: Fibonacci florets (0), double involucre (1), golden rays (2) *)
+SunSpan(kind, lo, hi, n, p) :
+  when hi - lo > 1 ->
+    SunSpan(kind, lo, floor((lo + hi) / 2), n, p)
+    SunSpan(kind, floor((lo + hi) / 2), hi, n, p)
+  else -> SunSpawn(kind, lo, n, p);
+
+SunSpawn(kind, k, n, p) :
+  when kind == 0 ->
+    [ /(137.508 * k) f(disk_bulge(floret_r(k, n), p) + 0.04 * p)
+      &(90) f(p * floret_r(k, n)) ^(90) &(28 * floret_r(k, n))
+      SunSeed(p, k >= floor(n * 0.72), k % 3) ]
+  when kind == 1 ->
+    [ /(360 * k / max(1, n) + 10 * (k % 2)) &(108 + 16 * (k % 2)) f(p * 0.88) SunBract(p) ]
+  else ->
+    [ /(360 * k / max(1, n) + 4 * sin(67 * k)) f(-0.02 * head_radius * p)
+      &(76 + 5 * sin(113 * k)) f(head_radius * p * 0.88) /(6 * sin(97 * k))
+      SunRayPetal(ray_len * p * (0.94 + 0.14 * frac(k * 0.618)), ray_len * p * 0.94) ];
+
+SunSeed(r, outer_ring, tone) :
+  when outer_ring == 1 as
+    '(7) ContourSides(6) ContourCircle !(0.105 * r) StartGC
+    '(3) !(0.095 * r) F(0.065 * r) !(0) F(0.036 * r) EndGC
+  else as
+    '(lerp(0, 2, tone == 0)) ContourSides(6) ContourCircle !(0.105 * r) StartGC
+    !(0.092 * r) F(0.056 * r) '(2) !(0) F(0.032 * r) EndGC;
+
+SunBract(r) as
+  '(1) ContourSides(4) ContourCup(0.22) !(0.09 * r) StartGC
+  &(8) !(0.24 * r) F(0.24 * r) &(10) !(0.19 * r) F(0.26 * r) &(14) !(0) F(0.24 * r) EndGC;
+
+SunRayPetal(pl, pw) as
+  '(7) ContourSides(6) ContourCup(0.14) !(0.06 * pw) StartGC
+  '(3) &(4) ContourCup(0.16) !(ray_w(0.20, pw)) F(0.20 * pl)
+  &(5) ContourCup(0.12) !(ray_w(0.46, pw)) F(0.26 * pl)
+  &(7) ContourCup(0.09) !(ray_w(0.72, pw)) F(0.26 * pl)
+  &(9) ContourCup(0.05) !(ray_w(0.90, pw)) F(0.16 * pl)
+  &(10) ContourCup(0.02) !(0) F(0.12 * pl) EndGC;
+
+HeartLeaf(s) as
+  '(1) { . +(36) f(0.14 * s) +(28) f(0.18 * s) -(18) f(0.24 * s) -(24) f(0.26 * s) -(16) f(0.24 * s)
+    -(22) f(0.22 * s) -(28) f(0.18 * s) -(96) f(0.18 * s) -(28) f(0.22 * s) -(22) f(0.24 * s)
+    -(16) f(0.26 * s) -(24) f(0.24 * s) -(18) f(0.18 * s) +(28) f(0.14 * s) };

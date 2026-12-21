@@ -1,0 +1,110 @@
+(* Purple Coneflower (Echinacea purpurea):
+   Sturdy upright branching prairie stems crowned by raised prickly orange-copper
+   seed domes ringed by strongly reflexed drooping purple ray petals. *)
+
+let stem_count   = 7;
+let stem_height  = 3.85;
+let ray_count    = 15;
+let ray_len      = 1.04;
+let cone_radius  = 0.34;
+let ray_droop    = 114.0;
+let clump_spread = 17.0;
+
+settings { derivations = 58; width_scale = 1; }
+
+fn frac(v) = v - floor(v);
+fn echin_w(t, l) =
+  l * (0.06 + 0.17 * (sin(180 * clamp(t, 0, 1)) ^ 0.62) * lerp(0.86, 1.12, smoothstep(0.22, 0.72, clamp(t, 0, 1))));
+fn cone_h(u, r) = r * 0.92 * ((1.0 - (clamp(u, 0, 0.99) ^ 2)) ^ 0.56);
+fn cone_ru(k, n) = 0.92 * sqrt((k + 0.5) / max(1, n));
+
+axiom:
+  EchinBasal(0, 10)
+  EchinStems(0, max(3, round(stem_count)));
+
+EchinBasal(i, n) :
+  when i < n ->
+    [ /(137.508 * i + 17 * sin(41 * i))
+      &(90) f(0.08 + 0.22 * sqrt((i + 0.3) / max(1, n))) ^(90)
+      &(36 + 22 * (i / max(1, n)))
+      EchinLeaf(0.88 + 0.28 * frac(i * 0.618 + 0.23)) ]
+    EchinBasal(i + 1, n)
+  else -> empty;
+
+EchinStems(k, n) :
+  when k < n ->
+    [ /(137.508 * k + 15 * sin(59 * k))
+      &(90) f(0.08 + 0.28 * sqrt((k + 0.3) / max(1, n))) ^(90)
+      &(clump_spread * (0.24 + 0.76 * ((k + 0.4) / max(1, n))))
+      '(1) ContourSides(8) ContourCircle !(0.052) StartGC
+      EchinStem(0, 9, stem_height * (0.76 + 0.28 * frac(k * 0.61803 + 0.27)), 0.86 + 0.20 * frac(k * 0.47 + 0.13), k) ]
+    EchinStems(k + 1, n)
+  else -> empty;
+
+EchinStem(s, segs, h, hsc, idx) :
+  when s == 2 || s == 5 ->
+    &(1.5) !(lerp(0.052, 0.032, s / segs)) F(h / segs) !(lerp(0.052, 0.032, s / segs)) EndGC
+    [ /(137.508 * s + 64 * idx) &(46) EchinLeaf(lerp(0.95, 0.68, s == 5)) ]
+    '(1) ContourSides(8) ContourCircle !(lerp(0.052, 0.032, s / segs)) StartGC
+    EchinStem(s + 1, segs, h, hsc, idx)
+  when s == 4 && idx < 2 ->
+    &(1.4) !(0.042) F(h / segs) !(0.042) EndGC
+    [ /(137.508 * idx + 110) &(32) '(1) ContourSides(8) ContourCircle !(0.032) StartGC
+      &(8) F(0.46) !(0.026) &(10) F(0.44) EndGC &(14) EchinHead(hsc * 0.76) ]
+    '(1) ContourSides(8) ContourCircle !(0.042) StartGC
+    EchinStem(s + 1, segs, h, hsc, idx)
+  when s < segs ->
+    &(1.5 + 0.4 * sin(50 * s)) !(lerp(0.052, 0.032, s / segs)) F(h / segs)
+    EchinStem(s + 1, segs, h, hsc, idx)
+  else ->
+    !(0.032) EndGC &(18 + 8 * frac(idx * 0.43)) EchinHead(hsc);
+
+EchinHead(hsc) ->
+  [ '(1) ContourSides(12) ContourCircle !(0.10 * cone_radius * hsc) StartGC
+    !(0.85 * cone_radius * hsc) F(0.10 * cone_radius * hsc)
+    !(1.05 * cone_radius * hsc) F(0.07 * cone_radius * hsc) EndGC ]
+  f(0.12 * cone_radius * hsc)
+  [ '(2) ContourSides(16) ContourCircle !(1.02 * cone_radius * hsc) StartGC
+    '(7) !(1.08 * cone_radius * hsc) F(0.16 * cone_radius * hsc)
+    !(0.98 * cone_radius * hsc) F(0.20 * cone_radius * hsc)
+    !(0.78 * cone_radius * hsc) F(0.18 * cone_radius * hsc)
+    !(0.48 * cone_radius * hsc) F(0.14 * cone_radius * hsc)
+    '(0) !(0) F(0.06 * cone_radius * hsc) EndGC ]
+  EchinSpan(0, 0, 128, 128, cone_radius * hsc)
+  EchinSpan(1, 0, max(10, round(ray_count)), max(10, round(ray_count)), hsc);
+
+EchinSpan(kind, lo, hi, n, p) :
+  when hi - lo > 1 ->
+    EchinSpan(kind, lo, floor((lo + hi) / 2), n, p)
+    EchinSpan(kind, floor((lo + hi) / 2), hi, n, p)
+  else -> EchinSpawn(kind, lo, n, p);
+
+EchinSpawn(kind, k, n, p) :
+  when kind == 0 ->
+    [ /(137.508 * k) f(cone_h(cone_ru(k, n), p) - 0.04 * p)
+      &(90) f(p * cone_ru(k, n)) ^(90) &(66 * (cone_ru(k, n) ^ 1.15))
+      ConeSpike(p, k >= floor(n * 0.62)) ]
+  else ->
+    [ /(360 * k / max(1, n) + 6 * sin(79 * k)) f(0.02 * cone_radius * p)
+      &(ray_droop + 8 * sin(107 * k)) f(0.86 * cone_radius * p) /(8 * sin(67 * k))
+      ReflexRay(ray_len * p * (0.90 + 0.18 * frac(k * 0.618))) ];
+
+ConeSpike(r, lower) :
+  when lower == 1 as
+    '(7) ContourSides(4) ContourCircle !(0.12 * r) StartGC
+    '(3) !(0.06 * r) F(0.12 * r) '(2) !(0) F(0.09 * r) EndGC
+  else as
+    '(2) ContourSides(4) ContourCircle !(0.12 * r) StartGC
+    '(7) !(0.07 * r) F(0.13 * r) !(0) F(0.10 * r) EndGC;
+
+ReflexRay(pl) as
+  '(6) ContourSides(6) ContourCup(0.18) !(0.07 * pl) StartGC
+  &(5) ContourCup(0.20) !(echin_w(0.22, pl)) F(0.24 * pl)
+  &(8) ContourCup(0.16) !(echin_w(0.50, pl)) F(0.28 * pl)
+  &(12) ContourCup(0.10) !(echin_w(0.78, pl)) F(0.26 * pl)
+  &(14) ContourCup(0.04) !(0) F(0.22 * pl) EndGC;
+
+EchinLeaf(s) as
+  '(1) ContourSides(6) ContourCup(0.26) !(0.04 * s) StartGC
+  &(6) !(0.14 * s) F(0.24 * s) &(10) !(0.22 * s) F(0.28 * s)
+  &(12) !(0.16 * s) F(0.26 * s) &(14) !(0) F(0.22 * s) EndGC;

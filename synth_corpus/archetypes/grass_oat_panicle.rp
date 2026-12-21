@@ -1,0 +1,100 @@
+(* Wild Oat Clump (Avena sativa, STOCHASTIC):
+   Slender upright culms crowned by wide airy pyramidal panicles of hair-fine
+   spreading branches suspending dangling teardrop oat spikelets. *)
+
+let oat_culms    = 15;
+let oat_height   = 4.6;
+let oat_leaves   = 26;
+let panicle_tall = 1.65;
+let branch_fan   = 38.0;
+let drop_size    = 0.068;
+
+settings { derivations = 48; width_scale = 1; }
+
+fn oat_frac(v) = v - floor(v);
+fn oat_drop_r(u, r0) =
+  max(0.004, r0 * lerp(0.25, 1.05, smoothstep(0.0, 0.32, clamp(u, 0, 1)))
+                * lerp(1.00, 0.08, smoothstep(0.55, 1.0, clamp(u, 0, 1)) ^ 1.20));
+
+axiom:
+  '(2) ContourSides(8) ContourCircle !(0.24) StartGC F(0.04) !(0.18) F(0.03) !(0) F(0.02) EndGC
+  OatBatch(0, 0, max(10, round(oat_leaves)), max(10, round(oat_leaves)))
+  OatBatch(1, 0, max(5, round(oat_culms)), max(5, round(oat_culms)));
+
+OatBatch(mode, lo, hi, total) :
+  when hi - lo > 1 ->
+    OatBatch(mode, lo, floor((lo + hi) / 2), total)
+    OatBatch(mode, floor((lo + hi) / 2), hi, total)
+  else -> OatItem(mode, lo, total);
+
+OatItem(mode, k, total) :
+  when mode == 0 ->
+    [ /(137.508 * k + 13 * sin(39 * k)) &(90) f(0.05 + 0.32 * sqrt((k + 0.3) / max(1, total))) ^(90)
+      &(12 + 34 * (k / max(1, total)))
+      OatBlade(0, oat_height * (0.36 + 0.24 * oat_frac(k * 0.618)), 0.054, 8.2) ]
+  else -> OatStemChoice(k, k / max(1, total - 1));
+
+OatStemChoice(k, u) :
+  weight 0.50 ->
+    [ /(137.508 * k + 27 * sin(43 * k)) &(90) f(0.05 + 0.30 * sqrt(u)) ^(90)
+      &(2.4 + 6.4 * (u ^ 0.92))
+      OatCulm(0, oat_height * (0.86 + 0.24 * sin(180 * u)), 1.6 + 1.8 * u) ]
+  weight 0.50 ->
+    [ /(137.508 * k + 37 - 19 * cos(61 * k)) &(90) f(0.07 + 0.32 * sqrt(u)) ^(90)
+      &(3.6 + 7.2 * (u ^ 0.88))
+      OatCulm(0, oat_height * (0.78 + 0.28 * (1.0 - 0.35 * u)), 1.9 + 2.0 * u) ];
+
+OatCulm(s, h, sway) :
+  when s == 0 ->
+    '(1) ContourSides(7) ContourCircle !(0.030) StartGC
+    &(sway * 0.5) F(h * 0.68 / 8) OatCulm(1, h, sway)
+  when s == 3 || s == 5 ->
+    &(sway * (0.6 + 0.3 * s / 8)) !(max(0.017, 0.030 * (1.0 - 0.36 * s / 8))) F(h * 0.68 / 8)
+    EndGC
+    [ /(180 * s + 24) &(20) OatBlade(0, h * 0.36, 0.048, 8.8) ]
+    '(1) ContourSides(7) ContourCircle !(max(0.017, 0.030 * (1.0 - 0.36 * s / 8))) StartGC
+    OatCulm(s + 1, h, sway)
+  when s < 8 ->
+    &(sway * (0.6 + 0.4 * s / 8)) !(max(0.014, 0.030 * (1.0 - 0.46 * s / 8))) F(h * 0.68 / 8)
+    OatCulm(s + 1, h, sway)
+  else ->
+    !(0.011) EndGC
+    OatPanicle(0, 6, panicle_tall * (h / max(1, oat_height)));
+
+OatPanicle(tier, n, plen) :
+  when tier < n ->
+    '(3) &(2.4 + 1.4 * tier) !(max(0.004, 0.011 * (1.0 - 0.56 * tier / max(1, n)))) F(plen / max(1, n))
+    [ /(137.508 * tier) +(branch_fan * (1.05 - 0.48 * tier / max(1, n)))
+      OatArm(0.88 * plen * (0.62 - 0.36 * tier / max(1, n)), 2) ]
+    [ /(137.508 * tier + 180) +(branch_fan * 0.90 * (1.05 - 0.48 * tier / max(1, n)))
+      OatArm(0.76 * plen * (0.58 - 0.34 * tier / max(1, n)), 2) ]
+    OatPanicle(tier + 1, n, plen)
+  else ->
+    &(16) [ OatPendant(drop_size * 1.05, drop_size * 4.4) ]
+    [ /(120) +(22) &(24) OatPendant(drop_size * 0.88, drop_size * 3.8) ];
+
+OatArm(alen, forks) :
+  when forks > 0 ->
+    '(3) &(10) !(0.0038) F(alen * 0.48)
+    [ +(28) &(18) OatArm(alen * 0.66, forks - 1) ]
+    [ -(28) &(22) OatArm(alen * 0.58, forks - 1) ]
+    &(14) OatArm(alen * 0.54, forks - 1)
+  else ->
+    '(3) &(28) !(0.0030) F(alen * 0.55) &(34) OatPendant(drop_size, drop_size * 4.2);
+
+OatBlade(s, blen, bw, bend) :
+  when s == 0 ->
+    '(1) ContourSides(5) ContourCircle ScaleContour(1.4, 0.35) !(bw * 0.72) StartGC
+    &(bend * 0.4) F(blen / 6) OatBlade(1, blen, bw, bend)
+  when s < 6 ->
+    &(bend * (0.55 + 0.85 * ((s / 6) ^ 1.15))) !(max(0.004, bw * 0.72 * (1.0 - 0.82 * s / 6))) F(blen / 6)
+    OatBlade(s + 1, blen, bw, bend)
+  else -> &(bend * 1.1) !(0) F(0.03) EndGC;
+
+OatPendant(r, len) as
+  '(3) ContourSides(7) ContourCircle ScaleContour(1.22, 0.74) !(0) StartGC
+  !(oat_drop_r(0.20, r)) F(len * 0.28)
+  !(oat_drop_r(0.50, r)) F(len * 0.34)
+  !(oat_drop_r(0.80, r)) F(len * 0.26)
+  !(0) F(len * 0.12) EndGC
+  [ &(18) '(7) !(0.003) F(len * 0.52) ];

@@ -1,0 +1,93 @@
+(* Giant Mediterranean Reed (Arundo donax):
+   Towering hollow jointed leafy canes clad nearly top-to-bottom in broad
+   alternating arching ribbon blades and crowned by silvery-gold plumes. *)
+
+let reed_canes   = 9;
+let reed_height  = 7.2;
+let reed_radius  = 0.112;
+let reed_nodes   = 13;
+let reed_blade_l = 2.45;
+let reed_blade_w = 0.148;
+let reed_plume   = 1.85;
+
+settings { derivations = 52; width_scale = 1; }
+
+fn rd_frac(v) = v - floor(v);
+fn reed_leaf_w(u, w0) =
+  w0 * lerp(0.84, 1.06, smoothstep(0.0, 0.22, clamp(u, 0, 1)))
+     * lerp(1.00, 0.04, smoothstep(0.50, 1.0, clamp(u, 0, 1)) ^ 1.28);
+fn plume_taper(u) =
+  lerp(0.62, 1.04, smoothstep(0.0, 0.24, clamp(u, 0, 1)))
+  * lerp(1.00, 0.20, smoothstep(0.32, 1.0, clamp(u, 0, 1)) ^ 1.15);
+
+axiom:
+  '(2) ContourSides(10) ContourCircle !(0.56) StartGC F(0.06) !(0.44) F(0.04) !(0) F(0.03) EndGC
+  ReedCluster(0, max(3, round(reed_canes)));
+
+ReedCluster(k, n) :
+  when k < n ->
+    [ /(360 * k / max(1, n) + 17 * sin(53 * k))
+      &(90) f(0.18 + 0.48 * sqrt((k + 0.3) / max(1, n))) ^(90)
+      &(2.2 + 6.4 * ((k + 0.4) / max(1, n)))
+      ReedPole(0, max(7, round(reed_nodes)), reed_height * (0.80 + 0.26 * rd_frac(k * 0.618 + 0.17)),
+               reed_radius * (0.86 + 0.22 * rd_frac(k * 0.41)), k) ]
+    ReedCluster(k + 1, n)
+  else -> empty;
+
+ReedPole(j, total, h, r0, idx) :
+  when j == 0 ->
+    '(1) ContourSides(9) ContourCircle !(r0) StartGC
+    F(h * 0.80 / max(1, total) * 0.86)
+    '(3) !(r0 * 1.14) F(0.052)
+    '(1) !(r0 * 0.96) F(h * 0.80 / max(1, total) * 0.14)
+    ReedPole(1, total, h, r0, idx)
+  when j < 3 ->
+    &(0.9 + 0.4 * sin(idx * 37 + j * 25))
+    '(1) !(max(0.038, r0 * (1.0 - 0.34 * j / max(1, total)))) F(h * 0.80 / max(1, total) * 0.86)
+    '(3) !(max(0.044, r0 * 1.12 * (1.0 - 0.32 * j / max(1, total)))) F(0.046)
+    '(1) !(max(0.036, r0 * 0.96 * (1.0 - 0.34 * j / max(1, total)))) F(h * 0.80 / max(1, total) * 0.14)
+    EndGC
+    [ /(145 * j + 24 * sin(idx * 29)) &(38) ReedBlade(0, reed_blade_l * 0.72, reed_blade_w * 0.88, 10.2, lerp(3, 1, j > 1)) ]
+    '(1) ContourSides(9) ContourCircle !(max(0.036, r0 * 0.96 * (1.0 - 0.34 * j / max(1, total)))) StartGC
+    ReedPole(j + 1, total, h, r0, idx)
+  when j < total ->
+    &(1.1 + 0.5 * cos(idx * 41 + j * 22))
+    '(1) !(max(0.028, r0 * (1.0 - 0.52 * j / max(1, total)))) F(h * 0.80 / max(1, total) * 0.86)
+    '(3) !(max(0.034, r0 * 1.12 * (1.0 - 0.50 * j / max(1, total)))) F(0.042)
+    '(1) !(max(0.026, r0 * 0.96 * (1.0 - 0.52 * j / max(1, total)))) F(h * 0.80 / max(1, total) * 0.14)
+    EndGC
+    [ /(145 * j + 24 * sin(idx * 43)) &(30 - 8 * (j / max(1, total)))
+      ReedBlade(0, reed_blade_l * (0.76 + 0.32 * sin(165 * j / max(1, total))),
+                reed_blade_w * (0.86 + 0.22 * sin(155 * j / max(1, total))), 8.4 + 2.8 * (1.0 - j / max(1, total)), 1) ]
+    '(1) ContourSides(9) ContourCircle !(max(0.026, r0 * 0.96 * (1.0 - 0.52 * j / max(1, total)))) StartGC
+    ReedPole(j + 1, total, h, r0, idx)
+  else ->
+    !(0.022) EndGC
+    ReedPlume(0, 9, reed_plume * (h / max(1, reed_height)));
+
+ReedBlade(s, blen, bw, bend, col) :
+  when s == 0 ->
+    '(col) ContourSides(5) ContourV(0.42) !(bw) StartGC
+    &(bend * 0.38) F(blen / 8) ReedBlade(1, blen, bw, bend, col)
+  when s < 8 ->
+    /(2.0 * sin(80 * s)) &(bend * (0.52 + 0.94 * ((s / 8) ^ 1.18)))
+    ContourV(0.42 * (1.0 - 0.58 * s / 8)) !(max(0.005, reed_leaf_w(s / 8, bw))) F(blen / 8)
+    ReedBlade(s + 1, blen, bw, bend, col)
+  else -> &(bend * 1.1) !(0) F(0.04) EndGC;
+
+ReedPlume(p, tiers, plen) :
+  when p < tiers ->
+    '(3) &(1.5 + 0.8 * p / max(1, tiers)) !(max(0.008, 0.018 * (1.0 - 0.58 * p / max(1, tiers))))
+    F(plen / max(1, tiers))
+    [ /(137.508 * p)       +(24 * plume_taper(p / max(1, tiers))) PlumeFrond(plen * 0.42 * plume_taper(p / max(1, tiers))) ]
+    [ /(137.508 * p + 120) +(22 * plume_taper(p / max(1, tiers))) PlumeFrond(plen * 0.38 * plume_taper(p / max(1, tiers))) ]
+    [ /(137.508 * p + 240) +(20 * plume_taper(p / max(1, tiers))) PlumeFrond(plen * 0.36 * plume_taper(p / max(1, tiers))) ]
+    ReedPlume(p + 1, tiers, plen)
+  else ->
+    PlumeFrond(plen * 0.28);
+
+PlumeFrond(flen) as
+  '(3) ContourSides(5) ContourCircle !(0.006) StartGC
+  &(6) !(0.018) F(flen * 0.30) [ +(24) '(7) !(0.012) F(flen * 0.24) !(0) F(flen * 0.14) ]
+  &(7) !(0.020) F(flen * 0.32) [ -(24) '(3) !(0.013) F(flen * 0.24) !(0) F(flen * 0.14) ]
+  &(8) !(0.014) F(flen * 0.24) !(0) F(flen * 0.14) EndGC;

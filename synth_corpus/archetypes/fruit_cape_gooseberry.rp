@@ -1,0 +1,79 @@
+(* Cape Gooseberry Lanterns (Physalis peruviana): spreading branching herb
+   with velvety heart-shaped green leaves, tiny yellow blooms, and inflated
+   pointed papery orange 5-sided lantern calyces hanging along its stems. *)
+
+let stem_seg    = 0.38;
+let fork_ang    = 40.0;
+let bush_w      = 0.056;
+let leaf_sz     = 0.42;
+let lantern_len = 0.26;
+let lantern_rad = 0.115;
+let droop_ang   = 124.0;
+
+fn wob(i) = sin(i * 77.0 + 13.0);
+fn lantern_prof(u) = sin(clamp(u, 0.0, 1.0) * 180.0);
+
+settings {
+  derivations = 14;
+  width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = 0.055;
+}
+
+axiom:
+  '(2) ContourCircle ContourSides(7) !(bush_w * 1.15) StartGC F(0.24) !(bush_w) F(0.18) EndGC
+  [ /(18)  &(38) PhysShoot(0, 3, stem_seg * 1.02, bush_w * 0.80, 1) ]
+  [ /(142) &(40) PhysShoot(0, 3, stem_seg * 0.96, bush_w * 0.78, -1) ]
+  [ /(264) &(36) PhysShoot(0, 3, stem_seg * 0.94, bush_w * 0.76, 1) ]
+  PhysShoot(0, 3, stem_seg * 0.92, bush_w * 0.84, -1);
+
+PhysShoot(lv, lim, sl, w, sg) :
+  when lv < lim ->
+    '(2) ContourCircle ContourSides(6) !(w) StartGC
+      F(sl * 0.52) +(10.0 * sg) &(6) !(max(0.014, w * 0.84)) F(sl * 0.48)
+    EndGC
+    [ /(lv * 137.5 + 34) &(44) PhysLeaf(leaf_sz * (1.00 - lv * 0.09)) ]
+    [ /(lv * 137.5 + 206) &(48) PhysLeaf(leaf_sz * (0.94 - lv * 0.08)) ]
+    LanternSlot(lv, sg)
+    [ +(fork_ang + 5.0 * wob(lv + sg)) /(84.0 * sg) &(10)
+      PhysShoot(lv + 1, lim, sl * 0.86, max(0.014, w * 0.78), sg) ]
+    [ -(fork_ang + 4.0 * wob(lv - sg)) /(-80.0 * sg) &(12)
+      PhysShoot(lv + 1, lim, sl * 0.84, max(0.014, w * 0.78), -sg) ]
+  else ->
+    '(1) ContourCircle ContourSides(5) !(w) StartGC F(sl * 0.62) !(0.011) EndGC
+    [ /(28 * sg) &(36) PhysLeaf(leaf_sz * 0.76) ]
+    [ /(-30 * sg) &(38) PhysLeaf(leaf_sz * 0.72) ]
+    [ $ &(droop_ang) +(18 * sg) LanternPod(lantern_len * 0.84, lantern_rad * 0.86) ];
+
+LanternSlot(lv, sg) :
+  when lv == 0 ->
+    [ $ &(droop_ang) +(22 * sg) LanternPod(lantern_len * 1.06, lantern_rad * 1.06) ]
+  when lv == 1 ->
+    [ $ &(droop_ang + 4) -(20 * sg) LanternPod(lantern_len * 1.00, lantern_rad * 1.00) ]
+  when lv == 2 ->
+    [ $ &(droop_ang - 2) +(24 * sg) LanternPod(lantern_len * 0.90, lantern_rad * 0.92) ]
+    [ $ &(98) -(28 * sg) PhysBloom(0.11) ]
+  else -> empty;
+
+LanternPod(pl, pr) as
+  '(2) ContourCircle ContourSides(4) !(0.008) StartGC F(pl * 0.24) &(14) EndGC
+  '(7) ContourSides(5) ScaleContour(1.16, 1.16) !(0) StartGC F(pl * 0.06)
+    !(pr * 1.62) F(pl * 0.16)
+    !(pr * 2.02 * (0.85 + 0.15 * lantern_prof(0.32))) F(pl * 0.22)
+    !(pr * 1.68) F(pl * 0.22)
+    !(pr * 0.94) F(pl * 0.18)
+    !(pr * 0.34) F(pl * 0.10)
+    !(0) F(pl * 0.06)
+  EndGC;
+
+PhysBloom(bs) as
+  [ /(0)   &(66) '(3) { . -(36.9) f(bs * 0.30) +(20.5) f(bs * 0.35) +(34.8) f(bs * 0.32) +(37.9) f(bs * 0.22) +(67.4) f(bs * 0.22) +(37.9) f(bs * 0.32) +(34.8) f(bs * 0.35) } ]
+  [ /(72)  &(66) '(3) { . -(36.9) f(bs * 0.30) +(20.5) f(bs * 0.35) +(34.8) f(bs * 0.32) +(37.9) f(bs * 0.22) +(67.4) f(bs * 0.22) +(37.9) f(bs * 0.32) +(34.8) f(bs * 0.35) } ]
+  [ /(144) &(66) '(3) { . -(36.9) f(bs * 0.30) +(20.5) f(bs * 0.35) +(34.8) f(bs * 0.32) +(37.9) f(bs * 0.22) +(67.4) f(bs * 0.22) +(37.9) f(bs * 0.32) +(34.8) f(bs * 0.35) } ]
+  [ /(216) &(66) '(3) { . -(36.9) f(bs * 0.30) +(20.5) f(bs * 0.35) +(34.8) f(bs * 0.32) +(37.9) f(bs * 0.22) +(67.4) f(bs * 0.22) +(37.9) f(bs * 0.32) +(34.8) f(bs * 0.35) } ]
+  [ /(288) &(66) '(3) { . -(36.9) f(bs * 0.30) +(20.5) f(bs * 0.35) +(34.8) f(bs * 0.32) +(37.9) f(bs * 0.22) +(67.4) f(bs * 0.22) +(37.9) f(bs * 0.32) +(34.8) f(bs * 0.35) } ]
+  '(2) ContourCircle ContourSides(5) !(bs * 0.16) StartGC F(bs * 0.18) !(0) EndGC;
+
+PhysLeaf(s) as
+  '(1) !(0.011) F(s * 0.24) &(16)
+  { . -(107.1) f(s * 0.272) +(62.1) f(s * 0.255) +(40.9) f(s * 0.281) +(25.1) f(s * 0.279) +(20.9) f(s * 0.269) +(6.4) f(s * 0.241) +(83.3) f(s * 0.241) +(6.4) f(s * 0.269) +(20.9) f(s * 0.279) +(25.1) f(s * 0.281) +(40.9) f(s * 0.255) };
