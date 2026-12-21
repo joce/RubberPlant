@@ -1,0 +1,98 @@
+(* Roystonea regia (Cuban Royal Palm):
+   Tall smooth subtly bottle-waisted trunk crowned by a striking long bright-green
+   cylindrical crownshaft, tan spathe collar, and lush plumose arching fronds
+   whose leaflets fan in alternating pitch planes for soft feathery volume. *)
+
+let trunk_h      = 15.6;
+let trunk_w      = 0.56;
+let waist_bulge  = 0.24;
+let shaft_h      = 2.6;
+let frond_n      = 22;
+let frond_len    = 6.4;
+let frond_droop  = 58.0;
+let leaflet_len  = 1.48;
+
+settings { derivations = 80; elasticity = 0; width_scale = 1; }
+
+let col_steps    = 28;
+let shaft_steps  = 8;
+let stem_steps   = 26;
+
+fn waist_r(t) =
+  trunk_w * (
+    lerp(1.42, 0.96, smoothstep(0.0, 0.14, clamp(t, 0, 1)))
+    + waist_bulge * sin(180 * clamp((t - 0.12) / 0.72, 0, 1))
+    * lerp(0.82, 1.18, smoothstep(0.18, 0.65, clamp(t, 0, 1)))
+    - 0.26 * smoothstep(0.68, 1.0, clamp(t, 0, 1))
+  );
+
+fn shaft_r(t) = trunk_w * lerp(0.76, 0.54, smoothstep(0.0, 1.0, clamp(t, 0, 1)));
+fn plume_env(t) = (sin(180 * clamp((t - 0.10) / 0.90, 0, 1)) ^ 0.50) * lerp(1.04, 0.42, smoothstep(0.68, 1.0, clamp(t, 0, 1)));
+fn royal_u(i) = i / max(1, max(6, round(frond_n)) - 1);
+
+axiom:
+  '(2) ContourSides(14) ContourCircle !(waist_r(0.0) * 1.04) StartGC
+  RoyalColumn(0);
+
+RoyalColumn(k) :
+  when k < col_steps ->
+    &(0.22 * sin(180 * k / col_steps))
+    !(waist_r((k + 0.5) / col_steps))
+    F(trunk_h / col_steps)
+    RoyalColumn(k + 1)
+  else ->
+    !(waist_r(1.0)) F(0.24) EndGC
+    [ /(28)  SpatheCluster ] [ /(148) SpatheCluster ] [ /(268) SpatheCluster ]
+    '(1) ContourSides(14) ContourCircle !(shaft_r(0.0) * 1.06) StartGC
+    GreenShaft(0);
+
+GreenShaft(m) :
+  when m < shaft_steps ->
+    !(shaft_r((m + 0.5) / shaft_steps))
+    F(shaft_h / shaft_steps)
+    GreenShaft(m + 1)
+  else ->
+    !(shaft_r(1.0) * 0.92) F(0.22) EndGC $
+    [ &(4) '(1) ContourSides(6) ContourV(0.70) !(0.11) StartGC F(frond_len * 0.25) !(0.06) F(frond_len * 0.22) !(0) F(frond_len * 0.16) EndGC ]
+    RoyalSplit(0, max(6, round(frond_n)));
+
+SpatheCluster ->
+  &(128) '(3) !(0.048) F(0.42)
+  [ +(34) &(24) '(2) !(0.025) F(0.38) &(28) !(0) F(0.28) ]
+  [ -(34) &(24) '(2) !(0.025) F(0.38) &(28) !(0) F(0.28) ]
+  &(20) '(3) !(0.030) F(0.44) !(0) F(0.24);
+
+RoyalSplit(lo, hi) :
+  when hi - lo > 1 ->
+    RoyalSplit(lo, floor((lo + hi) / 2))
+    RoyalSplit(floor((lo + hi) / 2), hi)
+  else ->
+    [ /(lo * 137.508 + 7 * sin(lo * 53))
+      f(lerp(-0.18, 0.22, royal_u(lo)))
+      &(lerp(96.0, 18.0, smoothstep(0.0, 1.0, royal_u(lo)))) $
+      RoyalArm(0, royal_u(lo)) ];
+
+RoyalArm(s, u) :
+  when s < stem_steps ->
+    &(frond_droop * lerp(1.16, 0.50, u) / stem_steps * lerp(0.58, 1.48, s / stem_steps))
+    '(1) !(trunk_w * 0.14 * lerp(1.0, 0.12, s / stem_steps))
+    F(frond_len * lerp(1.04, 0.80, u) / stem_steps)
+    PlumePair((s + 0.5) / stem_steps, u, s % 2)
+    RoyalArm(s + 1, u)
+  else ->
+    '(1) !(0.018) F(0.14)
+    [ +(22) RoyalLeaf(leaflet_len * 0.30, 0.040, 12) ]
+    [ -(22) RoyalLeaf(leaflet_len * 0.30, 0.040, 12) ];
+
+PlumePair(t, u, alt) :
+  when t > 0.12 && t < 0.98 && alt == 0 ->
+    [ +(58) ^(28)  RoyalLeaf(leaflet_len * plume_env(t) * lerp(1.04, 0.86, u), 0.105 * plume_env(t) + 0.024, 18) ]
+    [ -(58) ^(28)  RoyalLeaf(leaflet_len * plume_env(t) * lerp(1.04, 0.86, u), 0.105 * plume_env(t) + 0.024, 18) ]
+  when t > 0.12 && t < 0.98 ->
+    [ +(66) &(-4)  RoyalLeaf(leaflet_len * plume_env(t) * lerp(0.96, 0.80, u), 0.095 * plume_env(t) + 0.022, 34) ]
+    [ -(66) &(-4)  RoyalLeaf(leaflet_len * plume_env(t) * lerp(0.96, 0.80, u), 0.095 * plume_env(t) + 0.022, 34) ]
+  else -> empty;
+
+RoyalLeaf(ll, lw, bend) as
+  '(1) ContourSides(4) ContourV(0.52) !(0.018) StartGC
+  ^(6) !(lw) F(ll * 0.36) &(bend) !(lw * 0.68) F(ll * 0.34) &(bend + 14) !(0) F(ll * 0.30) EndGC;

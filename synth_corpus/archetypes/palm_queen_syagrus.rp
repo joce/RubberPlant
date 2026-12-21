@@ -1,0 +1,72 @@
+(* Syagrus romanzoffiana (Queen Palm):
+   Tall slender ringed solitary palm crowned by an airy, graceful, deeply weeping
+   360-degree fountain crown of long arching plumose fronds. *)
+
+let trunk_h      = 13.4;
+let trunk_w      = 0.44;
+let trunk_lean   = 11.0;
+let frond_n      = 22;
+let frond_len    = 6.6;
+let frond_weep   = 82.0;
+let ribbon_len   = 1.56;
+
+settings { derivations = 92; elasticity = 0; width_scale = 1; }
+
+let ring_n       = 26;
+let rib_steps    = 28;
+
+fn queen_r(t)    = trunk_w * lerp(1.36, 0.94, smoothstep(0.0, 0.14, clamp(t, 0, 1))) * lerp(1.0, 0.68, smoothstep(0.22, 0.98, clamp(t, 0, 1)));
+fn queen_arc(t)  = trunk_lean * (0.11 * cos(180 * clamp(t, 0, 1)) - 0.015) / ring_n;
+fn ribbon_env(t) = (sin(180 * clamp((t - 0.12) / 0.88, 0, 1)) ^ 0.50) * lerp(1.06, 0.44, smoothstep(0.68, 1.0, clamp(t, 0, 1)));
+fn q_u(i)        = i / max(1, max(6, round(frond_n)) - 1);
+
+axiom:
+  '(2) ContourSides(12) ContourCircle !(queen_r(0.0) * 1.06) StartGC
+  QueenBole(0);
+
+QueenBole(k) :
+  when k < ring_n ->
+    &(queen_arc(k / ring_n))
+    !(queen_r(k / ring_n) * 0.95) F((trunk_h / ring_n) * 0.82)
+    !(queen_r((k + 0.8) / ring_n) * 1.04) F((trunk_h / ring_n) * 0.18)
+    QueenBole(k + 1)
+  else ->
+    !(trunk_w * 0.64) F(0.30) EndGC $
+    '(1) ContourSides(10) ContourCircle !(trunk_w * 0.56) StartGC
+    F(0.46) !(trunk_w * 0.44) F(0.40) EndGC
+    QueenSpiral(0, max(6, round(frond_n)));
+
+QueenSpiral(i, total) :
+  when i < total ->
+    [ /(i * 137.508 + 10 * sin(i * 43))
+      f(lerp(-0.10, 0.28, q_u(i)))
+      &(lerp(92.0, 16.0, smoothstep(0.0, 1.0, q_u(i)))) $
+      QueenRachis(0, q_u(i)) ]
+    QueenSpiral(i + 1, total)
+  else -> empty;
+
+QueenRachis(s, u) :
+  when s < rib_steps ->
+    &(frond_weep * lerp(1.16, 0.58, u) / rib_steps * lerp(0.52, 1.56, s / rib_steps))
+    '(1) !(trunk_w * 0.14 * lerp(1.0, 0.10, s / rib_steps))
+    F(frond_len * lerp(1.06, 0.80, u) / rib_steps)
+    QueenPlume((s + 0.5) / rib_steps, u, s % 2)
+    QueenRachis(s + 1, u)
+  else ->
+    '(1) !(0.016) F(0.14)
+    [ +(22) SilkRibbon(ribbon_len * 0.28, 0.036, 22) ]
+    [ -(22) SilkRibbon(ribbon_len * 0.28, 0.036, 22) ];
+
+(* Alternating high-arched and steeply cascading plumose leaflet pairs *)
+QueenPlume(t, u, alt) :
+  when t > 0.13 && t < 0.98 && alt == 0 ->
+    [ +(58) ^(24) $ SilkRibbon(ribbon_len * ribbon_env(t) * lerp(1.06, 0.86, u), 0.095 * ribbon_env(t) + 0.022, 28) ]
+    [ -(58) ^(24) $ SilkRibbon(ribbon_len * ribbon_env(t) * lerp(1.06, 0.86, u), 0.095 * ribbon_env(t) + 0.022, 28) ]
+  when t > 0.13 && t < 0.98 ->
+    [ +(66) &(8)  $ SilkRibbon(ribbon_len * ribbon_env(t) * lerp(0.98, 0.82, u), 0.088 * ribbon_env(t) + 0.020, 40) ]
+    [ -(66) &(8)  $ SilkRibbon(ribbon_len * ribbon_env(t) * lerp(0.98, 0.82, u), 0.088 * ribbon_env(t) + 0.020, 40) ]
+  else -> empty;
+
+SilkRibbon(rl, rw, drop) as
+  '(1) ContourSides(4) ContourV(0.42) !(0.016) StartGC
+  ^(8) !(rw) F(rl * 0.34) &(drop) !(rw * 0.68) F(rl * 0.34) &(drop + 16) !(0) F(rl * 0.32) EndGC;

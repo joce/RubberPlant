@@ -1,0 +1,115 @@
+(* Staghorn Fern (Platycerium bifurcatum):
+   Epiphytic fern on a mossy bark pedestal combining rounded overlapping basal
+   shield fronds with bold dichotomously forked drooping antler fertile fronds. *)
+
+let antler_n      = 7;
+let antler_len    = 1.65;
+let fork_angle    = 28.0;
+let antler_width  = 0.34;
+let droop_gain    = 36.0;
+let shield_n      = 6;
+let shield_size   = 1.48;
+let mount_h       = 2.05;
+
+settings { derivations = 42; elasticity = 0; width_scale = 1; }
+
+let n_antlers = max(4, round(antler_n));
+let n_shields = max(4, round(shield_n));
+
+fn frac(x)           = x - floor(x);
+fn antler_w(d, t)    = antler_width * lerp(0.56, 1.08, smoothstep(0.0, 0.38, clamp(t, 0, 1))) * (0.82 ^ d);
+fn shield_w(t, sc)   = shield_size * sc * sin(clamp(t, 0.04, 0.96) * 165.0) ^ 0.72;
+fn tine_pitch(d, t)  = droop_gain * lerp(0.18, 0.42, clamp(d / 3.0, 0, 1)) * lerp(0.75, 1.25, t);
+
+axiom:
+  [ '(2) ContourSides(10) ContourCircle !(1.08) StartGC MountCore(0) ]
+  [ f(mount_h * 0.78)
+    ShieldRing(0, n_shields) ]
+  [ f(mount_h * 0.96)
+    AntlerRing(0, n_antlers) ];
+
+MountCore(k) :
+  when k < 5 ->
+    &(lerp(1.5, -1.5, k / 5.0)) !(lerp(1.06, 0.78, k / 5.0)) F(mount_h / 5.0) MountCore(k + 1)
+  else ->
+    !(0.56) F(0.22) !(0) F(0.08) EndGC;
+
+ShieldRing(i, total) :
+  when i < total ->
+    [ /(i * (360.0 / total) + lerp(-12, 12, frac(i * 0.618)))
+      &(90) f(0.34) ^(90)
+      &(lerp(88.0, 48.0, i % 2)) $
+      '(lerp(1, 2, (i % 2) == 1)) ContourSides(8) ContourCup(0.48)
+      ScaleContour(1.48, 0.34) !(0.18) StartGC
+      ShieldLobe(0, lerp(1.12, 0.88, (i % 2) * 0.5), (i % 2) == 1) ]
+    ShieldRing(i + 1, total)
+  else -> empty;
+
+ShieldLobe(k, sc, is_old) :
+  when k < 6 ->
+    &(lerp(6.0, 16.0, k / 5.0))
+    ScaleContour(lerp(1.1, 1.6, k / 5.0), 0.32)
+    !(shield_w((k + 0.5) / 6.0, sc))
+    F(shield_size * sc * 0.19)
+    [ +(28) &(18) '(lerp(1, 2, is_old)) ShieldFlap(shield_size * sc * 0.42 * (1.0 - k * 0.08)) ]
+    [ -(28) &(18) '(lerp(1, 2, is_old)) ShieldFlap(shield_size * sc * 0.42 * (1.0 - k * 0.08)) ]
+    ShieldLobe(k + 1, sc, is_old)
+  else ->
+    !(0.08 * sc) F(0.09 * sc) !(0) F(0.04) EndGC;
+
+ShieldFlap(s) ->
+  { . +(72) f(s * 0.34) -(38) f(s * 0.32) -(34) f(s * 0.24) -(72) f(s * 0.24)
+    -(34) f(s * 0.32) -(38) f(s * 0.34) };
+
+AntlerRing(i, total) :
+  when i < total ->
+    [ /(i * (360.0 / total) + 22.0 + (frac(i * 0.713) - 0.5) * 18.0)
+      &(lerp(46.0, 26.0, i % 2)) $
+      '(1) ContourSides(8) ContourCup(0.32) ScaleContour(1.65, 0.34)
+      !(antler_width * 0.42) StartGC
+      AntlerStem(0, antler_len * lerp(1.08, 0.78, frac(i * 0.419)), i % 2) ]
+    AntlerRing(i + 1, total)
+  else -> empty;
+
+AntlerStem(k, len, side) :
+  when k < 4 ->
+    &(tine_pitch(0, k / 4.0) * 1.15)
+    /(lerp(3.0, -3.0, side))
+    !(antler_w(0, k / 4.0))
+    F(len * 0.24)
+    AntlerStem(k + 1, len, side)
+  else ->
+    EndGC AntlerFork(1, len * 0.78, 1);
+
+AntlerFork(depth, len, side) :
+  when depth <= 2 ->
+    [ +(fork_angle * lerp(1.05, 0.88, depth - 1)) ^(4) /(8 * side)
+      '(1) ContourSides(7) ContourCup(0.30) ScaleContour(1.85, 0.30)
+      !(antler_w(depth, 0.35)) StartGC
+      AntlerSeg(0, depth, len * 0.92, 1) ]
+    [ -(fork_angle * lerp(0.95, 1.10, depth - 1)) &(4) \(8 * side)
+      '(1) ContourSides(7) ContourCup(0.30) ScaleContour(1.85, 0.30)
+      !(antler_w(depth, 0.35)) StartGC
+      AntlerSeg(0, depth, len * 0.82, -1) ]
+  else ->
+    '(2) ContourSides(6) ContourCup(0.26) ScaleContour(1.70, 0.28)
+    !(antler_w(depth, 0.45)) StartGC
+    AntlerTip(0, len * 0.72);
+
+AntlerSeg(k, depth, len, side) :
+  when k < 3 ->
+    &(tine_pitch(depth, k / 3.0))
+    !(antler_w(depth, lerp(0.38, 0.92, k / 3.0)))
+    F(len * 0.26)
+    AntlerSeg(k + 1, depth, len, side)
+  else ->
+    EndGC AntlerFork(depth + 1, len * 0.80, side);
+
+AntlerTip(k, len) :
+  when k < 3 ->
+    &(droop_gain * 0.22)
+    !(antler_width * lerp(0.46, 0.24, k / 3.0))
+    F(len * 0.26)
+    AntlerTip(k + 1, len)
+  else ->
+    !(antler_width * 0.14) F(len * 0.16) !(0) F(0.06) EndGC;

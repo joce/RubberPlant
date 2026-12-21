@@ -1,0 +1,69 @@
+(* Christmas Fern (Polystichum acrostichoides):
+   Low glossy evergreen rosette of stiff arching lance-shaped pinnate fronds
+   lined with distinctive boot-shaped leaflets bearing an upward heel spur. *)
+
+let frond_n      = 16;
+let stipe_h      = 0.78;
+let blade_len    = 3.05;
+let pinna_len    = 0.72;
+let arch_deg     = 48.0;
+let base_tilt    = 62.0;
+let stem_w       = 0.085;
+
+settings { derivations = 54; elasticity = 0; width_scale = 1; }
+
+let pairs_n  = 16;
+let n_fronds = max(8, round(frond_n));
+
+fn frac(x)     = x - floor(x);
+fn frond_u(i)  = i / max(1, n_fronds - 1);
+fn lance_w(t)  = lerp(0.72, 1.00, smoothstep(0.0, 0.22, clamp(t, 0, 1))) * lerp(1.00, 0.24, smoothstep(0.32, 1.0, clamp(t, 0, 1)) ^ 1.15);
+fn arch_k(t)   = lerp(0.56, 1.48, clamp(t, 0, 1));
+
+axiom:
+  '(2) ContourSides(8) ContourCircle !(0.42) StartGC F(0.14) !(0.34) F(0.10) EndGC
+  RosetteEmit(0, n_fronds);
+
+RosetteEmit(a, b) :
+  when b - a > 1 ->
+    RosetteEmit(a, floor((a + b) / 2)) RosetteEmit(floor((a + b) / 2), b)
+  else ->
+    [ /(a * 137.508 + (frac(a * 0.419) - 0.5) * 10.0)
+      &(lerp(base_tilt, base_tilt * 0.36, frond_u(a) ^ 0.90)) $
+      '(2) ContourSides(6) ContourCircle !(stem_w * lerp(1.04, 0.84, frond_u(a))) StartGC
+      XmasStipe(0, lerp(1.08, 0.80, frond_u(a))) ];
+
+XmasStipe(k, sc) :
+  when k < 3 ->
+    &(2.8) !(stem_w * sc * lerp(1.06, 0.82, k / 3.0)) F(stipe_h * sc / 3.0)
+    [ +(26) '(2) ScaleBit(0.16 * sc) ] [ -(26) '(2) ScaleBit(0.16 * sc) ]
+    XmasStipe(k + 1, sc)
+  else ->
+    EndGC '(1) ContourSides(5) ContourV(0.34) ScaleContour(1.45, 0.58)
+    !(stem_w * sc * 0.72) StartGC XmasRachis(0, sc);
+
+XmasRachis(k, sc) :
+  when k < pairs_n ->
+    &(arch_deg / pairs_n * arch_k(k / pairs_n))
+    !(stem_w * sc * lerp(0.68, 0.14, k / pairs_n))
+    F(blade_len * sc / pairs_n * lerp(1.08, 0.76, k / pairs_n))
+    [ +(lerp(80, 62, k / pairs_n)) ^(8) /(12) '(1) BootPinnaR(pinna_len * sc * lance_w(k / pairs_n)) ]
+    [ -(lerp(80, 62, k / pairs_n)) ^(8) \(12) '(1) BootPinnaL(pinna_len * sc * lance_w(k / pairs_n)) ]
+    XmasRachis(k + 1, sc)
+  else ->
+    !(0) F(0.06 * sc) EndGC '(1) ScaleBit(pinna_len * sc * 0.55);
+
+(* Distinct boot-shaped pinna: upper heel spur faces toward the frond apex *)
+BootPinnaR(s) as
+  { . +(86) f(s * 0.18) -(52) f(s * 0.22) -(112) f(s * 0.12) +(84) f(s * 0.34)
+    -(4) f(s * 0.28) -(22) f(s * 0.12) -(82) f(s * 0.12) -(18) f(s * 0.28)
+    -(6) f(s * 0.34) -(6) f(s * 0.22) -(76) f(s * 0.12) };
+
+BootPinnaL(s) as
+  { . -(86) f(s * 0.18) +(52) f(s * 0.22) +(112) f(s * 0.12) -(84) f(s * 0.34)
+    +(4) f(s * 0.28) +(22) f(s * 0.12) +(82) f(s * 0.12) +(18) f(s * 0.28)
+    +(6) f(s * 0.34) +(6) f(s * 0.22) +(76) f(s * 0.12) };
+
+ScaleBit(s) as
+  { . +(62) f(s * 0.32) -(42) f(s * 0.34) -(24) f(s * 0.22) -(104) f(s * 0.22)
+    -(24) f(s * 0.34) -(42) f(s * 0.32) };

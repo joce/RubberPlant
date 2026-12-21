@@ -1,0 +1,95 @@
+(* Autumn Wood Fern (Dryopteris erythrosora):
+   Layered woodland rosette of triangular arched bipinnate fronds unfolding
+   coppery-bronze inner pinnae above mature green outer tiers on scaly stipes. *)
+
+let outer_n      = 9;
+let inner_n      = 6;
+let stipe_len    = 1.45;
+let blade_len    = 3.45;
+let basal_span   = 1.85;
+let arch_deg     = 48.0;
+let stem_w       = 0.095;
+let pinna_scale  = 0.42;
+
+settings { derivations = 58; elasticity = 0; width_scale = 1; }
+
+let rachis_steps = 11;
+let n_outer      = max(4, round(outer_n));
+let n_inner      = max(2, round(inner_n));
+
+fn frac(x)        = x - floor(x);
+fn deltoid(t)     = lerp(1.00, 0.88, smoothstep(0.0, 0.18, clamp(t, 0, 1))) * lerp(1.00, 0.16, smoothstep(0.14, 1.0, clamp(t, 0, 1)) ^ 0.92);
+fn sub_taper(u)   = lerp(1.00, 0.24, smoothstep(0.0, 1.0, clamp(u, 0, 1)) ^ 0.88);
+fn droop_step(t)  = lerp(0.58, 1.48, clamp(t, 0, 1));
+fn scaly_w(k, sc) = stem_w * sc * lerp(1.22, 0.72, clamp(k / 4.0, 0, 1));
+
+axiom:
+  '(2) ContourSides(8) ContourCircle !(0.38) StartGC F(0.14) !(0.32) F(0.12) EndGC
+  [ CrownRing(0, n_outer, 0) ]
+  [ CrownRing(0, n_inner, 1) ];
+
+CrownRing(i, total, is_young) :
+  when i < total ->
+    [ /(i * (360.0 / total) + is_young * (180.0 / total) + (frac(i * 0.618) - 0.5) * 14.0)
+      &(lerp(56.0, 32.0, is_young) + (frac(i * 0.371) - 0.5) * 8.0) $
+      '(2) ContourSides(6) ContourCircle !(stem_w * lerp(1.05, 0.86, is_young)) StartGC
+      ScalyStipe(0, lerp(1.04, 0.82, is_young), is_young) ]
+    CrownRing(i + 1, total, is_young)
+  else -> empty;
+
+ScalyStipe(k, sc, is_young) :
+  when k < 4 ->
+    &(lerp(3.2, 2.8, is_young)) !(scaly_w(k, sc)) F(stipe_len * sc / 4.0)
+    [ +(32) ^(18) '(2) ChaffScale(0.17 * sc) ]
+    [ -(32) ^(18) '(2) ChaffScale(0.15 * sc) ]
+    ScalyStipe(k + 1, sc, is_young)
+  else ->
+    EndGC '(lerp(1, 7, is_young)) ContourSides(5) ContourV(0.28) ScaleContour(1.35, 0.65)
+    !(stem_w * sc * 0.66) StartGC WoodRachis(0, sc, is_young);
+
+WoodRachis(k, sc, is_young) :
+  when k < rachis_steps ->
+    &(arch_deg * lerp(1.08, 0.92, is_young) / rachis_steps * droop_step(k / rachis_steps))
+    !(stem_w * sc * lerp(0.64, 0.14, k / rachis_steps))
+    F(blade_len * sc / rachis_steps * lerp(1.12, 0.72, k / rachis_steps))
+    [ +(lerp(76.0, 56.0, k / rachis_steps)) ^(8) /(10)
+      SidePinna(0, max(3, round(lerp(8, 3, k / rachis_steps))), basal_span * sc * deltoid(k / rachis_steps), is_young, k / rachis_steps) ]
+    [ -(lerp(76.0, 56.0, k / rachis_steps)) ^(8) \(10)
+      SidePinna(0, max(3, round(lerp(8, 3, k / rachis_steps))), basal_span * sc * deltoid(k / rachis_steps), is_young, k / rachis_steps) ]
+    WoodRachis(k + 1, sc, is_young)
+  else ->
+    !(0) F(0.08 * sc) EndGC '(lerp(1, 7, is_young)) TipBlade(pinna_scale * sc * 0.92);
+
+SidePinna(j, segs, span, is_young, t_blade) :
+  when j == 0 ->
+    '(lerp(1, 7, is_young && t_blade > 0.12)) ContourV(0.32) ScaleContour(1.5, 0.55)
+    !(0.036) StartGC &(2.0) F(span / segs * 0.85)
+    BronzePair(0.08, span / segs, is_young, t_blade)
+    SidePinna(1, segs, span, is_young, t_blade)
+  when j < segs ->
+    &(2.8) !(0.034 * (1.0 - 0.82 * j / segs)) F(span / segs * lerp(1.08, 0.72, j / segs))
+    BronzePair((j + 0.45) / segs, span / segs, is_young, t_blade)
+    SidePinna(j + 1, segs, span, is_young, t_blade)
+  else ->
+    !(0) F(0.04) EndGC '(lerp(1, 7, is_young || t_blade > 0.72)) TipBlade(pinna_scale * 0.62);
+
+BronzePair(u, step_l, is_young, t_blade) :
+  when is_young == 1 || (t_blade > 0.58 && u > 0.48) ->
+    [ +(lerp(72, 52, u)) ^(6) /(8) '(7) SerratePinnule(pinna_scale * 1.18 * sub_taper(u)) ]
+    [ -(lerp(72, 52, u)) ^(6) \(8) '(7) SerratePinnule(pinna_scale * 1.18 * sub_taper(u)) ]
+  else ->
+    [ +(lerp(72, 52, u)) ^(6) /(8) '(1) SerratePinnule(pinna_scale * 1.24 * sub_taper(u)) ]
+    [ -(lerp(72, 52, u)) ^(6) \(8) '(1) SerratePinnule(pinna_scale * 1.24 * sub_taper(u)) ];
+
+SerratePinnule(s) ->
+  { . +(74) f(s * 0.18) -(42) f(s * 0.30) +(38) f(s * 0.18) -(54) f(s * 0.28)
+    -(28) f(s * 0.16) -(88) f(s * 0.16) -(28) f(s * 0.28) -(54) f(s * 0.18)
+    +(38) f(s * 0.30) -(42) f(s * 0.18) };
+
+TipBlade(s) ->
+  { . +(62) f(s * 0.24) -(34) f(s * 0.30) -(22) f(s * 0.28) -(28) f(s * 0.18)
+    -(68) f(s * 0.18) -(28) f(s * 0.28) -(22) f(s * 0.30) -(34) f(s * 0.24) };
+
+ChaffScale(s) ->
+  { . +(56) f(s * 0.34) -(42) f(s * 0.38) -(28) f(s * 0.28) -(108) f(s * 0.28)
+    -(28) f(s * 0.38) -(42) f(s * 0.34) };

@@ -1,0 +1,106 @@
+(* Rabbit's-Foot Fern (Davallia fejeensis):
+   Mounded clump ringed by creeping furry brown aerial rhizomes steered near
+   the ground via ?P beneath airy triangular lacy fronds. *)
+
+let rhiz_n       = 7;
+let rhiz_len     = 2.65;
+let rhiz_w       = 0.22;
+let frond_n      = 12;
+let stipe_h      = 1.65;
+let blade_len    = 2.85;
+let blade_span   = 1.85;
+let arch_deg     = 42.0;
+
+settings { derivations = 64; elasticity = 0; width_scale = 1; }
+
+let rhiz_steps = 11;
+let n_rhiz     = max(4, round(rhiz_n));
+let n_fronds   = max(6, round(frond_n));
+
+fn frac(x)     = x - floor(x);
+fn tri_w(t)    = lerp(1.00, 0.18, clamp(t, 0, 1) ^ 0.88);
+fn sub_w(u)    = lerp(1.00, 0.24, clamp(u, 0, 1) ^ 0.90);
+fn steer(y)    = lerp(-16.0, 12.0, clamp((y - 0.14) / 0.24, 0, 1));
+
+axiom:
+  '(2) ContourSides(10) ContourCircle !(0.52) StartGC F(0.22) !(0.42) F(0.16) EndGC
+  [ f(0.18) RhizomeFan(0, n_rhiz) ]
+  [ FrondCluster(0, n_fronds) ];
+
+RhizomeFan(i, total) :
+  when i < total ->
+    [ /(i * (360.0 / total) + (frac(i * 0.618) - 0.5) * 20.0)
+      &(lerp(72.0, 82.0, i % 2)) $
+      '(2) ContourSides(8) ContourCircle !(rhiz_w) StartGC
+      ?P(0, 0, 0) FurryRhiz(0, rhiz_len * lerp(1.08, 0.78, frac(i * 0.371)), i) ]
+    RhizomeFan(i + 1, total)
+  else -> empty;
+
+?P(_, y, _) < FurryRhiz(k, len, id) :
+  when k < rhiz_steps ->
+    +(14.0 * sin(k * 65.0 + id * 40.0))
+    &(steer(y))
+    !(rhiz_w * lerp(1.04, 0.58, k / rhiz_steps))
+    F(len / rhiz_steps)
+    [ /(k * 120) +(62) '(2) FurHair(0.24) ]
+    [ /(k * 120 + 120) +(62) '(2) FurHair(0.24) ]
+    [ /(k * 120 + 240) +(62) '(2) FurHair(0.24) ]
+    ?P(0, 0, 0) FurryRhiz(k + 1, len, id)
+  else ->
+    !(rhiz_w * 0.36) F(0.14) !(0) F(0.08) EndGC;
+
+?P(_, _, _) -> empty;
+
+FrondCluster(i, total) :
+  when i < total ->
+    [ /(i * 137.508 + (frac(i * 0.293) - 0.5) * 14.0)
+      &(90) f(lerp(0.18, 0.88, frac(i * 0.618))) ^(90)
+      &(lerp(22.0, 48.0, i / max(1, total - 1))) $
+      '(2) ContourSides(6) ContourCircle !(0.068) StartGC
+      RabbitStipe(0, lerp(1.06, 0.76, i / max(1, total - 1))) ]
+    FrondCluster(i + 1, total)
+  else -> empty;
+
+RabbitStipe(k, sc) :
+  when k < 4 ->
+    &(2.8) !(0.066 * sc * lerp(1.06, 0.78, k / 4.0)) F(stipe_h * sc / 4.0)
+    RabbitStipe(k + 1, sc)
+  else ->
+    EndGC '(1) ContourSides(5) ContourCircle !(0.052 * sc) StartGC
+    RabbitRachis(0, sc);
+
+RabbitRachis(k, sc) :
+  when k < 8 ->
+    &(arch_deg / 8.0 * lerp(0.65, 1.35, k / 8.0))
+    !(0.050 * sc * lerp(1.0, 0.16, k / 8.0))
+    F(blade_len * sc / 8.0 * lerp(1.12, 0.76, k / 8.0))
+    [ +(lerp(72, 54, k / 8.0)) ^(6) /(8)
+      LacePinna(0, max(3, round(lerp(6, 3, k / 8.0))), blade_span * sc * tri_w(k / 8.0)) ]
+    [ -(lerp(72, 54, k / 8.0)) ^(6) \(8)
+      LacePinna(0, max(3, round(lerp(6, 3, k / 8.0))), blade_span * sc * tri_w(k / 8.0)) ]
+    RabbitRachis(k + 1, sc)
+  else ->
+    !(0) F(0.06 * sc) EndGC '(1) LaceTri(0.32 * sc);
+
+LacePinna(j, segs, span) :
+  when j == 0 ->
+    '(1) ContourCircle !(0.026) StartGC &(2.0) F(span / segs * 0.80)
+    LacePair(0.10) LacePinna(1, segs, span)
+  when j < segs ->
+    &(2.4) !(0.024 * (1.0 - 0.82 * j / segs)) F(span / segs * lerp(1.08, 0.72, j / segs))
+    LacePair((j + 0.4) / segs) LacePinna(j + 1, segs, span)
+  else ->
+    !(0) F(0.03) EndGC '(1) LaceTri(0.24);
+
+LacePair(u) ->
+  [ +(lerp(68, 48, u)) ^(4) /(6) '(1) LaceTri(0.42 * sub_w(u)) ]
+  [ -(lerp(68, 48, u)) ^(4) \(6) '(1) LaceTri(0.42 * sub_w(u)) ];
+
+LaceTri(s) ->
+  { . +(70) f(s * 0.14) -(38) f(s * 0.22) +(58) f(s * 0.14) -(72) f(s * 0.20)
+    +(54) f(s * 0.12) -(68) f(s * 0.18) -(92) f(s * 0.18) -(68) f(s * 0.12)
+    +(54) f(s * 0.20) -(72) f(s * 0.14) +(58) f(s * 0.22) -(38) f(s * 0.14) };
+
+FurHair(s) ->
+  { . +(76) f(s * 0.18) -(70) f(s * 0.42) -(18) f(s * 0.26) -(104) f(s * 0.26)
+    -(18) f(s * 0.42) -(70) f(s * 0.18) };

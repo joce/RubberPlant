@@ -1,0 +1,80 @@
+(* English Holly Bush (Ilex aquifolium):
+   Dense pyramidal evergreen shrub combining glossy spiny-toothed dark green
+   leaves with axillary clusters of plump pinched-GC scarlet berries. *)
+
+let tree_h      = 2.28;
+let base_radius = 0.56;
+let tier_count  = 11.0;
+let trunk_w     = 0.088;
+let leaf_size   = 0.23;
+let berry_r     = 0.044;
+let bough_pitch = 62.0;
+
+settings { derivations = 16; elasticity = 0; width_scale = 1; }
+
+fn cone_env(t) = lerp(1.00, 0.14, smoothstep(0.0, 0.96, t)) * (0.94 + 0.06 * sin(t * 270.0));
+fn hw(i) = sin(i * 131.7 + 14.3);
+
+axiom:
+  HollyLeader(0, tier_count);
+
+HollyLeader(tier, total) :
+  when tier < total ->
+    '(2) ContourSides(6) ContourCircle
+      !(trunk_w * lerp(1.08, 0.22, tier / max(1.0, total))) StartGC
+      F((tree_h / total) * 0.96)
+      !(trunk_w * lerp(0.96, 0.16, tier / max(1.0, total))) EndGC
+    [ /(tier * 137.508)
+      HollyWhorl(0, round(lerp(7, 3, tier / max(1.0, total))), base_radius * cone_env(tier / max(1.0, total - 1.0)), trunk_w * lerp(0.50, 0.16, tier / max(1.0, total)), tier) ]
+    HollyLeader(tier + 1, total)
+  else ->
+    '(1) !(0.012) F(0.14)
+    [ /(0)   &(32) HollyLeaf(leaf_size * 0.78) ]
+    [ /(120) &(32) HollyLeaf(leaf_size * 0.76) ]
+    [ /(240) &(32) HollyLeaf(leaf_size * 0.78) ]
+    HollyBerry(berry_r * 0.92);
+
+HollyWhorl(j, cnt, reach, wd, tier) :
+  when j < cnt ->
+    [ /(j * (360.0 / cnt) + hw(j + tier * 9.0) * 15.0)
+      &(bough_pitch - lerp(0.0, 20.0, tier / tier_count) + hw(j * 3.0 + tier * 7.0) * 5.0)
+      HollyBough(reach * (0.90 + 0.16 * abs(hw(j + tier * 5.0))), wd, round(lerp(3, 1, tier / max(1.0, tier_count))), j * 13 + tier * 17) ]
+    HollyWhorl(j + 1, cnt, reach, wd, tier)
+  else -> empty;
+
+HollyBough(len, wd, rem, si) :
+  when rem <= 0 ->
+    '(2) !(max(0.008, wd)) F(len * 0.45)
+    HollySprig(leaf_size * 0.92, si)
+  else ->
+    '(2) ContourSides(5) ContourCircle !(wd) StartGC
+      F(len * 0.42) +(hw(si) * 6.0) !(max(0.009, wd * 0.78)) F(len * 0.34) EndGC
+    [ +(44) &(16) HollySprig(leaf_size * 0.96, si + 1) ]
+    [ -(44) &(16) HollySprig(leaf_size * 0.94, si + 2) ]
+    [ /(si * 37.0) &(24) HollyBerryTriad(berry_r) ]
+    HollyBough(len * 0.72, max(0.008, wd * 0.74), rem - 1, si + 5);
+
+HollySprig(ls, si) ->
+  '(1) !(0.007) F(ls * 0.30)
+  [ +(54) &(18) HollyLeaf(ls * 1.06) ]
+  [ -(54) &(18) HollyLeaf(ls * 1.02) ]
+  [ &(30) HollyBerryTriad(berry_r * 0.96) ]
+  F(ls * 0.32) /(82)
+  [ +(50) &(18) HollyLeaf(ls * 0.98) ]
+  [ -(50) &(18) HollyLeaf(ls * 0.96) ]
+  F(ls * 0.24) /(76)
+  [ +(42) &(16) HollyLeaf(ls * 0.88) ]
+  [ -(42) &(16) HollyLeaf(ls * 0.86) ]
+  HollyLeaf(ls * 0.84);
+
+HollyBerryTriad(r) ->
+  [ /(0)   &(42) HollyBerry(r) ]
+  [ /(120) &(42) HollyBerry(r * 0.92) ]
+  [ /(240) &(42) HollyBerry(r * 0.96) ];
+
+HollyBerry(r) as
+  '(4) ContourSides(5) ContourCircle !(r * 0.18) StartGC
+    F(r * 0.28) !(r * 0.94) F(r * 0.48) !(r * 0.86) F(r * 0.42) !(0.0) F(r * 0.26) EndGC;
+
+HollyLeaf(s) as
+  '(1) { . +(66) f(s * 0.19) -(54) f(s * 0.16) +(64) f(s * 0.16) -(72) f(s * 0.18) +(62) f(s * 0.17) -(66) f(s * 0.22) -(112) f(s * 0.22) -(66) f(s * 0.17) +(62) f(s * 0.18) -(72) f(s * 0.16) +(64) f(s * 0.16) -(54) f(s * 0.19) };

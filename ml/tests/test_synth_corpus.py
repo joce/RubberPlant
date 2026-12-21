@@ -653,7 +653,8 @@ def test_live_repo_species_plan_and_synth_corpus_validate() -> None:
     assert len(plan.species) == 165
     assert {sp.category for sp in plan.species} == set(CATEGORIES)
 
-    report = validate_synth_corpus(repo_root=repo_root)
-    assert report.ok, report.global_errors
+    # Dedicated CI step runs full 5-sample LHS validation; test fast boundary pass + CLI exit code.
+    report = validate_synth_corpus(repo_root=repo_root, latin_samples=0)
+    assert report.ok, (report.global_errors, [s.errors for s in report.species if not s.ok])
     assert report.plan_count == 165
-    assert cli_main(["synth-corpus-validate"]) == 0
+    assert cli_main(["synth-corpus-validate", "--latin-samples", "0", "--batch", "batch_1"]) == 0

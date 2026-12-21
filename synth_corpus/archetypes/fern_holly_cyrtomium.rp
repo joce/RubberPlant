@@ -1,0 +1,87 @@
+(* Japanese Holly Fern (Cyrtomium falcatum):
+   Stiff arching evergreen clump of bold pinnate fronds lined with broad glossy
+   sickle-shaped leathery cupped leaflets curving toward each frond apex. *)
+
+let frond_n      = 14;
+let stipe_h      = 1.15;
+let blade_len    = 3.15;
+let leaflet_len  = 0.96;
+let leaflet_w    = 0.44;
+let arch_deg     = 42.0;
+let stem_w       = 0.095;
+
+settings { derivations = 48; elasticity = 0; width_scale = 1; }
+
+let pairs_n  = 7;
+let n_fronds = max(6, round(frond_n));
+
+fn frac(x)        = x - floor(x);
+fn frond_u(i)     = i / max(1, n_fronds - 1);
+fn leaf_env(t)    = lerp(0.92, 1.00, smoothstep(0.0, 0.20, clamp(t, 0, 1))) * lerp(1.00, 0.56, smoothstep(0.32, 1.0, clamp(t, 0, 1)) ^ 0.92);
+fn sickle_w(u, s) = leaflet_w * s * lerp(0.38, 1.08, smoothstep(0.0, 0.26, clamp(u, 0, 1))) * lerp(1.00, 0.08, smoothstep(0.26, 1.0, clamp(u, 0, 1)) ^ 1.08);
+fn sickle_yaw(u)  = lerp(-4.0, -14.0, clamp(u, 0, 1));
+
+axiom:
+  '(2) ContourSides(8) ContourCircle !(0.46) StartGC F(0.18) !(0.36) F(0.14) EndGC
+  HollyClump(0, n_fronds);
+
+HollyClump(i, total) :
+  when i < total ->
+    [ /(i * 137.508 + (frac(i * 0.431) - 0.5) * 14.0)
+      &(lerp(54.0, 18.0, frond_u(i) ^ 0.86)) $
+      '(2) ContourSides(6) ContourCircle !(stem_w * lerp(1.06, 0.84, frond_u(i))) StartGC
+      HollyStipe(0, lerp(1.08, 0.82, frond_u(i))) ]
+    HollyClump(i + 1, total)
+  else -> empty;
+
+HollyStipe(k, sc) :
+  when k < 3 ->
+    &(arch_deg * 0.06) !(stem_w * sc * lerp(1.04, 0.80, k / 3.0)) F(stipe_h * sc / 3.0)
+    HollyStipe(k + 1, sc)
+  else ->
+    EndGC
+    [ '(1) ContourSides(5) ContourCircle !(stem_w * sc * 0.72) StartGC HollyRachis(0, sc, 1) ]
+    [ HollyRachis(0, sc, 0) ];
+
+HollyRachis(k, sc, draw_gc) :
+  when k < pairs_n && draw_gc == 1 ->
+    &(arch_deg / pairs_n * lerp(0.72, 1.28, k / pairs_n))
+    !(stem_w * sc * lerp(0.68, 0.20, k / pairs_n))
+    F(blade_len * sc / pairs_n * lerp(1.08, 0.82, k / pairs_n))
+    HollyRachis(k + 1, sc, 1)
+  when draw_gc == 1 ->
+    !(0) F(0.08 * sc) EndGC
+  when k < pairs_n ->
+    &(arch_deg / pairs_n * lerp(0.72, 1.28, k / pairs_n))
+    f(blade_len * sc / pairs_n * lerp(1.08, 0.82, k / pairs_n))
+    [ +(lerp(72, 54, k / pairs_n)) ^(8) /(14)
+      SickleBlade(leaflet_len * sc * leaf_env(k / pairs_n), 1) ]
+    [ -(lerp(72, 54, k / pairs_n)) ^(8) \(14)
+      SickleBlade(leaflet_len * sc * leaf_env((k + 0.25) / pairs_n), -1) ]
+    HollyRachis(k + 1, sc, 0)
+  else ->
+    f(0.08 * sc) '(1) GlossyTip(leaflet_len * sc * 0.88);
+
+SickleBlade(len, side) :
+  when side > 0 ->
+    '(1) ContourCup(0.42) ScaleContour(1.65, 0.34)
+    !(sickle_w(0.05, 1.0)) StartGC
+    F(len * 0.16)
+    +(sickle_yaw(0.20)) &(4) !(sickle_w(0.24, 1.0)) F(len * 0.20)
+    +(sickle_yaw(0.45)) &(5) !(sickle_w(0.46, 1.0)) F(len * 0.20)
+    +(sickle_yaw(0.70)) &(4) !(sickle_w(0.68, 1.0)) F(len * 0.20)
+    +(sickle_yaw(0.92)) &(2) !(sickle_w(0.88, 1.0)) F(len * 0.16)
+    !(0) F(len * 0.12) EndGC
+  else ->
+    '(1) ContourCup(0.42) ScaleContour(1.65, 0.34)
+    !(sickle_w(0.05, 1.0)) StartGC
+    F(len * 0.16)
+    -(sickle_yaw(0.20)) &(4) !(sickle_w(0.24, 1.0)) F(len * 0.20)
+    -(sickle_yaw(0.45)) &(5) !(sickle_w(0.46, 1.0)) F(len * 0.20)
+    -(sickle_yaw(0.70)) &(4) !(sickle_w(0.68, 1.0)) F(len * 0.20)
+    -(sickle_yaw(0.92)) &(2) !(sickle_w(0.88, 1.0)) F(len * 0.16)
+    !(0) F(len * 0.12) EndGC;
+
+GlossyTip(s) as
+  { . +(72) f(s * 0.22) -(58) f(s * 0.32) -(12) f(s * 0.26) -(18) f(s * 0.20)
+    -(76) f(s * 0.20) -(18) f(s * 0.26) -(12) f(s * 0.32) -(58) f(s * 0.22) };

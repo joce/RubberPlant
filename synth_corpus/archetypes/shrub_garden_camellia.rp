@@ -1,0 +1,94 @@
+(* Japanese Camellia Bush (Camellia japonica):
+   Dense glossy-leaved evergreen shrub adorned with layered multi-ring red
+   cupped rosette blossoms framing compact golden stamen cores. *)
+
+let branch_len  = 0.34;
+let base_w      = 0.048;
+let spread_ang  = 34.0;
+let leaf_size   = 0.20;
+let bloom_size  = 0.21;
+let crown_tiers = 4.0;
+let cup_depth   = 0.44;
+
+settings { derivations = 18; elasticity = 0; width_scale = 1; }
+
+fn wob_c(i) = sin(i * 113.7 + 19.3);
+fn tier_scale(d) = lerp(0.84, 1.08, smoothstep(0.0, 3.0, d));
+
+axiom:
+  CamCollar(0, 6, 15.0, 0.11, 22.0)
+  CamCollar(0, 7, 41.0, 0.21, 39.0);
+
+CamCollar(i, n, az0, rad, pitch) :
+  when i < n ->
+    [ /(az0 + i * (360.0 / n) + wob_c(i + az0) * 9.0)
+      &(90) f(rad + wob_c(i * 3.0) * 0.02) ^(90)
+      &(pitch + wob_c(i * 5.0 + az0) * 5.0)
+      CamLimb(branch_len * (0.94 + wob_c(i * 7.0) * 0.08), base_w * (0.92 + wob_c(i * 2.0) * 0.08), crown_tiers, i * 11 + az0) ]
+    CamCollar(i + 1, n, az0, rad, pitch)
+  else -> empty;
+
+CamLimb(l, w, k, si) :
+  when k <= 0 ->
+    CamBloomCluster(bloom_size * 0.96, leaf_size, si)
+  when k >= 2 ->
+    '(2) ContourSides(6) ContourCircle !(w) StartGC
+      F(l * 0.48) +(wob_c(si) * 9.0) ^(5) !(w * 0.84) F(l * 0.54) EndGC
+    [ +(spread_ang * 0.92) /(si * 67.0) &(10) CamLimb(l * 0.84, max(0.011, w * 0.72), k - 1, si + 3) ]
+    [ -(spread_ang * 0.78) /(si * 67.0 + 162.0) &(14) CamLimb(l * 0.82, max(0.011, w * 0.72), k - 1, si + 7) ]
+    [ /(si * 37.0 + 82.0) &(36) CamLeafSprig(leaf_size * tier_scale(k), 4) ]
+  else ->
+    '(2) !(w) F(l * 0.55) +(wob_c(si + 4.0) * 8.0) !(w * 0.80) F(l * 0.48)
+    [ +(spread_ang * 0.68) /(54.0) CamLeafSprig(leaf_size * 1.00, 4) ]
+    [ -(spread_ang * 0.68) /(234.0) CamLeafSprig(leaf_size * 0.96, 4) ]
+    CamBloomCluster(bloom_size * 1.02, leaf_size * 0.92, si + 5);
+
+CamLeafSprig(ls, rem) :
+  when rem <= 0 ->
+    '(1) !(0.006) F(ls * 0.28) GlossyLeaf(ls * 0.92)
+  else ->
+    '(1) !(0.007) F(ls * 0.42)
+    [ +(52) &(18) /(16) GlossyLeaf(ls * lerp(0.84, 1.06, rem / 4.0)) ]
+    [ -(52) &(18) /(-16) GlossyLeaf(ls * lerp(0.84, 1.06, rem / 4.0)) ]
+    /(82) &(8) CamLeafSprig(ls * 0.94, rem - 1);
+
+CamBloomCluster(bs, ls, si) :
+  when si % 2 == 0 ->
+    [ +(44) &(22) GlossyLeaf(ls * 1.04) ]
+    [ -(44) &(22) GlossyLeaf(ls * 1.00) ]
+    [ +(18) &(38) GlossyLeaf(ls * 0.90) ]
+    '(1) !(0.009) F(ls * 0.28) ^(12)
+    CamFlower(bs)
+  else ->
+    [ +(46) &(26) GlossyLeaf(ls * 0.98) ]
+    [ -(46) &(26) GlossyLeaf(ls * 0.94) ]
+    [ +(28) &(18) GlossyLeaf(ls * 0.88) ]
+    [ -(28) &(18) GlossyLeaf(ls * 0.88) ]
+    '(1) !(0.008) F(ls * 0.22)
+    [ +(30) &(20) CamFlower(bs * 0.88) ]
+    -(24) &(10) CamLeafSprig(ls * 0.90, 2);
+
+CamFlower(r) ->
+  '(4) PetalRing(0, 7, 68.0, r * 1.02)
+  /(25.0) '(4) PetalRing(0, 6, 48.0, r * 0.78)
+  /(18.0) '(4) PetalRing(0, 5, 29.0, r * 0.54)
+  StamenCore(0, 6, r * 0.22);
+
+PetalRing(j, n, tilt, ps) :
+  when j < n ->
+    [ /(j * (360.0 / n)) &(tilt) CamPetal(ps) ]
+    PetalRing(j + 1, n, tilt, ps)
+  else -> empty;
+
+StamenCore(j, n, r) :
+  when j < n ->
+    [ /(j * (360.0 / n)) &(18) '(3) ContourSides(5) ContourCircle !(r * 0.14) StartGC F(r * 0.85) !(r * 0.34) F(r * 0.35) !(0.0) F(r * 0.22) EndGC ]
+    StamenCore(j + 1, n, r)
+  else -> empty;
+
+CamPetal(s) as
+  '(4) ContourSides(4) ContourCup(cup_depth) StartGC
+    !(s * 0.16) F(s * 0.24) !(s * 0.62) F(s * 0.34) !(s * 0.58) F(s * 0.28) !(s * 0.12) F(s * 0.18) EndGC;
+
+GlossyLeaf(s) as
+  '(1) { . +(42) f(s * 0.26) -(28) f(s * 0.34) -(26) f(s * 0.34) -(44) f(s * 0.26) -(80) f(s * 0.26) -(44) f(s * 0.34) -(26) f(s * 0.34) -(28) f(s * 0.26) };

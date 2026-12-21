@@ -1,0 +1,85 @@
+(* Bougainvillea Mound (Bougainvillea spectabilis):
+   Vigorous sprawling thorny canes (?P floor-guarded above y = 0.22) arching
+   outward in exuberant clusters of vivid magenta papery 3-bract blossoms. *)
+
+let cane_step   = 0.29;
+let cane_w      = 0.038;
+let arch_bend   = 11.5;
+let bract_size  = 0.165;
+let leaf_size   = 0.18;
+let thorn_len   = 0.075;
+let straight_w  = 0.78;
+let guard_y     = 0.22;
+
+settings { derivations = 26; elasticity = 0; width_scale = 1; }
+
+fn bsin(i) = sin(i * 89.7 + 23.1);
+
+axiom:
+  BougRing(0, 7, 11.0, 0.12, 13.0, cane_step * 1.06, cane_w * 1.08, 7)
+  BougRing(0, 9, 34.0, 0.22, 27.0, cane_step * 0.98, cane_w * 0.96, 6)
+  BougRing(0, 7, 52.0, 0.30, 42.0, cane_step * 0.90, cane_w * 0.84, 5);
+
+BougRing(idx, cnt, az0, rad, pitch, l, w, k) :
+  when idx < cnt ->
+    [ /(az0 + idx * (360.0 / cnt) + bsin(idx * 2.3 + az0) * 22.0)
+      &(90) f(rad + bsin(idx * 3.0) * 0.03) ^(90)
+      &(pitch + bsin(idx * 5.0 + az0) * 7.5)
+      '(2) ContourSides(5) ContourCircle !(w * 1.16) StartGC F(l * 0.78) +(bsin(idx) * 14.0) &(6) !(w) F(l * 0.68) EndGC
+      ?P(0, 0, 0) BougCane(l, w, k, idx * 17 + az0, 1 - 2 * (idx % 2)) ]
+    BougRing(idx + 1, cnt, az0, rad, pitch, l, w, k)
+  else -> empty;
+
+?P(_, y, _) < BougCane(l, w, k, si, d) :
+  when k <= 0 || y <= guard_y weight 1.0 ->
+    BractSpray(bract_size * 1.06, leaf_size * 0.92, si)
+  when k > 0 && y > guard_y weight 1.0 ->
+    $ '(2) ContourSides(5) ContourCircle !(w) StartGC
+      F(l * 0.50) +(d * 18.0) &(arch_bend) !(max(0.010, w * 0.89)) F(l * 0.52) EndGC
+    [ /(82.0 * d) BougThorn(thorn_len) ]
+    [ +(d * 48.0) &(16) BougLeaf(leaf_size * lerp(0.90, 1.14, k / 7.0)) ]
+    [ -(d * 42.0) &(22) BractCluster(bract_size * 1.12, si + 1) ]
+    [ -(d * 44.0) ^(12) ?P(0, 0, 0) BougLateral(l * 0.68, max(0.009, w * 0.60), min(k - 1, 2), si + 5, -d) ]
+    ?P(0, 0, 0) BougCane(l * 0.96, max(0.010, w * 0.89), k - 1, si + 3, -d)
+  when k > 0 && y > guard_y weight straight_w ->
+    $ '(2) ContourSides(5) ContourCircle !(w) StartGC
+      F(l * 0.52) +(d * 10.0) &(arch_bend * 0.65) !(max(0.010, w * 0.91)) F(l * 0.54) EndGC
+    [ +(-d * 46.0) &(14) BractCluster(bract_size * 1.14, si + 2) ]
+    [ +(d * 52.0) &(18) BougLeaf(leaf_size * 1.06) ]
+    [ +(d * 28.0) ^(14) BractCluster(bract_size * 1.04, si + 4) ]
+    ?P(0, 0, 0) BougCane(l * 0.95, max(0.010, w * 0.91), k - 1, si + 9, -d);
+
+?P(_, y, _) < BougLateral(l, w, k, si, d) :
+  when k <= 0 || y <= guard_y ->
+    BractSpray(bract_size * 1.02, leaf_size * 0.86, si)
+  else ->
+    $ '(2) !(w) +(d * 11.0) F(l)
+    [ +(d * 46.0) &(18) BractCluster(bract_size * 0.92, si) ]
+    [ -(d * 46.0) &(18) BougLeaf(leaf_size * 0.88) ]
+    &(8) ?P(0, 0, 0) BougLateral(l * 0.86, max(0.008, w * 0.82), k - 1, si + 4, -d);
+
+?P(_, _, _) -> empty;
+
+BractSpray(bs, ls, si) ->
+  [ +(36) &(16) BougLeaf(ls) ]
+  [ -(36) &(16) BougLeaf(ls) ]
+  '(1) !(0.007) F(bs * 0.35)
+  [ +(28) &(22) BractCluster(bs * 0.96, si) ]
+  [ -(28) &(22) BractCluster(bs * 0.92, si + 1) ]
+  &(10) F(bs * 0.38) BractCluster(bs * 1.06, si + 2);
+
+BractCluster(bs, si) ->
+  /(si * 53.0)
+  [ /(0)   &(52) PaperBract(bs) ]
+  [ /(120) &(52) PaperBract(bs) ]
+  [ /(240) &(52) PaperBract(bs) ]
+  '(3) ContourSides(4) ContourCircle !(bs * 0.06) StartGC F(bs * 0.16) !(bs * 0.18) F(bs * 0.12) !(0.0) F(bs * 0.10) EndGC;
+
+PaperBract(s) as
+  '(6) { . +(44) f(s * 0.42) -(36) f(s * 0.44) -(116) f(s * 0.44) -(36) f(s * 0.42) };
+
+BougLeaf(s) as
+  '(1) { . +(48) f(s * 0.30) -(32) f(s * 0.36) -(32) f(s * 0.28) -(76) f(s * 0.28) -(32) f(s * 0.36) -(32) f(s * 0.30) };
+
+BougThorn(s) as
+  '(2) ContourSides(4) ContourCircle &(62) !(s * 0.22) StartGC F(s * 0.50) &(22) !(s * 0.09) F(s * 0.36) !(0.0) F(s * 0.28) EndGC;

@@ -1,0 +1,101 @@
+(* Cinnamon Fern (Osmundastrum cinnamomeum):
+   Outer shuttlecock vase of tall arching green pinnate fronds cleanly ringing
+   a central bouquet of stiff upright cinnamon-brown fertile spore plumes. *)
+
+let sterile_n    = 13;
+let plume_n      = 7;
+let frond_len    = 5.2;
+let plume_h      = 4.1;
+let pinna_len    = 0.90;
+let vase_angle   = 29.0;
+let arch_deg     = 34.0;
+let stem_w       = 0.115;
+
+settings { derivations = 58; elasticity = 0; width_scale = 1; }
+
+let rachis_segs = 17;
+let plume_segs  = 11;
+let n_sterile   = max(6, round(sterile_n));
+let n_plume     = max(3, round(plume_n));
+
+fn frac(x)        = x - floor(x);
+fn vase_env(t)    = lerp(0.32, 1.00, smoothstep(0.06, 0.36, clamp(t, 0, 1))) * lerp(1.00, 0.14, smoothstep(0.42, 1.0, clamp(t, 0, 1)) ^ 1.15);
+fn plume_env(t)   = lerp(0.52, 1.00, smoothstep(0.0, 0.22, clamp(t, 0, 1))) * lerp(1.00, 0.18, smoothstep(0.35, 1.0, clamp(t, 0, 1)) ^ 1.10);
+fn arch_rate(t)   = lerp(0.45, 1.65, clamp(t, 0, 1) ^ 1.15);
+
+axiom:
+  '(2) ContourSides(10) ContourCircle !(0.62) StartGC F(0.24) !(0.48) F(0.20) EndGC
+  [ PlumeRing(0, n_plume) ]
+  [ VaseRing(0, n_sterile) ];
+
+VaseRing(i, total) :
+  when i < total ->
+    [ /(i * (360.0 / total) + (frac(i * 0.618) - 0.5) * 10.0)
+      &(vase_angle + lerp(-4.0, 5.0, i % 2)) $
+      '(1) ContourSides(6) ContourCircle !(stem_w * 0.96) StartGC
+      SterileFrond(0, frond_len * lerp(1.04, 0.88, i % 2)) ]
+    VaseRing(i + 1, total)
+  else -> empty;
+
+SterileFrond(k, len) :
+  when k < 3 ->
+    &(arch_deg / rachis_segs * 0.42)
+    !(stem_w * lerp(1.04, 0.78, k / 3.0))
+    F(len * 0.08)
+    [ +(26) '(2) FuzzTuft(0.22) ] [ -(26) '(2) FuzzTuft(0.22) ]
+    SterileFrond(k + 1, len)
+  when k < rachis_segs ->
+    &(arch_deg / rachis_segs * arch_rate(k / rachis_segs))
+    !(stem_w * lerp(0.76, 0.12, k / rachis_segs))
+    F(len * 0.76 / (rachis_segs - 3))
+    [ +(lerp(78, 56, k / rachis_segs)) ^(9) /(10) '(1) CutPinna(pinna_len * vase_env((k - 2) / (rachis_segs - 2))) ]
+    [ -(lerp(78, 56, k / rachis_segs)) ^(9) \(10) '(1) CutPinna(pinna_len * vase_env((k - 2) / (rachis_segs - 2))) ]
+    SterileFrond(k + 1, len)
+  else ->
+    !(0) F(0.08) EndGC '(1) CutPinna(pinna_len * 0.34);
+
+PlumeRing(i, total) :
+  when i < total ->
+    [ /(i * (360.0 / total) + 18.0 + (frac(i * 0.371) - 0.5) * 14.0)
+      &(lerp(5.0, 14.0, (i + 0.5) / total)) $
+      '(2) ContourSides(6) ContourCircle !(stem_w * 0.82) StartGC
+      CinnamonStalk(0, plume_h * lerp(1.08, 0.82, frac(i * 0.618))) ]
+    PlumeRing(i + 1, total)
+  else -> empty;
+
+CinnamonStalk(k, h) :
+  when k < 4 ->
+    &(1.2) !(stem_w * lerp(0.84, 0.62, k / 4.0)) F(h * 0.44 / 4.0)
+    [ /(k * 90) +(28) '(7) FuzzTuft(0.18) ]
+    CinnamonStalk(k + 1, h)
+  when k < plume_segs ->
+    &(1.6) !(stem_w * lerp(0.60, 0.16, (k - 4) / (plume_segs - 4)))
+    F(h * 0.56 / (plume_segs - 4))
+    PlumeWhorl(k, plume_env((k - 4) / (plume_segs - 4)))
+    CinnamonStalk(k + 1, h)
+  else ->
+    !(0) F(0.10) EndGC '(7) SporeSpike(0.32);
+
+PlumeWhorl(k, env) ->
+  [ /(k * 55) +(52) '(7) SporeSpike(0.46 * env) ]
+  [ /(k * 55 + 120) +(52) '(2) SporeSpike(0.44 * env) ]
+  [ /(k * 55 + 240) +(52) '(7) SporeSpike(0.46 * env) ]
+  [ /(k * 55 + 60) +(30) '(2) SporeSpike(0.36 * env) ]
+  [ /(k * 55 + 210) +(30) '(7) SporeSpike(0.36 * env) ];
+
+CutPinna(s) as
+  { . +(68) f(s * 0.10) -(32) f(s * 0.19) +(54) f(s * 0.13) -(68) f(s * 0.18)
+    +(54) f(s * 0.13) -(62) f(s * 0.17) +(48) f(s * 0.12) -(58) f(s * 0.15)
+    +(40) f(s * 0.10) -(56) f(s * 0.12) -(24) f(s * 0.10) -(86) f(s * 0.10)
+    -(24) f(s * 0.12) -(56) f(s * 0.10) +(40) f(s * 0.15) -(58) f(s * 0.12)
+    +(48) f(s * 0.17) -(62) f(s * 0.13) +(54) f(s * 0.18) -(68) f(s * 0.13)
+    +(54) f(s * 0.19) -(32) f(s * 0.10) };
+
+SporeSpike(s) as
+  { . +(72) f(s * 0.18) -(44) f(s * 0.24) +(36) f(s * 0.16) -(54) f(s * 0.22)
+    +(32) f(s * 0.14) -(56) f(s * 0.18) -(92) f(s * 0.18) -(56) f(s * 0.14)
+    +(32) f(s * 0.22) -(54) f(s * 0.16) +(36) f(s * 0.24) -(44) f(s * 0.18) };
+
+FuzzTuft(s) as
+  { . +(54) f(s * 0.34) -(38) f(s * 0.32) -(32) f(s * 0.24) -(112) f(s * 0.24)
+    -(32) f(s * 0.32) -(38) f(s * 0.34) };

@@ -1,0 +1,105 @@
+(* Phoenix dactylifera (Date Palm):
+   Stout diamond-ringed desert trunk with slight natural sway, four dense tiers
+   of stiff arching pinnate fronds forming a huge spherical fountain crown, and
+   four hanging bunches of golden-orange date fruits beneath the crown base. *)
+
+let trunk_h      = 10.8;
+let trunk_w      = 0.70;
+let trunk_lean   = 7.0;
+let frond_count  = 32;
+let frond_len    = 5.8;
+let frond_arch   = 56.0;
+let leaflet_len  = 1.25;
+let date_scale   = 1.05;
+
+settings { derivations = 76; elasticity = 0; width_scale = 1; }
+
+let ring_steps   = 26;
+let spine_steps  = 24;
+
+fn trunk_r(t)     = trunk_w * lerp(1.36, 0.96, smoothstep(0.0, 0.16, clamp(t, 0, 1))) * lerp(1.0, 0.84, smoothstep(0.20, 0.96, clamp(t, 0, 1)));
+fn trunk_sway(t)  = trunk_lean * (0.09 * sin(180 * clamp(t, 0, 1)) - 0.03) / ring_steps;
+fn pinna_curve(t) = (sin(180 * clamp((t - 0.16) / 0.84, 0, 1)) ^ 0.56) * lerp(1.05, 0.36, smoothstep(0.72, 1.0, clamp(t, 0, 1)));
+fn date_drop(t)   = lerp(0.85, 1.22, clamp(t, 0, 1));
+
+axiom:
+  '(2) ContourSides(12) ContourCircle !(trunk_r(0.0) * 1.12) StartGC
+  DateTrunk(0);
+
+DateTrunk(k) :
+  when k < ring_steps ->
+    &(trunk_sway(k / ring_steps))
+    !(trunk_r(k / ring_steps) * 0.88) F((trunk_h / ring_steps) * 0.54)
+    !(trunk_r((k + 0.5) / ring_steps) * 1.16) F((trunk_h / ring_steps) * 0.24)
+    !(trunk_r((k + 0.8) / ring_steps) * 0.96) F((trunk_h / ring_steps) * 0.22)
+    DateTrunk(k + 1)
+  else ->
+    !(trunk_w * 0.78) F(0.42) !(trunk_w * 0.62) F(0.32) EndGC $
+    DateHead;
+
+DateHead ->
+  [ '(2) ContourSides(10) ContourCircle !(trunk_w * 0.56) StartGC F(0.48) !(trunk_w * 0.42) F(0.40) EndGC ]
+  [ /(18)  DateStalk ] [ /(108) DateStalk ] [ /(198) DateStalk ] [ /(288) DateStalk ]
+  [ DateTier(0, max(2, floor(round(frond_count) * 0.25)), 108.0, 1.04, 1.24, 0.0) ]
+  [ /(47) DateTier(0, max(2, floor(round(frond_count) * 0.28)), 80.0, 1.06, 0.98, 0.28) ]
+  [ /(23) DateTier(0, max(2, floor(round(frond_count) * 0.28)), 52.0, 0.96, 0.72, 0.56) ]
+  [ /(69) DateTier(0, max(2, round(frond_count) - floor(round(frond_count) * 0.25) - 2 * floor(round(frond_count) * 0.28)), 22.0, 0.78, 0.44, 0.86) ];
+
+DateStalk ->
+  &(136) '(7) !(0.055 * date_scale) F(0.44 * date_scale)
+  StrandSpray(0, 5);
+
+StrandSpray(j, m) :
+  when j < m ->
+    [ /(j * 72 + 15) &(24) '(3) !(0.025 * date_scale) F(0.28 * date_scale)
+      &(26) F(0.32 * date_scale) DateStrand(0) ]
+    StrandSpray(j + 1, m)
+  else -> empty;
+
+DateStrand(p) :
+  when p < 4 ->
+    [ +(42) DateDrupe(date_scale * date_drop(p / 4.0)) ]
+    [ -(42) DateDrupe(date_scale * date_drop(p / 4.0)) ]
+    &(12) '(3) !(0.020 * date_scale) F(0.22 * date_scale) DateStrand(p + 1)
+  else -> DateDrupe(date_scale * 0.92);
+
+DateDrupe(sc) as
+  '(7) ContourSides(8) ContourCircle !(0.028 * sc) StartGC
+  F(0.06 * sc) !(0.095 * sc) F(0.11 * sc) !(0.088 * sc) F(0.10 * sc) !(0) F(0.06 * sc) EndGC;
+
+DateTier(idx, total, tilt, lmul, amul, off) :
+  when idx < total ->
+    [ /(idx * (360 / max(1, total)) + off * 55 + 11 * sin(idx * 137.5))
+      f(lerp(0.05, 0.34, off)) &(tilt + 6 * sin(idx * 73)) $
+      DateRachis(0, lmul, amul) ]
+    DateTier(idx + 1, total, tilt, lmul, amul, off)
+  else -> empty;
+
+DateRachis(s, lmul, amul) :
+  when s < spine_steps ->
+    &(frond_arch * amul / spine_steps * lerp(0.55, 1.45, s / spine_steps))
+    '(1) !(trunk_w * 0.14 * lerp(1.0, 0.14, s / spine_steps))
+    F(frond_len * lmul / spine_steps)
+    DatePinnae((s + 0.5) / spine_steps, lmul)
+    DateRachis(s + 1, lmul, amul)
+  else ->
+    '(1) !(0.02) F(0.16)
+    [ +(18) DateBlade(leaflet_len * 0.34, 0.042) ]
+    [ -(18) DateBlade(leaflet_len * 0.34, 0.042) ];
+
+DatePinnae(u, lmul) :
+  when u > 0.18 && u < 0.98 ->
+    [ +(52) ^(20) /(12)  DateBlade(leaflet_len * pinna_curve(u) * lmul, 0.095 * pinna_curve(u) + 0.024) ]
+    [ -(52) ^(20) /(-12) DateBlade(leaflet_len * pinna_curve(u) * lmul, 0.095 * pinna_curve(u) + 0.024) ]
+  when u > 0.08 && u <= 0.18 ->
+    [ +(68) ^(32) DateSpike(0.28 * lmul) ]
+    [ -(68) ^(32) DateSpike(0.28 * lmul) ]
+  else -> empty;
+
+DateBlade(bl, bw) as
+  '(1) ContourSides(4) ContourV(0.68) !(0.020) StartGC
+  !(bw) F(bl * 0.38) &(10) !(bw * 0.68) F(bl * 0.34) &(14) !(0) F(bl * 0.28) EndGC;
+
+DateSpike(sl) as
+  '(2) ContourSides(4) ContourV(0.55) !(0.028) StartGC
+  F(sl * 0.55) !(0) F(sl * 0.45) EndGC;

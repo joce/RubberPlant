@@ -3543,6 +3543,3681 @@
           "description": "trim height (m)"
         }
       }
+    },
+    {
+      "species_id": "shrub_bougainvillea_mound",
+      "category": "shrubs",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/shrub_bougainvillea_mound.rp",
+      "sha256": "1c545b952858859b521cd958261b5f093bce5c7acd1698cabbb363ddfd991342",
+      "common_name": "Bougainvillea Mound",
+      "botanical_name": "Bougainvillea spectabilis",
+      "description": "Vigorous sprawling thorny canes arching outward in dense clusters of vivid magenta papery floral bracts.",
+      "tags": [
+        "bougainvillea",
+        "sprawling",
+        "magenta-bracts",
+        "thorny",
+        "arching"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "query-position",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "cane_step": {
+          "min": 0.22,
+          "max": 0.38,
+          "default": 0.29,
+          "scale": "linear",
+          "description": "Arching cane segment length"
+        },
+        "cane_w": {
+          "min": 0.028,
+          "max": 0.05,
+          "default": 0.038,
+          "scale": "linear",
+          "description": "Basal thorny cane diameter"
+        },
+        "arch_bend": {
+          "min": 7.0,
+          "max": 16.0,
+          "default": 11.5,
+          "scale": "linear",
+          "description": "Outward arching bend per segment"
+        },
+        "bract_size": {
+          "min": 0.12,
+          "max": 0.23,
+          "default": 0.165,
+          "scale": "linear",
+          "description": "Papery floral bract length"
+        },
+        "leaf_size": {
+          "min": 0.13,
+          "max": 0.25,
+          "default": 0.18,
+          "scale": "linear",
+          "description": "Ovate green leaf length"
+        },
+        "thorn_len": {
+          "min": 0.045,
+          "max": 0.11,
+          "default": 0.075,
+          "scale": "linear",
+          "description": "Woody cane thorn length"
+        },
+        "straight_w": {
+          "min": 0.35,
+          "max": 1.3,
+          "default": 0.78,
+          "scale": "linear",
+          "description": "Relative weight of straighter bract canes"
+        },
+        "guard_y": {
+          "min": 0.12,
+          "max": 0.4,
+          "default": 0.22,
+          "scale": "linear",
+          "description": "Minimum ?P height guard above ground"
+        }
+      }
+    },
+    {
+      "species_id": "shrub_butterfly_bush",
+      "category": "shrubs",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/shrub_butterfly_bush.rp",
+      "sha256": "e64cff3f0a34e276ee375089ddb0d93c312fc27d23624f3f3e6acd3109d67a9b",
+      "common_name": "Butterfly Bush",
+      "botanical_name": "Buddleja davidii",
+      "description": "Fountain-shaped arching multi-stem shrub whose long tips carry dense conical purple floral plumes.",
+      "tags": [
+        "butterfly-bush",
+        "fountain",
+        "purple-plumes",
+        "arching",
+        "fragrant"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "cane_len": {
+          "min": 0.25,
+          "max": 0.44,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Arching fountain cane segment length"
+        },
+        "cane_w": {
+          "min": 0.026,
+          "max": 0.052,
+          "default": 0.038,
+          "scale": "linear",
+          "description": "Base cane diameter"
+        },
+        "fountain_b": {
+          "min": 7.0,
+          "max": 16.0,
+          "default": 11.2,
+          "scale": "linear",
+          "description": "Graceful outward arch bend per segment"
+        },
+        "plume_len": {
+          "min": 0.32,
+          "max": 0.64,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Terminal conical floral plume length"
+        },
+        "plume_r": {
+          "min": 0.06,
+          "max": 0.125,
+          "default": 0.125,
+          "scale": "linear",
+          "description": "Basal floral plume radius"
+        },
+        "lance_len": {
+          "min": 0.16,
+          "max": 0.388,
+          "default": 0.31,
+          "scale": "linear",
+          "description": "Opposite lance-shaped leaf length"
+        },
+        "split_prob": {
+          "min": 0.35,
+          "max": 1.3,
+          "default": 0.92,
+          "scale": "linear",
+          "description": "Weight for lateral blooming side canes"
+        }
+      }
+    },
+    {
+      "species_id": "shrub_common_holly",
+      "category": "shrubs",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/shrub_common_holly.rp",
+      "sha256": "cb513b311793f5c4368e6dc00608499f2407f3499eec13e54a15a1ebbd4fd10e",
+      "common_name": "English Holly Bush",
+      "botanical_name": "Ilex aquifolium",
+      "description": "Dense pyramidal evergreen shrub combining glossy dark-green leaves with clusters of pinched-GC scarlet berries.",
+      "tags": [
+        "holly",
+        "pyramidal",
+        "spiny-leaves",
+        "scarlet-berries",
+        "evergreen"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "tree_h": {
+          "min": 1.6,
+          "max": 3.0,
+          "default": 2.28,
+          "scale": "linear",
+          "description": "Pyramidal evergreen leader height"
+        },
+        "base_radius": {
+          "min": 0.38,
+          "max": 0.78,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Lower skirt horizontal reach"
+        },
+        "tier_count": {
+          "min": 8.0,
+          "max": 14.0,
+          "default": 11.0,
+          "scale": "linear",
+          "description": "Number of ascending branch whorls"
+        },
+        "trunk_w": {
+          "min": 0.062,
+          "max": 0.118,
+          "default": 0.088,
+          "scale": "linear",
+          "description": "Central leader base diameter"
+        },
+        "leaf_size": {
+          "min": 0.14,
+          "max": 0.26,
+          "default": 0.23,
+          "scale": "linear",
+          "description": "Spiny-lobed holly leaf length"
+        },
+        "berry_r": {
+          "min": 0.024,
+          "max": 0.05,
+          "default": 0.044,
+          "scale": "linear",
+          "description": "Pinched-GC scarlet berry radius"
+        },
+        "bough_pitch": {
+          "min": 48.0,
+          "max": 74.0,
+          "default": 62.0,
+          "scale": "linear",
+          "description": "Lower whorl branch tilt angle"
+        }
+      }
+    },
+    {
+      "species_id": "shrub_creosote_bush",
+      "category": "shrubs",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/shrub_creosote_bush.rp",
+      "sha256": "729cd553d810bdbdb2f4c852c7d6b38b9187a99e40b0fc99452dc9a6b0df9fb8",
+      "common_name": "Creosote Bush",
+      "botanical_name": "Larrea tridentata",
+      "description": "Airy V-shaped desert clump of dozens of slender diverging woody stems dotted with fine leaflets and tiny yellow blooms.",
+      "tags": [
+        "creosote",
+        "desert",
+        "v-clump",
+        "yellow-blooms",
+        "slender-stems"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "rod_len": {
+          "min": 0.28,
+          "max": 0.5,
+          "default": 0.38,
+          "scale": "linear",
+          "description": "Slender diverging rod segment length"
+        },
+        "rod_w": {
+          "min": 0.018,
+          "max": 0.036,
+          "default": 0.026,
+          "scale": "linear",
+          "description": "Base diameter of slender woody rods"
+        },
+        "v_min": {
+          "min": 12.0,
+          "max": 30.0,
+          "default": 22.0,
+          "scale": "linear",
+          "description": "Inner stem divergence angle"
+        },
+        "v_max": {
+          "min": 38.0,
+          "max": 66.0,
+          "default": 52.0,
+          "scale": "linear",
+          "description": "Outer V-clump stem divergence angle"
+        },
+        "rod_steps": {
+          "min": 3.0,
+          "max": 5.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Rod segment growth count"
+        },
+        "leaflet_sz": {
+          "min": 0.08,
+          "max": 0.16,
+          "default": 0.11,
+          "scale": "linear",
+          "description": "Resinous paired leaflet length"
+        },
+        "bloom_sz": {
+          "min": 0.062,
+          "max": 0.125,
+          "default": 0.088,
+          "scale": "linear",
+          "description": "Yellow star blossom radius"
+        },
+        "bloom_prob": {
+          "min": 0.25,
+          "max": 0.85,
+          "default": 0.54,
+          "scale": "linear",
+          "description": "Probability each node bears a flower"
+        }
+      }
+    },
+    {
+      "species_id": "shrub_english_lavender",
+      "category": "shrubs",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/shrub_english_lavender.rp",
+      "sha256": "8a20e0047ad496504c1a499ddb1b658d05d7f5f901d4d58a3c4f8086f86d68bb",
+      "common_name": "English Lavender Mound",
+      "botanical_name": "Lavandula angustifolia",
+      "description": "Compact rounded silvery-green woody mound bristling with dozens of erect purple flower-spike wands.",
+      "tags": [
+        "lavender",
+        "flower-wands",
+        "mound",
+        "purple-spikes",
+        "aromatic"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "mound_r": {
+          "min": 0.32,
+          "max": 0.58,
+          "default": 0.44,
+          "scale": "linear",
+          "description": "Basal woody mound radius"
+        },
+        "stem_len": {
+          "min": 0.11,
+          "max": 0.22,
+          "default": 0.16,
+          "scale": "linear",
+          "description": "Foliage woody segment length"
+        },
+        "wand_len": {
+          "min": 0.38,
+          "max": 0.78,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Erect flower scape length"
+        },
+        "spike_len": {
+          "min": 0.16,
+          "max": 0.34,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "Terminal purple spike length"
+        },
+        "needle_len": {
+          "min": 0.12,
+          "max": 0.24,
+          "default": 0.17,
+          "scale": "linear",
+          "description": "Linear silvery leaf blade length"
+        },
+        "tuft_w": {
+          "min": 0.015,
+          "max": 0.032,
+          "default": 0.022,
+          "scale": "linear",
+          "description": "Woody stem base diameter"
+        },
+        "fork_ang": {
+          "min": 24.0,
+          "max": 44.0,
+          "default": 34.0,
+          "scale": "linear",
+          "description": "Branching angle inside foliage mound"
+        },
+        "spike_prob": {
+          "min": 0.45,
+          "max": 0.92,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Probability a scape blooms with a spike"
+        }
+      }
+    },
+    {
+      "species_id": "shrub_garden_camellia",
+      "category": "shrubs",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/shrub_garden_camellia.rp",
+      "sha256": "29d94a65f16c9a046756ab8271308fd62884db90c17b5d842d649f8fecc36ec7",
+      "common_name": "Japanese Camellia Bush",
+      "botanical_name": "Camellia japonica",
+      "description": "Dense glossy-leaved evergreen shrub adorned with layered multi-ring red cupped rosette blossoms.",
+      "tags": [
+        "camellia",
+        "rosette",
+        "cup-blossoms",
+        "glossy-leaves",
+        "evergreen"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "branch_len": {
+          "min": 0.24,
+          "max": 0.44,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Woody limb segment length"
+        },
+        "base_w": {
+          "min": 0.034,
+          "max": 0.064,
+          "default": 0.048,
+          "scale": "linear",
+          "description": "Base woody branch diameter"
+        },
+        "spread_ang": {
+          "min": 24.0,
+          "max": 44.0,
+          "default": 34.0,
+          "scale": "linear",
+          "description": "Limb branching spread angle"
+        },
+        "leaf_size": {
+          "min": 0.14,
+          "max": 0.26,
+          "default": 0.2,
+          "scale": "linear",
+          "description": "Glossy evergreen leaf length"
+        },
+        "bloom_size": {
+          "min": 0.12,
+          "max": 0.24,
+          "default": 0.21,
+          "scale": "linear",
+          "description": "Outer camellia rosette petal size"
+        },
+        "crown_tiers": {
+          "min": 3.0,
+          "max": 4.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Woody branching recursion depth"
+        },
+        "cup_depth": {
+          "min": 0.24,
+          "max": 0.64,
+          "default": 0.44,
+          "scale": "linear",
+          "description": "Concave cup curvature of rosette petals"
+        }
+      }
+    },
+    {
+      "species_id": "shrub_japanese_barberry",
+      "category": "shrubs",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/shrub_japanese_barberry.rp",
+      "sha256": "dac72716b006a4092a166cb96f5f5b0ff55e2a6ddc68aa0b15da21b9c186d409",
+      "common_name": "Japanese Barberry",
+      "botanical_name": "Berberis thunbergii",
+      "description": "Dense arching dome-shaped spiny shrub with compact oval foliage and rows of dangling crimson oval GC berries.",
+      "tags": [
+        "barberry",
+        "arching-dome",
+        "spiny",
+        "crimson-berries",
+        "oval-leaves"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "query-position",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "cane_step": {
+          "min": 0.18,
+          "max": 0.34,
+          "default": 0.25,
+          "scale": "linear",
+          "description": "Arching dome cane segment length"
+        },
+        "cane_w": {
+          "min": 0.022,
+          "max": 0.044,
+          "default": 0.032,
+          "scale": "linear",
+          "description": "Base thorny cane diameter"
+        },
+        "dome_bend": {
+          "min": 7.0,
+          "max": 17.0,
+          "default": 11.8,
+          "scale": "linear",
+          "description": "Arching downward bend per segment"
+        },
+        "leaf_size": {
+          "min": 0.1,
+          "max": 0.19,
+          "default": 0.17,
+          "scale": "linear",
+          "description": "Compact oval rosette leaf length"
+        },
+        "berry_r": {
+          "min": 0.02,
+          "max": 0.04,
+          "default": 0.036,
+          "scale": "linear",
+          "description": "Dangling crimson oval berry radius"
+        },
+        "spine_len": {
+          "min": 0.042,
+          "max": 0.098,
+          "default": 0.068,
+          "scale": "linear",
+          "description": "Stem spine needle length"
+        },
+        "fork_prob": {
+          "min": 0.35,
+          "max": 1.3,
+          "default": 0.96,
+          "scale": "linear",
+          "description": "Weight of branching lateral canes"
+        },
+        "floor_y": {
+          "min": 0.1,
+          "max": 0.36,
+          "default": 0.18,
+          "scale": "linear",
+          "description": "Minimum ?P height guard above ground"
+        }
+      }
+    },
+    {
+      "species_id": "shrub_manzanita_twist",
+      "category": "shrubs",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/shrub_manzanita_twist.rp",
+      "sha256": "9d7adf6f5ce4402f6ebabec670ffe2de0aea2e5ab9f31a31fd797c591b336b9a",
+      "common_name": "Pacific Manzanita",
+      "botanical_name": "Arctostaphylos manzanita",
+      "description": "Twisting sinuous mahogany-barked chaparral shrub with crooked gnarled limbs and compact rounded evergreen foliage.",
+      "tags": [
+        "manzanita",
+        "mahogany-bark",
+        "sinuous",
+        "chaparral",
+        "evergreen"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "limb_step": {
+          "min": 0.28,
+          "max": 0.5,
+          "default": 0.38,
+          "scale": "linear",
+          "description": "Sinuous mahogany limb segment length"
+        },
+        "trunk_w": {
+          "min": 0.048,
+          "max": 0.094,
+          "default": 0.068,
+          "scale": "linear",
+          "description": "Base gnarled trunk diameter"
+        },
+        "kink_deg": {
+          "min": 18.0,
+          "max": 40.0,
+          "default": 29.0,
+          "scale": "linear",
+          "description": "Zigzag curve angle within segments"
+        },
+        "fork_ang": {
+          "min": 26.0,
+          "max": 48.0,
+          "default": 37.0,
+          "scale": "linear",
+          "description": "Limb fork divergence angle"
+        },
+        "leaf_size": {
+          "min": 0.1,
+          "max": 0.19,
+          "default": 0.135,
+          "scale": "linear",
+          "description": "Compact oval evergreen leaf length"
+        },
+        "fruit_r": {
+          "min": 0.02,
+          "max": 0.042,
+          "default": 0.028,
+          "scale": "linear",
+          "description": "Hanging chaparral berry radius"
+        },
+        "twist_prob": {
+          "min": 0.35,
+          "max": 1.4,
+          "default": 0.84,
+          "scale": "linear",
+          "description": "Weight of twisting asymmetric branches"
+        }
+      }
+    },
+    {
+      "species_id": "shrub_mountain_laurel",
+      "category": "shrubs",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/shrub_mountain_laurel.rp",
+      "sha256": "8b56e88bb09495baf775cfab5af7db27065acdc0e55f8be735b8d8fa021f2a1a",
+      "common_name": "Mountain Laurel",
+      "botanical_name": "Kalmia latifolia",
+      "description": "Sculptural gnarly twisted multi-stem woodland shrub crowned with clusters of angular cupped blossoms.",
+      "tags": [
+        "mountain-laurel",
+        "gnarled",
+        "twisted-wood",
+        "cupped-blooms",
+        "woodland"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "limb_len": {
+          "min": 0.26,
+          "max": 0.48,
+          "default": 0.36,
+          "scale": "linear",
+          "description": "Twisted woody limb segment length"
+        },
+        "limb_w": {
+          "min": 0.04,
+          "max": 0.076,
+          "default": 0.056,
+          "scale": "linear",
+          "description": "Basal crooked trunk diameter"
+        },
+        "twist_ang": {
+          "min": 16.0,
+          "max": 38.0,
+          "default": 27.0,
+          "scale": "linear",
+          "description": "Intra-segment kink twist angle"
+        },
+        "fork_spread": {
+          "min": 24.0,
+          "max": 46.0,
+          "default": 35.0,
+          "scale": "linear",
+          "description": "Fork divergence angle"
+        },
+        "leaf_len": {
+          "min": 0.15,
+          "max": 0.28,
+          "default": 0.21,
+          "scale": "linear",
+          "description": "Oblong evergreen leaf length"
+        },
+        "cup_size": {
+          "min": 0.068,
+          "max": 0.13,
+          "default": 0.095,
+          "scale": "linear",
+          "description": "Angular cupped blossom petal length"
+        },
+        "cup_depth": {
+          "min": 0.36,
+          "max": 0.76,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Concave depth of flower cups"
+        },
+        "gnarl_prob": {
+          "min": 0.4,
+          "max": 1.4,
+          "default": 0.88,
+          "scale": "linear",
+          "description": "Weight of asymmetric gnarled bends"
+        }
+      }
+    },
+    {
+      "species_id": "shrub_red_osier_dogwood",
+      "category": "shrubs",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/shrub_red_osier_dogwood.rp",
+      "sha256": "cd615ef41a9a9defd09c37ea5eea5a686df889d9476baf490642ac11c9995b7e",
+      "common_name": "Red Osier Dogwood",
+      "botanical_name": "Cornus sericea",
+      "description": "Multi-stemmed thicket shrub of glowing red upright-to-arching canes topped with opposite leafy shoots and white berry clusters.",
+      "tags": [
+        "dogwood",
+        "red-canes",
+        "thicket",
+        "opposite-leaves",
+        "berry-cymes"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "cane_seg": {
+          "min": 0.24,
+          "max": 0.44,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Red cane segment length"
+        },
+        "cane_w": {
+          "min": 0.03,
+          "max": 0.056,
+          "default": 0.042,
+          "scale": "linear",
+          "description": "Basal red cane diameter"
+        },
+        "cane_steps": {
+          "min": 3.0,
+          "max": 5.0,
+          "default": 5.0,
+          "scale": "linear",
+          "description": "Number of cane segments"
+        },
+        "arch_deg": {
+          "min": 6.0,
+          "max": 16.0,
+          "default": 10.5,
+          "scale": "linear",
+          "description": "Progressive cane arch bend angle"
+        },
+        "opp_ang": {
+          "min": 30.0,
+          "max": 54.0,
+          "default": 42.0,
+          "scale": "linear",
+          "description": "Opposite branch divergence angle"
+        },
+        "leaf_len": {
+          "min": 0.14,
+          "max": 0.26,
+          "default": 0.19,
+          "scale": "linear",
+          "description": "Oval dogwood leaf length"
+        },
+        "berry_r": {
+          "min": 0.02,
+          "max": 0.042,
+          "default": 0.03,
+          "scale": "linear",
+          "description": "Clustered cyme berry radius"
+        },
+        "straight_p": {
+          "min": 0.35,
+          "max": 1.4,
+          "default": 0.85,
+          "scale": "linear",
+          "description": "Weight of upright leafy canes"
+        }
+      }
+    },
+    {
+      "species_id": "shrub_rosemary_upright",
+      "category": "shrubs",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/shrub_rosemary_upright.rp",
+      "sha256": "fa6c122f75ed686ca0b6549d2c9b690e559d6dfff8aa17a7a14cc9a8f98d50c3",
+      "common_name": "Upright Rosemary Bush",
+      "botanical_name": "Salvia rosmarinus",
+      "description": "Aromatic multi-stem woody bush with ascending branched stems densely clothed in short opposite needle-like leaves.",
+      "tags": [
+        "rosemary",
+        "upright",
+        "needle-leaves",
+        "opposite-pairs",
+        "evergreen"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "cane_len": {
+          "min": 0.18,
+          "max": 0.34,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "Ascending woody cane segment length"
+        },
+        "cane_w": {
+          "min": 0.022,
+          "max": 0.044,
+          "default": 0.032,
+          "scale": "linear",
+          "description": "Base diameter of ascending canes"
+        },
+        "stem_levels": {
+          "min": 3.0,
+          "max": 4.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Branching depth of woody canes"
+        },
+        "needle_len": {
+          "min": 0.1,
+          "max": 0.2,
+          "default": 0.16,
+          "scale": "linear",
+          "description": "Opposite needle leaf length"
+        },
+        "fork_ang": {
+          "min": 16.0,
+          "max": 34.0,
+          "default": 24.0,
+          "scale": "linear",
+          "description": "Ascending lateral fork angle"
+        },
+        "bloom_prob": {
+          "min": 0.25,
+          "max": 0.85,
+          "default": 0.54,
+          "scale": "linear",
+          "description": "Probability a shoot bears blue florets"
+        },
+        "lean_spread": {
+          "min": 12.0,
+          "max": 28.0,
+          "default": 19.0,
+          "scale": "linear",
+          "description": "Basal outward pitch spread"
+        }
+      }
+    },
+    {
+      "species_id": "shrub_sagebrush_desert",
+      "category": "shrubs",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/shrub_sagebrush_desert.rp",
+      "sha256": "478a63bc558a49de864961d3eca461684e8cc23b7898476d32c00580c2ae225a",
+      "common_name": "Big Sagebrush",
+      "botanical_name": "Artemisia tridentata",
+      "description": "Rugged gnarled twisted desert scrub shrub with fibrous irregular branching and tufted silvery-gray twig foliage.",
+      "tags": [
+        "sagebrush",
+        "desert-scrub",
+        "gnarled",
+        "deadwood-snags",
+        "trident-leaves"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stem_len": {
+          "min": 0.2,
+          "max": 0.38,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "Twisted scrub limb segment length"
+        },
+        "base_w": {
+          "min": 0.04,
+          "max": 0.076,
+          "default": 0.056,
+          "scale": "linear",
+          "description": "Fibrous dark trunk base diameter"
+        },
+        "fork_spread": {
+          "min": 24.0,
+          "max": 48.0,
+          "default": 36.0,
+          "scale": "linear",
+          "description": "Asymmetric fork spread angle"
+        },
+        "twist_ang": {
+          "min": 12.0,
+          "max": 32.0,
+          "default": 22.0,
+          "scale": "linear",
+          "description": "Gnarled segment twist angle"
+        },
+        "leaf_len": {
+          "min": 0.1,
+          "max": 0.21,
+          "default": 0.115,
+          "scale": "linear",
+          "description": "Tridentate sage leaf tuft length"
+        },
+        "snag_prob": {
+          "min": 0.15,
+          "max": 0.7,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Weight of weathered deadwood snags"
+        },
+        "shrub_lvls": {
+          "min": 3.0,
+          "max": 4.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Branching recursion depth"
+        }
+      }
+    },
+    {
+      "species_id": "shrub_staghorn_sumac",
+      "category": "shrubs",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/shrub_staghorn_sumac.rp",
+      "sha256": "0d1520132a2e841c5dfcb98952b668a8c8feeb8c330d92fd8dbfa389e051b920",
+      "common_name": "Staghorn Sumac",
+      "botanical_name": "Rhus typhina",
+      "description": "Coarse open dichotomous Y-forked thicket shrub crowned by long pinnate leaf fans and upright velvety crimson fruit cones.",
+      "tags": [
+        "sumac",
+        "y-forked",
+        "pinnate-fronds",
+        "crimson-cones",
+        "thicket"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_step": {
+          "min": 0.4,
+          "max": 0.72,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Staghorn stem segment length"
+        },
+        "trunk_w": {
+          "min": 0.062,
+          "max": 0.118,
+          "default": 0.088,
+          "scale": "linear",
+          "description": "Velvety basal trunk diameter"
+        },
+        "y_angle": {
+          "min": 22.0,
+          "max": 42.0,
+          "default": 31.0,
+          "scale": "linear",
+          "description": "Dichotomous Y-fork spread angle"
+        },
+        "fork_depth": {
+          "min": 2.0,
+          "max": 3.0,
+          "default": 3.0,
+          "scale": "linear",
+          "description": "Dichotomous branching generations"
+        },
+        "frond_len": {
+          "min": 0.66,
+          "max": 1.24,
+          "default": 0.92,
+          "scale": "linear",
+          "description": "Sweeping pinnate leaf rachis length"
+        },
+        "leaflet_sz": {
+          "min": 0.15,
+          "max": 0.28,
+          "default": 0.21,
+          "scale": "linear",
+          "description": "Individual lance leaflet length"
+        },
+        "cone_height": {
+          "min": 0.24,
+          "max": 0.48,
+          "default": 0.44,
+          "scale": "linear",
+          "description": "Upright velvety crimson fruit cone height"
+        },
+        "cone_w": {
+          "min": 0.05,
+          "max": 0.098,
+          "default": 0.095,
+          "scale": "linear",
+          "description": "Fruit cone maximum radius"
+        }
+      }
+    },
+    {
+      "species_id": "shrub_tropical_hibiscus",
+      "category": "shrubs",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/shrub_tropical_hibiscus.rp",
+      "sha256": "6480622e0e880ad85d1a0250bc103896c51e7ee04acee19d700aa8d2e7e4253c",
+      "common_name": "Tropical Hibiscus Bush",
+      "botanical_name": "Hibiscus rosa-sinensis",
+      "description": "Open multi-stem woody bush bearing broad leaves and bold wide-cupped crimson blossoms with protruding stamens.",
+      "tags": [
+        "hibiscus",
+        "tropical",
+        "crimson-blooms",
+        "stamens",
+        "open-bush"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "cane_len": {
+          "min": 0.28,
+          "max": 0.5,
+          "default": 0.38,
+          "scale": "linear",
+          "description": "Open woody stem segment length"
+        },
+        "cane_w": {
+          "min": 0.032,
+          "max": 0.058,
+          "default": 0.044,
+          "scale": "linear",
+          "description": "Base woody stem diameter"
+        },
+        "fork_ang": {
+          "min": 22.0,
+          "max": 42.0,
+          "default": 31.0,
+          "scale": "linear",
+          "description": "Lateral limb branching angle"
+        },
+        "leaf_size": {
+          "min": 0.18,
+          "max": 0.32,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "Broad toothed leaf length"
+        },
+        "flower_size": {
+          "min": 0.2,
+          "max": 0.38,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "Wide-cupped petal length"
+        },
+        "stamen_len": {
+          "min": 0.14,
+          "max": 0.3,
+          "default": 0.22,
+          "scale": "linear",
+          "description": "Protruding stamen column length"
+        },
+        "flare_angle": {
+          "min": 58.0,
+          "max": 86.0,
+          "default": 74.0,
+          "scale": "linear",
+          "description": "Open petal flare pitch angle"
+        },
+        "bloom_levels": {
+          "min": 3.0,
+          "max": 4.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Branching recursion depth"
+        }
+      }
+    },
+    {
+      "species_id": "shrub_winged_euonymus",
+      "category": "shrubs",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/shrub_winged_euonymus.rp",
+      "sha256": "e865ed9366b4c404506a55db03e484f5e6a5add92716883630559b4ec702ce3f",
+      "common_name": "Burning Bush Euonymus",
+      "botanical_name": "Euonymus alatus",
+      "description": "Broad flat-tiered horizontal-branching woody shrub blazing with densely layered crimson autumn foliage.",
+      "tags": [
+        "burning-bush",
+        "crimson-autumn",
+        "horizontal-tiers",
+        "corky-wings",
+        "woody"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "bush_h": {
+          "min": 1.1,
+          "max": 2.1,
+          "default": 1.56,
+          "scale": "linear",
+          "description": "Central shrub frame height"
+        },
+        "max_reach": {
+          "min": 0.84,
+          "max": 1.55,
+          "default": 1.18,
+          "scale": "linear",
+          "description": "Maximum horizontal shelf radius"
+        },
+        "shelf_num": {
+          "min": 3.0,
+          "max": 6.0,
+          "default": 5.0,
+          "scale": "linear",
+          "description": "Number of flat horizontal branch tiers"
+        },
+        "trunk_w": {
+          "min": 0.048,
+          "max": 0.092,
+          "default": 0.068,
+          "scale": "linear",
+          "description": "Central stem base diameter"
+        },
+        "leaf_len": {
+          "min": 0.14,
+          "max": 0.25,
+          "default": 0.22,
+          "scale": "linear",
+          "description": "Crimson autumn leaf length"
+        },
+        "spoke_base": {
+          "min": 4.0,
+          "max": 6.0,
+          "default": 5.0,
+          "scale": "linear",
+          "description": "Minimum horizontal arms per tier"
+        },
+        "wing_scale": {
+          "min": 0.06,
+          "max": 0.28,
+          "default": 0.14,
+          "scale": "linear",
+          "description": "Corky bark wing bulge factor"
+        }
+      }
+    },
+    {
+      "species_id": "palm_areca_clump",
+      "category": "palms",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/palm_areca_clump.rp",
+      "sha256": "e4dec53e70a20ee91fecf1d26ba944e580b26a6160a9201e03dfe616e53176d4",
+      "common_name": "Areca Butterfly Palm",
+      "botanical_name": "Dypsis lutescens",
+      "description": "Multi-stemmed clustering clump of slender ringed golden canes arching outward with stochastic heights into feathery pinnate butterfly crowns.",
+      "tags": [
+        "clumping",
+        "golden-canes",
+        "stochastic",
+        "feathery",
+        "pinnate"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "cane_n": {
+          "min": 5.0,
+          "max": 11.0,
+          "default": 8.0,
+          "scale": "linear",
+          "description": "Number of clustering golden canes"
+        },
+        "max_cane_h": {
+          "min": 4.4,
+          "max": 8.4,
+          "default": 6.4,
+          "scale": "linear",
+          "description": "Height of the tallest primary cane"
+        },
+        "cane_w": {
+          "min": 0.16,
+          "max": 0.34,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "Base cane radius"
+        },
+        "clump_spread": {
+          "min": 10.0,
+          "max": 26.0,
+          "default": 18.0,
+          "scale": "linear",
+          "description": "Outward lean angle spread of clump canes"
+        },
+        "frond_n": {
+          "min": 7.0,
+          "max": 13.0,
+          "default": 10.0,
+          "scale": "linear",
+          "description": "Feathery fronds per cane crown"
+        },
+        "frond_len": {
+          "min": 2.5,
+          "max": 4.4,
+          "default": 3.4,
+          "scale": "linear",
+          "description": "Mean frond length"
+        },
+        "frond_droop": {
+          "min": 40.0,
+          "max": 72.0,
+          "default": 54.0,
+          "scale": "linear",
+          "description": "Arch droop angle of fronds"
+        },
+        "pinna_len": {
+          "min": 0.6,
+          "max": 1.16,
+          "default": 0.86,
+          "scale": "linear",
+          "description": "Length of butterfly leaflets"
+        }
+      }
+    },
+    {
+      "species_id": "palm_bird_of_paradise",
+      "category": "palms",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/palm_bird_of_paradise.rp",
+      "sha256": "533b397fad67beb0764e9d2804ac510255648f012020e57346145937d141dcec",
+      "common_name": "Bird of Paradise Clump",
+      "botanical_name": "Strelitzia reginae",
+      "description": "Stemless tropical clump of stiff upright cupped paddle leaves surrounding sculptural crane-beaked orange and purple blooms.",
+      "tags": [
+        "crane-bloom",
+        "orange-purple",
+        "paddle-leaves",
+        "stemless",
+        "tropical"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "leaf_n": {
+          "min": 10.0,
+          "max": 20.0,
+          "default": 14.0,
+          "scale": "linear",
+          "description": "Number of upright paddle leaves"
+        },
+        "petiole_h": {
+          "min": 0.9,
+          "max": 1.8,
+          "default": 1.28,
+          "scale": "linear",
+          "description": "Height of stiff upright petioles"
+        },
+        "blade_len": {
+          "min": 1.0,
+          "max": 1.8,
+          "default": 1.38,
+          "scale": "linear",
+          "description": "Length of cupped oblong blades"
+        },
+        "blade_w": {
+          "min": 0.42,
+          "max": 0.78,
+          "default": 0.58,
+          "scale": "linear",
+          "description": "Maximum paddle leaf width"
+        },
+        "cup_d": {
+          "min": 0.16,
+          "max": 0.42,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "Concave blade cupping depth"
+        },
+        "bloom_n": {
+          "min": 2.0,
+          "max": 6.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Number of crane-beaked flowering stalks"
+        },
+        "stalk_h": {
+          "min": 2.3,
+          "max": 4.0,
+          "default": 3.15,
+          "scale": "linear",
+          "description": "Height of flowering bloom stalks"
+        }
+      }
+    },
+    {
+      "species_id": "palm_bismarck_silver",
+      "category": "palms",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/palm_bismarck_silver.rp",
+      "sha256": "e50a8e72cf7565a3b20d26d096d14e13c8ed831554d9bca1689fbd130d35d63a",
+      "common_name": "Bismarck Fan Palm",
+      "botanical_name": "Bismarckia nobilis",
+      "description": "Stout monumental solitary palm supporting massive rigid pleated circular star-fan fronds on long straight stiff petioles.",
+      "tags": [
+        "star-fan",
+        "architectural",
+        "solitary",
+        "pleated",
+        "fan-palm"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_h": {
+          "min": 6.2,
+          "max": 12.6,
+          "default": 9.2,
+          "scale": "linear",
+          "description": "Height of the stout solitary column"
+        },
+        "trunk_w": {
+          "min": 0.5,
+          "max": 0.96,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Reference trunk radius"
+        },
+        "frond_n": {
+          "min": 11.0,
+          "max": 22.0,
+          "default": 16.0,
+          "scale": "linear",
+          "description": "Number of massive star-fan fronds"
+        },
+        "petiole_len": {
+          "min": 2.0,
+          "max": 3.8,
+          "default": 2.8,
+          "scale": "linear",
+          "description": "Length of straight rigid petiole spokes"
+        },
+        "fan_radius": {
+          "min": 1.7,
+          "max": 3.0,
+          "default": 2.35,
+          "scale": "linear",
+          "description": "Radius of circular pleated star-fans"
+        },
+        "fan_rays": {
+          "min": 13.0,
+          "max": 21.0,
+          "default": 17.0,
+          "scale": "linear",
+          "description": "Number of rigid pleated wedge segments"
+        },
+        "crown_spread": {
+          "min": 76.0,
+          "max": 108.0,
+          "default": 94.0,
+          "scale": "linear",
+          "description": "Lowest tier outward petiole angle"
+        }
+      }
+    },
+    {
+      "species_id": "palm_bottle_hyophorbe",
+      "category": "palms",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/palm_bottle_hyophorbe.rp",
+      "sha256": "808d37c2d0eb1905e1bc6f14b94f3794301d94e36f696a21394bc495291b3252",
+      "common_name": "Bottle Palm",
+      "botanical_name": "Hyophorbe lagenicaulis",
+      "description": "Dramatically swollen squat smooth-GC bottle-shaped trunk tapering into a slender green crownshaft topped by six bold arching pinnate fronds.",
+      "tags": [
+        "bottle-trunk",
+        "squat",
+        "sculptural",
+        "crownshaft",
+        "rare-palm"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_h": {
+          "min": 2.4,
+          "max": 4.8,
+          "default": 3.4,
+          "scale": "linear",
+          "description": "Height of swollen bottle trunk body"
+        },
+        "belly_w": {
+          "min": 1.4,
+          "max": 2.5,
+          "default": 1.98,
+          "scale": "linear",
+          "description": "Maximum swollen belly radius"
+        },
+        "neck_w": {
+          "min": 0.38,
+          "max": 0.72,
+          "default": 0.54,
+          "scale": "linear",
+          "description": "Pinched upper neck radius"
+        },
+        "shaft_h": {
+          "min": 0.85,
+          "max": 1.8,
+          "default": 1.25,
+          "scale": "linear",
+          "description": "Length of smooth green crownshaft"
+        },
+        "frond_n": {
+          "min": 5.0,
+          "max": 9.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Bold sparse arching crown fronds"
+        },
+        "frond_len": {
+          "min": 3.8,
+          "max": 6.6,
+          "default": 5.2,
+          "scale": "linear",
+          "description": "Length of arching fronds"
+        },
+        "frond_droop": {
+          "min": 48.0,
+          "max": 86.0,
+          "default": 68.0,
+          "scale": "linear",
+          "description": "Downward arch angle of fronds"
+        },
+        "pinna_len": {
+          "min": 0.9,
+          "max": 1.65,
+          "default": 1.28,
+          "scale": "linear",
+          "description": "Length of V-folded leaflets"
+        }
+      }
+    },
+    {
+      "species_id": "palm_bromeliad_urn",
+      "category": "palms",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/palm_bromeliad_urn.rp",
+      "sha256": "7e6003bb4c785a904b2ee39243bc1aa0c16f2d6825a525a2ca507d6cbcd205d2",
+      "common_name": "Silver Vase Bromeliad",
+      "botanical_name": "Aechmea fasciata",
+      "description": "Tight tubular water-holding basal rosette of recurved strap leaves cradling a central spiky pink-red flower bract cone.",
+      "tags": [
+        "bromeliad",
+        "urn-rosette",
+        "pink-bract",
+        "strap-leaves",
+        "epiphyte"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "leaf_n": {
+          "min": 18.0,
+          "max": 34.0,
+          "default": 26.0,
+          "scale": "linear",
+          "description": "Number of overlapping vase strap leaves"
+        },
+        "strap_len": {
+          "min": 1.45,
+          "max": 2.65,
+          "default": 2.02,
+          "scale": "linear",
+          "description": "Length of recurved strap blades"
+        },
+        "strap_w": {
+          "min": 0.32,
+          "max": 0.62,
+          "default": 0.46,
+          "scale": "linear",
+          "description": "Maximum strap leaf width"
+        },
+        "cup_depth": {
+          "min": 0.22,
+          "max": 0.54,
+          "default": 0.38,
+          "scale": "linear",
+          "description": "Concave urn leaf cupping depth"
+        },
+        "recurve_ang": {
+          "min": 62.0,
+          "max": 108.0,
+          "default": 86.0,
+          "scale": "linear",
+          "description": "Outward rim recurve angle"
+        },
+        "bract_h": {
+          "min": 1.3,
+          "max": 2.4,
+          "default": 1.88,
+          "scale": "linear",
+          "description": "Height of central flower bract stalk"
+        },
+        "bract_n": {
+          "min": 20.0,
+          "max": 42.0,
+          "default": 32.0,
+          "scale": "linear",
+          "description": "Count of spiky pink-red bracts"
+        }
+      }
+    },
+    {
+      "species_id": "palm_cordyline_ti",
+      "category": "palms",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/palm_cordyline_ti.rp",
+      "sha256": "0d2aae321eaf27da6a549903d8dadd32380e0e85ab7d14805ca24fddfa8c9657",
+      "common_name": "Cabbage Tree Cordyline",
+      "botanical_name": "Cordyline australis",
+      "description": "Slender forked woody trunks branching dichotomously into curved ascending arms terminating in dense spherical pom-pom bursts of sword leaves.",
+      "tags": [
+        "forked-trunk",
+        "pom-pom",
+        "sword-leaves",
+        "architectural",
+        "monocot"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_h": {
+          "min": 2.0,
+          "max": 4.2,
+          "default": 3.0,
+          "scale": "linear",
+          "description": "Height of basal main trunk before forking"
+        },
+        "trunk_w": {
+          "min": 0.3,
+          "max": 0.56,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Base woody trunk radius"
+        },
+        "branch_len": {
+          "min": 2.1,
+          "max": 4.2,
+          "default": 3.1,
+          "scale": "linear",
+          "description": "Length of ascending forked branches"
+        },
+        "spread_ang": {
+          "min": 20.0,
+          "max": 42.0,
+          "default": 30.0,
+          "scale": "linear",
+          "description": "Outward fork spread angle"
+        },
+        "sword_n": {
+          "min": 30.0,
+          "max": 56.0,
+          "default": 46.0,
+          "scale": "linear",
+          "description": "Sword blades per terminal pom-pom tuft"
+        },
+        "sword_len": {
+          "min": 1.35,
+          "max": 2.6,
+          "default": 1.95,
+          "scale": "linear",
+          "description": "Length of arching sword blades"
+        },
+        "sword_w": {
+          "min": 0.088,
+          "max": 0.168,
+          "default": 0.125,
+          "scale": "linear",
+          "description": "Maximum width of sword blades"
+        }
+      }
+    },
+    {
+      "species_id": "palm_date_phoenix",
+      "category": "palms",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/palm_date_phoenix.rp",
+      "sha256": "e482b6151a223b60e211bf77f3dd7d0660cc93fe364a6a528fad028071ed1abf",
+      "common_name": "Date Palm",
+      "botanical_name": "Phoenix dactylifera",
+      "description": "Stout diamond-ringed desert palm with a huge spherical fountain crown of stiff arching pinnate fronds and golden-orange date bunches.",
+      "tags": [
+        "desert-palm",
+        "ringed-trunk",
+        "fountain-crown",
+        "date-bunches",
+        "pinnate"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_h": {
+          "min": 7.5,
+          "max": 14.5,
+          "default": 10.8,
+          "scale": "linear",
+          "description": "Height of the stout ringed trunk"
+        },
+        "trunk_w": {
+          "min": 0.48,
+          "max": 0.96,
+          "default": 0.7,
+          "scale": "linear",
+          "description": "Base trunk radius"
+        },
+        "trunk_lean": {
+          "min": 0.0,
+          "max": 16.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Subtle natural trunk sway angle"
+        },
+        "frond_count": {
+          "min": 20.0,
+          "max": 38.0,
+          "default": 32.0,
+          "scale": "linear",
+          "description": "Total pinnate fronds across four crown tiers"
+        },
+        "frond_len": {
+          "min": 4.2,
+          "max": 7.4,
+          "default": 5.8,
+          "scale": "linear",
+          "description": "Mean pinnate frond length"
+        },
+        "frond_arch": {
+          "min": 40.0,
+          "max": 76.0,
+          "default": 56.0,
+          "scale": "linear",
+          "description": "Base downward arch angle of fronds"
+        },
+        "leaflet_len": {
+          "min": 0.9,
+          "max": 1.65,
+          "default": 1.25,
+          "scale": "linear",
+          "description": "Length of stiff sword-like leaflets"
+        },
+        "date_scale": {
+          "min": 0.65,
+          "max": 1.45,
+          "default": 1.05,
+          "scale": "linear",
+          "description": "Scale of hanging fruit bunches"
+        }
+      }
+    },
+    {
+      "species_id": "palm_fishtail_caryota",
+      "category": "palms",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/palm_fishtail_caryota.rp",
+      "sha256": "a1be366e085814c642b74dfb0ca024c3375b3d4c00f1bfbad9d0d4df37b6fbaa",
+      "common_name": "Clustering Fishtail Palm",
+      "botanical_name": "Caryota mitis",
+      "description": "Clustered ringed tropical palm stems bearing tiered bipinnate fronds of jagged wedge-shaped triangular fishtail polygon leaflets.",
+      "tags": [
+        "bipinnate",
+        "fishtail",
+        "polygon-leaf",
+        "clustering",
+        "ringed-stems"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stem_n": {
+          "min": 3.0,
+          "max": 6.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Number of clustered palm stems"
+        },
+        "max_stem_h": {
+          "min": 6.8,
+          "max": 12.6,
+          "default": 9.8,
+          "scale": "linear",
+          "description": "Height of tallest ringed stem"
+        },
+        "stem_w": {
+          "min": 0.2,
+          "max": 0.38,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "Base stem radius"
+        },
+        "frond_n": {
+          "min": 5.0,
+          "max": 11.0,
+          "default": 8.0,
+          "scale": "linear",
+          "description": "Bipinnate fronds per stem"
+        },
+        "frond_len": {
+          "min": 2.8,
+          "max": 5.0,
+          "default": 3.9,
+          "scale": "linear",
+          "description": "Primary rachis length"
+        },
+        "sub_len": {
+          "min": 0.9,
+          "max": 1.68,
+          "default": 1.25,
+          "scale": "linear",
+          "description": "Secondary lateral axis length"
+        },
+        "wedge_len": {
+          "min": 0.38,
+          "max": 0.76,
+          "default": 0.54,
+          "scale": "linear",
+          "description": "Length of jagged fishtail polygon wedges"
+        }
+      }
+    },
+    {
+      "species_id": "palm_foxtail_wodyetia",
+      "category": "palms",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/palm_foxtail_wodyetia.rp",
+      "sha256": "6e034d3bc40f8de96de9dcd928fe515b446aa4f5bc826cdf8b33503f5caa60c9",
+      "common_name": "Foxtail Palm",
+      "botanical_name": "Wodyetia bifurcata",
+      "description": "Smooth gray-trunked tropical palm crowned by bold arching 3D cylindrical plumose bottlebrush fronds radiating in all roll directions.",
+      "tags": [
+        "foxtail",
+        "bottlebrush",
+        "plumose",
+        "crownshaft",
+        "tropical"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_h": {
+          "min": 8.0,
+          "max": 15.0,
+          "default": 11.4,
+          "scale": "linear",
+          "description": "Height of smooth lower trunk"
+        },
+        "trunk_w": {
+          "min": 0.34,
+          "max": 0.66,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Reference trunk radius"
+        },
+        "shaft_h": {
+          "min": 1.1,
+          "max": 2.3,
+          "default": 1.65,
+          "scale": "linear",
+          "description": "Length of green crownshaft"
+        },
+        "frond_n": {
+          "min": 10.0,
+          "max": 18.0,
+          "default": 14.0,
+          "scale": "linear",
+          "description": "Number of cylindrical bottlebrush fronds"
+        },
+        "frond_len": {
+          "min": 4.2,
+          "max": 7.2,
+          "default": 5.6,
+          "scale": "linear",
+          "description": "Length of arching foxtail rachises"
+        },
+        "frond_droop": {
+          "min": 46.0,
+          "max": 82.0,
+          "default": 64.0,
+          "scale": "linear",
+          "description": "Base downward arch angle"
+        },
+        "plume_len": {
+          "min": 0.8,
+          "max": 1.48,
+          "default": 1.12,
+          "scale": "linear",
+          "description": "Length of radial whorled plume leaflets"
+        }
+      }
+    },
+    {
+      "species_id": "palm_mexican_washingtonia",
+      "category": "palms",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/palm_mexican_washingtonia.rp",
+      "sha256": "4ae1dec58e4f7840791f52ffef959fe078c0095bda4cf622614f4826f249887a",
+      "common_name": "Mexican Fan Palm",
+      "botanical_name": "Washingtonia robusta",
+      "description": "Ultra-slender towering curved fan palm wearing a shaggy dried-brown leaf skirt beneath a compact starburst of palmate fan fronds.",
+      "tags": [
+        "fan-palm",
+        "slender-trunk",
+        "leaf-skirt",
+        "palmate",
+        "tall-palm"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_h": {
+          "min": 12.0,
+          "max": 22.0,
+          "default": 17.4,
+          "scale": "linear",
+          "description": "Height of the ultra-slender towering trunk"
+        },
+        "trunk_w": {
+          "min": 0.24,
+          "max": 0.48,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Slender trunk reference radius"
+        },
+        "trunk_lean": {
+          "min": 4.0,
+          "max": 28.0,
+          "default": 16.0,
+          "scale": "linear",
+          "description": "Coastal sweeping arc angle"
+        },
+        "skirt_len": {
+          "min": 2.8,
+          "max": 6.4,
+          "default": 4.6,
+          "scale": "linear",
+          "description": "Vertical span of dried thatched skirt"
+        },
+        "skirt_n": {
+          "min": 26.0,
+          "max": 56.0,
+          "default": 42.0,
+          "scale": "linear",
+          "description": "Count of dried hanging skirt fans"
+        },
+        "fan_n": {
+          "min": 12.0,
+          "max": 24.0,
+          "default": 18.0,
+          "scale": "linear",
+          "description": "Number of living green palmate fan fronds"
+        },
+        "petiole_len": {
+          "min": 1.3,
+          "max": 2.6,
+          "default": 1.9,
+          "scale": "linear",
+          "description": "Length of curved fan petioles"
+        },
+        "fan_radius": {
+          "min": 1.1,
+          "max": 2.0,
+          "default": 1.55,
+          "scale": "linear",
+          "description": "Radius of each palmate fan head"
+        }
+      }
+    },
+    {
+      "species_id": "palm_parlor_chamaedorea",
+      "category": "palms",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/palm_parlor_chamaedorea.rp",
+      "sha256": "4e58ee1ff2ad4f9a07d0f71c1b56a4a9d5a9137262d4368e18d0c8ee0014aae2",
+      "common_name": "Parlor Palm Cluster",
+      "botanical_name": "Chamaedorea elegans",
+      "description": "Compact tropical understory cluster of thin upright ringed green stems bearing delicate spreading flat pinnate fronds and a beaded flower spike.",
+      "tags": [
+        "understory",
+        "compact",
+        "clustering",
+        "delicate",
+        "flower-spike"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stem_n": {
+          "min": 4.0,
+          "max": 9.0,
+          "default": 6.0,
+          "scale": "linear",
+          "description": "Number of slender understory stems"
+        },
+        "max_stem_h": {
+          "min": 1.8,
+          "max": 3.6,
+          "default": 2.6,
+          "scale": "linear",
+          "description": "Height of the tallest ringed stem"
+        },
+        "stem_w": {
+          "min": 0.07,
+          "max": 0.14,
+          "default": 0.1,
+          "scale": "linear",
+          "description": "Reference stem radius"
+        },
+        "frond_n": {
+          "min": 6.0,
+          "max": 11.0,
+          "default": 8.0,
+          "scale": "linear",
+          "description": "Delicate fronds per stem"
+        },
+        "frond_len": {
+          "min": 1.2,
+          "max": 2.2,
+          "default": 1.65,
+          "scale": "linear",
+          "description": "Length of spreading pinnate fronds"
+        },
+        "leaflet_len": {
+          "min": 0.4,
+          "max": 0.74,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Length of soft wide leaflets"
+        },
+        "leaflet_w": {
+          "min": 0.062,
+          "max": 0.118,
+          "default": 0.088,
+          "scale": "linear",
+          "description": "Maximum width of soft leaflets"
+        }
+      }
+    },
+    {
+      "species_id": "palm_queen_syagrus",
+      "category": "palms",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/palm_queen_syagrus.rp",
+      "sha256": "288ced0c3cfd14c245eeed92935b32dbaf8e1418c98f91b088ffe1234f877136",
+      "common_name": "Queen Palm",
+      "botanical_name": "Syagrus romanzoffiana",
+      "description": "Tall slender ringed solitary tropical palm topped by airy deeply weeping 360-degree plumose pinnate fronds.",
+      "tags": [
+        "weeping-palm",
+        "plumose",
+        "ringed-trunk",
+        "airy-crown",
+        "solitary"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_h": {
+          "min": 9.5,
+          "max": 17.5,
+          "default": 13.4,
+          "scale": "linear",
+          "description": "Height of tall slender ringed trunk"
+        },
+        "trunk_w": {
+          "min": 0.32,
+          "max": 0.58,
+          "default": 0.44,
+          "scale": "linear",
+          "description": "Reference trunk radius"
+        },
+        "trunk_lean": {
+          "min": 2.0,
+          "max": 20.0,
+          "default": 11.0,
+          "scale": "linear",
+          "description": "Gentle coastal lean angle"
+        },
+        "frond_n": {
+          "min": 16.0,
+          "max": 28.0,
+          "default": 22.0,
+          "scale": "linear",
+          "description": "Number of airy weeping plumose fronds"
+        },
+        "frond_len": {
+          "min": 4.8,
+          "max": 8.2,
+          "default": 6.6,
+          "scale": "linear",
+          "description": "Length of arching weeping rachises"
+        },
+        "frond_weep": {
+          "min": 62.0,
+          "max": 102.0,
+          "default": 82.0,
+          "scale": "linear",
+          "description": "Deep weeping curvature angle"
+        },
+        "ribbon_len": {
+          "min": 1.1,
+          "max": 2.02,
+          "default": 1.56,
+          "scale": "linear",
+          "description": "Length of cascading ribbon leaflets"
+        }
+      }
+    },
+    {
+      "species_id": "palm_royal_roystonea",
+      "category": "palms",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/palm_royal_roystonea.rp",
+      "sha256": "88f8710062de5a24a0103a382f39d7349bcc5e6b9378e9a00e315bf5d377316f",
+      "common_name": "Cuban Royal Palm",
+      "botanical_name": "Roystonea regia",
+      "description": "Tall smooth subtly bottle-waisted palm with a long bright green upper crownshaft, spathe collar, and lush plumose arching fronds.",
+      "tags": [
+        "tall-palm",
+        "crownshaft",
+        "bottle-waisted",
+        "plumose",
+        "tropical"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_h": {
+          "min": 11.0,
+          "max": 20.0,
+          "default": 15.6,
+          "scale": "linear",
+          "description": "Height of the smooth bottle-waisted column"
+        },
+        "trunk_w": {
+          "min": 0.4,
+          "max": 0.76,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Reference trunk radius"
+        },
+        "waist_bulge": {
+          "min": 0.08,
+          "max": 0.42,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "Mid-upper waist swelling amplitude"
+        },
+        "shaft_h": {
+          "min": 1.8,
+          "max": 3.6,
+          "default": 2.6,
+          "scale": "linear",
+          "description": "Length of bright green upper crownshaft"
+        },
+        "frond_n": {
+          "min": 14.0,
+          "max": 28.0,
+          "default": 22.0,
+          "scale": "linear",
+          "description": "Number of plumose arching fronds"
+        },
+        "frond_len": {
+          "min": 4.8,
+          "max": 8.2,
+          "default": 6.4,
+          "scale": "linear",
+          "description": "Mean frond rachis length"
+        },
+        "frond_droop": {
+          "min": 42.0,
+          "max": 76.0,
+          "default": 58.0,
+          "scale": "linear",
+          "description": "Base frond arch droop angle"
+        },
+        "leaflet_len": {
+          "min": 1.05,
+          "max": 1.9,
+          "default": 1.48,
+          "scale": "linear",
+          "description": "Length of plumose leaflets"
+        }
+      }
+    },
+    {
+      "species_id": "palm_travelers_fan",
+      "category": "palms",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/palm_travelers_fan.rp",
+      "sha256": "629d882086667456efc0c3fa298d50064a782a4e1ed877c8d1445ed42c9aa550",
+      "common_name": "Traveler's Palm",
+      "botanical_name": "Ravenala madagascariensis",
+      "description": "Architectural palm-like tree unfolding a dramatic strictly planar two-ranked peacock fan of long woody petioles and broad cupped paddles.",
+      "tags": [
+        "peacock-fan",
+        "distichous",
+        "paddle-leaves",
+        "planar",
+        "architectural"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_h": {
+          "min": 3.2,
+          "max": 7.2,
+          "default": 5.0,
+          "scale": "linear",
+          "description": "Height of ringed solitary trunk"
+        },
+        "trunk_w": {
+          "min": 0.4,
+          "max": 0.8,
+          "default": 0.58,
+          "scale": "linear",
+          "description": "Reference trunk radius"
+        },
+        "fan_pairs": {
+          "min": 8.0,
+          "max": 15.0,
+          "default": 12.0,
+          "scale": "linear",
+          "description": "Number of opposite left-right fan pairs"
+        },
+        "fan_spread": {
+          "min": 70.0,
+          "max": 98.0,
+          "default": 86.0,
+          "scale": "linear",
+          "description": "Outermost horizontal fan yaw angle"
+        },
+        "petiole_len": {
+          "min": 2.4,
+          "max": 4.6,
+          "default": 3.4,
+          "scale": "linear",
+          "description": "Length of radiating woody petioles"
+        },
+        "blade_len": {
+          "min": 2.8,
+          "max": 5.0,
+          "default": 3.9,
+          "scale": "linear",
+          "description": "Length of broad cupped paddle blades"
+        },
+        "blade_w": {
+          "min": 0.9,
+          "max": 1.6,
+          "default": 1.24,
+          "scale": "linear",
+          "description": "Maximum paddle blade width"
+        },
+        "blade_cup": {
+          "min": 0.18,
+          "max": 0.5,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Concave blade cupping depth"
+        }
+      }
+    },
+    {
+      "species_id": "palm_zamia_cardboard",
+      "category": "palms",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/palm_zamia_cardboard.rp",
+      "sha256": "b412f2e7b0b17493ca7913527088a78f272281b3d0e45cb723b654d613ceebf8",
+      "common_name": "Cardboard Cycad",
+      "botanical_name": "Zamia furfuracea",
+      "description": "Low squat bulbous caudex radiating stiff arched pinnate fronds lined with thick rounded overlapping cupped oval leaflets and tan seed cones.",
+      "tags": [
+        "cycad",
+        "bulbous-caudex",
+        "rounded-leaflets",
+        "squat",
+        "seed-cone"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "caudex_h": {
+          "min": 0.48,
+          "max": 1.05,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Height of the low bulbous caudex"
+        },
+        "caudex_w": {
+          "min": 0.62,
+          "max": 1.18,
+          "default": 0.88,
+          "scale": "linear",
+          "description": "Maximum squat caudex radius"
+        },
+        "frond_n": {
+          "min": 8.0,
+          "max": 17.0,
+          "default": 12.0,
+          "scale": "linear",
+          "description": "Number of stiff arched pinnate fronds"
+        },
+        "frond_len": {
+          "min": 2.0,
+          "max": 3.6,
+          "default": 2.8,
+          "scale": "linear",
+          "description": "Length of arching cycad fronds"
+        },
+        "frond_tilt": {
+          "min": 38.0,
+          "max": 68.0,
+          "default": 52.0,
+          "scale": "linear",
+          "description": "Outward tilt angle of fronds"
+        },
+        "leaflet_len": {
+          "min": 0.44,
+          "max": 0.84,
+          "default": 0.64,
+          "scale": "linear",
+          "description": "Length of rounded oval leaflets"
+        },
+        "leaflet_w": {
+          "min": 0.18,
+          "max": 0.35,
+          "default": 0.26,
+          "scale": "linear",
+          "description": "Width of thick overlapping leaflets"
+        },
+        "cone_scale": {
+          "min": 0.65,
+          "max": 1.25,
+          "default": 0.92,
+          "scale": "linear",
+          "description": "Scale of central tan seed cones"
+        }
+      }
+    },
+    {
+      "species_id": "fern_autumn_buckler",
+      "category": "ferns",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/fern_autumn_buckler.rp",
+      "sha256": "39b52649019e88d0a36eb6270a20c2e9f87a4b5cb28ebbf4f6e8ca9922660192",
+      "common_name": "Autumn Wood Fern",
+      "botanical_name": "Dryopteris erythrosora",
+      "description": "Layered woodland rosette of triangular arched bipinnate fronds unfolding coppery-bronze pinnae on slender scaly stipes.",
+      "tags": [
+        "rosette",
+        "bipinnate",
+        "bronze-flush",
+        "deltoid",
+        "woodland"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "polygon-leaf"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "outer_n": {
+          "min": 6.0,
+          "max": 12.0,
+          "default": 9.0,
+          "scale": "linear",
+          "description": "Count of mature outer green fronds"
+        },
+        "inner_n": {
+          "min": 3.0,
+          "max": 9.0,
+          "default": 6.0,
+          "scale": "linear",
+          "description": "Count of younger coppery-bronze inner fronds"
+        },
+        "stipe_len": {
+          "min": 1.0,
+          "max": 2.0,
+          "default": 1.45,
+          "scale": "linear",
+          "description": "Length of scaly basal stipes"
+        },
+        "blade_len": {
+          "min": 2.5,
+          "max": 4.4,
+          "default": 3.45,
+          "scale": "linear",
+          "description": "Length of triangular frond blades"
+        },
+        "basal_span": {
+          "min": 1.3,
+          "max": 2.4,
+          "default": 1.85,
+          "scale": "linear",
+          "description": "Total span across basal pinna pair"
+        },
+        "arch_deg": {
+          "min": 32.0,
+          "max": 68.0,
+          "default": 48.0,
+          "scale": "linear",
+          "description": "Cumulative outward arch angle of rachis"
+        },
+        "stem_w": {
+          "min": 0.065,
+          "max": 0.135,
+          "default": 0.095,
+          "scale": "linear",
+          "description": "Base stipe diameter"
+        },
+        "pinna_scale": {
+          "min": 0.3,
+          "max": 0.56,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Scale of serrated bipinnate pinnules"
+        }
+      }
+    },
+    {
+      "species_id": "fern_christmas_rosette",
+      "category": "ferns",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/fern_christmas_rosette.rp",
+      "sha256": "2a3e2b428ffb67e7db8bb3639b3bef53a3851e3804cc14ff179d5373c182d958",
+      "common_name": "Christmas Fern",
+      "botanical_name": "Polystichum acrostichoides",
+      "description": "Low glossy evergreen rosette of arching lance-shaped pinnate fronds with distinctive boot-shaped leaflets.",
+      "tags": [
+        "evergreen",
+        "rosette",
+        "boot-leaflet",
+        "lance-frond",
+        "low"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "frond_n": {
+          "min": 11.0,
+          "max": 21.0,
+          "default": 16.0,
+          "scale": "linear",
+          "description": "Count of radiating evergreen rosette fronds"
+        },
+        "stipe_h": {
+          "min": 0.5,
+          "max": 1.15,
+          "default": 0.78,
+          "scale": "linear",
+          "description": "Length of short scaly lower stipes"
+        },
+        "blade_len": {
+          "min": 2.2,
+          "max": 3.9,
+          "default": 3.05,
+          "scale": "linear",
+          "description": "Length of narrow lance-shaped blades"
+        },
+        "pinna_len": {
+          "min": 0.5,
+          "max": 0.94,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Length of boot-shaped heel-spurred leaflets"
+        },
+        "arch_deg": {
+          "min": 32.0,
+          "max": 66.0,
+          "default": 48.0,
+          "scale": "linear",
+          "description": "Outward arch across frond blade"
+        },
+        "base_tilt": {
+          "min": 46.0,
+          "max": 74.0,
+          "default": 62.0,
+          "scale": "linear",
+          "description": "Basal tilt angle of outer rosette whorl"
+        },
+        "stem_w": {
+          "min": 0.06,
+          "max": 0.12,
+          "default": 0.085,
+          "scale": "linear",
+          "description": "Base stipe diameter"
+        }
+      }
+    },
+    {
+      "species_id": "fern_cinnamon_plume",
+      "category": "ferns",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/fern_cinnamon_plume.rp",
+      "sha256": "0c1a175fb772cd9b30e1b23c15251315f1d80ced615a10cafa11b05437b121f6",
+      "common_name": "Cinnamon Fern",
+      "botanical_name": "Osmundastrum cinnamomeum",
+      "description": "Outer shuttlecock vase of tall green pinnate fronds ringing upright central cinnamon-brown fertile spore plumes.",
+      "tags": [
+        "shuttlecock",
+        "vase",
+        "spore-plume",
+        "dimorphic",
+        "wetland"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "sterile_n": {
+          "min": 9.0,
+          "max": 17.0,
+          "default": 13.0,
+          "scale": "linear",
+          "description": "Count of outer green vase fronds"
+        },
+        "plume_n": {
+          "min": 3.0,
+          "max": 9.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Count of central cinnamon fertile plumes"
+        },
+        "frond_len": {
+          "min": 3.8,
+          "max": 6.6,
+          "default": 5.2,
+          "scale": "linear",
+          "description": "Total length of outer sterile fronds"
+        },
+        "plume_h": {
+          "min": 2.8,
+          "max": 5.0,
+          "default": 4.1,
+          "scale": "linear",
+          "description": "Height of upright fertile spore plumes"
+        },
+        "pinna_len": {
+          "min": 0.62,
+          "max": 1.18,
+          "default": 0.9,
+          "scale": "linear",
+          "description": "Length of notched sterile pinnae"
+        },
+        "vase_angle": {
+          "min": 20.0,
+          "max": 40.0,
+          "default": 29.0,
+          "scale": "linear",
+          "description": "Outward flare angle of shuttlecock vase"
+        },
+        "arch_deg": {
+          "min": 20.0,
+          "max": 48.0,
+          "default": 34.0,
+          "scale": "linear",
+          "description": "Cumulative curve of sterile frond tips"
+        },
+        "stem_w": {
+          "min": 0.08,
+          "max": 0.16,
+          "default": 0.115,
+          "scale": "linear",
+          "description": "Base stipe width"
+        }
+      }
+    },
+    {
+      "species_id": "fern_elkhorn_cluster",
+      "category": "ferns",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/fern_elkhorn_cluster.rp",
+      "sha256": "85bd9d8a30c96c9b68da2b6a4a96ba5193260fd49eae4f9ddb5712dff927ba7c",
+      "common_name": "Giant Elkhorn Fern",
+      "botanical_name": "Platycerium superbum",
+      "description": "Broad scalloped upright basal crown mantle backing wide palmate cascading dichotomous antler fronds.",
+      "tags": [
+        "epiphyte",
+        "crown-mantle",
+        "scalloped",
+        "cascading",
+        "palmate"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "mantle_n": {
+          "min": 7.0,
+          "max": 14.0,
+          "default": 11.0,
+          "scale": "linear",
+          "description": "Number of overlapping upright mantle ribs"
+        },
+        "mantle_h": {
+          "min": 2.1,
+          "max": 3.6,
+          "default": 2.85,
+          "scale": "linear",
+          "description": "Height of fluted basal crown mantle"
+        },
+        "mantle_w": {
+          "min": 0.56,
+          "max": 1.02,
+          "default": 0.78,
+          "scale": "linear",
+          "description": "Width scale of cupped mantle segments"
+        },
+        "antler_n": {
+          "min": 2.0,
+          "max": 3.0,
+          "default": 2.0,
+          "scale": "linear",
+          "description": "Count of massive cascading antler fronds"
+        },
+        "antler_len": {
+          "min": 1.4,
+          "max": 2.5,
+          "default": 1.95,
+          "scale": "linear",
+          "description": "Primary segment length of cascading antlers"
+        },
+        "antler_spread": {
+          "min": 26.0,
+          "max": 46.0,
+          "default": 36.0,
+          "scale": "linear",
+          "description": "Spread angle between forked antler lobes"
+        },
+        "antler_w": {
+          "min": 0.36,
+          "max": 0.68,
+          "default": 0.52,
+          "scale": "linear",
+          "description": "Ribbon width of wide palmate antlers"
+        },
+        "mount_h": {
+          "min": 1.85,
+          "max": 2.85,
+          "default": 2.35,
+          "scale": "linear",
+          "description": "Height of supporting bark mount"
+        }
+      }
+    },
+    {
+      "species_id": "fern_holly_cyrtomium",
+      "category": "ferns",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/fern_holly_cyrtomium.rp",
+      "sha256": "ba728cea6e965699da7775ea2111e3f2e5961f4637024859a19350d51be5d2eb",
+      "common_name": "Japanese Holly Fern",
+      "botanical_name": "Cyrtomium falcatum",
+      "description": "Stiff arching evergreen clump of bold pinnate fronds lined with broad glossy sickle-shaped leathery leaflets.",
+      "tags": [
+        "evergreen",
+        "sickle-leaflet",
+        "leathery",
+        "bold",
+        "cupped"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "frond_n": {
+          "min": 8.0,
+          "max": 18.0,
+          "default": 14.0,
+          "scale": "linear",
+          "description": "Number of stiff arching evergreen fronds"
+        },
+        "stipe_h": {
+          "min": 0.75,
+          "max": 1.65,
+          "default": 1.15,
+          "scale": "linear",
+          "description": "Height of bare lower stipes"
+        },
+        "blade_len": {
+          "min": 2.2,
+          "max": 4.1,
+          "default": 3.15,
+          "scale": "linear",
+          "description": "Length of bold pinnate blade"
+        },
+        "leaflet_len": {
+          "min": 0.65,
+          "max": 1.28,
+          "default": 0.96,
+          "scale": "linear",
+          "description": "Length of sickle-shaped cupped leaflets"
+        },
+        "leaflet_w": {
+          "min": 0.3,
+          "max": 0.58,
+          "default": 0.44,
+          "scale": "linear",
+          "description": "Maximum width of glossy leathery leaflets"
+        },
+        "arch_deg": {
+          "min": 26.0,
+          "max": 58.0,
+          "default": 42.0,
+          "scale": "linear",
+          "description": "Cumulative arch of stiff fronds"
+        },
+        "stem_w": {
+          "min": 0.065,
+          "max": 0.13,
+          "default": 0.095,
+          "scale": "linear",
+          "description": "Base stipe diameter"
+        }
+      }
+    },
+    {
+      "species_id": "fern_horsetail_scouring",
+      "category": "ferns",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/fern_horsetail_scouring.rp",
+      "sha256": "e4953620f289a35098ad73010cc36efbb9818279e66516c2ab56dfabb3fca817",
+      "common_name": "Scouring-Rush Horsetail",
+      "botanical_name": "Equisetum hyemale",
+      "description": "Architectural stand of tall jointed hollow segmented green stems marked by dark nodal rings and whorled side shoots.",
+      "tags": [
+        "jointed",
+        "nodal-rings",
+        "whorled-shoots",
+        "strobilus",
+        "architectural"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stem_n": {
+          "min": 10.0,
+          "max": 22.0,
+          "default": 15.0,
+          "scale": "linear",
+          "description": "Number of vertical jointed stems in stand"
+        },
+        "stem_h": {
+          "min": 4.4,
+          "max": 8.0,
+          "default": 6.2,
+          "scale": "linear",
+          "description": "Maximum height of tallest jointed stems"
+        },
+        "stem_w": {
+          "min": 0.12,
+          "max": 0.23,
+          "default": 0.165,
+          "scale": "linear",
+          "description": "Base diameter of segmented green stems"
+        },
+        "nodes_n": {
+          "min": 6.0,
+          "max": 12.0,
+          "default": 9.0,
+          "scale": "linear",
+          "description": "Number of dark nodal sheath rings per stem"
+        },
+        "shoot_len": {
+          "min": 0.65,
+          "max": 1.48,
+          "default": 1.05,
+          "scale": "linear",
+          "description": "Length of whorled ascending side shoots"
+        },
+        "lean_deg": {
+          "min": 2.0,
+          "max": 12.0,
+          "default": 6.5,
+          "scale": "linear",
+          "description": "Gentle organic lean variation across stand"
+        },
+        "cone_h": {
+          "min": 0.22,
+          "max": 0.48,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Height of terminal brown strobilus cones"
+        }
+      }
+    },
+    {
+      "species_id": "fern_japanese_painted",
+      "category": "ferns",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/fern_japanese_painted.rp",
+      "sha256": "99879a63cf718603a4cbda62d831ff6c45e578a4589fc20de489d039c1af3e94",
+      "common_name": "Japanese Painted Fern",
+      "botanical_name": "Athyrium niponicum",
+      "description": "Low spreading woodland mound of triangular bipinnate arching fronds with contrasting reddish rachises.",
+      "tags": [
+        "low-mound",
+        "bipinnate",
+        "red-rachis",
+        "triangular",
+        "woodland"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "frond_n": {
+          "min": 10.0,
+          "max": 20.0,
+          "default": 15.0,
+          "scale": "linear",
+          "description": "Number of radiating mounded fronds"
+        },
+        "stipe_len": {
+          "min": 0.75,
+          "max": 1.55,
+          "default": 1.12,
+          "scale": "linear",
+          "description": "Length of burgundy-red lower stipe"
+        },
+        "blade_len": {
+          "min": 2.2,
+          "max": 4.1,
+          "default": 3.15,
+          "scale": "linear",
+          "description": "Length of arching triangular frond blade"
+        },
+        "pinna_span": {
+          "min": 1.2,
+          "max": 2.25,
+          "default": 1.72,
+          "scale": "linear",
+          "description": "Span of basal primary pinna pair"
+        },
+        "arch_deg": {
+          "min": 40.0,
+          "max": 78.0,
+          "default": 58.0,
+          "scale": "linear",
+          "description": "Cumulative arching droop of frond"
+        },
+        "rachis_w": {
+          "min": 0.055,
+          "max": 0.12,
+          "default": 0.082,
+          "scale": "linear",
+          "description": "Base width of contrasting red rachis"
+        },
+        "pinnule_sz": {
+          "min": 0.26,
+          "max": 0.48,
+          "default": 0.36,
+          "scale": "linear",
+          "description": "Scale of toothed green pinnule leaflets"
+        }
+      }
+    },
+    {
+      "species_id": "fern_lady_plume",
+      "category": "ferns",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/fern_lady_plume.rp",
+      "sha256": "a1c15f825fab5c1675de3aca8e9d18abd00f898ad3e56e46291fa00c63fa86e9",
+      "common_name": "Northern Lady Fern",
+      "botanical_name": "Athyrium filix-femina",
+      "description": "Delicate feathery finely-divided lance-frond clump forming a tall airy fountain with gracefully out-curved tips.",
+      "tags": [
+        "fountain",
+        "feathery",
+        "lance-frond",
+        "finely-divided",
+        "woodland"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "frond_n": {
+          "min": 12.0,
+          "max": 22.0,
+          "default": 17.0,
+          "scale": "linear",
+          "description": "Count of airy fountain fronds"
+        },
+        "frond_len": {
+          "min": 3.5,
+          "max": 6.2,
+          "default": 4.85,
+          "scale": "linear",
+          "description": "Total length of lance-shaped fronds"
+        },
+        "pinna_max": {
+          "min": 0.85,
+          "max": 1.55,
+          "default": 1.18,
+          "scale": "linear",
+          "description": "Maximum mid-frond pinna span"
+        },
+        "fountain_ang": {
+          "min": 16.0,
+          "max": 38.0,
+          "default": 26.0,
+          "scale": "linear",
+          "description": "Initial outward tilt of outer fronds"
+        },
+        "tip_curl": {
+          "min": 32.0,
+          "max": 68.0,
+          "default": 48.0,
+          "scale": "linear",
+          "description": "Out-curved arch across rachis length"
+        },
+        "stem_w": {
+          "min": 0.058,
+          "max": 0.118,
+          "default": 0.084,
+          "scale": "linear",
+          "description": "Base slender rachis width"
+        },
+        "lace_scale": {
+          "min": 0.24,
+          "max": 0.45,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Scale of feathery divided pinnules"
+        }
+      }
+    },
+    {
+      "species_id": "fern_polypody_rock",
+      "category": "ferns",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/fern_polypody_rock.rp",
+      "sha256": "c6d7d8ba9278d6344952382eb6050422b1cb640653042d6122df45dd9cdf4b53",
+      "common_name": "Common Rock Polypody",
+      "botanical_name": "Polypodium vulgare",
+      "description": "Creeping woodland mound of gracefully arching deeply-pinnate leathery fronds arising along a mossy surface rhizome.",
+      "tags": [
+        "creeping",
+        "rhizome",
+        "pinnate",
+        "leathery",
+        "woodland"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "polygon-leaf"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "rhizome_len": {
+          "min": 2.2,
+          "max": 4.2,
+          "default": 3.2,
+          "scale": "linear",
+          "description": "Length of primary creeping surface rhizome"
+        },
+        "frond_n": {
+          "min": 6.0,
+          "max": 14.0,
+          "default": 12.0,
+          "scale": "linear",
+          "description": "Maximum fronds rising along main rhizome"
+        },
+        "stipe_h": {
+          "min": 0.75,
+          "max": 1.65,
+          "default": 1.15,
+          "scale": "linear",
+          "description": "Height of slender upright stipe"
+        },
+        "blade_len": {
+          "min": 2.1,
+          "max": 3.8,
+          "default": 2.95,
+          "scale": "linear",
+          "description": "Length of deeply pinnate blade"
+        },
+        "pinna_len": {
+          "min": 0.42,
+          "max": 0.85,
+          "default": 0.62,
+          "scale": "linear",
+          "description": "Length of rounded strap pinna lobes"
+        },
+        "arch_deg": {
+          "min": 36.0,
+          "max": 74.0,
+          "default": 54.0,
+          "scale": "linear",
+          "description": "Outward arch angle along frond blade"
+        },
+        "rhizome_w": {
+          "min": 0.11,
+          "max": 0.22,
+          "default": 0.16,
+          "scale": "linear",
+          "description": "Diameter of creeping mossy rhizome"
+        }
+      }
+    },
+    {
+      "species_id": "fern_rabbits_foot",
+      "category": "ferns",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/fern_rabbits_foot.rp",
+      "sha256": "dd14fe6db514f08ee6ce6f20572bbda85f052b70d8b238165ae0b9462b15a6f6",
+      "common_name": "Rabbit's-Foot Fern",
+      "botanical_name": "Davallia fejeensis",
+      "description": "Mounded clump with creeping furry brown aerial rhizomes trailing around the base beneath lacy triangular fronds.",
+      "tags": [
+        "aerial-rhizome",
+        "furry",
+        "triangular",
+        "lacy",
+        "creeping"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "polygon-leaf"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "rhiz_n": {
+          "min": 4.0,
+          "max": 10.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Count of furry creeping aerial rhizomes"
+        },
+        "rhiz_len": {
+          "min": 1.8,
+          "max": 3.6,
+          "default": 2.65,
+          "scale": "linear",
+          "description": "Length of trailing surface rhizomes"
+        },
+        "rhiz_w": {
+          "min": 0.15,
+          "max": 0.3,
+          "default": 0.22,
+          "scale": "linear",
+          "description": "Diameter of plump furry rhizomes"
+        },
+        "frond_n": {
+          "min": 8.0,
+          "max": 16.0,
+          "default": 12.0,
+          "scale": "linear",
+          "description": "Count of lacy triangular fronds"
+        },
+        "stipe_h": {
+          "min": 1.1,
+          "max": 2.2,
+          "default": 1.65,
+          "scale": "linear",
+          "description": "Height of slender green-brown stipes"
+        },
+        "blade_len": {
+          "min": 2.0,
+          "max": 3.8,
+          "default": 2.85,
+          "scale": "linear",
+          "description": "Length of triangular frond blades"
+        },
+        "blade_span": {
+          "min": 1.3,
+          "max": 2.45,
+          "default": 1.85,
+          "scale": "linear",
+          "description": "Span across basal pinna pair"
+        },
+        "arch_deg": {
+          "min": 28.0,
+          "max": 58.0,
+          "default": 42.0,
+          "scale": "linear",
+          "description": "Outward arch of frond blades"
+        }
+      }
+    },
+    {
+      "species_id": "fern_rattlesnake_botrychium",
+      "category": "ferns",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/fern_rattlesnake_botrychium.rp",
+      "sha256": "74f3d47040fcf88caa0239b2f336ecead83204a119c1902aadf00904f923a568",
+      "common_name": "Rattlesnake Fern",
+      "botanical_name": "Botrychium virginianum",
+      "description": "Single erect stalk dividing sharply into one horizontal triangular lacy sterile blade and one tall upright spore panicle.",
+      "tags": [
+        "solitary",
+        "ternate",
+        "horizontal-blade",
+        "spore-panicle",
+        "woodland"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stalk_h": {
+          "min": 1.9,
+          "max": 3.5,
+          "default": 2.65,
+          "scale": "linear",
+          "description": "Height of shared upright stalk to Y-fork"
+        },
+        "stalk_w": {
+          "min": 0.11,
+          "max": 0.22,
+          "default": 0.16,
+          "scale": "linear",
+          "description": "Base diameter of fleshy common stalk"
+        },
+        "blade_len": {
+          "min": 2.5,
+          "max": 4.4,
+          "default": 3.45,
+          "scale": "linear",
+          "description": "Length of horizontal triangular sterile blade"
+        },
+        "blade_span": {
+          "min": 1.75,
+          "max": 3.15,
+          "default": 2.45,
+          "scale": "linear",
+          "description": "Width of basal ternate blade wings"
+        },
+        "blade_tilt": {
+          "min": 72.0,
+          "max": 92.0,
+          "default": 82.0,
+          "scale": "linear",
+          "description": "Horizontal tilt of sterile blade at fork"
+        },
+        "panicle_h": {
+          "min": 1.85,
+          "max": 3.35,
+          "default": 2.55,
+          "scale": "linear",
+          "description": "Height of upright fertile spore stalk"
+        },
+        "panicle_w": {
+          "min": 0.64,
+          "max": 1.25,
+          "default": 0.92,
+          "scale": "linear",
+          "description": "Lateral span of branched spore panicle"
+        },
+        "bead_r": {
+          "min": 0.048,
+          "max": 0.095,
+          "default": 0.068,
+          "scale": "linear",
+          "description": "Radius of golden-yellow spore globes"
+        }
+      }
+    },
+    {
+      "species_id": "fern_royal_osmunda",
+      "category": "ferns",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/fern_royal_osmunda.rp",
+      "sha256": "9d4d76b0442916f5b12073d8ca7a161cf878c48a1afd0d03fb93c8f674b052c7",
+      "common_name": "Royal Fern",
+      "botanical_name": "Osmunda regalis",
+      "description": "Tall stately upright clump of widely-spaced bipinnate fronds crowned by brown fertile tassel tips.",
+      "tags": [
+        "tall-vase",
+        "bipinnate",
+        "tassel-tip",
+        "oblong-leaflet",
+        "wetland"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "frond_n": {
+          "min": 7.0,
+          "max": 14.0,
+          "default": 10.0,
+          "scale": "linear",
+          "description": "Total count of upright clump fronds"
+        },
+        "fertile_n": {
+          "min": 2.0,
+          "max": 7.0,
+          "default": 5.0,
+          "scale": "linear",
+          "description": "Number of fronds bearing fertile tassels"
+        },
+        "stipe_h": {
+          "min": 1.8,
+          "max": 3.5,
+          "default": 2.65,
+          "scale": "linear",
+          "description": "Height of bare lower stipe"
+        },
+        "blade_len": {
+          "min": 2.5,
+          "max": 4.4,
+          "default": 3.45,
+          "scale": "linear",
+          "description": "Length of widely spaced blade section"
+        },
+        "pinna_span": {
+          "min": 1.4,
+          "max": 2.6,
+          "default": 1.95,
+          "scale": "linear",
+          "description": "Width of lateral bipinnate pinnae"
+        },
+        "leaflet_sz": {
+          "min": 0.32,
+          "max": 0.58,
+          "default": 0.44,
+          "scale": "linear",
+          "description": "Scale of smooth oblong leaflets"
+        },
+        "stem_w": {
+          "min": 0.08,
+          "max": 0.15,
+          "default": 0.11,
+          "scale": "linear",
+          "description": "Base diameter of frond stipes"
+        },
+        "arch_deg": {
+          "min": 16.0,
+          "max": 42.0,
+          "default": 28.0,
+          "scale": "linear",
+          "description": "Gentle upper arch angle of fronds"
+        }
+      }
+    },
+    {
+      "species_id": "fern_sensitive_bead",
+      "category": "ferns",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/fern_sensitive_bead.rp",
+      "sha256": "d5ee78f92849c3360f6e5a7b1ab240bf9690ce2288f980de7ebc888a5b113731",
+      "common_name": "Sensitive Bead Fern",
+      "botanical_name": "Onoclea sensibilis",
+      "description": "Colony of broad deeply-lobed triangular sterile fronds paired with stiff upright beaded brown fertile spore stalks.",
+      "tags": [
+        "colony",
+        "broad-lobed",
+        "dimorphic",
+        "beaded-stalk",
+        "wetland"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "sterile_n": {
+          "min": 6.0,
+          "max": 14.0,
+          "default": 10.0,
+          "scale": "linear",
+          "description": "Count of broad wavy sterile fronds"
+        },
+        "fertile_n": {
+          "min": 4.0,
+          "max": 10.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Count of upright beaded fertile stalks"
+        },
+        "stipe_h": {
+          "min": 0.95,
+          "max": 1.95,
+          "default": 1.45,
+          "scale": "linear",
+          "description": "Height of bare sterile stipes"
+        },
+        "blade_len": {
+          "min": 1.9,
+          "max": 3.4,
+          "default": 2.65,
+          "scale": "linear",
+          "description": "Length of deeply lobed triangular blades"
+        },
+        "lobe_len": {
+          "min": 0.95,
+          "max": 1.75,
+          "default": 1.32,
+          "scale": "linear",
+          "description": "Width of wavy sterile wing lobes"
+        },
+        "fertile_h": {
+          "min": 1.8,
+          "max": 3.3,
+          "default": 2.55,
+          "scale": "linear",
+          "description": "Height of upright brown bead stalks"
+        },
+        "bead_size": {
+          "min": 0.06,
+          "max": 0.115,
+          "default": 0.085,
+          "scale": "linear",
+          "description": "Radius of fertile spore beads"
+        },
+        "arch_deg": {
+          "min": 30.0,
+          "max": 62.0,
+          "default": 46.0,
+          "scale": "linear",
+          "description": "Arch angle of broad sterile fronds"
+        }
+      }
+    },
+    {
+      "species_id": "fern_silver_brake",
+      "category": "ferns",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/fern_silver_brake.rp",
+      "sha256": "49a674735684aa74536b122ef3bb376bf081159dbaccc62161b552bb8592945c",
+      "common_name": "Cretan Brake Fern",
+      "botanical_name": "Pteris cretica",
+      "description": "Slender upright stalks dividing palmately into hand-like fingers of long narrow undulating ribbon pinnae.",
+      "tags": [
+        "palmate",
+        "ribbon-pinna",
+        "undulating",
+        "upright",
+        "clump"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stalk_n": {
+          "min": 11.0,
+          "max": 23.0,
+          "default": 18.0,
+          "scale": "linear",
+          "description": "Number of slender upright palmate stalks"
+        },
+        "stalk_h": {
+          "min": 1.8,
+          "max": 3.4,
+          "default": 2.65,
+          "scale": "linear",
+          "description": "Height of stalks below finger junction"
+        },
+        "ribbon_len": {
+          "min": 1.8,
+          "max": 3.4,
+          "default": 2.65,
+          "scale": "linear",
+          "description": "Length of central undulating ribbon finger"
+        },
+        "ribbon_w": {
+          "min": 0.14,
+          "max": 0.28,
+          "default": 0.2,
+          "scale": "linear",
+          "description": "Width of narrow V-creased ribbon pinnae"
+        },
+        "finger_spread": {
+          "min": 20.0,
+          "max": 36.0,
+          "default": 28.0,
+          "scale": "linear",
+          "description": "Angular spread between palmate fingers"
+        },
+        "wave_amp": {
+          "min": 10.0,
+          "max": 28.0,
+          "default": 20.0,
+          "scale": "linear",
+          "description": "Sinusoidal undulation amplitude along ribbons"
+        },
+        "stem_w": {
+          "min": 0.048,
+          "max": 0.095,
+          "default": 0.068,
+          "scale": "linear",
+          "description": "Diameter of slender stalks"
+        }
+      }
+    },
+    {
+      "species_id": "fern_staghorn_epiphyte",
+      "category": "ferns",
+      "split": "train",
+      "batch": "batch_2",
+      "path": "archetypes/fern_staghorn_epiphyte.rp",
+      "sha256": "8bd702793a787f837fa16c2ddb5ad3f2bf7e762bc41a7c366ad312c3f302de57",
+      "common_name": "Staghorn Fern",
+      "botanical_name": "Platycerium bifurcatum",
+      "description": "Epiphytic fern combining rounded basal shield fronds with bold dichotomously forked antler-like drooping fertile fronds.",
+      "tags": [
+        "epiphyte",
+        "shield-frond",
+        "dichotomous",
+        "antler",
+        "drooping"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "antler_n": {
+          "min": 5.0,
+          "max": 10.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Number of forked antler fertile fronds"
+        },
+        "antler_len": {
+          "min": 1.2,
+          "max": 2.2,
+          "default": 1.65,
+          "scale": "linear",
+          "description": "Base segment length of antler fronds"
+        },
+        "fork_angle": {
+          "min": 20.0,
+          "max": 38.0,
+          "default": 28.0,
+          "scale": "linear",
+          "description": "Dichotomous fork angle between antler tines"
+        },
+        "antler_width": {
+          "min": 0.24,
+          "max": 0.46,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Cross-section width of antler ribbon blades"
+        },
+        "droop_gain": {
+          "min": 22.0,
+          "max": 48.0,
+          "default": 36.0,
+          "scale": "linear",
+          "description": "Downward droop angle gain along forks"
+        },
+        "shield_n": {
+          "min": 4.0,
+          "max": 9.0,
+          "default": 6.0,
+          "scale": "linear",
+          "description": "Count of rounded basal shield fronds"
+        },
+        "shield_size": {
+          "min": 1.1,
+          "max": 1.9,
+          "default": 1.48,
+          "scale": "linear",
+          "description": "Radius and length of basal shield lobes"
+        },
+        "mount_h": {
+          "min": 1.55,
+          "max": 2.55,
+          "default": 2.05,
+          "scale": "linear",
+          "description": "Height of supporting bark pedestal"
+        }
+      }
     }
   ]
 }

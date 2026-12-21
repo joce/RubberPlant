@@ -1,0 +1,81 @@
+(* Aechmea fasciata (Silver Vase Bromeliad):
+   Tight tubular water-holding basal rosette of arched recurved strap leaves
+   cradling a central spiky pink-red flower bract cone with violet floret tips. *)
+
+let leaf_n       = 26;
+let strap_len    = 2.02;
+let strap_w      = 0.46;
+let cup_depth    = 0.38;
+let recurve_ang  = 86.0;
+let bract_h      = 1.88;
+let bract_n      = 32;
+
+settings { derivations = 48; elasticity = 0; width_scale = 1; }
+
+let strap_steps  = 16;
+
+fn strap_u(i)    = i / max(1, max(8, round(leaf_n)) - 1);
+fn strap_width(t, u) =
+  strap_w * lerp(1.06, 0.80, u)
+  * (0.94 + 0.14 * sin(180 * clamp(t, 0, 1)))
+  * lerp(1.0, 0.0, smoothstep(0.76, 1.0, clamp(t, 0, 1)) ^ 1.35);
+fn urn_bend(k, u) =
+  (recurve_ang * lerp(1.18, 0.56, u) / strap_steps)
+  * lerp(0.18, 1.65, smoothstep(0.28, 0.88, k / strap_steps));
+fn urn_cup(t)    = cup_depth * lerp(1.22, 0.36, smoothstep(0.10, 0.94, clamp(t, 0, 1)));
+fn bract_u(j)    = j / max(1, max(8, round(bract_n)) - 1);
+
+axiom:
+  '(2) ContourSides(12) ContourCircle !(0.52) StartGC
+  F(0.08) !(0.46) F(0.08) EndGC
+  [ '(1) ContourSides(10) ContourCircle !(0.14) StartGC
+    F(bract_h * 0.48) !(0.12) F(bract_h * 0.36) EndGC
+    BractSpan(0, max(8, round(bract_n))) ]
+  UrnSpan(0, max(8, round(leaf_n)));
+
+(* Steep tubular lower vase flaring outward smoothly near the rim *)
+UrnSpan(lo, hi) :
+  when hi - lo > 1 ->
+    UrnSpan(lo, floor((lo + hi) / 2))
+    UrnSpan(floor((lo + hi) / 2), hi)
+  else ->
+    [ /(lo * 137.508 + 7 * sin(lo * 61))
+      &(90) f(lerp(0.26, 0.11, strap_u(lo))) ^(90)
+      &(lerp(24.0, 6.0, strap_u(lo))) $
+      [ /(180) '(1) ContourSides(10) ContourCup(urn_cup(0.0)) ScaleContour(1.0, 0.28)
+        !(strap_width(0.02, strap_u(lo))) StartGC
+        StrapSeg(0, strap_len * lerp(1.08, 0.72, strap_u(lo)), strap_u(lo)) ] ];
+
+StrapSeg(k, sl, u) :
+  when k < strap_steps - 1 ->
+    ^(urn_bend(k, u))
+    ContourCup(urn_cup(k / strap_steps))
+    ScaleContour(1.0, lerp(0.28, 0.16, k / strap_steps))
+    !(strap_width((k + 0.5) / strap_steps, u))
+    F(sl / strap_steps)
+    StrapSeg(k + 1, sl, u)
+  else ->
+    ^(urn_bend(strap_steps - 1, u))
+    ContourCup(urn_cup(0.96))
+    ScaleContour(1.0, 0.14)
+    !(0) F(sl / strap_steps) EndGC;
+
+BractSpan(lo, hi) :
+  when hi - lo > 1 ->
+    BractSpan(lo, floor((lo + hi) / 2))
+    BractSpan(floor((lo + hi) / 2), hi)
+  else ->
+    [ /(lo * 137.508)
+      f(lerp(-0.18, 0.38, bract_u(lo)))
+      &(lerp(72.0, 12.0, bract_u(lo))) $
+      PinkBract(lerp(0.72, 0.32, bract_u(lo)), lo % 3) ];
+
+PinkBract(bl, tip) :
+  when tip == 2 as
+    '(4) ContourSides(4) ContourCup(0.18) ScaleContour(1.0, 0.28)
+    !(0.068) StartGC F(bl * 0.22) !(0.165) F(bl * 0.42)
+    '(6) !(0.092) F(bl * 0.24) !(0) F(bl * 0.14) EndGC
+  else as
+    '(4) ContourSides(4) ContourCup(0.18) ScaleContour(1.0, 0.28)
+    !(0.068) StartGC F(bl * 0.22) !(0.165) F(bl * 0.42)
+    !(0.092) F(bl * 0.24) !(0) F(bl * 0.14) EndGC;

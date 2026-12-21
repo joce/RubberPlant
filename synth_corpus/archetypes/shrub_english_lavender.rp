@@ -1,0 +1,106 @@
+(* English Lavender Mound (Lavandula angustifolia):
+   Compact rounded woody mound of dense linear silvery-green foliage shoots
+   bristling with dozens of erect slender scapes bearing whorled purple spikes. *)
+
+let mound_r     = 0.44;
+let stem_len    = 0.16;
+let wand_len    = 0.56;
+let spike_len   = 0.24;
+let needle_len  = 0.17;
+let tuft_w      = 0.022;
+let fork_ang    = 34.0;
+let spike_prob  = 0.72;
+
+settings { derivations = 28; elasticity = 0; width_scale = 1; }
+
+fn hash1(i) = sin(i * 127.1 + 31.7);
+fn arch_tilt(ring, total) = lerp(18.0, 68.0, ring / max(1.0, total - 1.0));
+
+axiom:
+  LavRing(0, 6, 12.0, 0.06, 14.0, 0)
+  LavRing(0, 10, 29.0, 0.18, 36.0, 1)
+  LavRing(0, 14, 7.0, 0.31, 58.0, 2)
+  WandRing(0, 10, 18.0, 0.08, 11.0, 0)
+  WandRing(0, 14, 41.0, 0.21, 22.0, 1)
+  WandRing(0, 12, 23.0, 0.33, 33.0, 2);
+
+LavRing(idx, cnt, az0, r0, pitch, tier) :
+  when idx < cnt ->
+    [ /(az0 + idx * (360.0 / cnt) + hash1(idx + tier * 17.0) * 10.0)
+      &(90) f(r0 * (mound_r / 0.44) + hash1(idx * 3.0) * 0.02) ^(90)
+      &(pitch + hash1(idx * 5.0 + tier * 9.0) * 7.0)
+      WoodBase(stem_len * (0.94 + hash1(idx * 7.0) * 0.10), tuft_w, 2, idx + tier * 19) ]
+    LavRing(idx + 1, cnt, az0, r0, pitch, tier)
+  else -> empty;
+
+WoodBase(seg, wd, rem, seed_i) ->
+  '(2) ContourSides(5) ContourCircle !(wd * 1.15) StartGC
+    F(seg * 0.55) +(hash1(seed_i) * 12.0) !(wd * 0.85) F(seg * 0.50) EndGC
+  LavShoot(seg * 0.90, max(0.008, wd * 0.62), rem, seed_i + 1);
+
+LavShoot(seg, wd, rem, seed_i) :
+  when rem <= 0 weight 1.0 ->
+    '(1) !(0.007) F(seg * 0.55)
+    LeafWhorl(needle_len * 0.92, 5, seed_i)
+    F(seg * 0.42) /(36) LeafWhorl(needle_len * 0.78, 5, seed_i + 7)
+    F(seg * 0.32) /(36) LeafWhorl(needle_len * 0.62, 4, seed_i + 13)
+  when rem > 0 weight 1.0 ->
+    '(2) !(wd) F(seg * 0.65)
+    [ +(fork_ang) /(seed_i * 47.0) &(10) LavShoot(seg * 0.86, max(0.007, wd * 0.74), rem - 1, seed_i + 3) ]
+    [ -(fork_ang * 0.88) /(seed_i * 47.0 + 170.0) &(14) LavShoot(seg * 0.84, max(0.007, wd * 0.74), rem - 1, seed_i + 5) ]
+    /(90) LeafWhorl(needle_len * 0.88, 4, seed_i + 2)
+  when rem > 0 weight 0.65 ->
+    '(1) !(wd * 0.85) F(seg * 0.60)
+    LeafWhorl(needle_len * 0.96, 5, seed_i)
+    [ +(fork_ang * 0.76) /(115.0) LavShoot(seg * 0.88, max(0.007, wd * 0.72), rem - 1, seed_i + 11) ]
+    -(fork_ang * 0.52) /(210.0) LavShoot(seg * 0.82, max(0.007, wd * 0.72), rem - 1, seed_i + 17);
+
+WandRing(idx, cnt, az0, r0, tilt, tier) :
+  when idx < cnt ->
+    [ /(az0 + idx * (360.0 / cnt) + hash1(idx * 4.0 + tier * 29.0) * 14.0)
+      &(90) f(r0 * (mound_r / 0.44)) ^(90)
+      &(tilt + arch_tilt(tier, 3) * 0.16 + hash1(idx * 6.0 + tier * 11.0) * 6.5)
+      WandStem(wand_len * (0.90 + 0.16 * abs(hash1(idx + tier * 13.0))), idx + tier * 31) ]
+    WandRing(idx + 1, cnt, az0, r0, tilt, tier)
+  else -> empty;
+
+WandStem(wl, seed_i) :
+  weight spike_prob ->
+    '(1) ContourSides(5) ContourCircle !(0.011) StartGC
+      F(wl * 0.34) +(hash1(seed_i) * 5.0) !(0.009)
+      F(wl * 0.36) -(hash1(seed_i + 3.0) * 4.0) &(3) !(0.007)
+      F(wl * 0.30) EndGC
+    [ +(18) &(22) LavBlade(needle_len * 0.62) ]
+    [ -(18) &(22) LavBlade(needle_len * 0.60) ]
+    SpikeTier(0, 6, spike_len, seed_i)
+  weight 0.28 ->
+    '(1) !(0.009) F(wl * 0.42) &(4) !(0.007) F(wl * 0.22)
+    LeafWhorl(needle_len * 0.75, 5, seed_i + 5);
+
+SpikeTier(k, total, sp_len, seed_i) :
+  when k < total ->
+    '(1) !(0.006) F(sp_len / total)
+    /(k * 137.508 + seed_i * 19.0)
+    FloretRing(0, 5, lerp(0.052, 0.022, k / max(1.0, total - 1.0)) * (spike_len / 0.24))
+    SpikeTier(k + 1, total, sp_len, seed_i)
+  else ->
+    '(6) ContourSides(5) ContourCircle !(0.008) StartGC F(0.018) !(0.022) F(0.028) !(0.0) F(0.024) EndGC;
+
+FloretRing(j, n, sz) :
+  when j < n ->
+    [ /(j * (360.0 / n)) &(52) LavFloret(sz) ]
+    FloretRing(j + 1, n, sz)
+  else -> empty;
+
+LeafWhorl(sz, n, seed_i) :
+  when n > 0 ->
+    [ /(n * 72.0 + seed_i * 23.0) &(42 + hash1(n + seed_i) * 10.0) LavBlade(sz) ]
+    LeafWhorl(sz * 0.96, n - 1, seed_i)
+  else -> empty;
+
+LavFloret(r) as
+  '(6) ContourSides(5) ContourCircle !(r * 0.22) StartGC
+    F(r * 0.35) !(r * 0.68) F(r * 0.55) !(r * 0.50) F(r * 0.45) !(0.0) F(r * 0.32) EndGC;
+
+LavBlade(s) as
+  '(1) { . +(16) f(s * 0.48) -(16) f(s * 0.52) -(148) f(s * 0.52) -(16) f(s * 0.48) };

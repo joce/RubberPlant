@@ -1,0 +1,86 @@
+(* Upright Rosemary Bush (Salvia rosmarinus):
+   Aromatic multi-stem evergreen sub-shrub with ascending sinuous woody canes
+   densely clothed in decussate opposite needle leaves and tiny blue blossoms. *)
+
+let cane_len    = 0.28;
+let cane_w      = 0.032;
+let stem_levels = 4.0;
+let needle_len  = 0.16;
+let fork_ang    = 24.0;
+let bloom_prob  = 0.54;
+let lean_spread = 19.0;
+
+settings { derivations = 20; elasticity = 0; width_scale = 1; }
+
+fn jitter_s(i) = sin(i * 91.3 + 7.4);
+
+axiom:
+  RoseRing(0, 5, 14.0, 0.06, lean_spread * 0.46, cane_len * 1.10, cane_w * 1.06)
+  RoseRing(0, 7, 37.0, 0.15, lean_spread * 1.05, cane_len * 0.96, cane_w * 0.92)
+  RoseRing(0, 6, 61.0, 0.23, lean_spread * 1.48, cane_len * 0.82, cane_w * 0.78);
+
+RoseRing(idx, cnt, az0, rad, pitch, cl, cw) :
+  when idx < cnt ->
+    [ /(az0 + idx * (360.0 / cnt) + jitter_s(idx + az0) * 16.0)
+      &(90) f(rad + jitter_s(idx * 3.0) * 0.025) ^(90)
+      &(pitch + jitter_s(idx * 5.0 + az0) * 5.5)
+      RoseStem(cl, cw, stem_levels, idx * 7 + az0, 1) ]
+    RoseRing(idx + 1, cnt, az0, rad, pitch, cl, cw)
+  else -> empty;
+
+RoseStem(seg, wd, rem, si, side) :
+  when rem <= 0 weight 1.0 ->
+    RoseTip(seg * 0.88, si)
+  when rem > 0 weight 1.0 ->
+    '(2) ContourSides(5) ContourCircle !(wd) StartGC
+      F(seg * 0.52) +(side * 6.0) !(wd * 0.88) F(seg * 0.52) EndGC
+    [ +(fork_ang * 0.95 * side) /(si * 43.0) &(5) RoseStem(seg * 0.90, max(0.008, wd * 0.76), rem - 1, si + 3, -side) ]
+    [ -(fork_ang * 0.45 * side) /(90) RoseShoot(seg * 0.68, max(0.007, wd * 0.56), min(rem - 1, 1), -side) ]
+    /(90) NeedlePairs(0, 2, seg * 0.34, needle_len * 0.98)
+    &(4) RoseStem(seg * 0.93, max(0.008, wd * 0.80), rem - 1, si + 5, -side)
+  when rem > 0 weight 0.72 ->
+    '(2) ContourSides(5) ContourCircle !(wd) StartGC
+      F(seg * 0.48) -(side * 5.0) !(wd * 0.86) F(seg * 0.50) EndGC
+    [ +(fork_ang * 1.12 * side) /(128.0) ^(6) RoseStem(seg * 0.84, max(0.008, wd * 0.72), rem - 1, si + 7, -side) ]
+    NeedlePairs(0, 3, seg * 0.28, needle_len * 1.02)
+    -(fork_ang * 0.28 * side) RoseStem(seg * 0.92, max(0.008, wd * 0.82), rem - 1, si + 11, -side);
+
+RoseShoot(seg, wd, rem, side) :
+  when rem <= 0 ->
+    RoseTip(seg * 0.80, 13)
+  else ->
+    '(1) !(wd) F(seg * 0.48)
+    NeedlePairs(0, 2, seg * 0.24, needle_len * 0.94)
+    [ +(side * 22.0) &(10) RoseTip(seg * 0.64, 5) ]
+    F(seg * 0.44) /(90) NeedlePairs(0, 2, seg * 0.22, needle_len * 0.82)
+    RoseShoot(seg * 0.86, max(0.006, wd * 0.76), rem - 1, -side);
+
+RoseTip(seg, si) :
+  weight bloom_prob ->
+    '(1) !(0.007) F(seg * 0.24)
+    NeedlePairs(0, 2, seg * 0.20, needle_len * 0.86)
+    [ +(30) &(28) BlueFloret(needle_len * 0.36) ]
+    [ -(30) &(28) BlueFloret(needle_len * 0.32) ]
+    F(seg * 0.22) /(90)
+    [ +(26) &(24) BlueFloret(needle_len * 0.34) ]
+    [ -(26) &(24) BlueFloret(needle_len * 0.30) ]
+    NeedlePairs(0, 2, seg * 0.16, needle_len * 0.66)
+  weight 0.46 ->
+    '(1) !(0.007) F(seg * 0.26)
+    NeedlePairs(0, 3, seg * 0.20, needle_len * 0.84)
+    F(seg * 0.20) /(90) NeedlePairs(0, 2, seg * 0.16, needle_len * 0.64);
+
+NeedlePairs(k, cnt, spacing, nl) :
+  when k < cnt ->
+    '(1) !(0.006) F(spacing) /(90)
+    [ +(58) &(18) NeedleLeaf(nl * lerp(1.02, 0.78, k / max(1.0, cnt))) ]
+    [ -(58) &(18) NeedleLeaf(nl * lerp(1.02, 0.78, k / max(1.0, cnt))) ]
+    NeedlePairs(k + 1, cnt, spacing, nl)
+  else -> empty;
+
+NeedleLeaf(s) as
+  '(1) { . +(16) f(s * 0.50) -(32) f(s * 0.50) -(148) f(s * 0.50) -(32) f(s * 0.50) };
+
+BlueFloret(r) as
+  '(5) ContourSides(5) ContourCircle !(r * 0.26) StartGC
+    F(r * 0.30) !(r * 0.72) F(r * 0.50) !(r * 0.54) F(r * 0.40) !(0.0) F(r * 0.25) EndGC;

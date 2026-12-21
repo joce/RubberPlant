@@ -1,0 +1,98 @@
+(* Caryota mitis (Clustering Fishtail Palm):
+   Clustered ringed tropical palm stems bearing tiered bipinnate fronds whose
+   secondary side-axes carry jagged wedge-shaped triangular fishtail leaflets
+   constructed as crisp polygon leaves. *)
+
+let stem_n       = 4;
+let max_stem_h   = 9.8;
+let stem_w       = 0.28;
+let frond_n      = 8;
+let frond_len    = 3.9;
+let sub_len      = 1.25;
+let wedge_len    = 0.54;
+
+settings { derivations = 58; elasticity = 0; width_scale = 1; }
+
+let pole_steps   = 18;
+let main_steps   = 7;
+let sub_steps    = 4;
+
+fn fish_r(t)     = stem_w * lerp(1.24, 0.76, clamp(t, 0, 1));
+fn fish_u(i)     = i / max(1, max(3, round(frond_n)) - 1);
+fn sub_env(t)    = sin(180 * clamp((t - 0.10) / 0.90, 0, 1)) ^ 0.48;
+
+axiom:
+  '(2) ContourSides(10) ContourCircle !(stem_w * 2.2) StartGC
+  F(0.14) !(stem_w * 1.9) F(0.10) EndGC
+  FishClump(0, max(2, round(stem_n)));
+
+FishClump(i, total) :
+  when i < total ->
+    [ /(i * (360 / max(1, total)) + 23 * sin(i * 89))
+      &(90) f(lerp(0.0, 0.36, i / max(1, total - 1))) ^(90)
+      &(lerp(2.5, 11.0, i / max(1, total - 1)))
+      '(2) ContourSides(10) ContourCircle !(fish_r(0.0)) StartGC
+      FishStem(0, max_stem_h * lerp(1.0, 0.52, i / max(1, total - 1)), i) ]
+    FishClump(i + 1, total)
+  else -> empty;
+
+FishStem(k, sh, sid) :
+  when k < pole_steps ->
+    &(0.38 * sin(180 * k / pole_steps))
+    '(2) !(fish_r(k / pole_steps) * 0.92) F((sh / pole_steps) * 0.76)
+    '(1) !(fish_r((k + 0.8) / pole_steps) * 1.08) F((sh / pole_steps) * 0.24)
+    FishStem(k + 1, sh, sid)
+  else ->
+    '(1) !(stem_w * 0.68) F(0.28) EndGC $
+    FishCrown(0, max(3, round(frond_n)), lerp(0.76, 1.02, clamp(sh / max(0.5, max_stem_h), 0, 1)), sid);
+
+FishCrown(j, cnt, fsc, sid) :
+  when j < cnt ->
+    [ /(j * 137.508 + sid * 41)
+      f(lerp(-0.18, 0.20, fish_u(j)))
+      &(lerp(86.0, 22.0, fish_u(j))) $
+      MainAxis(0, fish_u(j), fsc) ]
+    FishCrown(j + 1, cnt, fsc, sid)
+  else -> empty;
+
+(* Bipinnate primary rachis spawning secondary lateral axes *)
+MainAxis(s, u, fsc) :
+  when s < main_steps ->
+    &(lerp(5.2, 2.2, u) * lerp(0.7, 1.35, s / main_steps))
+    '(1) !(stem_w * 0.22 * lerp(1.0, 0.24, s / main_steps))
+    F(frond_len * fsc * lerp(1.04, 0.82, u) / main_steps)
+    SubPair(s, sub_len * fsc * sub_env((s + 0.5) / main_steps))
+    MainAxis(s + 1, u, fsc)
+  else ->
+    '(1) !(0.024) F(0.14)
+    FishtailBlade(wedge_len * 1.15 * fsc);
+
+SubPair(idx, slen) :
+  when idx >= 2 ->
+    [ +(56) &(16) SubAxis(0, slen) ]
+    [ -(56) &(16) SubAxis(0, slen) ]
+  else -> empty;
+
+SubAxis(q, slen) :
+  when q < sub_steps ->
+    &(4.5)
+    '(1) !(0.028 * lerp(1.0, 0.42, q / sub_steps))
+    F(max(0.08, slen) / sub_steps)
+    [ +(48) &(10) FishtailBlade(wedge_len * lerp(0.78, 1.04, q / sub_steps)) ]
+    [ -(48) &(10) FishtailBlade(wedge_len * lerp(0.78, 1.04, q / sub_steps)) ]
+    SubAxis(q + 1, slen)
+  else ->
+    FishtailBlade(wedge_len * 0.96);
+
+(* Jagged notched wedge-shaped fishtail polygon leaflet *)
+FishtailBlade(wl) as
+  '(1) {
+    .
+    +(26) f(wl * 0.82)
+    -(44) f(wl * 0.24)
+    -(104) f(wl * 0.22)
+    +(66) f(wl * 0.24)
+    -(116) f(wl * 0.22)
+    +(68) f(wl * 0.24)
+    -(112) f(wl * 0.26)
+  };

@@ -1,0 +1,99 @@
+(* Chamaedorea elegans (Parlor Palm Cluster):
+   Compact tropical understory cluster of slender upright green ringed stems
+   bearing delicate spreading flat-plane pinnate fronds with wide soft leaflets
+   and a slender branching yellow-orange beaded flower spike. *)
+
+let stem_n       = 6;
+let max_stem_h   = 2.6;
+let stem_w       = 0.10;
+let frond_n      = 8;
+let frond_len    = 1.65;
+let leaflet_len  = 0.56;
+let leaflet_w    = 0.088;
+
+settings { derivations = 60; elasticity = 0; width_scale = 1; }
+
+let node_steps   = 12;
+let mid_steps    = 14;
+
+fn stem_r(t)     = stem_w * lerp(1.18, 0.78, clamp(t, 0, 1));
+fn parlor_env(t) = (sin(180 * clamp((t - 0.14) / 0.86, 0, 1)) ^ 0.52) * lerp(1.05, 0.42, smoothstep(0.72, 1.0, clamp(t, 0, 1)));
+fn parlor_u(i)   = i / max(1, max(3, round(frond_n)) - 1);
+
+axiom:
+  '(2) ContourSides(10) ContourCircle !(stem_w * 2.8) StartGC
+  F(0.10) !(stem_w * 2.3) F(0.08) EndGC
+  ParlorStems(0, max(2, round(stem_n)));
+
+ParlorStems(i, total) :
+  when i < total ->
+    [ /(i * (360 / max(1, total)) + 19 * sin(i * 97))
+      &(90) f(lerp(0.04, 0.24, i / max(1, total - 1))) ^(90)
+      &(lerp(4.0, 18.0, i / max(1, total - 1)))
+      '(1) ContourSides(8) ContourCircle !(stem_r(0.0)) StartGC
+      ParlorStem(0, max_stem_h * lerp(1.04, 0.48, i / max(1, total - 1)), i) ]
+    ParlorStems(i + 1, total)
+  else -> empty;
+
+ParlorStem(k, sh, sid) :
+  when k < node_steps ->
+    &(0.35 * sin(180 * k / node_steps))
+    '(1) !(stem_r(k / node_steps) * 0.90) F((sh / node_steps) * 0.80)
+    '(2) !(stem_r((k + 0.8) / node_steps) * 1.12) F((sh / node_steps) * 0.20)
+    ParlorStem(k + 1, sh, sid)
+  else ->
+    '(1) !(stem_w * 0.72) F(0.18) EndGC $
+    MaybeSpike(sid)
+    ParlorCrown(0, max(3, round(frond_n)), lerp(0.74, 1.04, clamp(sh / max(0.4, max_stem_h), 0, 1)));
+
+MaybeSpike(sid) :
+  when sid == 0 -> [ /(40) &(22) ParlorSpike(0) ]
+  else -> empty;
+
+ParlorSpike(p) :
+  when p < 4 ->
+    '(3) !(0.018) F(0.24)
+    [ +(38) &(18) FlowerBeads(0) ]
+    [ -(38) &(18) FlowerBeads(0) ]
+    &(8) ParlorSpike(p + 1)
+  else ->
+    '(7) !(0.024) F(0.10) !(0) F(0.08);
+
+FlowerBeads(q) :
+  when q < 3 ->
+    '(3) !(0.012) F(0.08)
+    '(7) ContourSides(6) ContourCircle !(0.016) StartGC
+    F(0.022) !(0.038) F(0.032) !(0) F(0.022) EndGC
+    FlowerBeads(q + 1)
+  else -> empty;
+
+ParlorCrown(j, cnt, fsc) :
+  when j < cnt ->
+    [ /(j * 137.508 + 11 * sin(j * 67))
+      f(lerp(0.0, 0.14, parlor_u(j)))
+      &(lerp(68.0, 22.0, parlor_u(j))) $
+      ParlorRachis(0, parlor_u(j), fsc) ]
+    ParlorCrown(j + 1, cnt, fsc)
+  else -> empty;
+
+ParlorRachis(s, u, fsc) :
+  when s < mid_steps ->
+    &(32.0 * lerp(1.15, 0.55, u) / mid_steps * lerp(0.55, 1.45, s / mid_steps))
+    '(1) !(stem_w * 0.28 * lerp(1.0, 0.22, s / mid_steps))
+    F(frond_len * fsc * lerp(1.04, 0.80, u) / mid_steps)
+    ParlorPair((s + 0.5) / mid_steps, fsc, s % 2)
+    ParlorRachis(s + 1, u, fsc)
+  else ->
+    '(1) !(0.014) F(0.08)
+    [ +(24) ParlorLeaf(leaflet_len * 0.42 * fsc, leaflet_w * 0.58 * fsc) ]
+    [ -(24) ParlorLeaf(leaflet_len * 0.42 * fsc, leaflet_w * 0.58 * fsc) ];
+
+ParlorPair(t, fsc, alt) :
+  when t > 0.18 && t < 0.98 && alt == 0 ->
+    [ +(64) ^(8)  ParlorLeaf(leaflet_len * parlor_env(t) * fsc, leaflet_w * parlor_env(t) * fsc + 0.016) ]
+    [ -(64) ^(8)  ParlorLeaf(leaflet_len * parlor_env(t) * fsc, leaflet_w * parlor_env(t) * fsc + 0.016) ]
+  else -> empty;
+
+ParlorLeaf(ll, lw) as
+  '(1) ContourSides(4) ContourV(0.32) !(0.016) StartGC
+  !(lw) F(ll * 0.34) &(6) !(lw * 0.88) F(ll * 0.34) &(10) !(0) F(ll * 0.32) EndGC;
