@@ -1,0 +1,40 @@
+# Standalone GPU training dependencies for BP.5 (`ml/training/`).
+#
+# NEVER add these packages to `ml/pyproject.toml` or `ml/uv.lock` so CI
+# (`uv sync --frozen --project ml`) stays lightweight and CUDA-free.
+#
+# Target environments:
+#   - Google Colab L4 (24 GB) / A100 (40-80 GB), Python 3.11 / 3.12 (CUDA 12.x)
+#   - Local RTX 4070 Laptop (8 GB) Stage 0 `Qwen3.5-0.8B` smoke test
+#
+# Recommended Colab installation order:
+#   1. pip install --upgrade --no-cache-dir -r ml/training/requirements.txt
+#   2. pip install --no-deps -e ml
+#      (or export PYTHONPATH="$PWD/ml:$PWD/ml/src:$PYTHONPATH")
+#
+# Note: On Google Colab, PyTorch (`torch`, `torchvision`) is pre-installed with the
+# matching CUDA wheel; `unsloth` resolves compatible Triton / xformers versions.
+# For a clean local RTX 4070 virtualenv, install a CUDA-enabled PyTorch wheel first:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+
+# Core Unsloth + HuggingFace Qwen3.5 VLM training stack
+unsloth>=2026.2.1
+unsloth_zoo>=2026.2.1
+transformers>=5.0.0
+trl>=0.15.0
+peft>=0.14.0
+accelerate>=1.3.0
+bitsandbytes>=0.45.0
+datasets>=3.2.0
+
+# Multimodal vision & tokenizer utilities
+qwen-vl-utils>=0.0.10
+pillow>=10.4.0
+sentencepiece>=0.2.0
+protobuf>=4.25.0
+
+# Lightweight runtime deps required by `rubberplant_ai` when installed with `--no-deps`
+pydantic>=2.9.0
+numpy>=2.0.0
+scipy>=1.14.0
+httpx>=0.27.0
