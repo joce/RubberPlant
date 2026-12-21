@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a self-contained Ubuntu 22.04 (glibc 2.35) linux-x64 Native AOT
 # `rubberplant` binary suitable for Google Colab (Ubuntu 22.04 / 24.04) and
-# modern Linux distros, using mcr.microsoft.com/dotnet/sdk:10.0-jammy.
+# modern Linux distros, installing the exact .NET SDK pinned in global.json.
 #
 # Usage:
 #   bash scripts/build-linux-aot.sh [output-dir]
@@ -11,8 +11,8 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 out_rel="${1:-out/aot-linux-x64}"
 case "$out_rel" in
-  /*) out_abs="$out_rel" ;;
-  *)  out_abs="$repo_root/$out_rel" ;;
+  /*|[A-Za-z]:/*|[A-Za-z]:\\*) out_abs="$out_rel" ;;
+  *)                           out_abs="$repo_root/$out_rel" ;;
 esac
 
 if ! command -v docker >/dev/null 2>&1; then
@@ -30,18 +30,31 @@ to_docker_path() {
 
 mkdir -p "$out_abs"
 
-image="${DOTNET_AOT_IMAGE:-mcr.microsoft.com/dotnet/sdk:10.0-jammy}"
+image="${UBUNTU_AOT_IMAGE:-ubuntu:22.04}"
 docker_src="$(to_docker_path "$repo_root")"
 docker_out="$(to_docker_path "$out_abs")"
 
+chown_env=()
+if [ "$(uname -s)" = "Linux" ]; then
+  chown_env=(-e "HOST_UID=$(id -u)" -e "HOST_GID=$(id -g)")
+fi
+
 MSYS_NO_PATHCONV=1 docker run --rm \
+  --platform linux/amd64 \
+  "${chown_env[@]}" \
   -v "$docker_src:/src:ro" \
   -v "$docker_out:/out" \
   "$image" \
   bash -euo pipefail -c '
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq
-    apt-get install -y -qq --no-install-recommends clang zlib1g-dev >/dev/null
+    apt-get install -y -qq --no-install-recommends \
+      ca-certificates curl clang zlib1g-dev libicu70 >/dev/null
+
+    curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+    bash /tmp/dotnet-install.sh --jsonfile /src/global.json --install-dir /root/.dotnet --no-path
+    export DOTNET_ROOT=/root/.dotnet
+    export PATH="$DOTNET_ROOT:$PATH"
 
     work=/tmp/rp-aot-work
     rm -rf "$work"
@@ -56,6 +69,9 @@ MSYS_NO_PATHCONV=1 docker run --rm \
     dotnet publish src/RubberPlant.Cli -c Release -r linux-x64 --nologo -o /out
     chmod +x /out/rubberplant
     /out/rubberplant --help >/dev/null
+    if [ -n "${HOST_UID:-}" ] && [ -n "${HOST_GID:-}" ]; then
+      chown -R "$HOST_UID:$HOST_GID" /out/rubberplant*
+    fi
     echo "Built Ubuntu 22.04 linux-x64 Native AOT binary: /out/rubberplant"
     ldd /out/rubberplant || true
   '

@@ -795,13 +795,16 @@ let internal parseJsonRequest (line: string) : Result<JsonBatchRequest, string> 
                             Ok JsonQuit
                     | Some "batch" -> Error "batch can't run inside a batch"
                     | Some(("check" | "derive" | "stats" | "render" | "fmt") as cmd) ->
-                        match fileOpt, sourceOpt with
-                        | Some _, Some _ -> Error "'file' and 'source' cannot be used together"
-                        | None, None -> Error "missing 'file' or 'source'"
-                        | Some f, None ->
-                            Ok(JsonCommand(cmd, FileInput(f, baseDirOpt), defaultArg argsOpt []))
-                        | None, Some s ->
-                            Ok(JsonCommand(cmd, InlineInput("<inline>", s, baseDirOpt), defaultArg argsOpt []))
+                        if cmd = "fmt" && baseDirOpt.IsSome then
+                            Error "fmt does not accept 'base_dir'"
+                        else
+                            match fileOpt, sourceOpt with
+                            | Some _, Some _ -> Error "'file' and 'source' cannot be used together"
+                            | None, None -> Error "missing 'file' or 'source'"
+                            | Some f, None ->
+                                Ok(JsonCommand(cmd, FileInput(f, baseDirOpt), defaultArg argsOpt []))
+                            | None, Some s ->
+                                Ok(JsonCommand(cmd, InlineInput("<inline>", s, baseDirOpt), defaultArg argsOpt []))
                     | Some other -> Error $"unknown command '%s{other}'"
         with
         | :? JsonException as ex -> Error $"invalid JSON: %s{ex.Message}"

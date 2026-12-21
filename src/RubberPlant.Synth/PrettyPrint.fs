@@ -109,6 +109,7 @@ let private isValidSymbol (s: string) =
             && c0 <> ']'
             && c0 <> '%'
             && c0 <> '?'
+            && c0 <> char 0xFEFF
             && not (isModReserved c0)
             && not (isUnnormalizedAlias c0)
         else

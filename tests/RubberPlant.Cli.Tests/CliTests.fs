@@ -1074,12 +1074,14 @@ let batchJsonTests =
                         JsonSerializer.Serialize({| cmd = "fmt"; source = "axiom: ???;\n" |})
                         JsonSerializer.Serialize({| cmd = "fmt"; source = rawSrc; args = [| "--angle"; "30" |] |})
                         JsonSerializer.Serialize({| cmd = "fmt"; source = rawSrc; args = [| "--max-modules"; "100" |] |})
+                        JsonSerializer.Serialize({| cmd = "fmt"; source = rawSrc; base_dir = dir |})
+                        "{\"cmd\":\"fmt\",\"source\":\"axiom: F;\",\"base_dir\":null}"
                         JsonSerializer.Serialize({| cmd = "quit" |}) ]
 
                   let bCode, raw = runBatchJson reqs
                   Expect.equal bCode 0 "batch --json exits 0"
                   let lines = parseLines raw
-                  Expect.equal lines.Length 6 "6 responses"
+                  Expect.equal lines.Length 8 "8 responses"
 
                   let parseResp (s: string) =
                       use d = JsonDocument.Parse s
@@ -1108,7 +1110,14 @@ let batchJsonTests =
                   let e4, o4, _ = parseResp lines[4]
                   Expect.equal (e4, o4) (2, "") "fmt rejects --max-modules with exit 2"
 
-                  Expect.equal (parseResp lines[5]) (0, "", "") "quit ok")
+                  let e5, o5, err5 = parseResp lines[5]
+                  Expect.equal (e5, o5) (2, "") "fmt rejects non-null base_dir with exit 2"
+                  Expect.stringContains err5 "base_dir" "mentions base_dir"
+
+                  let e6, o6, err6 = parseResp lines[6]
+                  Expect.equal (e6, o6, err6) (0, "axiom: F;\n", "") "fmt accepts null base_dir"
+
+                  Expect.equal (parseResp lines[7]) (0, "", "") "quit ok")
           } ]
 
 // Native AOT: F# printf-style formatting of a value type (`%d`, `%g`, `%c`, `%x`, …) builds its

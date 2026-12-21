@@ -753,8 +753,9 @@ let rejectionTests =
 
           test "invalid synthetic identifiers and module names" {
               let loneSurrogate = string (char 0xD800)
+              let bom = string (char 0xFEFF)
 
-              for badId in [ ""; "let"; "empty"; "module"; "angle"; "_"; "a b"; "1x"; loneSurrogate ] do
+              for badId in [ ""; "let"; "empty"; "module"; "angle"; "_"; "a b"; "1x"; loneSurrogate; bom ] do
                   expectFormatError $"Let %A{badId}" [ Let(badId, Num 1.0, dummyPos) ]
                   expectFormatError $"Ident %A{badId}" [ Let("ok", Ident(badId, dummyPos), dummyPos) ]
                   expectFormatError $"Call %A{badId}" [ Let("ok", Call(badId, [], dummyPos), dummyPos) ]
@@ -769,7 +770,7 @@ let rejectionTests =
                               Body = Num 1.0
                               Pos = dummyPos } ]
 
-              for badMod in [ ""; "let"; "empty"; "module"; "angle"; "_"; "?"; "?X"; "["; "]"; "%"; "->"; "a b"; "−"; loneSurrogate ] do
+              for badMod in [ ""; "let"; "empty"; "module"; "angle"; "_"; "?"; "?X"; "["; "]"; "%"; "->"; "a b"; "−"; loneSurrogate; bom ] do
                   expectFormatError $"ActualModule %A{badMod}" [ Axiom([ modElem badMod [] ], dummyPos) ]
                   expectFormatError $"FormalModule %A{badMod}" [ RuleItem(Production(simpleHead badMod [], ProdSimple [], dummyPos)) ]
                   expectFormatError $"Ignore %A{badMod}" [ Ignore([ badMod, dummyPos ], dummyPos) ]
