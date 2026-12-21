@@ -62,6 +62,11 @@ from .corpus import (
     validate_corpus,
     validate_synth_corpus,
 )
+from .synth import (
+    SynthBuildConfig,
+    build_synth_dataset,
+    validate_synth_dataset,
+)
 
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
@@ -694,6 +699,86 @@ def _cmd_synth_corpus_render(args: argparse.Namespace) -> int:
             print(f"  gallery: {report.html_gallery}")
         for sheet in report.batch_sheets:
             print(f"  batch_sheet: {sheet}")
+    return 0 if report.ok else 1
+
+
+def _cmd_synth_build(args: argparse.Namespace) -> int:
+    repo_root = find_repo_root()
+    out_dir = (
+        Path(args.out_dir)
+        if args.out_dir
+        else (repo_root / "ml" / "runs" / "synth_datasets" / "synth_v1")
+    )
+    target_sft = 40 if args.smoke and args.target_sft is None else (
+        6000 if args.target_sft is None else int(args.target_sft)
+    )
+    target_grpo = 12 if args.smoke and args.target_grpo is None else (
+        1000 if args.target_grpo is None else int(args.target_grpo)
+    )
+    config = SynthBuildConfig(
+        out_dir=out_dir,
+        seed=int(args.seed),
+        target_sft=target_sft,
+        target_grpo=target_grpo,
+        ablation_45_only=bool(args.ablation_45_only),
+        workers=args.workers,
+        render=not bool(args.no_render),
+        cli_binary=args.cli,
+        viewer_binary=args.viewer,
+        captions_json=Path(args.captions_json) if args.captions_json else None,
+        extra_repair_traces=(
+            Path(args.extra_repair_traces) if args.extra_repair_traces else None
+        ),
+        repo_root=repo_root,
+    )
+    try:
+        report = build_synth_dataset(config)
+    except (BridgeError, OSError, RuntimeError, ValueError) as exc:
+        if args.json:
+            print(json.dumps({"ok": False, "error": str(exc)}, indent=2))
+        else:
+            print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(
+            f"synth-build -> {report.out_dir} (seed={report.seed}, "
+            f"ablation_45_only={report.ablation_45_only}, render={report.render_enabled})"
+        )
+        print(
+            f"  train={report.train_count} {report.train_slice_counts} | "
+            f"sft_dev={report.sft_dev_count} | grpo={report.grpo_count} | "
+            f"images={report.images_written} in {report.elapsed_s:.2f}s"
+        )
+    return 0
+
+
+def _cmd_synth_validate(args: argparse.Namespace) -> int:
+    repo_root = Path(args.repo_root).resolve() if args.repo_root else find_repo_root()
+    try:
+        report = validate_synth_dataset(Path(args.dataset_dir), repo_root=repo_root)
+    except (OSError, ValueError) as exc:
+        if args.json:
+            print(json.dumps({"ok": False, "errors": [str(exc)]}, indent=2))
+        else:
+            print(f"[ERROR] {exc}", file=sys.stderr)
+        return 1
+
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        for err in report.errors:
+            print(f"[FAIL] {err}", file=sys.stderr)
+        for warn in report.warnings:
+            print(f"[WARN] {warn}", file=sys.stderr)
+        print(
+            f"synth-validate: ok={report.ok} train={report.train_count} "
+            f"sft_dev={report.sft_dev_count} grpo={report.grpo_count} "
+            f"rp_blocks={report.rp_blocks_checked} errors={len(report.errors)} "
+            f"in {report.elapsed_s:.2f}s"
+        )
     return 0 if report.ok else 1
 
 
@@ -1562,6 +1647,75 @@ def build_parser() -> argparse.ArgumentParser:
     p_scr.add_argument("--viewer", default=None, help="Explicit rubberplant-viewer binary path.")
     p_scr.add_argument("--json", action="store_true", help="Print machine-readable JSON summary.")
     p_scr.set_defaults(func=_cmd_synth_corpus_render)
+
+    p_sb = sub.add_parser(
+        "synth-build",
+        help="Build leakage-proof Prompt Pack v2 SFT + GRPO synthetic datasets (BP.5 §5.2).",
+    )
+    p_sb.add_argument(
+        "--out-dir",
+        default=None,
+        help="Output dataset directory (default: ml/runs/synth_datasets/synth_v1).",
+    )
+    p_sb.add_argument("--seed", type=int, default=42, help="Master deterministic seed (42).")
+    p_sb.add_argument(
+        "--target-sft",
+        type=int,
+        default=None,
+        help="Target SFT train record count (default: 6000; 40 with --smoke).",
+    )
+    p_sb.add_argument(
+        "--target-grpo",
+        type=int,
+        default=None,
+        help="Target GRPO single-turn record count (default: 1000; 12 with --smoke).",
+    )
+    p_sb.add_argument(
+        "--smoke",
+        action="store_true",
+        help="Small smoke-build preset (40 SFT + 12 GRPO unless explicitly overridden).",
+    )
+    p_sb.add_argument(
+        "--ablation-45-only",
+        action="store_true",
+        help="Build SFT v1a using ONLY the 45 locked corpus_train families.",
+    )
+    p_sb.add_argument("--workers", type=int, default=None, help="CliWorkerPool size (1..8).")
+    p_sb.add_argument("--cli", default=None, help="Explicit rubberplant CLI binary path.")
+    p_sb.add_argument("--viewer", default=None, help="Explicit rubberplant-viewer binary path.")
+    p_sb.add_argument(
+        "--no-render",
+        action="store_true",
+        help="Skip viewer contact-sheet rendering (text-only fast build / testing).",
+    )
+    p_sb.add_argument(
+        "--captions-json",
+        default=None,
+        help="Optional JSON file overriding instructions/rationales by caption key.",
+    )
+    p_sb.add_argument(
+        "--extra-repair-traces",
+        default=None,
+        help="Optional JSONL of real train-only failed->fixed repair traces to ingest.",
+    )
+    p_sb.add_argument("--json", action="store_true", help="Print machine-readable JSON manifest.")
+    p_sb.set_defaults(func=_cmd_synth_build)
+
+    p_sv = sub.add_parser(
+        "synth-validate",
+        help="Run strict two-level leakage & integrity gate on a compiled synthetic dataset.",
+    )
+    p_sv.add_argument(
+        "dataset_dir",
+        help="Dataset directory containing train.jsonl / sft_dev.jsonl / grpo_train.jsonl.",
+    )
+    p_sv.add_argument(
+        "--repo-root",
+        default=None,
+        help="Optional repository root override (default: auto-detected).",
+    )
+    p_sv.add_argument("--json", action="store_true", help="Print machine-readable JSON report.")
+    p_sv.set_defaults(func=_cmd_synth_validate)
 
     p_b = sub.add_parser(
         "bench",
