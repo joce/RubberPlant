@@ -1,0 +1,81 @@
+"""BP.5 training harness (`ml/training/`): dataset loader, loss masking, and GRPO reward engine.
+
+Pure-Python modules (`dataset`, `grpo_reward`) are safe to import in the lightweight CI/dev
+environment without `torch`, `unsloth`, or `trl` installed.
+"""
+
+from __future__ import annotations
+
+from .dataset import (
+    DEFAULT_GRPO_MAX_PROMPT_LENGTH,
+    DEFAULT_SFT_MAX_SEQ_LENGTH,
+    IGNORE_INDEX,
+    ChatMessage,
+    EstimatedTokens,
+    GrpoRecord,
+    ImagePartSpec,
+    LossMaskAlignmentError,
+    LossMaskReport,
+    PerMessageTrainCollator,
+    Provenance,
+    SftMessage,
+    SftRecord,
+    TextPartSpec,
+    TruncationError,
+    build_sft_labels,
+    load_grpo_jsonl,
+    load_sft_jsonl,
+    render_chat_template,
+    verify_grpo_prompt_lengths,
+    verify_loss_masking,
+    verify_zero_truncation,
+)
+from .grpo_reward import (
+    CONCISE_FULL_TOKENS,
+    CONCISE_ZERO_TOKENS,
+    DEFAULT_MAX_COMPLETION_LENGTH,
+    MIN_GEOMETRY_PRIMITIVES,
+    PARAM_EDIT_SIMILARITY_FLOOR,
+    REWARD_MAX,
+    REWARD_MIN,
+    GrpoRewardEngine,
+    RewardBreakdown,
+    compute_rule_similarity,
+    make_trl_reward_func,
+)
+
+__all__ = [
+    "CONCISE_FULL_TOKENS",
+    "CONCISE_ZERO_TOKENS",
+    "DEFAULT_GRPO_MAX_PROMPT_LENGTH",
+    "DEFAULT_MAX_COMPLETION_LENGTH",
+    "DEFAULT_SFT_MAX_SEQ_LENGTH",
+    "IGNORE_INDEX",
+    "MIN_GEOMETRY_PRIMITIVES",
+    "PARAM_EDIT_SIMILARITY_FLOOR",
+    "REWARD_MAX",
+    "REWARD_MIN",
+    "ChatMessage",
+    "EstimatedTokens",
+    "GrpoRecord",
+    "GrpoRewardEngine",
+    "ImagePartSpec",
+    "LossMaskAlignmentError",
+    "LossMaskReport",
+    "PerMessageTrainCollator",
+    "Provenance",
+    "RewardBreakdown",
+    "SftMessage",
+    "SftRecord",
+    "TextPartSpec",
+    "TruncationError",
+    "build_sft_labels",
+    "compute_rule_similarity",
+    "load_grpo_jsonl",
+    "load_sft_jsonl",
+    "make_trl_reward_func",
+    "render_chat_template",
+    "verify_grpo_prompt_lengths",
+    "verify_loss_masking",
+    "verify_zero_truncation",
+]

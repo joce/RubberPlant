@@ -1,0 +1,610 @@
+"""Stage 1 bf16 language-only LoRA SFT trainer for Qwen3.5 VLMs (BP.5 §6.2).
+
+Run directly (`python ml/training/sft_train.py ...`) or as a module
+(`python -m training.sft_train ...`). Heavy ML libraries (`torch`, `unsloth`, `trl`,
+`datasets`) are lazily imported inside `run_sft()` so CLI parsing, LoRA parameter auditing,
+and GGUF command helpers can be unit-tested offline without GPU dependencies.
+"""
+
+from __future__ import annotations
+
+import argparse
+import inspect
+import json
+import shutil
+import sys
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+DEFAULT_SFT_MODEL = "unsloth/Qwen3.5-4B"
+
+_FORBIDDEN_VISION_SEGMENTS = frozenset(
+    {
+        "visual",
+        "vision_tower",
+        "vision_model",
+        "vision_encoder",
+        "vision_proj",
+        "multi_modal_projector",
+        "multimodal_projector",
+        "mm_projector",
+        "patch_embed",
+        "patch_merger",
+        "deepstack_merger",
+        "deepstack_merger_list",
+        "merger",
+    }
+)
+
+
+def _ensure_import_paths() -> None:
+    ml_dir = Path(__file__).resolve().parent.parent
+    for path in (str(ml_dir), str(ml_dir / "src")):
+        if path not in sys.path:
+            sys.path.insert(0, path)
+
+
+@dataclass(frozen=True, slots=True)
+class LoraAuditReport:
+    """Trainable-parameter audit confirming language-only LoRA (frozen vision + projector)."""
+
+    total_params: int
+    trainable_params: int
+    trainable_ratio: float
+    trainable_tensor_count: int
+    offending_params: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "total_params": self.total_params,
+            "trainable_params": self.trainable_params,
+            "trainable_ratio": round(self.trainable_ratio, 6),
+            "trainable_tensor_count": self.trainable_tensor_count,
+            "offending_params": list(self.offending_params),
+        }
+
+
+def is_vision_or_projector_param(name: str) -> bool:
+    """Return True if parameter name belongs to a vision encoder or multimodal projector."""
+    parts = [p.lower() for p in name.split(".") if p]
+    for part in parts:
+        if part in _FORBIDDEN_VISION_SEGMENTS:
+            return True
+        if part.startswith(("vision_", "visual_", "mm_projector", "multimodal_projector")):
+            return True
+        if "projector" in part and ("modal" in part or "mm" in part or "vision" in part):
+            return True
+    return False
+
+
+def audit_language_only_lora(
+    model_or_params: Any,
+    *,
+    strict: bool = True,
+) -> LoraAuditReport:
+    """Verify ZERO vision encoder or multimodal projector parameters have `requires_grad=True`."""
+    named_params: Iterable[tuple[str, Any]] = (
+        model_or_params.named_parameters()
+        if hasattr(model_or_params, "named_parameters")
+        else model_or_params
+    )
+
+    total = 0
+    trainable = 0
+    trainable_tensors = 0
+    offending: list[str] = []
+
+    for name, param in named_params:
+        numel = int(param.numel()) if hasattr(param, "numel") else int(getattr(param, "size", 1))
+        total += numel
+        if bool(getattr(param, "requires_grad", False)):
+            trainable += numel
+            trainable_tensors += 1
+            if is_vision_or_projector_param(name):
+                offending.append(name)
+
+    ratio = (trainable / total) if total > 0 else 0.0
+    report = LoraAuditReport(
+        total_params=total,
+        trainable_params=trainable,
+        trainable_ratio=ratio,
+        trainable_tensor_count=trainable_tensors,
+        offending_params=tuple(offending),
+    )
+
+    if strict:
+        if offending:
+            preview = ", ".join(offending[:10])
+            more = f" (+{len(offending) - 10} more)" if len(offending) > 10 else ""
+            raise RuntimeError(
+                f"language-only LoRA audit failed: {len(offending)} vision/projector parameter(s) "
+                f"have requires_grad=True (would break base mmproj compatibility): {preview}{more}"
+            )
+        if trainable == 0:
+            raise RuntimeError(
+                "language-only LoRA audit failed: 0 trainable language parameters found"
+            )
+    return report
+
+
+def apply_language_only_lora(
+    fast_vision_model_cls: Any,
+    model: Any,
+    *,
+    lora_r: int = 32,
+    lora_alpha: int = 64,
+    lora_dropout: float = 0.0,
+    seed: int = 42,
+) -> tuple[Any, LoraAuditReport]:
+    """Attach language-only bf16 LoRA adapters and enforce frozen vision/projector audit."""
+    kwargs: dict[str, Any] = {
+        "finetune_vision_layers": False,
+        "finetune_language_layers": True,
+        "finetune_attention_modules": True,
+        "finetune_mlp_modules": True,
+        "r": lora_r,
+        "lora_alpha": lora_alpha,
+        "lora_dropout": lora_dropout,
+        "bias": "none",
+        "random_state": seed,
+        "use_rslora": False,
+    }
+
+    try:
+        sig = inspect.signature(fast_vision_model_cls.get_peft_model)
+        if "finetune_multimodal_projector" in sig.parameters:
+            kwargs["finetune_multimodal_projector"] = False
+    except (TypeError, ValueError):
+        pass
+
+    try:
+        peft_model = fast_vision_model_cls.get_peft_model(model, **kwargs)
+    except TypeError as exc:
+        if (
+            "finetune_multimodal_projector" in kwargs
+            and "finetune_multimodal_projector" in str(exc)
+        ):
+            kwargs.pop("finetune_multimodal_projector")
+            peft_model = fast_vision_model_cls.get_peft_model(model, **kwargs)
+        else:
+            raise
+
+    report = audit_language_only_lora(peft_model, strict=True)
+    return peft_model, report
+
+
+def build_gguf_commands(
+    *,
+    merge_bf16_dir: str | Path,
+    run_name: str,
+    llama_cpp_dir: str = "llama.cpp",
+    base_mmproj: str = "mmproj-Qwen3.5-4B-BF16.gguf",
+) -> list[str]:
+    """Return copy-paste GGUF export & local `llama-server` commands paired with base `mmproj`."""
+    merged = str(merge_bf16_dir)
+    f16_out = f"{run_name}-F16.gguf"
+    q5_out = f"{run_name}-Q5_K_M.gguf"
+    q8_out = f"{run_name}-Q8_0.gguf"
+    return [
+        f"python {llama_cpp_dir}/convert_hf_to_gguf.py {merged} --outfile {f16_out} --outtype f16",
+        f"llama-quantize {f16_out} {q5_out} Q5_K_M",
+        f"llama-quantize {f16_out} {q8_out} Q8_0",
+        (
+            f"llama-server -m {q5_out} --mmproj {base_mmproj} "
+            "--jinja -c 32768 -np 2 -ngl 99 -fa on "
+            "--cache-type-k q8_0 --cache-type-v q8_0 --port 8080"
+        ),
+    ]
+
+
+def sync_checkpoint_to_drive(
+    checkpoint_dir: Path,
+    drive_dir: Path,
+    *,
+    save_total_limit: int = 3,
+) -> Path:
+    """Copy a saved checkpoint folder to Google Drive and prune old checkpoints."""
+    drive_dir.mkdir(parents=True, exist_ok=True)
+    target = drive_dir / checkpoint_dir.name
+    tmp_target = drive_dir / f".{checkpoint_dir.name}.tmp"
+    if tmp_target.exists():
+        shutil.rmtree(tmp_target)
+    shutil.copytree(checkpoint_dir, tmp_target)
+    if target.exists():
+        shutil.rmtree(target)
+    tmp_target.rename(target)
+
+    if save_total_limit > 0:
+        ckpts = sorted(
+            (p for p in drive_dir.iterdir() if p.is_dir() and p.name.startswith("checkpoint-")),
+            key=lambda p: (
+                int(p.name.split("-", 1)[1]) if p.name.split("-", 1)[1].isdigit() else -1,
+                p.name,
+            ),
+        )
+        while len(ckpts) > save_total_limit:
+            stale = ckpts.pop(0)
+            shutil.rmtree(stale, ignore_errors=True)
+    return target
+
+
+def _filter_kwargs_for_callable(fn: Any, kwargs: dict[str, Any]) -> dict[str, Any]:
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return dict(kwargs)
+    if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()):
+        return dict(kwargs)
+    return {k: v for k, v in kwargs.items() if k in sig.parameters}
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="sft_train.py",
+        description="Stage 1 bf16 language-only LoRA SFT for RubberPlant BP.5 (Qwen3.5 VLM).",
+    )
+    parser.add_argument(
+        "--model",
+        default=DEFAULT_SFT_MODEL,
+        help=f"Base Unsloth/HF VLM model ID (default: {DEFAULT_SFT_MODEL}).",
+    )
+    parser.add_argument("--train-jsonl", required=True, help="Path to §5.3 train.jsonl.")
+    parser.add_argument("--dev-jsonl", default=None, help="Optional path to §5.3 sft_dev.jsonl.")
+    parser.add_argument(
+        "--dataset-dir",
+        default=None,
+        help="Root directory for relative image paths (default: parent of --train-jsonl).",
+    )
+    parser.add_argument("--output-dir", required=True, help="Local SSD checkpoint output dir.")
+    parser.add_argument(
+        "--save-to-drive-dir",
+        default=None,
+        help="Optional Drive directory synced on every checkpoint save.",
+    )
+    parser.add_argument(
+        "--max-seq-length",
+        type=int,
+        default=12288,
+        help="Hard zero-truncation sequence length (12288 L4, 16384 A100; default: 12288).",
+    )
+    parser.add_argument("--epochs", type=float, default=2.0, help="Training epochs (default: 2).")
+    parser.add_argument(
+        "--max-steps",
+        type=int,
+        default=-1,
+        help="Optional optimizer step cap overriding --epochs when > 0.",
+    )
+    parser.add_argument("--lr", type=float, default=1e-4, help="Cosine peak LR (default: 1e-4).")
+    parser.add_argument(
+        "--warmup-ratio",
+        type=float,
+        default=0.05,
+        help="Linear warmup fraction (default: 0.05).",
+    )
+    parser.add_argument(
+        "--per-device-batch-size",
+        type=int,
+        default=1,
+        help="Per-device batch size (default: 1).",
+    )
+    parser.add_argument(
+        "--grad-accum",
+        type=int,
+        default=16,
+        help="Gradient accumulation steps (default: 16; effective batch 16).",
+    )
+    parser.add_argument("--lora-r", type=int, default=32, help="LoRA rank (default: 32).")
+    parser.add_argument("--lora-alpha", type=int, default=64, help="LoRA alpha (default: 64).")
+    parser.add_argument(
+        "--lora-dropout",
+        type=float,
+        default=0.0,
+        help="LoRA dropout (default: 0.0).",
+    )
+    parser.add_argument(
+        "--save-steps",
+        type=int,
+        default=100,
+        help="Checkpoint save interval in steps (default: 100).",
+    )
+    parser.add_argument(
+        "--eval-steps",
+        type=int,
+        default=100,
+        help="Dev evaluation interval when --dev-jsonl is provided (default: 100).",
+    )
+    parser.add_argument("--logging-steps", type=int, default=10, help="Logging interval (10).")
+    parser.add_argument(
+        "--save-total-limit",
+        type=int,
+        default=3,
+        help="Maximum retained checkpoints (default: 3).",
+    )
+    parser.add_argument("--seed", type=int, default=42, help="Random seed (default: 42).")
+    parser.add_argument(
+        "--run-name",
+        default="sft_v1b_210",
+        help="Run identifier (e.g. sft_v1a_45 or sft_v1b_210).",
+    )
+    parser.add_argument(
+        "--expected-prompt-pack-sha256",
+        default=None,
+        help="Optional explicit Prompt Pack v2 SHA-256 to enforce across records.",
+    )
+    parser.add_argument(
+        "--verify-prompt-pack",
+        action="store_true",
+        help="Enforce prompt_pack_sha256 against repo load_prompt_pack('v2').",
+    )
+    parser.add_argument(
+        "--merge-bf16-dir",
+        default=None,
+        help="Optional output directory for merged bf16 weights ready for GGUF export.",
+    )
+    parser.add_argument(
+        "--max-train-samples",
+        type=int,
+        default=None,
+        help="Optional cap on training records for quick diagnostics.",
+    )
+    parser.add_argument(
+        "--max-dev-samples",
+        type=int,
+        default=None,
+        help="Optional cap on dev records for quick diagnostics.",
+    )
+    return parser
+
+
+def run_sft(args: argparse.Namespace) -> dict[str, Any]:
+    """Execute Stage 1 bf16 language-only LoRA SFT with pre-flight safety gates."""
+    _ensure_import_paths()
+
+    from training.dataset import (
+        PerMessageTrainCollator,
+        load_sft_jsonl,
+        verify_loss_masking,
+        verify_zero_truncation,
+    )
+
+    train_path = Path(args.train_jsonl).resolve()
+    dev_path = Path(args.dev_jsonl).resolve() if args.dev_jsonl else None
+    dataset_dir = Path(args.dataset_dir).resolve() if args.dataset_dir else train_path.parent
+    output_dir = Path(args.output_dir).resolve()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    drive_dir = Path(args.save_to_drive_dir).resolve() if args.save_to_drive_dir else None
+
+    print(f"[sft] Loading train dataset: {train_path}", flush=True)
+    train_records = load_sft_jsonl(
+        train_path,
+        expected_prompt_pack_sha256=args.expected_prompt_pack_sha256,
+        verify_prompt_pack=bool(args.verify_prompt_pack),
+        max_records=args.max_train_samples,
+    )
+    dev_records = (
+        load_sft_jsonl(
+            dev_path,
+            expected_prompt_pack_sha256=args.expected_prompt_pack_sha256,
+            verify_prompt_pack=bool(args.verify_prompt_pack),
+            max_records=args.max_dev_samples,
+        )
+        if dev_path is not None
+        else None
+    )
+    print(
+        f"[sft] Loaded {len(train_records)} train"
+        + (f" and {len(dev_records)} dev" if dev_records else "")
+        + " records.",
+        flush=True,
+    )
+
+    # Lazy GPU imports (Unsloth must be imported before TRL/Transformers trainers).
+    from unsloth import FastVisionModel  # type: ignore[import-not-found]
+
+    print(f"[sft] Loading base model (bf16, load_in_4bit=False): {args.model}", flush=True)
+    import torch  # type: ignore[import-not-found]
+    from transformers import TrainerCallback  # type: ignore[import-not-found]
+    from trl import SFTConfig, SFTTrainer  # type: ignore[import-not-found]
+
+    if not torch.cuda.is_available():
+        raise RuntimeError("CUDA GPU is required for Stage 1 bf16 LoRA SFT")
+
+    model, processor = FastVisionModel.from_pretrained(
+        model_name=args.model,
+        max_seq_length=args.max_seq_length,
+        load_in_4bit=False,
+        use_gradient_checkpointing="unsloth",
+    )
+
+    # --- Pre-flight Gate 1: Zero-truncation check ---
+    print(
+        f"[sft] Running zero-truncation gate (max_seq_length={args.max_seq_length})...",
+        flush=True,
+    )
+    train_len_audit = verify_zero_truncation(
+        train_records,
+        processor,
+        dataset_dir=dataset_dir,
+        max_seq_length=args.max_seq_length,
+        enable_thinking=False,
+    )
+    print(
+        f"[sft] Train lengths OK: min={train_len_audit.min_tokens}, "
+        f"mean={train_len_audit.mean_tokens:.1f}, max={train_len_audit.max_tokens} "
+        f"({train_len_audit.max_record_id})",
+        flush=True,
+    )
+    if dev_records is not None:
+        dev_len_audit = verify_zero_truncation(
+            dev_records,
+            processor,
+            dataset_dir=dataset_dir,
+            max_seq_length=args.max_seq_length,
+            enable_thinking=False,
+        )
+        print(
+            f"[sft] Dev lengths OK: min={dev_len_audit.min_tokens}, "
+            f"mean={dev_len_audit.mean_tokens:.1f}, max={dev_len_audit.max_tokens} "
+            f"({dev_len_audit.max_record_id})",
+            flush=True,
+        )
+
+    # --- Pre-flight Gate 2: Per-message `train` loss-masking sanity check ---
+    sanity_slice = train_records[: min(len(train_records), 16)]
+    mask_reports = verify_loss_masking(
+        sanity_slice,
+        processor,
+        dataset_dir=dataset_dir,
+        enable_thinking=False,
+    )
+    print(
+        f"[sft] Loss-masking sanity check passed on {len(mask_reports)} sample(s) "
+        f"(trained tokens: {sum(r.unmasked_tokens for r in mask_reports)}, "
+        f"masked tokens: {sum(r.masked_tokens for r in mask_reports)}, "
+        f"masked vision tokens: {sum(r.vision_token_count for r in mask_reports)}).",
+        flush=True,
+    )
+
+    # --- Language-only bf16 LoRA + strict vision/projector freeze audit ---
+    model, lora_audit = apply_language_only_lora(
+        FastVisionModel,
+        model,
+        lora_r=args.lora_r,
+        lora_alpha=args.lora_alpha,
+        lora_dropout=args.lora_dropout,
+        seed=args.seed,
+    )
+    FastVisionModel.for_training(model)
+    print(
+        f"[sft] Language-only LoRA audit passed: trainable={lora_audit.trainable_params:,} / "
+        f"{lora_audit.total_params:,} ({lora_audit.trainable_ratio:.2%}), "
+        "0 vision/projector trainable params.",
+        flush=True,
+    )
+
+    collator = PerMessageTrainCollator(
+        processor=processor,
+        dataset_dir=dataset_dir,
+        max_seq_length=args.max_seq_length,
+        enable_thinking=False,
+        return_tensors="pt",
+    )
+
+    callbacks: list[Any] = []
+    if drive_dir is not None:
+
+        class _DriveSyncCallback(TrainerCallback):  # type: ignore[misc]
+            def on_save(self, cb_args: Any, state: Any, control: Any, **_: Any) -> None:
+                ckpt = Path(cb_args.output_dir) / f"checkpoint-{state.global_step}"
+                if ckpt.is_dir():
+                    dst = sync_checkpoint_to_drive(
+                        ckpt, drive_dir, save_total_limit=args.save_total_limit
+                    )
+                    print(f"[sft] Synced checkpoint to Drive: {dst}", flush=True)
+
+        callbacks.append(_DriveSyncCallback())
+
+    sft_cfg_kwargs: dict[str, Any] = {
+        "output_dir": str(output_dir),
+        "run_name": args.run_name,
+        "num_train_epochs": args.epochs,
+        "max_steps": args.max_steps,
+        "per_device_train_batch_size": args.per_device_batch_size,
+        "per_device_eval_batch_size": 1,
+        "gradient_accumulation_steps": args.grad_accum,
+        "learning_rate": args.lr,
+        "warmup_ratio": args.warmup_ratio,
+        "lr_scheduler_type": "cosine",
+        "optim": "adamw_8bit",
+        "bf16": True,
+        "fp16": False,
+        "logging_steps": args.logging_steps,
+        "save_strategy": "steps",
+        "save_steps": args.save_steps,
+        "save_total_limit": args.save_total_limit,
+        "seed": args.seed,
+        "data_seed": args.seed,
+        "remove_unused_columns": False,
+        "packing": False,
+        "dataset_text_field": "",
+        "dataset_kwargs": {"skip_prepare_dataset": True},
+        "max_seq_length": args.max_seq_length,
+        "max_length": args.max_seq_length,
+        "report_to": "none",
+    }
+    if dev_records is not None:
+        sft_cfg_kwargs["eval_strategy"] = "steps"
+        sft_cfg_kwargs["evaluation_strategy"] = "steps"
+        sft_cfg_kwargs["eval_steps"] = args.eval_steps
+
+    training_args = SFTConfig(**_filter_kwargs_for_callable(SFTConfig.__init__, sft_cfg_kwargs))
+
+    train_items = [rec.model_dump() for rec in train_records]
+    eval_items = [rec.model_dump() for rec in dev_records] if dev_records is not None else None
+    trainer_kwargs: dict[str, Any] = {
+        "model": model,
+        "args": training_args,
+        "train_dataset": train_items,
+        "eval_dataset": eval_items,
+        "data_collator": collator,
+        "callbacks": callbacks,
+    }
+    trainer_sig = inspect.signature(SFTTrainer.__init__)
+    if "processing_class" in trainer_sig.parameters:
+        trainer_kwargs["processing_class"] = processor
+    else:
+        trainer_kwargs["tokenizer"] = processor
+
+    trainer = SFTTrainer(**trainer_kwargs)
+    train_result = trainer.train()
+
+    final_adapter_dir = output_dir / "final_adapter"
+    model.save_pretrained(str(final_adapter_dir))
+    processor.save_pretrained(str(final_adapter_dir))
+    print(f"[sft] Saved final language-only LoRA adapter to {final_adapter_dir}", flush=True)
+
+    if drive_dir is not None:
+        sync_checkpoint_to_drive(final_adapter_dir, drive_dir, save_total_limit=0)
+
+    gguf_cmds: list[str] = []
+    if args.merge_bf16_dir:
+        merge_dir = Path(args.merge_bf16_dir).resolve()
+        merge_dir.mkdir(parents=True, exist_ok=True)
+        print(f"[sft] Merging language-only LoRA into bf16 checkpoint: {merge_dir}", flush=True)
+        model.save_pretrained_merged(str(merge_dir), processor, save_method="merged_16bit")
+        gguf_cmds = build_gguf_commands(merge_bf16_dir=merge_dir, run_name=args.run_name)
+        print("[sft] Next steps (GGUF conversion paired with untouched base mmproj):", flush=True)
+        for cmd in gguf_cmds:
+            print(f"  {cmd}", flush=True)
+
+    summary = {
+        "run_name": args.run_name,
+        "model": args.model,
+        "train_count": len(train_records),
+        "dev_count": len(dev_records) if dev_records else 0,
+        "max_seq_length": args.max_seq_length,
+        "train_max_tokens": train_len_audit.max_tokens,
+        "lora_audit": lora_audit.to_dict(),
+        "global_step": int(getattr(train_result, "global_step", 0)),
+        "training_loss": float(getattr(train_result, "training_loss", 0.0)),
+        "final_adapter_dir": str(final_adapter_dir),
+        "merge_bf16_dir": str(Path(args.merge_bf16_dir).resolve()) if args.merge_bf16_dir else None,
+        "gguf_commands": gguf_cmds,
+    }
+    (output_dir / "sft_summary.json").write_text(
+        json.dumps(summary, indent=2) + "\n", encoding="utf-8"
+    )
+    return summary
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    run_sft(args)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
