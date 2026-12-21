@@ -1755,11 +1755,15 @@ def _load_extra_repair_traces(
     allowed_train_family_origins: Mapping[str, str],
     banned_tokens: frozenset[str],
     gate_ctx: HeldoutGateContext,
+    cli_pool: CliWorkerPool | None = None,
+    repo_root: Path | None = None,
+    budget: ExecutionBudget = DEFAULT_BUDGET,
+    skipped: Counter[str] | None = None,
 ) -> list[_DraftRecord]:
     """Optionally ingest real `train`-only failed->fixed repair traces from a JSONL file."""
     if path is None:
         return []
-    out: list[_DraftRecord] = []
+    candidates: list[tuple[str, str, _DraftRecord]] = []
     with Path(path).open("r", encoding="utf-8") as fh:
         for line_no, raw_line in enumerate(fh, start=1):
             s = raw_line.strip()
@@ -1859,7 +1863,37 @@ def _load_extra_repair_traces(
                 },
                 "estimated_tokens": est,
             }
-            out.append(_DraftRecord(kind="repair", payload=payload))
+            candidates.append(
+                (origin, fixed_src, _DraftRecord(kind="repair", payload=payload))
+            )
+
+    if cli_pool is None or not candidates:
+        return [draft for _, _, draft in candidates]
+
+    root = (repo_root or Path.cwd()).resolve()
+
+    def _verify_one(
+        worker: CliWorker,
+        item: tuple[str, str, _DraftRecord],
+    ) -> _DraftRecord | None:
+        origin, fixed_src, draft = item
+        base_dir = (root / "examples").resolve() if origin == "abop_example" else root
+        try:
+            stats = _eval_clean_stats(
+                worker, fixed_src, base_dir=base_dir, seed=0, budget=budget
+            )
+        except BridgeError:
+            return None
+        return draft if stats is not None else None
+
+    verified = cli_pool.map(_verify_one, candidates)
+    out: list[_DraftRecord] = []
+    for res in verified:
+        if res is None:
+            if skipped is not None:
+                skipped["extra_repair:invalid_fixed_source"] += 1
+        else:
+            out.append(res)
     return out
 
 
@@ -2585,6 +2619,10 @@ def build_synth_dataset(
             allowed_train_family_origins=train_fam_origins,
             banned_tokens=banned_tokens,
             gate_ctx=gate_ctx,
+            cli_pool=eff_cli,
+            repo_root=root,
+            budget=config.budget,
+            skipped=skipped,
         )
 
         # Shared counter ensures global corpus_train generation cap <= 12 across train + sft_dev
@@ -2688,12 +2726,17 @@ def build_synth_dataset(
         if owns_viewer and eff_viewer is not None:
             eff_viewer.close()
 
-    # Write LF UTF-8 JSONL files and build_manifest.json
+    # Write LF UTF-8 JSONL files and build_manifest.json (removing stale split files on rebuild)
     _write_jsonl_lf(out_dir / "train.jsonl", train_records)
-    if dev_records:
-        _write_jsonl_lf(out_dir / "sft_dev.jsonl", dev_records)
-    if grpo_records:
-        _write_jsonl_lf(out_dir / "grpo_train.jsonl", grpo_records)
+    for split_name, split_recs in (
+        ("sft_dev.jsonl", dev_records),
+        ("grpo_train.jsonl", grpo_records),
+    ):
+        split_path = out_dir / split_name
+        if split_recs:
+            _write_jsonl_lf(split_path, split_recs)
+        elif split_path.exists():
+            split_path.unlink()
 
     train_slices = Counter(str(r["task_kind"]) for r in train_records)
     dev_slices = Counter(str(r["task_kind"]) for r in dev_records)

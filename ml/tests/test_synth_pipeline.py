@@ -1791,3 +1791,90 @@ def test_p0_4_and_p0_5_critique_refine_gc_direction_query_p_and_undershoot() -> 
     )
     assert "underdeveloped" not in q_turn.lower()
     assert "overshoot" in q_turn.lower()
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not _has_live_cli(), reason="rubberplant CLI binary not built")
+def test_codex_extra_repair_verifies_fixed_source_and_rebuild_removes_stale_splits(
+    tmp_path: Path,
+) -> None:
+    """Codex P2 regressions: verify extra_repair fixed_source via CLI and delete stale splits."""
+    from collections import Counter
+
+    from rubberplant_ai.bridge.pool import CliWorkerPool
+
+    cli = resolve_cli_binary(repo_root=REPO_ROOT).argv
+    pack = _pack_v2()
+    gate_ctx = load_heldout_gate_context(REPO_ROOT)
+
+    # 1. Extra repair trace with broken fixed_source (`settings {` unclosed) is rejected via CLI
+    traces_path = tmp_path / "verify_extra.jsonl"
+    traces = [
+        {
+            "origin": "corpus_train",
+            "source_family_ids": ["conifer_layered_cedar"],
+            "instruction": "Build a clean conifer.",
+            "broken_source": "settings { derivations = 2; }\naxiom: F(1)\n",
+            "fixed_source": "settings { derivations = 2;\naxiom: F(1);\n",
+            "status": "compile_error",
+            "diagnostics": ["RP0002: missing ';'"],
+            "seed": 1,
+        },
+        {
+            "origin": "corpus_train",
+            "source_family_ids": ["conifer_layered_cedar"],
+            "instruction": "Build a clean conifer.",
+            "broken_source": CLEAN_RP_A.replace(";", "", 1),
+            "fixed_source": CLEAN_RP_A,
+            "status": "compile_error",
+            "diagnostics": ["RP0002: missing ';'"],
+            "seed": 2,
+        },
+    ]
+    traces_path.write_text(
+        "\n".join(json.dumps(t) for t in traces) + "\n", encoding="utf-8", newline="\n"
+    )
+    skipped: Counter[str] = Counter()
+    with CliWorkerPool(max_workers=1, binary=cli, timeout_s=15.0) as pool:
+        drafts = _load_extra_repair_traces(
+            traces_path,
+            pack=pack,
+            allowed_train_family_origins={"conifer_layered_cedar": "corpus_train"},
+            banned_tokens=gate_ctx.gen_banned_tokens,
+            gate_ctx=gate_ctx,
+            cli_pool=pool,
+            repo_root=REPO_ROOT,
+            budget=DEFAULT_BUDGET,
+            skipped=skipped,
+        )
+    assert len(drafts) == 1
+    assert skipped["extra_repair:invalid_fixed_source"] == 1
+
+    # 2. Rebuilding with target_grpo=0 / target_sft_dev=0 removes stale split files
+    out_dir = tmp_path / "stale_rebuild"
+    out_dir.mkdir()
+    stale_grpo = out_dir / "grpo_train.jsonl"
+    stale_dev = out_dir / "sft_dev.jsonl"
+    stale_grpo.write_text('{"id":"stale_grpo"}\n', encoding="utf-8", newline="\n")
+    stale_dev.write_text('{"id":"stale_dev"}\n', encoding="utf-8", newline="\n")
+
+    cfg = SynthBuildConfig(
+        out_dir=out_dir,
+        seed=55,
+        target_sft=5,
+        target_sft_dev=0,
+        target_grpo=0,
+        ablation_45_only=True,
+        workers=1,
+        render=False,
+        cli_binary=cli,
+        repo_root=REPO_ROOT,
+    )
+    rep = build_synth_dataset(cfg)
+    assert rep.train_count >= 1
+    assert rep.sft_dev_count == 0
+    assert rep.grpo_count == 0
+    assert not stale_grpo.exists(), "stale grpo_train.jsonl must be removed when grpo_count == 0"
+    assert not stale_dev.exists(), "stale sft_dev.jsonl must be removed when sft_dev_count == 0"
+    val_rep = validate_synth_dataset(out_dir, repo_root=REPO_ROOT)
+    assert val_rep.ok, val_rep.errors
