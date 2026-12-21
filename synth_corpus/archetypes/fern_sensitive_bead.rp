@@ -1,0 +1,113 @@
+(* Sensitive Bead Fern (Onoclea sensibilis):
+   Spreading colony of broad deeply-lobed wavy sterile fronds paired with stiff
+   upright brown beaded fertile spore stalks lined with round spore beads. *)
+
+let sterile_n    = 10;
+let fertile_n    = 7;
+let stipe_h      = 1.45;
+let blade_len    = 2.65;
+let lobe_len     = 1.32;
+let fertile_h    = 2.55;
+let bead_size    = 0.085;
+let arch_deg     = 46.0;
+
+settings { derivations = 52; elasticity = 0; width_scale = 1; }
+
+let lobe_pairs = 6;
+let n_sterile  = max(5, round(sterile_n));
+let n_fertile  = max(3, round(fertile_n));
+
+fn frac(x)        = x - floor(x);
+fn wing_env(t)    = lerp(1.00, 0.28, clamp(t, 0, 1) ^ 0.82);
+fn fertile_env(t) = lerp(0.75, 1.00, smoothstep(0.0, 0.24, clamp(t, 0, 1))) * lerp(1.00, 0.34, smoothstep(0.35, 1.0, clamp(t, 0, 1)));
+
+axiom:
+  [ '(2) &(90) $ ContourSides(7) ContourCircle !(0.13) StartGC
+    F(0.65) +(28) F(0.65) -(34) F(0.65) !(0) F(0.12) EndGC ]
+  [ '(2) &(90) $ ContourSides(6) ContourCircle !(0.11) StartGC
+    +(140) F(0.55) -(26) F(0.55) !(0) F(0.10) EndGC ]
+  [ SterileColony(0, n_sterile) ]
+  [ FertileStalks(0, n_fertile) ];
+
+SterileColony(i, total) :
+  when i < total ->
+    [ /(i * 137.508 + (frac(i * 0.431) - 0.5) * 18.0)
+      &(90) f(lerp(0.18, 0.96, frac(i * 0.618))) ^(90)
+      &(lerp(22.0, 44.0, i / max(1, total - 1))) $
+      '(1) ContourSides(6) ContourCircle !(0.078) StartGC
+      BroadStipe(0, lerp(1.10, 0.80, i / max(1, total - 1))) ]
+    SterileColony(i + 1, total)
+  else -> empty;
+
+BroadStipe(k, sc) :
+  when k < 3 ->
+    &(3.0) !(0.070 * sc * lerp(1.04, 0.82, k / 3.0)) F(stipe_h * sc / 3.0)
+    BroadStipe(k + 1, sc)
+  else ->
+    EndGC '(1) ContourSides(5) ContourCircle !(0.068 * sc) StartGC
+    WingRachis(0, sc);
+
+WingRachis(k, sc) :
+  when k < lobe_pairs ->
+    &(arch_deg / lobe_pairs * lerp(0.75, 1.25, k / lobe_pairs))
+    !(0.085 * sc * lerp(1.0, 0.42, k / lobe_pairs))
+    F(blade_len * sc / lobe_pairs * lerp(1.12, 0.76, k / lobe_pairs))
+    [ +(lerp(78, 56, k / lobe_pairs)) ^(7) /(10) '(1) WavyWing(lobe_len * sc * wing_env(k / lobe_pairs)) ]
+    [ -(lerp(78, 56, k / lobe_pairs)) ^(7) \(10) '(1) WavyWing(lobe_len * sc * wing_env(k / lobe_pairs)) ]
+    WingRachis(k + 1, sc)
+  else ->
+    !(0) F(0.08 * sc) EndGC '(1) WavyApex(lobe_len * sc * 0.66);
+
+FertileStalks(i, total) :
+  when i < total ->
+    [ /(i * (360.0 / total) + 25.0 + (frac(i * 0.713) - 0.5) * 16.0)
+      &(90) f(lerp(0.12, 0.72, frac(i * 0.371))) ^(90)
+      &(lerp(4.0, 14.0, (i + 0.5) / total)) $
+      '(2) ContourSides(6) ContourCircle !(0.062) StartGC
+      BeadStipe(0, fertile_h * lerp(1.08, 0.78, frac(i * 0.618))) ]
+    FertileStalks(i + 1, total)
+  else -> empty;
+
+BeadStipe(k, h) :
+  when k < 4 ->
+    &(1.0) !(0.060 * lerp(1.04, 0.78, k / 4.0)) F(h * 0.52 / 4.0)
+    BeadStipe(k + 1, h)
+  else ->
+    EndGC BeadRachis(0, h * 0.48);
+
+BeadRachis(k, h) :
+  when k < 6 ->
+    [ '(2) ContourSides(5) ContourCircle !(0.042 * lerp(1.0, 0.48, k / 6.0)) StartGC
+      F(h / 6.0) EndGC ]
+    f(h / 6.0)
+    [ +(lerp(56, 38, k / 6.0)) /(k * 42) BeadArm(lerp(0.46, 0.22, k / 6.0) * fertile_env(k / 6.0)) ]
+    [ -(lerp(56, 38, k / 6.0)) \(k * 42) BeadArm(lerp(0.46, 0.22, k / 6.0) * fertile_env(k / 6.0)) ]
+    BeadRachis(k + 1, h)
+  else ->
+    BeadPod(bead_size * 1.15);
+
+BeadArm(len) ->
+  '(2) BeadStem(0, len);
+
+BeadStem(b, len) :
+  when b < 4 ->
+    [ '(2) ContourCircle !(0.022) StartGC F(len / 4.0) EndGC ]
+    f(len / 4.0)
+    [ +(68) BeadPod(bead_size * lerp(1.05, 0.78, b / 4.0)) ]
+    [ -(68) BeadPod(bead_size * lerp(1.05, 0.78, b / 4.0)) ]
+    BeadStem(b + 1, len)
+  else ->
+    BeadPod(bead_size * 0.90);
+
+BeadPod(r) as
+  [ '(2) ContourSides(6) ContourCircle !(0) StartGC !(r * 0.92) F(r * 0.75) !(r * 1.08) F(r * 0.75) !(0) F(r * 0.45) EndGC ];
+
+WavyWing(s) as
+  { . +(84) f(s * 0.16) -(58) f(s * 0.20) +(34) f(s * 0.22) -(42) f(s * 0.18)
+    +(32) f(s * 0.22) -(46) f(s * 0.18) -(18) f(s * 0.14) -(86) f(s * 0.14)
+    -(18) f(s * 0.18) -(46) f(s * 0.22) +(32) f(s * 0.18) -(42) f(s * 0.22)
+    +(34) f(s * 0.20) -(58) f(s * 0.16) };
+
+WavyApex(s) as
+  { . +(72) f(s * 0.24) -(52) f(s * 0.30) +(26) f(s * 0.24) -(38) f(s * 0.18)
+    -(88) f(s * 0.18) -(38) f(s * 0.24) +(26) f(s * 0.30) -(52) f(s * 0.24) };

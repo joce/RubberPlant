@@ -1,0 +1,86 @@
+(* Wodyetia bifurcata (Foxtail Palm):
+   Smooth gray-trunked tropical palm with green crownshaft and lush 3D cylindrical
+   plumose bottlebrush fronds whose narrow leaflets radiate at full roll angles
+   around each arching rachis. *)
+
+let trunk_h      = 11.4;
+let trunk_w      = 0.48;
+let shaft_h      = 1.65;
+let frond_n      = 14;
+let frond_len    = 5.6;
+let frond_droop  = 64.0;
+let plume_len    = 1.12;
+
+settings { derivations = 84; elasticity = 0; width_scale = 1; }
+
+let bole_steps   = 22;
+let arm_steps    = 26;
+
+fn bole_r(t)     = trunk_w * lerp(1.32, 0.96, smoothstep(0.0, 0.16, clamp(t, 0, 1))) * lerp(1.0, 0.72, smoothstep(0.18, 0.98, clamp(t, 0, 1)));
+fn plume_rad(t)  = (sin(180 * clamp((t - 0.12) / 0.88, 0, 1)) ^ 0.48) * lerp(1.08, 0.44, smoothstep(0.70, 1.0, clamp(t, 0, 1)));
+fn fox_u(i)      = i / max(1, max(4, round(frond_n)) - 1);
+
+axiom:
+  '(2) ContourSides(12) ContourCircle !(bole_r(0.0) * 1.04) StartGC
+  FoxBole(0);
+
+FoxBole(k) :
+  when k < bole_steps ->
+    &(0.36 * cos(180 * k / bole_steps))
+    !(bole_r((k + 0.5) / bole_steps))
+    F(trunk_h / bole_steps)
+    FoxBole(k + 1)
+  else ->
+    !(bole_r(1.0)) F(0.22) EndGC
+    '(1) ContourSides(12) ContourCircle !(trunk_w * 0.76) StartGC
+    FoxShaft(0);
+
+FoxShaft(m) :
+  when m < 6 ->
+    !(trunk_w * lerp(0.76, 0.54, m / 6.0))
+    F(shaft_h / 6.0)
+    FoxShaft(m + 1)
+  else ->
+    !(trunk_w * 0.48) F(0.20) EndGC $
+    [ &(5) '(1) ContourSides(6) ContourCircle !(0.095) StartGC F(frond_len * 0.28) !(0.05) F(frond_len * 0.22) !(0) F(frond_len * 0.14) EndGC ]
+    FoxCrown(0, max(4, round(frond_n)));
+
+FoxCrown(i, total) :
+  when i < total ->
+    [ /(i * 137.508 + 9 * sin(i * 61))
+      f(lerp(-0.10, 0.24, fox_u(i)))
+      &(lerp(94.0, 20.0, smoothstep(0.0, 1.0, fox_u(i)))) $
+      FoxArm(0, fox_u(i), i) ]
+    FoxCrown(i + 1, total)
+  else -> empty;
+
+FoxArm(s, u, seed_i) :
+  when s < arm_steps ->
+    &(frond_droop * lerp(1.18, 0.56, u) / arm_steps * lerp(0.55, 1.52, s / arm_steps))
+    '(1) !(trunk_w * 0.13 * lerp(1.0, 0.14, s / arm_steps))
+    F(frond_len * lerp(1.05, 0.80, u) / arm_steps)
+    FoxWhorl((s + 0.5) / arm_steps, s * 67 + seed_i * 31)
+    FoxArm(s + 1, u, seed_i)
+  else ->
+    '(1) !(0.018) F(0.14)
+    [ +(20) FoxTip(plume_len * 0.34, 0.036) ]
+    [ -(20) FoxTip(plume_len * 0.34, 0.036) ];
+
+(* 3D cylindrical bottlebrush whorl radiating 6 narrow leaflets around the rachis *)
+FoxWhorl(t, spin) :
+  when t > 0.14 && t < 0.98 ->
+    [ /(spin)       &(48) FoxNeedle(plume_len * plume_rad(t), 0.068 * plume_rad(t) + 0.018) ]
+    [ /(spin + 60)  &(52) FoxNeedle(plume_len * plume_rad(t) * 0.94, 0.064 * plume_rad(t) + 0.016) ]
+    [ /(spin + 120) &(46) FoxNeedle(plume_len * plume_rad(t) * 1.02, 0.068 * plume_rad(t) + 0.018) ]
+    [ /(spin + 180) &(54) FoxNeedle(plume_len * plume_rad(t) * 0.92, 0.062 * plume_rad(t) + 0.016) ]
+    [ /(spin + 240) &(48) FoxNeedle(plume_len * plume_rad(t) * 1.00, 0.066 * plume_rad(t) + 0.018) ]
+    [ /(spin + 300) &(50) FoxNeedle(plume_len * plume_rad(t) * 0.96, 0.064 * plume_rad(t) + 0.016) ]
+  else -> empty;
+
+FoxNeedle(nl, nw) as
+  '(1) ContourSides(4) ContourFlat !(0.018) StartGC
+  !(nw) F(nl * 0.38) &(18) !(nw * 0.66) F(nl * 0.34) &(24) !(0) F(nl * 0.28) EndGC;
+
+FoxTip(nl, nw) as
+  '(1) ContourSides(4) ContourFlat !(0.016) StartGC
+  !(nw) F(nl * 0.50) &(16) !(0) F(nl * 0.50) EndGC;

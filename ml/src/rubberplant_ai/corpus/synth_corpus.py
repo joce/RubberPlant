@@ -1776,7 +1776,7 @@ def render_synth_corpus_gallery(
             if not items:
                 continue
             sheet = _build_grid_sheet(
-                f"RubberPlant Synthetic Specimens — {cat} ({len(items)} species)",
+                f"RubberPlant Synthetic Specimens - {cat} ({len(items)} species)",
                 items,
                 out_resolved / "categories" / f"{cat}.png",
                 cols=5,
@@ -1787,7 +1787,7 @@ def render_synth_corpus_gallery(
 
         for bname, items in sorted(by_batch.items()):
             sheet = _build_grid_sheet(
-                f"RubberPlant Synthetic Specimens — {bname} ({len(items)} species)",
+                f"RubberPlant Synthetic Specimens - {bname} ({len(items)} species)",
                 items,
                 out_resolved / "batches" / f"{bname}.png",
                 cols=5,

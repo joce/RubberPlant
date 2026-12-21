@@ -1,0 +1,85 @@
+(* Staghorn Sumac (Rhus typhina):
+   Coarse open dichotomous Y-forked thicket shrub crowned by sweeping long
+   pinnate leaf fans and bold upright velvety crimson conical fruit bob-cones. *)
+
+let trunk_step  = 0.56;
+let trunk_w     = 0.088;
+let y_angle     = 31.0;
+let fork_depth  = 3.0;
+let frond_len   = 0.92;
+let leaflet_sz  = 0.21;
+let cone_height = 0.44;
+let cone_w      = 0.095;
+
+settings { derivations = 16; elasticity = 0; width_scale = 1; }
+
+fn sw_h(i) = sin(i * 121.3 + 29.5);
+fn leaflet_taper(k, n) = lerp(0.68, 1.06, sin((k + 0.8) / (n + 0.6) * 180.0));
+
+axiom:
+  SumacGrove(0, 5, 16.0, 0.22, 11.0)
+  SumacGrove(0, 2, 72.0, 0.05, 5.0);
+
+SumacGrove(i, n, az0, rad, lean) :
+  when i < n ->
+    [ /(az0 + i * (360.0 / n) + sw_h(i + az0) * 12.0)
+      &(90) f(rad) ^(90) &(lean + sw_h(i * 3.0) * 4.0)
+      '(2) ContourSides(7) ContourCircle !(trunk_w * 1.12) StartGC F(trunk_step * 0.55) !(trunk_w) F(trunk_step * 0.35) EndGC
+      SumacFork(trunk_step * (0.94 + sw_h(i * 5.0) * 0.08), trunk_w * (0.90 + 0.14 * (rad < 0.1)), fork_depth, i * 17 + az0) ]
+    SumacGrove(i + 1, n, az0, rad, lean)
+  else -> empty;
+
+SumacFork(len, wd, rem, si) :
+  when rem <= 0 ->
+    '(2) ContourSides(6) ContourCircle !(wd) StartGC F(len * 0.42) !(wd * 0.72) F(len * 0.32) EndGC
+    SumacCrown(frond_len, cone_height, si)
+  else ->
+    '(2) ContourSides(7) ContourCircle !(wd) StartGC
+      F(len * 0.46) +(sw_h(si) * 7.5) !(wd * 0.88) F(len * 0.56) EndGC
+    /(si * 61.0 + 78.0)
+    [ +(y_angle * (0.92 + 0.12 * abs(sw_h(si + 1)))) &(8) SumacFork(len * 0.82, max(0.022, wd * 0.74), rem - 1, si + 3) ]
+    [ -(y_angle * (0.86 + 0.14 * abs(sw_h(si + 2)))) &(10) SumacFork(len * 0.78, max(0.022, wd * 0.72), rem - 1, si + 7) ];
+
+SumacCrown(fl, ch, si) ->
+  [ $ ^(0) FruitCone(ch, cone_w) ]
+  FrondBurst(0, 6, fl, si);
+
+FrondBurst(j, cnt, fl, si) :
+  when j < cnt ->
+    [ /(j * (360.0 / cnt) + sw_h(j + si) * 14.0)
+      &(54 + sw_h(j * 3.0 + si) * 8.0)
+      SumacFrond(0, 7, fl * (0.92 + 0.14 * abs(sw_h(j + si * 2.0))), si + j) ]
+    FrondBurst(j + 1, cnt, fl, si)
+  else -> empty;
+
+SumacFrond(k, pairs, fl, si) :
+  when k < pairs ->
+    '(1) !(lerp(0.011, 0.005, k / max(1.0, pairs)))
+    F(fl / (pairs + 1.0)) &(7.5)
+    [ +(66) &(16) SumacLeaflet(leaflet_sz * leaflet_taper(k, pairs), (si + k) % 4) ]
+    [ -(66) &(16) SumacLeaflet(leaflet_sz * leaflet_taper(k, pairs), (si + k + 1) % 4) ]
+    SumacFrond(k + 1, pairs, fl, si)
+  else ->
+    '(1) !(0.005) F(fl * 0.12) SumacLeaflet(leaflet_sz * 0.72, si % 4);
+
+FruitCone(ch, cw) ->
+  '(2) !(0.016) F(ch * 0.14)
+  '(4) ContourSides(7) ContourCircle !(cw * 0.34) StartGC
+    F(ch * 0.16) !(cw * 1.00)
+    F(ch * 0.22) !(cw * 0.92)
+    F(ch * 0.22) !(cw * 0.68)
+    F(ch * 0.20) !(cw * 0.34)
+    F(ch * 0.14) !(0.0) F(ch * 0.08) EndGC
+  [ /(0)   &(32) '(4) !(0.007) F(ch * 0.28) DrupePod(cw * 0.44) ]
+  [ /(120) &(32) '(4) !(0.007) F(ch * 0.28) DrupePod(cw * 0.42) ]
+  [ /(240) &(32) '(4) !(0.007) F(ch * 0.28) DrupePod(cw * 0.44) ];
+
+DrupePod(r) as
+  '(4) ContourSides(5) ContourCircle !(r * 0.25) StartGC
+    F(r * 0.60) !(r * 0.90) F(r * 0.85) !(r * 0.56) F(r * 0.70) !(0.0) F(r * 0.36) EndGC;
+
+SumacLeaflet(s, tone) :
+  when tone == 0 as
+    '(7) { . +(22) f(s * 0.32) -(18) f(s * 0.36) -(16) f(s * 0.32) -(148) f(s * 0.32) -(16) f(s * 0.36) -(18) f(s * 0.32) }
+  else as
+    '(1) { . +(22) f(s * 0.32) -(18) f(s * 0.36) -(16) f(s * 0.32) -(148) f(s * 0.32) -(16) f(s * 0.36) -(18) f(s * 0.32) };

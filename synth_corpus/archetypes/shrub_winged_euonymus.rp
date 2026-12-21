@@ -1,0 +1,83 @@
+(* Burning Bush Euonymus (Euonymus alatus):
+   Broad flat-tiered horizontal-branching woody shrub with corky dark stems
+   blazing in dense horizontal shelves of crimson and flame-orange autumn leaves. *)
+
+let bush_h      = 1.56;
+let max_reach   = 1.18;
+let shelf_num   = 5.0;
+let trunk_w     = 0.068;
+let leaf_len    = 0.22;
+let spoke_base  = 5.0;
+let wing_scale  = 0.14;
+
+settings { derivations = 16; elasticity = 0; width_scale = 1; }
+
+fn shelf_env(t) = lerp(0.62, 1.00, smoothstep(0.0, 0.52, t)) * lerp(1.00, 0.56, smoothstep(0.58, 1.0, t));
+fn ew(i) = sin(i * 109.1 + 17.7);
+
+axiom:
+  EuonRoot(0, 4, 18.0, 0.09, 10.0)
+  EuonCentral(0, shelf_num);
+
+EuonRoot(i, n, az0, rad, tilt) :
+  when i < n ->
+    [ /(az0 + i * (360.0 / n) + ew(i) * 18.0)
+      &(90) f(rad) ^(90) &(tilt + ew(i * 3.0) * 4.0)
+      '(2) ContourSides(6) ContourCircle !(trunk_w * 0.85) StartGC
+        F(bush_h * 0.24) !(trunk_w * 0.64) F(bush_h * 0.22) EndGC
+      /(i * 41.0) &(56) EuonShelfArm(max_reach * 0.52, trunk_w * 0.42, 2, i + 1) ]
+    EuonRoot(i + 1, n, az0, rad, tilt)
+  else -> empty;
+
+EuonCentral(tier, total) :
+  when tier < total ->
+    '(2) ContourSides(6) ContourCircle
+      !(trunk_w * lerp(1.05, 0.40, tier / max(1.0, total))) StartGC
+      F((bush_h / total) * 0.96)
+      !(trunk_w * lerp(0.92, 0.30, tier / max(1.0, total))) EndGC
+    [ /(tier * 53.0)
+      EuonShelfRing(0, spoke_base + (tier % 2), max_reach * shelf_env(tier / max(1.0, total - 1.0)), trunk_w * lerp(0.50, 0.26, tier / max(1.0, total)), tier) ]
+    EuonCentral(tier + 1, total)
+  else ->
+    EuonShelfRing(0, 5, max_reach * 0.44, trunk_w * 0.24, total);
+
+EuonShelfRing(j, cnt, reach, wd, tier) :
+  when j < cnt ->
+    [ /(j * (360.0 / cnt) + ew(j + tier * 13.0) * 20.0)
+      &(76 + ew(j * 3.0 + tier * 5.0) * 5.0)
+      EuonShelfArm(reach * (0.90 + 0.18 * abs(ew(j + tier * 7.0))), wd, 2, j * 11 + tier * 19) ]
+    EuonShelfRing(j + 1, cnt, reach, wd, tier)
+  else -> empty;
+
+EuonShelfArm(len, wd, rem, si) :
+  when rem <= 0 ->
+    '(0) !(0.008) F(len * 0.30)
+    EuonTwigFan(leaf_len * 0.96, si)
+  else ->
+    '(2) ContourSides(4) ContourCircle !(wd) StartGC
+      F(len * 0.24) !(wd * (1.0 + wing_scale)) F(len * 0.20) !(wd * 0.88) F(len * 0.18) EndGC
+    [ +(44) ^(4) EuonTwigFan(leaf_len * 1.02, si + 1) ]
+    [ -(44) ^(4) EuonTwigFan(leaf_len * 1.00, si + 2) ]
+    [ +(36) /(ew(si) * 12.0) &(5) EuonShelfArm(len * 0.68, max(0.010, wd * 0.72), rem - 1, si + 5) ]
+    [ -(36) /(ew(si + 3) * 12.0) &(5) EuonShelfArm(len * 0.66, max(0.010, wd * 0.72), rem - 1, si + 7) ]
+    EuonShelfArm(len * 0.58, max(0.010, wd * 0.70), rem - 1, si + 11);
+
+EuonTwigFan(ls, si) ->
+  /(ew(si) * 18.0)
+  '(0) !(0.007) F(ls * 0.26)
+  EuonPair(ls * 1.06, 58, si)
+  F(ls * 0.34)
+  EuonPair(ls * 1.02, 54, si + 3)
+  F(ls * 0.30)
+  EuonPair(ls * 0.88, 48, si + 6)
+  [ &(8) FlameLeaf(ls * 0.94, si % 5) ];
+
+EuonPair(ls, ang, si) ->
+  [ +(ang) &(8) /(12) FlameLeaf(ls, si % 5) ]
+  [ -(ang) &(8) /(-12) FlameLeaf(ls, (si + 2) % 5) ];
+
+FlameLeaf(s, tint) :
+  when tint == 0 as
+    '(7) { . +(44) f(s * 0.32) -(36) f(s * 0.38) -(36) f(s * 0.30) -(84) f(s * 0.30) -(36) f(s * 0.38) -(36) f(s * 0.32) }
+  else as
+    '(4) { . +(44) f(s * 0.32) -(36) f(s * 0.38) -(36) f(s * 0.30) -(84) f(s * 0.30) -(36) f(s * 0.38) -(36) f(s * 0.32) };

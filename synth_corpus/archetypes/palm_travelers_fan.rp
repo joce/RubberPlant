@@ -1,0 +1,75 @@
+(* Ravenala madagascariensis (Traveler's Palm):
+   Architectural solitary palm-like tree unfolding a dramatic strictly planar
+   two-ranked peacock fan of long woody petioles and broad cupped paddle blades. *)
+
+let trunk_h      = 5.0;
+let trunk_w      = 0.58;
+let fan_pairs    = 12;
+let fan_spread   = 86.0;
+let petiole_len  = 3.4;
+let blade_len    = 3.9;
+let blade_w      = 1.24;
+let blade_cup    = 0.34;
+
+settings { derivations = 56; elasticity = 0; width_scale = 1; }
+
+let stalk_steps  = 16;
+let blade_steps  = 14;
+
+fn trav_r(t)     = trunk_w * lerp(1.30, 0.96, smoothstep(0.0, 0.20, clamp(t, 0, 1))) * lerp(1.0, 0.88, smoothstep(0.25, 0.96, clamp(t, 0, 1)));
+fn paddle_w(t)   = blade_w * lerp(0.18, 1.0, smoothstep(0.0, 0.24, clamp(t, 0, 1))) * (0.94 + 0.12 * sin(180 * clamp(t, 0, 1))) * lerp(1.0, 0.0, smoothstep(0.76, 1.0, clamp(t, 0, 1)) ^ 1.25);
+fn paddle_cup(t) = blade_cup * lerp(1.15, 0.30, smoothstep(0.05, 0.92, clamp(t, 0, 1)));
+fn pair_u(i)     = i / max(1, max(3, round(fan_pairs)) - 1);
+
+axiom:
+  '(2) ContourSides(12) ContourCircle !(trav_r(0.0) * 1.06) StartGC
+  TravTrunk(0);
+
+TravTrunk(k) :
+  when k < stalk_steps ->
+    !(trav_r(k / stalk_steps) * 0.94) F((trunk_h / stalk_steps) * 0.72)
+    !(trav_r((k + 0.7) / stalk_steps) * 1.05) F((trunk_h / stalk_steps) * 0.28)
+    TravTrunk(k + 1)
+  else ->
+    !(trunk_w * 0.86) F(0.28) EndGC
+    '(1) ContourSides(10) ScaleContour(1.45, 0.65) ContourCircle !(trunk_w * 0.72) StartGC
+    F(0.45) !(trunk_w * 0.56) F(0.45) EndGC
+    [ +(0) TravFanSpan(0, max(3, round(fan_pairs))) ]
+    [ &(2) '(1) ContourSides(6) ScaleContour(1.25, 0.55) ContourCup(0.18) !(0.18) StartGC F(petiole_len * 0.82) !(blade_w * 0.32) F(blade_len * 0.45) !(0) F(blade_len * 0.28) EndGC ];
+
+(* Distichous single-plane peacock fan: alternating + and - yaw in one vertical plane *)
+TravFanSpan(lo, hi) :
+  when hi - lo > 1 ->
+    TravFanSpan(lo, floor((lo + hi) / 2))
+    TravFanSpan(floor((lo + hi) / 2), hi)
+  else ->
+    [ +(lerp(fan_spread, 14.0, pair_u(lo)))
+      f(lerp(-0.14, 0.44, pair_u(lo)))
+      [ '(2) ContourSides(6) ScaleContour(1.10, 0.55) ContourCup(0.16) !(0.16) StartGC F(0.38) !(0.12) F(0.28) EndGC ]
+      TravPetiole(petiole_len * lerp(0.90, 1.08, sin(180 * pair_u(lo))), 1, pair_u(lo)) ]
+    [ -(lerp(fan_spread, 14.0, pair_u(lo)))
+      f(lerp(-0.14, 0.44, pair_u(lo)))
+      [ '(2) ContourSides(6) ScaleContour(1.10, 0.55) ContourCup(0.16) !(0.16) StartGC F(0.38) !(0.12) F(0.28) EndGC ]
+      TravPetiole(petiole_len * lerp(0.90, 1.08, sin(180 * pair_u(lo))), -1, pair_u(lo)) ];
+
+TravPetiole(plen, side, u) ->
+  '(2) ContourSides(6) ScaleContour(1.20, 0.82) ContourCircle
+  !(0.15) StartGC F(plen * 0.36)
+  '(1) !(0.12) F(plen * 0.38)
+  !(0.095) F(plen * 0.26) EndGC
+  [ &(4 * lerp(1.0, 0.3, u))
+    '(1) ContourSides(10) ContourCup(paddle_cup(0.0)) ScaleContour(1.0, 0.32)
+    !(paddle_w(0.02)) StartGC
+    PaddleSeg(0, blade_len * lerp(0.92, 1.05, sin(180 * u))) ];
+
+PaddleSeg(s, bl) :
+  when s < blade_steps - 1 ->
+    &(lerp(0.6, 2.8, s / blade_steps))
+    ContourCup(paddle_cup(s / blade_steps))
+    ScaleContour(1.0, lerp(0.32, 0.18, s / blade_steps))
+    !(paddle_w((s + 0.5) / blade_steps))
+    F(bl / blade_steps)
+    PaddleSeg(s + 1, bl)
+  else ->
+    &(3.2) ContourCup(paddle_cup(0.96)) ScaleContour(1.0, 0.16)
+    !(0) F(bl / blade_steps) EndGC;

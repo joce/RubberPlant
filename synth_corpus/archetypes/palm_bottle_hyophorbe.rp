@@ -1,0 +1,86 @@
+(* Hyophorbe lagenicaulis (Bottle Palm):
+   Dramatically swollen squat smooth-GC bottle-shaped trunk shaped with an fn
+   profile curve, pinching sharply into a slender green ringed crownshaft topped
+   by a bold sculptural crown of 6 stout arching pinnate fronds. *)
+
+let trunk_h      = 3.4;
+let belly_w      = 1.98;
+let neck_w       = 0.54;
+let shaft_h      = 1.25;
+let frond_n      = 7;
+let frond_len    = 5.2;
+let frond_droop  = 68.0;
+let pinna_len    = 1.28;
+
+settings { derivations = 76; elasticity = 0; width_scale = 1; }
+
+let bottle_steps = 26;
+let shaft_steps  = 7;
+let rach_steps   = 24;
+
+(* Smooth squat bottle contour: narrow base flare -> fat lower belly -> pinched neck *)
+fn bottle_r(t) =
+  lerp(neck_w, belly_w,
+    smoothstep(0.0, 0.30, clamp(t, 0, 1)) * (1.0 - smoothstep(0.36, 0.94, clamp(t, 0, 1)))
+  )
+  + 0.42 * (1.0 - smoothstep(0.0, 0.20, clamp(t, 0, 1)))
+  + 0.04 * sin(180 * 6 * clamp(t, 0, 1)) * smoothstep(0.18, 0.85, clamp(t, 0, 1));
+
+fn bottle_env(t) = (sin(180 * clamp((t - 0.16) / 0.84, 0, 1)) ^ 0.54) * lerp(1.06, 0.38, smoothstep(0.68, 1.0, clamp(t, 0, 1)));
+fn bot_u(i)      = i / max(1, max(4, round(frond_n)) - 1);
+
+axiom:
+  '(2) ContourSides(16) ContourCircle !(bottle_r(0.0) * 1.04) StartGC
+  BottleBody(0);
+
+BottleBody(k) :
+  when k < bottle_steps ->
+    &(0.32 * cos(180 * k / bottle_steps))
+    !(bottle_r((k + 0.5) / bottle_steps))
+    F(trunk_h / bottle_steps)
+    BottleBody(k + 1)
+  else ->
+    !(neck_w * 0.96) F(0.18) EndGC
+    '(1) ContourSides(14) ContourCircle !(neck_w * 0.98) StartGC
+    BottleShaft(0);
+
+BottleShaft(m) :
+  when m < shaft_steps ->
+    !(neck_w * lerp(0.98, 0.72, m / shaft_steps) * (1.0 + 0.05 * sin(180 * m / shaft_steps)))
+    F(shaft_h / shaft_steps)
+    BottleShaft(m + 1)
+  else ->
+    !(neck_w * 0.66) F(0.18) EndGC $
+    [ &(4) '(1) ContourSides(6) ContourV(0.75) !(0.12) StartGC F(frond_len * 0.28) !(0.06) F(frond_len * 0.24) !(0) F(frond_len * 0.14) EndGC ]
+    BottleCrown(0, max(4, round(frond_n)));
+
+BottleCrown(i, total) :
+  when i < total ->
+    [ /(i * (360 / max(1, total)) + 16 * sin(i * 119))
+      f(lerp(-0.10, 0.24, bot_u(i)))
+      &(lerp(88.0, 26.0, bot_u(i))) $
+      BottleRachis(0, bot_u(i)) ]
+    BottleCrown(i + 1, total)
+  else -> empty;
+
+BottleRachis(s, u) :
+  when s < rach_steps ->
+    &(frond_droop * lerp(1.16, 0.58, u) / rach_steps * lerp(0.50, 1.56, s / rach_steps))
+    '(1) !(0.155 * lerp(1.0, 0.16, s / rach_steps))
+    F(frond_len * lerp(1.04, 0.84, u) / rach_steps)
+    BottlePair((s + 0.5) / rach_steps, u)
+    BottleRachis(s + 1, u)
+  else ->
+    '(1) !(0.028) F(0.16)
+    [ +(20) BottleLeaf(pinna_len * 0.36, 0.056) ]
+    [ -(20) BottleLeaf(pinna_len * 0.36, 0.056) ];
+
+BottlePair(t, u) :
+  when t > 0.16 && t < 0.98 ->
+    [ +(52) ^(26) /(14)  BottleLeaf(pinna_len * bottle_env(t) * lerp(1.04, 0.88, u), 0.145 * bottle_env(t) + 0.032) ]
+    [ -(52) ^(26) /(-14) BottleLeaf(pinna_len * bottle_env(t) * lerp(1.04, 0.88, u), 0.145 * bottle_env(t) + 0.032) ]
+  else -> empty;
+
+BottleLeaf(ll, lw) as
+  '(1) ContourSides(4) ContourV(0.66) !(0.022) StartGC
+  ^(8) !(lw) F(ll * 0.38) &(12) !(lw * 0.68) F(ll * 0.34) &(16) !(0) F(ll * 0.28) EndGC;

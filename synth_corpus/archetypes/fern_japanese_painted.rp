@@ -1,0 +1,85 @@
+(* Japanese Painted Fern (Athyrium niponicum):
+   Low spreading woodland mound of arching triangular bipinnate fronds featuring
+   strongly contrasting burgundy-red rachises and feathery green pinna tiers. *)
+
+let frond_n      = 15;
+let stipe_len    = 1.12;
+let blade_len    = 3.15;
+let pinna_span   = 1.72;
+let arch_deg     = 58.0;
+let rachis_w     = 0.082;
+let pinnule_sz   = 0.36;
+
+settings { derivations = 58; elasticity = 0; width_scale = 1; }
+
+let tiers   = 9;
+let total_f = max(6, round(frond_n));
+
+fn frac(x)        = x - floor(x);
+fn frond_u(i)     = i / max(1, total_f - 1);
+fn tri_env(t)     = lerp(0.95, 1.00, smoothstep(0.0, 0.15, clamp(t, 0, 1))) * lerp(1.00, 0.16, smoothstep(0.16, 1.0, clamp(t, 0, 1)) ^ 0.90);
+fn pinnule_env(u) = lerp(1.00, 0.25, clamp(u, 0, 1) ^ 0.85);
+fn arch_step(t)   = lerp(0.55, 1.52, clamp(t, 0, 1));
+
+axiom:
+  '(4) ContourSides(8) ContourCircle !(0.28) StartGC F(0.12) !(0.22) F(0.10) EndGC
+  SplitEmit(0, total_f);
+
+SplitEmit(a, b) :
+  when b - a > 1 ->
+    SplitEmit(a, floor((a + b) / 2)) SplitEmit(floor((a + b) / 2), b)
+  else ->
+    [ /(a * 137.508 + (frac(a * 0.413) - 0.5) * 14.0)
+      &(lerp(48.0, 14.0, frond_u(a) ^ 0.85)) $
+      '(4) ContourSides(6) ContourCircle !(rachis_w * lerp(1.08, 0.78, frond_u(a))) StartGC
+      PaintedStipe(0, lerp(1.08, 0.74, frond_u(a))) ];
+
+PaintedStipe(k, sc) :
+  when k < 3 ->
+    &(4.2) !(rachis_w * sc * lerp(1.04, 0.80, k / 3.0)) F(stipe_len * sc / 3.0)
+    PaintedStipe(k + 1, sc)
+  else ->
+    PaintedRachis(0, sc);
+
+PaintedRachis(k, sc) :
+  when k < tiers ->
+    &(arch_deg / tiers * arch_step(k / tiers))
+    '(4) !(rachis_w * sc * lerp(0.76, 0.16, k / tiers))
+    F(blade_len * sc / tiers * lerp(1.10, 0.74, k / tiers))
+    [ +(lerp(78, 56, k / tiers)) ^(5) /(9)
+      '(4) MidRib(0, max(3, round(lerp(7, 3, k / tiers))), pinna_span * sc * tri_env(k / tiers), k / tiers) ]
+    [ -(lerp(78, 56, k / tiers)) ^(5) \(9)
+      '(4) MidRib(0, max(3, round(lerp(7, 3, k / tiers))), pinna_span * sc * tri_env(k / tiers), k / tiers) ]
+    PaintedRachis(k + 1, sc)
+  else ->
+    !(0) F(0.06 * sc) EndGC
+    '(1) PaintedTip(pinnule_sz * sc * 0.88);
+
+MidRib(j, segs, span, t_b) :
+  when j == 0 ->
+    '(4) ContourCircle !(0.030 * lerp(1.0, 0.55, t_b)) StartGC &(2.0) F(span / segs * 0.82)
+    PaintedPinnules(0.08, t_b) MidRib(1, segs, span, t_b)
+  when j < segs ->
+    &(2.6) '(4) !(0.028 * lerp(1.0, 0.45, t_b) * (1.0 - 0.80 * j / segs))
+    F(span / segs * lerp(1.08, 0.74, j / segs))
+    PaintedPinnules((j + 0.45) / segs, t_b) MidRib(j + 1, segs, span, t_b)
+  else ->
+    !(0) F(0.03) EndGC '(1) PaintedTip(pinnule_sz * 0.68 * lerp(1.0, 0.62, t_b));
+
+PaintedPinnules(u, t_b) :
+  when u < 0.76 ->
+    [ +(lerp(72, 52, u)) ^(5) /(8) '(1) ToothedLeaf(pinnule_sz * 1.18 * pinnule_env(u) * lerp(1.0, 0.68, t_b)) ]
+    [ -(lerp(72, 52, u)) ^(5) \(8) '(1) ToothedLeaf(pinnule_sz * 1.18 * pinnule_env(u) * lerp(1.0, 0.68, t_b)) ]
+  else ->
+    [ +(52) ^(4) /(6) '(1) PaintedTip(pinnule_sz * 0.72 * pinnule_env(u)) ]
+    [ -(52) ^(4) \(6) '(1) PaintedTip(pinnule_sz * 0.72 * pinnule_env(u)) ];
+
+ToothedLeaf(s) as
+  { . +(72) f(s * 0.14) -(44) f(s * 0.22) +(42) f(s * 0.16) -(56) f(s * 0.22)
+    +(36) f(s * 0.16) -(54) f(s * 0.20) -(24) f(s * 0.12) -(88) f(s * 0.12)
+    -(24) f(s * 0.20) -(54) f(s * 0.16) +(36) f(s * 0.22) -(56) f(s * 0.16)
+    +(42) f(s * 0.22) -(44) f(s * 0.14) };
+
+PaintedTip(s) as
+  { . +(64) f(s * 0.24) -(42) f(s * 0.34) -(18) f(s * 0.26) -(24) f(s * 0.16)
+    -(72) f(s * 0.16) -(24) f(s * 0.26) -(18) f(s * 0.34) -(42) f(s * 0.24) };

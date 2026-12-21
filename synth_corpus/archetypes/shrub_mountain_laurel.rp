@@ -1,0 +1,88 @@
+(* Mountain Laurel (Kalmia latifolia):
+   Sculptural gnarly twisted multi-stem woodland shrub crowned by oblong
+   evergreen foliage and corymbs of angular 5-sided cupped blossoms. *)
+
+let limb_len     = 0.36;
+let limb_w       = 0.056;
+let twist_ang    = 27.0;
+let fork_spread  = 35.0;
+let leaf_len     = 0.21;
+let cup_size     = 0.095;
+let cup_depth    = 0.56;
+let gnarl_prob   = 0.88;
+
+settings { derivations = 20; elasticity = 0; width_scale = 1; }
+
+fn lw(i) = sin(i * 119.3 + 47.1);
+fn corymb_scale(j) = lerp(0.88, 1.08, abs(sin(j * 53.0)));
+
+axiom:
+  LaurelRoot(0, 5, 22.0, 0.14, 18.0, 1)
+  LaurelRoot(0, 3, 74.0, 0.06, 8.0, -1);
+
+LaurelRoot(i, n, az0, rad, tilt, s0) :
+  when i < n ->
+    [ /(az0 + i * (360.0 / n) + lw(i + az0) * 18.0)
+      &(90) f(rad + lw(i * 3.0) * 0.03) ^(90)
+      &(tilt + lw(i * 5.0 + az0) * 7.0)
+      GnarlLimb(limb_len * (0.92 + lw(i * 7.0) * 0.12), limb_w * (0.92 + 0.12 * (rad < 0.1)), 4, i * 19 + az0, s0 * (1 - 2 * (i % 2))) ]
+    LaurelRoot(i + 1, n, az0, rad, tilt, s0)
+  else -> empty;
+
+GnarlLimb(seg, wd, rem, si, d) :
+  when rem <= 0 weight 1.0 ->
+    '(2) !(max(0.010, wd)) F(seg * 0.42)
+    LaurelCanopy(leaf_len, cup_size, si)
+  when rem > 0 weight 1.0 ->
+    '(2) ContourSides(6) ContourCircle !(wd) StartGC
+      F(seg * 0.36) +(d * twist_ang) ^(10) /(d * 24.0) !(wd * 0.88)
+      F(seg * 0.36) -(d * twist_ang * 0.82) &(8) !(wd * 0.80)
+      F(seg * 0.34) EndGC
+    [ +(fork_spread * d) /(si * 61.0) &(12) GnarlLimb(seg * 0.84, max(0.013, wd * 0.72), rem - 1, si + 5, -d) ]
+    [ -(fork_spread * 0.82 * d) /(si * 61.0 + 166.0) &(14) GnarlLimb(seg * 0.80, max(0.012, wd * 0.70), rem - 1, si + 9, d) ]
+  when rem > 0 weight gnarl_prob ->
+    '(2) ContourSides(6) ContourCircle !(wd) StartGC
+      F(seg * 0.34) -(d * twist_ang * 1.12) &(12) /(-d * 32.0) !(wd * 0.86)
+      F(seg * 0.38) +(d * twist_ang * 0.76) ^(11) !(wd * 0.78)
+      F(seg * 0.32) EndGC
+    [ +(fork_spread * 0.72 * d) /(si * 47.0 + 88.0) &(16) GnarlLimb(seg * 0.82, max(0.012, wd * 0.72), rem - 1, si + 11, -d) ]
+    -(d * 18.0) ^(6) GnarlLimb(seg * 0.86, max(0.012, wd * 0.74), rem - 1, si + 13, -d);
+
+LaurelCanopy(ls, cs, si) ->
+  [ /(0)   &(34) LaurelCluster(ls * 0.96, 4, si) ]
+  [ /(120) &(38) LaurelCluster(ls * 0.92, 4, si + 2) ]
+  [ /(240) &(36) LaurelCluster(ls * 0.94, 4, si + 4) ]
+  ^(6) CorymbRing(0, 6, cs, si);
+
+LaurelCluster(ls, rem, si) :
+  when rem <= 0 ->
+    '(1) !(0.006) F(ls * 0.24) LaurelLeaf(ls * 0.98)
+  else ->
+    '(1) !(0.007) F(ls * 0.30)
+    [ +(48) &(22) LaurelLeaf(ls * lerp(0.84, 1.04, rem / 4.0)) ]
+    [ -(48) &(22) LaurelLeaf(ls * lerp(0.84, 1.04, rem / 4.0)) ]
+    /(72) LaurelCluster(ls * 0.94, rem - 1, si + 3);
+
+CorymbRing(j, n, cs, si) :
+  when j < n ->
+    [ /(j * (360.0 / n) + lw(j + si) * 12.0) &(34 + (j % 2) * 16.0)
+      '(1) !(0.006) F(cs * 1.45)
+      KalmiaCup(cs * corymb_scale(j)) ]
+    CorymbRing(j + 1, n, cs, si)
+  else ->
+    '(1) !(0.006) F(cs * 1.10) KalmiaCup(cs * 1.08);
+
+KalmiaCup(r) ->
+  [ /(0)   &(44) CupLobe(r) ]
+  [ /(72)  &(44) CupLobe(r) ]
+  [ /(144) &(44) CupLobe(r) ]
+  [ /(216) &(44) CupLobe(r) ]
+  [ /(288) &(44) CupLobe(r) ]
+  '(3) ContourSides(5) ContourCircle !(r * 0.14) StartGC F(r * 0.28) !(r * 0.36) F(r * 0.22) !(0.0) F(r * 0.16) EndGC;
+
+CupLobe(s) as
+  '(6) ContourSides(4) ContourCup(cup_depth) StartGC
+    !(s * 0.18) F(s * 0.26) !(s * 0.56) F(s * 0.36) !(s * 0.44) F(s * 0.26) !(s * 0.10) F(s * 0.18) EndGC;
+
+LaurelLeaf(s) as
+  '(1) { . +(30) f(s * 0.30) -(20) f(s * 0.38) -(20) f(s * 0.32) -(118) f(s * 0.32) -(20) f(s * 0.38) -(20) f(s * 0.30) };

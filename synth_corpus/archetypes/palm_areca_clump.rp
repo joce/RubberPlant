@@ -1,0 +1,81 @@
+(* Dypsis lutescens (Areca Butterfly Palm):
+   Multi-stemmed clustering clump of slender ringed golden canes arching
+   outward from a tight root mound with stochastic cane heights and leans,
+   each cane topped by feathery arching pinnate crowns. *)
+
+let cane_n       = 8;
+let max_cane_h   = 6.4;
+let cane_w       = 0.24;
+let clump_spread = 18.0;
+let frond_n      = 10;
+let frond_len    = 3.4;
+let frond_droop  = 54.0;
+let pinna_len    = 0.86;
+
+settings { derivations = 76; elasticity = 0; width_scale = 1; }
+
+let cane_steps   = 18;
+let arc_steps    = 20;
+
+fn cane_r(t)     = cane_w * lerp(1.22, 0.72, smoothstep(0.0, 0.96, clamp(t, 0, 1)));
+fn butter_env(t) = (sin(180 * clamp((t - 0.12) / 0.88, 0, 1)) ^ 0.54) * lerp(1.04, 0.36, smoothstep(0.68, 1.0, clamp(t, 0, 1)));
+fn areca_u(i)    = i / max(1, max(4, round(frond_n)) - 1);
+
+axiom:
+  '(2) ContourSides(10) ContourCircle !(cane_w * 2.2) StartGC
+  F(0.14) !(cane_w * 1.9) F(0.10) EndGC
+  CaneRing(0, max(3, round(cane_n)));
+
+CaneRing(i, total) :
+  when i < total ->
+    [ /(i * (360 / max(1, total)) + 14 * sin(i * 113))
+      &(90) f(lerp(0.04, 0.34, i / max(1, total - 1))) ^(90)
+      &(lerp(clump_spread * 0.32, clump_spread * 1.15, i / max(1, total - 1)))
+      CaneChoice(lerp(1.0, 0.58, i / max(1, total - 1))) ]
+    CaneRing(i + 1, total)
+  else -> empty;
+
+CaneChoice(hscale) :
+  weight 3 -> '(3) ContourSides(8) ContourCircle !(cane_r(0.0) * 1.08) StartGC GoldenCane(0, max_cane_h * hscale * 1.00, 1.0)
+  weight 2 -> '(3) ContourSides(8) ContourCircle !(cane_r(0.0) * 1.04) StartGC GoldenCane(0, max_cane_h * hscale * 0.84, 1.35)
+  weight 1 -> '(3) ContourSides(8) ContourCircle !(cane_r(0.0) * 1.12) StartGC GoldenCane(0, max_cane_h * hscale * 1.14, 0.75);
+
+GoldenCane(k, ch, curl) :
+  when k < cane_steps ->
+    &(0.85 * curl * lerp(0.6, 1.4, k / cane_steps))
+    '(3) !(cane_r(k / cane_steps) * 0.90) F((ch / cane_steps) * 0.78)
+    '(2) !(cane_r((k + 0.8) / cane_steps) * 1.10) F((ch / cane_steps) * 0.22)
+    GoldenCane(k + 1, ch, curl)
+  else ->
+    '(1) !(cane_w * 0.64) F(0.32) !(cane_w * 0.48) F(0.26) EndGC $
+    ArecaCrown(0, max(4, round(frond_n)), lerp(0.76, 1.04, clamp(ch / max(0.5, max_cane_h), 0, 1)));
+
+ArecaCrown(j, fn_cnt, fscale) :
+  when j < fn_cnt ->
+    [ /(j * 137.508 + 13 * sin(j * 47))
+      &(lerp(82.0, 18.0, areca_u(j))) $
+      ArecaRachis(0, areca_u(j), fscale) ]
+    ArecaCrown(j + 1, fn_cnt, fscale)
+  else -> empty;
+
+ArecaRachis(s, u, fscale) :
+  when s < arc_steps ->
+    &(frond_droop * lerp(1.12, 0.56, u) / arc_steps * lerp(0.60, 1.48, s / arc_steps))
+    '(3) !(cane_w * 0.20 * lerp(1.0, 0.16, s / arc_steps))
+    F(frond_len * fscale * lerp(1.04, 0.78, u) / arc_steps)
+    ArecaPair((s + 0.5) / arc_steps, fscale, u)
+    ArecaRachis(s + 1, u, fscale)
+  else ->
+    '(1) !(0.016) F(0.12)
+    [ +(20) ButterflyLeaf(pinna_len * 0.30 * fscale, 0.032) ]
+    [ -(20) ButterflyLeaf(pinna_len * 0.30 * fscale, 0.032) ];
+
+ArecaPair(t, fscale, u) :
+  when t > 0.16 && t < 0.98 ->
+    [ +(54) ^(22) /(12)  ButterflyLeaf(pinna_len * butter_env(t) * fscale * lerp(1.02, 0.84, u), 0.072 * butter_env(t) + 0.018) ]
+    [ -(54) ^(22) /(-12) ButterflyLeaf(pinna_len * butter_env(t) * fscale * lerp(1.02, 0.84, u), 0.072 * butter_env(t) + 0.018) ]
+  else -> empty;
+
+ButterflyLeaf(pl, pw) as
+  '(1) ContourSides(4) ContourV(0.46) !(0.016) StartGC
+  ^(8) !(pw) F(pl * 0.38) &(18) !(pw * 0.66) F(pl * 0.34) &(24) !(0) F(pl * 0.28) EndGC;

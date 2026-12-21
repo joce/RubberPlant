@@ -1,0 +1,93 @@
+(* Scouring-Rush Horsetail (Equisetum hyemale):
+   Architectural stand of tall jointed segmented green stems marked by crisp
+   dark nodal rings, toothed collars, sparse whorled side shoots, and cones. *)
+
+let stem_n       = 15;
+let stem_h       = 6.2;
+let stem_w       = 0.165;
+let nodes_n      = 9;
+let shoot_len    = 1.05;
+let lean_deg     = 6.5;
+let cone_h       = 0.34;
+
+settings { derivations = 48; elasticity = 0; width_scale = 1; }
+
+let n_stems = max(7, round(stem_n));
+let n_nodes = max(5, round(nodes_n));
+
+fn frac(x)     = x - floor(x);
+fn stem_sc(i)  = lerp(1.06, 0.56, frac(i * 0.618) ^ 0.90);
+fn stem_rad(i) = lerp(0.24, 1.18, sqrt((i + 0.5) / n_stems));
+fn node_w(t)   = lerp(1.04, 0.72, clamp(t, 0, 1) ^ 0.85);
+fn sway_d(i)   = lean_deg * (frac(i * 0.371) - 0.35);
+
+axiom:
+  StandLoop(0, n_stems);
+
+StandLoop(i, total) :
+  when i < total ->
+    [ /(i * 137.508 + (frac(i * 0.293) - 0.5) * 20.0)
+      &(90) f(stem_rad(i)) ^(90)
+      &(sway_d(i)) $
+      JointStem(0, stem_h * stem_sc(i), stem_w * lerp(1.08, 0.76, frac(i * 0.618)), i, (i % 3) == 0, (i % 2) == 0) ]
+    StandLoop(i + 1, total)
+  else -> empty;
+
+JointStem(k, h, w0, id, has_whorl, has_cone) :
+  when k < n_nodes ->
+    [ '(1) ContourSides(10) ContourCircle !(w0 * node_w(k / n_nodes)) StartGC
+      F(h / n_nodes * 0.87) EndGC ]
+    f(h / n_nodes * 0.87)
+    [ '(0) ContourSides(10) ContourCircle !(w0 * node_w(k / n_nodes) * 1.16) StartGC
+      F(h / n_nodes * 0.13) EndGC ]
+    NodeTeeth(w0 * node_w(k / n_nodes) * 1.20)
+    WhorlEmit(k, has_whorl, w0, id)
+    f(h / n_nodes * 0.13)
+    &(lerp(0.8, -0.5, frac((k + id) * 0.419)))
+    JointStem(k + 1, h, w0, id, has_whorl, has_cone)
+  when has_cone == 1 ->
+    StrobilusCone(cone_h * lerp(0.88, 1.12, frac(id * 0.517)), w0 * 0.86)
+  else ->
+    [ '(1) ContourSides(8) ContourCircle !(w0 * 0.72) StartGC F(0.18) !(0) F(0.10) EndGC ];
+
+WhorlEmit(k, has_whorl, w0, id) :
+  when has_whorl == 1 && k >= floor(n_nodes * 0.42) && k < n_nodes - 1 ->
+    SideWhorl(0, 6, shoot_len * lerp(1.08, 0.58, (k - floor(n_nodes * 0.42)) / max(1, n_nodes - floor(n_nodes * 0.42))), id * 17 + k * 23)
+  else -> empty;
+
+SideWhorl(j, total, len, spin) :
+  when j < total ->
+    [ /(j * (360.0 / total) + spin) &(lerp(42, 32, j % 2)) $
+      SideShoot(0, len * lerp(1.06, 0.82, j % 2)) ]
+    SideWhorl(j + 1, total, len, spin)
+  else -> empty;
+
+SideShoot(m, len) :
+  when m < 4 ->
+    [ '(1) ContourSides(6) ContourCircle !(0.036 * lerp(1.0, 0.55, m / 4.0)) StartGC
+      F(len * 0.21) EndGC ]
+    f(len * 0.21)
+    [ '(0) ContourSides(6) ContourCircle !(0.044 * lerp(1.0, 0.55, m / 4.0)) StartGC
+      F(len * 0.04) EndGC ]
+    f(len * 0.04)
+    ^(8) SideShoot(m + 1, len)
+  else ->
+    [ '(1) ContourSides(5) ContourCircle !(0.022) StartGC F(len * 0.14) !(0) F(0.06) EndGC ];
+
+NodeTeeth(r) ->
+  [ /(0)   &(18) '(0) CollarTooth(r * 0.45) ]
+  [ /(60)  &(18) '(0) CollarTooth(r * 0.45) ]
+  [ /(120) &(18) '(0) CollarTooth(r * 0.45) ]
+  [ /(180) &(18) '(0) CollarTooth(r * 0.45) ]
+  [ /(240) &(18) '(0) CollarTooth(r * 0.45) ]
+  [ /(300) &(18) '(0) CollarTooth(r * 0.45) ];
+
+CollarTooth(s) as
+  { . +(76) f(s * 0.28) -(64) f(s * 0.56) -(104) f(s * 0.56) -(64) f(s * 0.28) };
+
+StrobilusCone(h, w) as
+  [ '(2) ContourSides(8) ContourCircle !(w * 0.45) StartGC
+    !(w * 1.18) F(h * 0.24)
+    !(w * 1.24) F(h * 0.34)
+    !(w * 0.96) F(h * 0.24)
+    !(0) F(h * 0.22) EndGC ];

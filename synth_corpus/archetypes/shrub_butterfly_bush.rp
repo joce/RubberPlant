@@ -1,0 +1,92 @@
+(* Butterfly Bush (Buddleja davidii):
+   Fountain-shaped arching multi-stem shrub whose long weeping tips terminate
+   in dramatic conical purple floral plumes flecked with warm orange eyes. *)
+
+let cane_len    = 0.34;
+let cane_w      = 0.038;
+let fountain_b  = 11.2;
+let plume_len   = 0.56;
+let plume_r     = 0.125;
+let lance_len   = 0.31;
+let split_prob  = 0.92;
+
+settings { derivations = 22; elasticity = 0; width_scale = 1; }
+
+fn bfw(i) = sin(i * 97.9 + 5.7);
+fn plume_env(t) = lerp(1.00, 0.24, smoothstep(0.0, 1.0, t));
+
+axiom:
+  BudRing(0, 6, 12.0, 0.08, 12.0, cane_len * 1.10, cane_w * 1.06, 5)
+  BudRing(0, 8, 36.0, 0.18, 24.0, cane_len * 1.00, cane_w * 0.94, 4)
+  BudRing(0, 7, 58.0, 0.27, 38.0, cane_len * 0.90, cane_w * 0.82, 4);
+
+BudRing(i, n, az0, rad, pitch, l, w, steps) :
+  when i < n ->
+    [ /(az0 + i * (360.0 / n) + bfw(i * 1.9 + az0) * 24.0)
+      &(90) f(rad + bfw(i * 3.0) * 0.03) ^(90)
+      &(pitch + bfw(i * 5.0 + az0) * 7.0)
+      BudCane(l, w, steps, i * 13 + az0, 1 - 2 * (i % 2)) ]
+    BudRing(i + 1, n, az0, rad, pitch, l, w, steps)
+  else -> empty;
+
+BudCane(l, w, k, si, d) :
+  when k <= 0 weight 1.0 ->
+    '(1) !(0.008) F(l * 0.35)
+    [ +(48) &(20) LanceLeaf(lance_len * 0.86) ]
+    [ -(48) &(20) LanceLeaf(lance_len * 0.84) ]
+    BudPlume(0, 9, plume_len, plume_r, si)
+  when k > 0 weight 1.0 ->
+    $ '(2) ContourSides(5) ContourCircle !(w) StartGC
+      F(l * 0.50) +(d * 10.0) &(fountain_b) !(max(0.010, w * 0.87)) F(l * 0.52) EndGC
+    /(90)
+    [ +(58) &(22) LanceLeaf(lance_len * lerp(0.88, 1.14, k / 5.0)) ]
+    [ -(58) &(22) LanceLeaf(lance_len * lerp(0.88, 1.14, k / 5.0)) ]
+    [ +(28) &(34) LanceLeaf(lance_len * 0.96) ]
+    [ -(28) &(34) LanceLeaf(lance_len * 0.94) ]
+    BudCane(l * 0.94, max(0.010, w * 0.87), k - 1, si + 3, -d)
+  when k > 0 weight split_prob ->
+    $ '(2) ContourSides(5) ContourCircle !(w) StartGC
+      F(l * 0.48) -(d * 11.0) &(fountain_b * 0.88) !(max(0.010, w * 0.86)) F(l * 0.52) EndGC
+    [ +(d * 34.0) /(si * 37.0) &(6) BudLateral(l * 0.72, max(0.008, w * 0.62), min(k - 1, 2), si + 5) ]
+    /(90)
+    [ +(54) &(20) LanceLeaf(lance_len * 1.06) ]
+    [ -(54) &(20) LanceLeaf(lance_len * 1.04) ]
+    [ +(24) &(30) LanceLeaf(lance_len * 0.92) ]
+    [ -(24) &(30) LanceLeaf(lance_len * 0.90) ]
+    BudCane(l * 0.92, max(0.010, w * 0.86), k - 1, si + 7, -d);
+
+BudLateral(l, w, k, si) :
+  when k <= 0 ->
+    '(1) !(0.007) F(l * 0.30) BudPlume(0, 7, plume_len * 0.76, plume_r * 0.80, si)
+  else ->
+    $ '(2) !(w) F(l * 0.65) &(10)
+    [ +(56) &(18) LanceLeaf(lance_len * 0.82) ]
+    [ -(56) &(18) LanceLeaf(lance_len * 0.80) ]
+    /(90) BudLateral(l * 0.86, max(0.007, w * 0.80), k - 1, si + 4);
+
+BudPlume(k, tiers, plen, prad, si) :
+  when k < tiers ->
+    '(1) !(lerp(0.008, 0.004, k / max(1.0, tiers))) F(plen / tiers) &(3.0)
+    /(k * 137.508 + si * 23.0)
+    PlumeWhorl(0, 7, prad * plume_env(k / max(1.0, tiers - 1.0)), k % 3)
+    BudPlume(k + 1, tiers, plen, prad, si)
+  else ->
+    '(6) ContourSides(5) ContourCircle !(0.010) StartGC F(0.022) !(0.026) F(0.032) !(0.0) F(0.026) EndGC;
+
+PlumeWhorl(j, n, r, eye) :
+  when j < n ->
+    [ /(j * (360.0 / n)) &(58)
+      PlumeFloret(r * 0.62, (eye == 0) && (j % 2 == 0)) ]
+    PlumeWhorl(j + 1, n, r, eye)
+  else -> empty;
+
+PlumeFloret(r, has_eye) :
+  when has_eye > 0 as
+    '(6) ContourSides(5) ContourCircle !(r * 0.24) StartGC
+      F(r * 0.36) !(r * 0.68) F(r * 0.56) '(7) !(r * 0.42) F(r * 0.26) !(0.0) F(r * 0.16) EndGC
+  else as
+    '(6) ContourSides(5) ContourCircle !(r * 0.24) StartGC
+      F(r * 0.36) !(r * 0.68) F(r * 0.56) !(r * 0.44) F(r * 0.30) !(0.0) F(r * 0.18) EndGC;
+
+LanceLeaf(s) as
+  '(1) { . +(28) f(s * 0.36) -(18) f(s * 0.34) -(20) f(s * 0.30) -(140) f(s * 0.30) -(20) f(s * 0.34) -(18) f(s * 0.36) };

@@ -1,0 +1,114 @@
+(* Rattlesnake Fern (Botrychium virginianum):
+   Single erect fleshy stalk splitting cleanly at a Y-junction into one broad
+   horizontal triangular lacy sterile blade and one tall upright spore panicle. *)
+
+let stalk_h      = 2.65;
+let stalk_w      = 0.16;
+let blade_len    = 3.45;
+let blade_span   = 2.45;
+let blade_tilt   = 82.0;
+let panicle_h    = 2.55;
+let panicle_w    = 0.92;
+let bead_r       = 0.068;
+
+settings { derivations = 54; elasticity = 0; width_scale = 1; }
+
+let stalk_segs  = 6;
+let main_tiers  = 7;
+let pan_segs    = 6;
+
+fn frac(x)        = x - floor(x);
+fn wing_env(t)    = lerp(1.00, 0.18, clamp(t, 0, 1) ^ 0.90);
+fn pan_env(t)     = lerp(1.00, 0.22, clamp(t, 0, 1) ^ 0.95);
+fn sub_taper(u)   = lerp(1.00, 0.24, clamp(u, 0, 1) ^ 0.86);
+
+axiom:
+  '(2) ContourSides(8) ContourCircle !(stalk_w * 1.18) StartGC
+  CommonStalk(0);
+
+CommonStalk(k) :
+  when k < stalk_segs ->
+    +(lerp(0.8, -0.6, k / stalk_segs))
+    &(1.2)
+    !(stalk_w * lerp(1.16, 0.84, k / stalk_segs))
+    F(stalk_h / stalk_segs)
+    CommonStalk(k + 1)
+  else ->
+    EndGC
+    [ &(blade_tilt) $
+      '(1) ContourSides(6) ContourCircle !(stalk_w * 0.62) StartGC
+      TernateBlade(0) ]
+    [ ^(-4) $
+      '(2) ContourSides(6) ContourCircle !(stalk_w * 0.54) StartGC
+      FertileStalk(0) ];
+
+(* Broad horizontal three-parted lacy triangular sterile frond *)
+TernateBlade(k) :
+  when k == 0 ->
+    &(2) !(stalk_w * 0.56) F(blade_len * 0.12)
+    [ +(64) ^(4) /(6) SideWing(0, 7, blade_span * 1.18) ]
+    [ -(64) ^(4) \(6) SideWing(0, 7, blade_span * 1.18) ]
+    TernateBlade(1)
+  when k < main_tiers ->
+    &(2.4) !(stalk_w * 0.50 * lerp(1.0, 0.18, k / main_tiers))
+    F(blade_len * 0.88 / (main_tiers - 1) * lerp(1.10, 0.74, k / main_tiers))
+    [ +(lerp(70, 52, k / main_tiers)) ^(4) /(6)
+      SideWing(0, max(3, round(lerp(6, 3, k / main_tiers))), blade_span * 0.78 * wing_env(k / main_tiers)) ]
+    [ -(lerp(70, 52, k / main_tiers)) ^(4) \(6)
+      SideWing(0, max(3, round(lerp(6, 3, k / main_tiers))), blade_span * 0.78 * wing_env(k / main_tiers)) ]
+    TernateBlade(k + 1)
+  else ->
+    !(0) F(0.08) EndGC '(1) CutSegment(0.42);
+
+SideWing(j, segs, span) :
+  when j == 0 ->
+    '(1) ContourCircle !(0.042) StartGC &(2) F(span / segs * 0.82)
+    WingSub(0.10, span) SideWing(1, segs, span)
+  when j < segs ->
+    &(2.4) !(0.038 * (1.0 - 0.82 * j / segs)) F(span / segs * lerp(1.08, 0.72, j / segs))
+    WingSub((j + 0.4) / segs, span) SideWing(j + 1, segs, span)
+  else ->
+    !(0) F(0.04) EndGC '(1) CutSegment(0.32);
+
+WingSub(u, span) ->
+  [ +(lerp(68, 48, u)) ^(3) /(5) '(1) CutSegment(min(0.68, span * 0.34) * sub_taper(u)) ]
+  [ -(lerp(68, 48, u)) ^(3) \(5) '(1) CutSegment(min(0.68, span * 0.34) * sub_taper(u)) ];
+
+(* Tall upright naked fertile stalk topped with golden-brown spore panicle *)
+FertileStalk(k) :
+  when k < 4 ->
+    &(1.0) !(stalk_w * lerp(0.52, 0.38, k / 4.0)) F(panicle_h * 0.56 / 4.0)
+    FertileStalk(k + 1)
+  else ->
+    EndGC SporePanicle(0);
+
+SporePanicle(m) :
+  when m < pan_segs ->
+    [ '(2) ContourSides(5) ContourCircle !(0.056 * lerp(1.0, 0.42, m / pan_segs)) StartGC
+      F(panicle_h * 0.44 / pan_segs) EndGC ]
+    f(panicle_h * 0.44 / pan_segs)
+    [ +(lerp(56, 32, m / pan_segs)) /(m * 35) PanBranch(0, panicle_w * pan_env(m / pan_segs)) ]
+    [ -(lerp(56, 32, m / pan_segs)) \(m * 35) PanBranch(0, panicle_w * pan_env(m / pan_segs)) ]
+    [ +(lerp(42, 24, m / pan_segs)) /(m * 35 + 90) PanBranch(0, panicle_w * 0.72 * pan_env(m / pan_segs)) ]
+    SporePanicle(m + 1)
+  else ->
+    SporeGlobe(bead_r * 1.15);
+
+PanBranch(b, len) :
+  when b < 4 ->
+    [ '(2) ContourSides(4) ContourCircle !(0.024) StartGC F(len / 4.0) EndGC ]
+    f(len / 4.0)
+    [ +(68) SporeGlobe(bead_r * lerp(1.08, 0.72, b / 4.0)) ]
+    [ -(68) SporeGlobe(bead_r * lerp(1.08, 0.72, b / 4.0)) ]
+    PanBranch(b + 1, len)
+  else ->
+    SporeGlobe(bead_r * 0.85);
+
+SporeGlobe(r) as
+  [ '(3) ContourSides(6) ContourCircle !(0) StartGC !(r) F(r * 0.7) !(r * 1.1) F(r * 0.7) !(0) F(r * 0.4) EndGC ];
+
+CutSegment(s) as
+  { . +(72) f(s * 0.14) -(38) f(s * 0.24) +(56) f(s * 0.14) -(72) f(s * 0.22)
+    +(54) f(s * 0.14) -(68) f(s * 0.18) -(22) f(s * 0.12) -(88) f(s * 0.12)
+    -(22) f(s * 0.18) -(68) f(s * 0.14) +(54) f(s * 0.22) -(72) f(s * 0.14)
+    +(56) f(s * 0.24) -(38) f(s * 0.14) };

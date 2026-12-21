@@ -1,0 +1,75 @@
+(* Pacific Manzanita (Arctostaphylos manzanita):
+   Sculptural chaparral shrub with exposed sinuous red-mahogany crooked limbs
+   opening to dense rounded tufts of small upright oval evergreen leaves. *)
+
+let limb_step   = 0.38;
+let trunk_w     = 0.068;
+let kink_deg    = 29.0;
+let fork_ang    = 37.0;
+let leaf_size   = 0.135;
+let fruit_r     = 0.028;
+let twist_prob  = 0.84;
+
+settings { derivations = 20; elasticity = 0; width_scale = 1; }
+
+fn msin(i) = sin(i * 107.3 + 61.9);
+fn canopy_lift(k) = lerp(6.0, 14.0, smoothstep(0.0, 4.0, k));
+
+axiom:
+  ManzCollar(0, 5, 16.0, 0.12, 22.0, 1)
+  ManzCollar(0, 2, 68.0, 0.04, 10.0, -1);
+
+ManzCollar(i, n, az0, rad, lean, s0) :
+  when i < n ->
+    [ /(az0 + i * (360.0 / n) + msin(i + az0) * 19.0)
+      &(90) f(rad + msin(i * 2.0) * 0.03) ^(90)
+      &(lean + msin(i * 4.0 + az0) * 6.0)
+      '(2) ContourSides(7) ContourCircle !(trunk_w * 1.18) StartGC
+        F(limb_step * 0.42) +(s0 * 14.0) !(trunk_w * 0.96) F(limb_step * 0.36) EndGC
+      ManzLimb(limb_step * (0.94 + msin(i * 6.0) * 0.10), trunk_w * 0.92, 4, i * 17 + az0, s0 * (1 - 2 * (i % 2))) ]
+    ManzCollar(i + 1, n, az0, rad, lean, s0)
+  else -> empty;
+
+ManzLimb(seg, wd, rem, si, d) :
+  when rem <= 0 weight 1.0 ->
+    '(4) !(max(0.011, wd)) F(seg * 0.44)
+    ManzCrownPad(leaf_size, si)
+  when rem > 0 weight 1.0 ->
+    '(4) ContourSides(7) ContourCircle !(wd) StartGC
+      F(seg * 0.34) +(d * kink_deg) ^(canopy_lift(rem) * 0.45) /(d * 28.0) !(wd * 0.88)
+      F(seg * 0.36) -(d * kink_deg * 0.86) &(8) !(wd * 0.80)
+      F(seg * 0.34) EndGC
+    [ +(fork_ang * d) /(si * 67.0) &(10) ManzLimb(seg * 0.84, max(0.013, wd * 0.72), rem - 1, si + 3, -d) ]
+    [ -(fork_ang * 0.86 * d) /(si * 67.0 + 174.0) &(14) ManzLimb(seg * 0.80, max(0.012, wd * 0.70), rem - 1, si + 7, d) ]
+  when rem > 0 weight twist_prob ->
+    '(4) ContourSides(7) ContourCircle !(wd) StartGC
+      F(seg * 0.36) -(d * kink_deg * 1.15) &(11) /(-d * 34.0) !(wd * 0.86)
+      F(seg * 0.36) +(d * kink_deg * 0.74) ^(12) !(wd * 0.78)
+      F(seg * 0.32) EndGC
+    [ +(fork_ang * 0.68 * d) /(si * 53.0 + 96.0) &(14) ManzLimb(seg * 0.82, max(0.012, wd * 0.72), rem - 1, si + 11, -d) ]
+    -(d * 20.0) ^(8) ManzLimb(seg * 0.84, max(0.012, wd * 0.74), rem - 1, si + 13, -d);
+
+ManzCrownPad(ls, si) ->
+  /(si * 47.0)
+  [ /(0)   &(42) ManzSprig(ls, 4, si) ]
+  [ /(90)  &(38) ManzSprig(ls * 0.96, 4, si + 1) ]
+  [ /(180) &(42) ManzSprig(ls, 4, si + 2) ]
+  [ /(270) &(38) ManzSprig(ls * 0.94, 4, si + 3) ]
+  [ ^(12) ManzSprig(ls * 1.04, 5, si + 4) ]
+  [ &(132) '(4) !(0.005) F(fruit_r * 2.1) ManzBerry(fruit_r) ];
+
+ManzSprig(ls, rem, si) :
+  when rem <= 0 ->
+    '(1) !(0.005) F(ls * 0.24) ManzLeaf(ls * 0.96)
+  else ->
+    '(4) !(0.007) F(ls * 0.30)
+    [ +(44) &(28) /(24) ManzLeaf(ls * lerp(0.84, 1.08, rem / 5.0)) ]
+    [ -(44) &(28) /(-24) ManzLeaf(ls * lerp(0.84, 1.08, rem / 5.0)) ]
+    /(84) ^(6) ManzSprig(ls * 0.94, rem - 1, si + 2);
+
+ManzBerry(r) as
+  '(7) ContourSides(5) ContourCircle !(r * 0.20) StartGC
+    F(r * 0.26) !(r * 0.96) F(r * 0.44) !(r * 0.86) F(r * 0.38) !(0.0) F(r * 0.22) EndGC;
+
+ManzLeaf(s) as
+  '(1) { . +(54) f(s * 0.26) -(36) f(s * 0.32) -(34) f(s * 0.26) -(84) f(s * 0.26) -(34) f(s * 0.32) -(36) f(s * 0.26) };

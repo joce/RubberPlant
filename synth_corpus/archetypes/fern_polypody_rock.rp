@@ -1,0 +1,96 @@
+(* Common Rock Polypody (Polypodium vulgare):
+   Creeping mossy surface rhizome threading along the ground with gracefully
+   arching deeply-pinnate leathery fronds sprouting along its length. *)
+
+let rhizome_len   = 3.2;
+let frond_n       = 12;
+let stipe_h       = 1.15;
+let blade_len     = 2.95;
+let pinna_len     = 0.62;
+let arch_deg      = 54.0;
+let rhizome_w     = 0.16;
+
+settings { derivations = 58; elasticity = 0; width_scale = 1; }
+
+let rhiz_segs  = 14;
+let blade_segs = 11;
+let total_f    = max(5, round(frond_n));
+
+fn frac(x)         = x - floor(x);
+fn frond_env(t)    = lerp(0.92, 1.00, smoothstep(0.0, 0.14, clamp(t, 0, 1))) * lerp(1.00, 0.22, smoothstep(0.18, 1.0, clamp(t, 0, 1)) ^ 1.05);
+fn rhiz_sway(k)    = 18.0 * sin(k * 52.0);
+fn blade_curve(t)  = lerp(0.65, 1.38, clamp(t, 0, 1));
+fn lobe_w(s)       = s * 0.24;
+
+axiom:
+  [ '(2) &(88) $ ContourSides(8) ContourCircle !(rhizome_w) StartGC
+    CreepRhizome(0, 0, 1) ]
+  [ &(88) $ CreepRhizome(0, 0, 0) ]
+  [ +(118) '(2) &(88) $ ContourSides(7) ContourCircle !(rhizome_w * 0.85) StartGC
+    CreepRhizome(0, 1, 1) ]
+  [ +(118) &(88) $ CreepRhizome(0, 1, 0) ]
+  [ -(132) '(2) &(88) $ ContourSides(7) ContourCircle !(rhizome_w * 0.80) StartGC
+    CreepRhizome(0, 2, 1) ]
+  [ -(132) &(88) $ CreepRhizome(0, 2, 0) ];
+
+CreepRhizome(k, branch, draw_gc) :
+  when k < rhiz_segs && draw_gc == 1 ->
+    +(rhiz_sway(k + branch * 3.1))
+    &(lerp(-1.2, 1.2, k % 2))
+    !(rhizome_w * lerp(1.05, 0.68, k / rhiz_segs) * lerp(1.0, 0.82, branch > 0))
+    F(rhizome_len * lerp(1.0, 0.72, branch > 0) / rhiz_segs)
+    CreepRhizome(k + 1, branch, 1)
+  when draw_gc == 1 ->
+    !(0) F(0.08) EndGC
+  when k < rhiz_segs ->
+    +(rhiz_sway(k + branch * 3.1))
+    &(lerp(-1.2, 1.2, k % 2))
+    f(rhizome_len * lerp(1.0, 0.72, branch > 0) / rhiz_segs)
+    [ /(k * 137.5) +(45) '(2) MossScale(0.18) ]
+    [ /(k * 137.5 + 180) -(45) '(1) MossScale(0.14) ]
+    RhizomeNode(k, branch)
+    CreepRhizome(k + 1, branch, 0)
+  else -> empty;
+
+RhizomeNode(k, branch) :
+  when (branch == 0 && (k % 2 == 0) && k < total_f * 2) || (branch == 1 && (k == 2 || k == 5 || k == 8 || k == 11)) || (branch == 2 && (k == 3 || k == 6 || k == 9 || k == 12)) ->
+    [ ^(88) $ +(lerp(-28, 28, frac((k + branch * 5) * 0.618)))
+      &(lerp(18, 42, frac((k + branch * 3) * 0.371))) $
+      '(2) ContourSides(6) ContourCircle !(0.064) StartGC
+      PolypodyStipe(0, lerp(0.82, 1.16, frac((k + branch * 2) * 0.419))) ]
+  else -> empty;
+
+PolypodyStipe(k, sc) :
+  when k < 3 ->
+    &(5.5) !(0.062 * sc * lerp(1.06, 0.84, k / 3.0)) F(stipe_h * sc / 3.0)
+    PolypodyStipe(k + 1, sc)
+  else ->
+    EndGC '(1) ContourSides(5) ContourV(0.32) ScaleContour(1.55, 0.56)
+    !(0.056 * sc) StartGC PolypodyRachis(0, sc);
+
+PolypodyRachis(k, sc) :
+  when k < blade_segs ->
+    &(arch_deg / blade_segs * blade_curve(k / blade_segs))
+    !(0.044 * sc * lerp(1.0, 0.16, k / blade_segs))
+    F(blade_len * sc / blade_segs * lerp(1.06, 0.80, k / blade_segs))
+    [ +(lerp(82, 66, k / blade_segs)) ^(6) /(12)
+      LeatherLobe(pinna_len * sc * frond_env(k / blade_segs)) ]
+    [ -(lerp(82, 66, k / blade_segs)) ^(6) \(12)
+      LeatherLobe(pinna_len * sc * frond_env((k + 0.35) / blade_segs)) ]
+    PolypodyRachis(k + 1, sc)
+  else ->
+    !(0) F(0.06 * sc) EndGC
+    '(1) TerminalLobe(pinna_len * sc * 0.56);
+
+LeatherLobe(s) ->
+  { . +(82) f(lobe_w(s) * 0.72) -(76) f(s * 0.34) -(3) f(s * 0.34) -(6) f(s * 0.24)
+    -(28) f(s * 0.12) -(62) f(s * 0.12) -(28) f(s * 0.24) -(6) f(s * 0.34)
+    -(3) f(s * 0.34) -(76) f(lobe_w(s) * 0.72) };
+
+TerminalLobe(s) ->
+  { . +(68) f(s * 0.24) -(56) f(s * 0.36) -(10) f(s * 0.28) -(28) f(s * 0.14)
+    -(66) f(s * 0.14) -(28) f(s * 0.28) -(10) f(s * 0.36) -(56) f(s * 0.24) };
+
+MossScale(s) ->
+  { . +(52) f(s * 0.38) -(36) f(s * 0.32) -(34) f(s * 0.22) -(106) f(s * 0.22)
+    -(34) f(s * 0.32) -(36) f(s * 0.38) };

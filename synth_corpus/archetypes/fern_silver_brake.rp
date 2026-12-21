@@ -1,0 +1,79 @@
+(* Cretan Brake Fern (Pteris cretica):
+   Slender upright stalks dividing palmately into hand-like fingers of long
+   narrow undulating V-creased ribbon pinnae. *)
+
+let stalk_n      = 18;
+let stalk_h      = 2.65;
+let ribbon_len   = 2.65;
+let ribbon_w     = 0.20;
+let finger_spread = 28.0;
+let wave_amp     = 20.0;
+let stem_w       = 0.068;
+
+settings { derivations = 42; elasticity = 0; width_scale = 1; }
+
+let ribbon_segs = 11;
+let n_stalks    = max(6, round(stalk_n));
+
+fn frac(x)       = x - floor(x);
+fn stalk_u(i)    = i / max(1, n_stalks - 1);
+fn rib_w(t, sc)  = ribbon_w * sc * lerp(0.54, 1.12, smoothstep(0.0, 0.18, clamp(t, 0, 1))) * lerp(1.00, 0.10, smoothstep(0.28, 1.0, clamp(t, 0, 1)) ^ 1.05);
+fn wave_yaw(t)   = wave_amp * sin(t * 420.0);
+fn wave_roll(t)  = wave_amp * 0.85 * cos(t * 360.0);
+
+axiom:
+  '(2) ContourSides(8) ContourCircle !(0.42) StartGC F(0.14) !(0.34) F(0.10) EndGC
+  BrakeStand(0, n_stalks);
+
+BrakeStand(i, total) :
+  when i < total ->
+    [ /(i * 137.508 + (frac(i * 0.379) - 0.5) * 18.0)
+      &(lerp(30.0, 10.0, stalk_u(i))) $
+      '(1) ContourSides(5) ContourCircle !(stem_w * lerp(1.06, 0.84, stalk_u(i))) StartGC
+      BrakeStalk(0, stalk_h * lerp(1.10, 0.72, frac(i * 0.618)), lerp(1.08, 0.78, stalk_u(i)), (i % 3) == 0) ]
+    BrakeStand(i + 1, total)
+  else -> empty;
+
+BrakeStalk(k, h, sc, five_finger) :
+  when k < 4 ->
+    &(2.2) !(stem_w * sc * lerp(1.04, 0.76, k / 4.0)) F(h / 4.0)
+    BrakeStalk(k + 1, h, sc, five_finger)
+  when five_finger == 1 ->
+    EndGC PalmHand(sc, 1)
+  else ->
+    EndGC PalmHand(sc, 0);
+
+PalmHand(sc, is_five) :
+  when is_five == 1 ->
+    [ &(14) RibbonFinger(0, ribbon_len * 1.12 * sc, sc, 0) ]
+    [ +(finger_spread) &(20) /(12) RibbonFinger(0, ribbon_len * 0.96 * sc, sc, 1) ]
+    [ -(finger_spread) &(20) \(12) RibbonFinger(0, ribbon_len * 0.96 * sc, sc, -1) ]
+    [ +(finger_spread * 2.05) &(28) /(22) RibbonFinger(0, ribbon_len * 0.74 * sc, sc, 2) ]
+    [ -(finger_spread * 2.05) &(28) \(22) RibbonFinger(0, ribbon_len * 0.74 * sc, sc, -2) ]
+    [ +(finger_spread * 2.85) &(36) /(30) RibbonThumb(0.56 * sc) ]
+    [ -(finger_spread * 2.85) &(36) \(30) RibbonThumb(0.56 * sc) ]
+  else ->
+    [ &(14) RibbonFinger(0, ribbon_len * 1.06 * sc, sc, 0) ]
+    [ +(finger_spread * 1.08) &(22) /(14) RibbonFinger(0, ribbon_len * 0.88 * sc, sc, 1) ]
+    [ -(finger_spread * 1.08) &(22) \(14) RibbonFinger(0, ribbon_len * 0.88 * sc, sc, -1) ]
+    [ +(finger_spread * 2.25) &(32) /(24) RibbonFinger(0, ribbon_len * 0.66 * sc, sc, 2) ]
+    [ -(finger_spread * 2.25) &(32) \(24) RibbonFinger(0, ribbon_len * 0.66 * sc, sc, -2) ];
+
+RibbonFinger(k, len, sc, phase) :
+  when k == 0 ->
+    '(1) ContourSides(5) ContourV(0.38) ScaleContour(2.1, 0.34)
+    !(rib_w(0.04, sc)) StartGC F(len / ribbon_segs)
+    RibbonFinger(1, len, sc, phase)
+  when k < ribbon_segs ->
+    &(lerp(2.4, 7.6, k / ribbon_segs))
+    +(wave_yaw(k / ribbon_segs + phase * 0.17) * 0.42)
+    /(wave_roll(k / ribbon_segs + phase * 0.23))
+    !(rib_w((k + 0.5) / ribbon_segs, sc))
+    F(len / ribbon_segs)
+    RibbonFinger(k + 1, len, sc, phase)
+  else ->
+    &(6) !(0) F(len * 0.10) EndGC;
+
+RibbonThumb(s) as
+  { . +(78) f(s * 0.16) -(70) f(s * 0.38) -(6) f(s * 0.36) -(18) f(s * 0.22)
+    -(82) f(s * 0.22) -(18) f(s * 0.36) -(6) f(s * 0.38) -(70) f(s * 0.16) };

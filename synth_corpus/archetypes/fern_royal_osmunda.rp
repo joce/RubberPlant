@@ -1,0 +1,102 @@
+(* Royal Fern (Osmunda regalis):
+   Tall stately upright vase clump of widely-spaced bipinnate fronds carrying
+   smooth oblong leaflets, crowned with upright brown fertile tassel tips. *)
+
+let frond_n      = 10;
+let fertile_n    = 5;
+let stipe_h      = 2.65;
+let blade_len    = 3.45;
+let pinna_span   = 1.95;
+let leaflet_sz   = 0.44;
+let stem_w       = 0.11;
+let arch_deg     = 28.0;
+
+settings { derivations = 58; elasticity = 0; width_scale = 1; }
+
+let sterile_tiers = 5;
+let n_all         = max(6, round(frond_n));
+let n_fert        = min(n_all, max(2, round(fertile_n)));
+
+fn frac(x)     = x - floor(x);
+fn spread(i)   = lerp(22.0, 38.0, i / max(1, n_all - 1));
+fn span_env(t) = lerp(1.00, 0.48, clamp(t, 0, 1) ^ 0.90);
+fn pair_ang(t) = lerp(74.0, 56.0, clamp(t, 0, 1));
+
+axiom:
+  '(2) ContourSides(10) ContourCircle !(0.52) StartGC F(0.22) !(0.40) F(0.18) EndGC
+  ClumpLoop(0, n_all);
+
+ClumpLoop(i, total) :
+  when i < total ->
+    [ /(i * 137.508 + (frac(i * 0.317) - 0.5) * 16.0)
+      &(spread(i) * lerp(0.58, 1.0, i >= n_fert)) $
+      '(2) ContourSides(6) ContourCircle !(stem_w * lerp(1.08, 0.84, i / total)) StartGC
+      RoyalStipe(0, lerp(1.06, 0.82, frac(i * 0.618)), i < n_fert) ]
+    ClumpLoop(i + 1, total)
+  else -> empty;
+
+RoyalStipe(k, sc, is_fert) :
+  when k < 4 ->
+    &(arch_deg * 0.10) !(stem_w * sc * lerp(1.08, 0.82, k / 4.0)) F(stipe_h * sc / 4.0)
+    RoyalStipe(k + 1, sc, is_fert)
+  else ->
+    EndGC '(1) ContourSides(6) ContourCircle !(stem_w * sc * 0.78) StartGC
+    RoyalRachis(0, sc, is_fert);
+
+RoyalRachis(k, sc, is_fert) :
+  when k < sterile_tiers - is_fert ->
+    &(arch_deg / sterile_tiers * lerp(0.8, 1.25, k / sterile_tiers))
+    !(stem_w * sc * lerp(0.74, 0.32, k / sterile_tiers))
+    F(blade_len * sc / sterile_tiers * lerp(1.12, 0.90, k / sterile_tiers))
+    [ +(pair_ang(k / sterile_tiers)) ^(8) /(10)
+      WidePinna(0, max(3, round(lerp(5, 3, k / sterile_tiers))), pinna_span * sc * span_env(k / sterile_tiers)) ]
+    [ -(pair_ang(k / sterile_tiers)) ^(8) \(10)
+      WidePinna(0, max(3, round(lerp(5, 3, k / sterile_tiers))), pinna_span * sc * span_env(k / sterile_tiers)) ]
+    RoyalRachis(k + 1, sc, is_fert)
+  when is_fert == 1 ->
+    EndGC FertilePanicle(0, sc)
+  else ->
+    !(0) F(0.10 * sc) EndGC '(1) OblongLeaflet(leaflet_sz * sc * 1.10);
+
+WidePinna(j, pairs, span) :
+  when j == 0 ->
+    '(1) ContourCircle !(0.036) StartGC &(2.0) F(span / pairs * 0.78)
+    LeafletPair(0.12) WidePinna(1, pairs, span)
+  when j < pairs ->
+    &(2.4) !(0.032 * (1.0 - 0.70 * j / pairs)) F(span / pairs)
+    LeafletPair(j / pairs) WidePinna(j + 1, pairs, span)
+  else ->
+    !(0) F(0.05) EndGC '(1) OblongLeaflet(leaflet_sz * 1.04);
+
+LeafletPair(u) ->
+  [ +(76) ^(6) /(12) '(1) OblongLeaflet(leaflet_sz * lerp(1.06, 0.84, u)) ]
+  [ -(76) ^(6) \(12) '(1) OblongLeaflet(leaflet_sz * lerp(1.06, 0.84, u)) ];
+
+FertilePanicle(m, sc) :
+  when m < 4 ->
+    [ '(2) ContourSides(6) ContourCircle !(0.048 * sc * lerp(1.0, 0.50, m / 4.0)) StartGC
+      F(0.46 * sc) EndGC ]
+    f(0.46 * sc) &(1.5)
+    [ +(lerp(42, 24, m / 4.0)) /(m * 45) TasselSprig(0, lerp(0.66, 0.34, m / 4.0) * sc) ]
+    [ -(lerp(42, 24, m / 4.0)) \(m * 45) TasselSprig(0, lerp(0.66, 0.34, m / 4.0) * sc) ]
+    [ +(lerp(28, 16, m / 4.0)) /(m * 45 + 90) TasselSprig(0, lerp(0.58, 0.32, m / 4.0) * sc) ]
+    [ -(lerp(28, 16, m / 4.0)) \(m * 45 + 90) TasselSprig(0, lerp(0.58, 0.32, m / 4.0) * sc) ]
+    FertilePanicle(m + 1, sc)
+  else ->
+    '(7) SporeBead(0.12 * sc);
+
+TasselSprig(b, len) :
+  when b < 4 ->
+    [ '(2) ContourSides(4) ContourCircle !(0.022) StartGC F(len / 4.0) EndGC ]
+    f(len / 4.0)
+    [ /(b * 90) +(52) '(7) SporeBead(0.085) ]
+    [ /(b * 90 + 180) +(52) '(2) SporeBead(0.082) ]
+    TasselSprig(b + 1, len)
+  else -> '(7) SporeBead(0.075);
+
+OblongLeaflet(s) as
+  { . +(84) f(s * 0.22) -(80) f(s * 0.42) -(4) f(s * 0.36) -(24) f(s * 0.16)
+    -(68) f(s * 0.16) -(24) f(s * 0.36) -(4) f(s * 0.42) -(80) f(s * 0.22) };
+
+SporeBead(r) as
+  [ ContourSides(6) ContourCircle !(0) StartGC !(r * 0.9) F(r * 0.7) !(r) F(r * 0.7) !(0) F(r * 0.4) EndGC ];

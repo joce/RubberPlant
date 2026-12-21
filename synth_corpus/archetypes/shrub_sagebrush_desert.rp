@@ -1,0 +1,80 @@
+(* Big Sagebrush (Artemisia tridentata):
+   Rugged gnarled twisted desert scrub shrub with fibrous irregular branching,
+   weathered deadwood snags, and tufted feathery tridentate foliage pads. *)
+
+let stem_len    = 0.28;
+let base_w      = 0.056;
+let fork_spread = 36.0;
+let twist_ang   = 22.0;
+let leaf_len    = 0.115;
+let snag_prob   = 0.56;
+let shrub_lvls  = 4.0;
+
+settings { derivations = 20; elasticity = 0; width_scale = 1; }
+
+fn sgw(i) = sin(i * 129.1 + 53.7);
+
+axiom:
+  SageBase(0, 5, 19.0, 0.08, 16.0, 1)
+  SageBase(0, 4, 68.0, 0.16, 36.0, -1);
+
+SageBase(i, n, az0, rad, pitch, s0) :
+  when i < n ->
+    [ /(az0 + i * (360.0 / n) + sgw(i + az0) * 24.0)
+      &(90) f(rad + sgw(i * 3.0) * 0.025) ^(90)
+      &(pitch + sgw(i * 5.0 + az0) * 9.0)
+      '(0) ContourSides(6) ContourCircle !(base_w * 1.15) StartGC
+        F(stem_len * 0.44) +(s0 * 14.0) !(base_w * 0.92) F(stem_len * 0.42) EndGC
+      SageLimb(stem_len * (0.90 + sgw(i * 7.0) * 0.14), base_w * 0.88, shrub_lvls, i * 19 + az0, s0 * (1 - 2 * (i % 2))) ]
+    SageBase(i + 1, n, az0, rad, pitch, s0)
+  else -> empty;
+
+SageLimb(l, w, k, si, d) :
+  when k <= 0 weight 1.0 ->
+    SageTuft(leaf_len, si)
+  when k > 0 weight 1.0 ->
+    '(2) ContourSides(5) ContourCircle !(w) StartGC
+      F(l * 0.38) +(d * twist_ang) /(d * 26.0) !(w * 0.84)
+      F(l * 0.38) -(d * twist_ang * 0.72) &(10) !(w * 0.76)
+      F(l * 0.32) EndGC
+    [ +(fork_spread * d) /(si * 71.0) &(12) SageLimb(l * 0.82, max(0.011, w * 0.72), k - 1, si + 3, -d) ]
+    [ -(fork_spread * 0.76 * d) /(si * 71.0 + 158.0) &(16) SageLimb(l * 0.78, max(0.010, w * 0.70), k - 1, si + 7, d) ]
+    [ /(si * 37.0) &(46) SageTuft(leaf_len * 0.80, si + 1) ]
+  when k > 0 weight snag_prob ->
+    '(0) ContourSides(5) ContourCircle !(w) StartGC
+      F(l * 0.42) -(d * twist_ang * 1.05) !(w * 0.74)
+      F(l * 0.36) +(d * 18.0) !(w * 0.56)
+      F(l * 0.28) EndGC
+    [ +(fork_spread * 0.88 * d) /(si * 59.0) &(8) SageSnag(l * 0.62, max(0.008, w * 0.48)) ]
+    -(d * 16.0) ^(6) SageLimb(l * 0.80, max(0.010, w * 0.72), k - 1, si + 11, -d);
+
+SageSnag(l, w) ->
+  '(0) ContourSides(4) ContourCircle !(w) StartGC
+    F(l * 0.45) +(16) !(w * 0.62) F(l * 0.42) -(12) !(0.0) F(l * 0.35) EndGC;
+
+SageTuft(ls, si) :
+  when si % 3 == 0 ->
+    /(si * 43.0)
+    SageFan(0, 6, ls, si)
+    '(2) !(0.006) F(ls * 0.82)
+    [ +(26) &(20) SageBloom(ls * 0.26) ]
+    [ -(26) &(20) SageBloom(ls * 0.24) ]
+    SageBloom(ls * 0.28)
+  else ->
+    /(si * 43.0)
+    SageFan(0, 7, ls, si)
+    F(ls * 0.28) /(28) SageFan(0, 5, ls * 0.84, si + 4);
+
+SageFan(j, cnt, ls, si) :
+  when j < cnt ->
+    [ /(j * (360.0 / cnt) + sgw(j + si) * 14.0) &(38 + sgw(j * 3.0 + si) * 14.0)
+      TridentLeaf(ls * (0.86 + 0.22 * abs(sgw(j + si)))) ]
+    SageFan(j + 1, cnt, ls, si)
+  else -> empty;
+
+TridentLeaf(s) as
+  '(1) { . +(16) f(s * 0.58) -(10) f(s * 0.34) -(64) f(s * 0.10) +(72) f(s * 0.16) -(72) f(s * 0.10) +(64) f(s * 0.14) -(148) f(s * 0.14) +(64) f(s * 0.10) -(72) f(s * 0.16) +(72) f(s * 0.10) -(64) f(s * 0.34) -(10) f(s * 0.58) };
+
+SageBloom(r) as
+  '(3) ContourSides(4) ContourCircle !(r * 0.24) StartGC
+    F(r * 0.34) !(r * 0.72) F(r * 0.52) !(r * 0.46) F(r * 0.34) !(0.0) F(r * 0.20) EndGC;

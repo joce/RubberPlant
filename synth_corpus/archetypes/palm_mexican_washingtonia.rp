@@ -1,0 +1,93 @@
+(* Washingtonia robusta (Mexican Fan Palm):
+   Ultra-slender towering slightly curved trunk carrying a compact starburst of
+   palmate fan fronds above a thick shaggy dried-brown thatched leaf skirt. *)
+
+let trunk_h      = 17.4;
+let trunk_w      = 0.34;
+let trunk_lean   = 16.0;
+let skirt_len    = 4.6;
+let skirt_n      = 42;
+let fan_n        = 18;
+let petiole_len  = 1.9;
+let fan_radius   = 1.55;
+
+settings { derivations = 64; elasticity = 0; width_scale = 1; }
+
+let pole_steps   = 30;
+let skirt_tiers  = 7;
+let skirt_per    = max(3, floor(round(skirt_n) / skirt_tiers));
+
+fn pole_r(t)     = trunk_w * lerp(1.58, 0.92, smoothstep(0.0, 0.14, clamp(t, 0, 1))) * lerp(1.0, 0.72, smoothstep(0.18, 0.98, clamp(t, 0, 1)));
+fn pole_bend(t)  = trunk_lean * (0.14 * cos(160 * clamp(t, 0, 1)) - 0.02) / pole_steps;
+fn fan_u(i)      = i / max(1, max(6, round(fan_n)) - 1);
+
+axiom:
+  '(2) ContourSides(10) ContourCircle !(pole_r(0.0) * 1.08) StartGC
+  SlimPole(0);
+
+SlimPole(k) :
+  when k < pole_steps ->
+    &(pole_bend(k / pole_steps))
+    !(pole_r(k / pole_steps) * 0.94) F((trunk_h / pole_steps) * 0.74)
+    !(pole_r((k + 0.7) / pole_steps) * 1.06) F((trunk_h / pole_steps) * 0.26)
+    SlimPole(k + 1)
+  else ->
+    !(trunk_w * 0.66) F(0.30) EndGC $
+    [ &(180) f(skirt_len * 0.96) | SkirtCollar(0) ]
+    FanHead;
+
+SkirtCollar(tier) :
+  when tier < skirt_tiers ->
+    [ SkirtRing(0, skirt_per, tier) ]
+    f(skirt_len / skirt_tiers)
+    SkirtCollar(tier + 1)
+  else -> empty;
+
+SkirtRing(i, cnt, tier) :
+  when i < cnt ->
+    [ /(i * (360 / max(1, cnt)) + tier * 43 + 9 * sin(i * 137.5))
+      f(lerp(0.28, 0.44, tier / max(1, skirt_tiers - 1)))
+      &(lerp(154.0, 134.0, tier / max(1, skirt_tiers - 1))) $
+      DeadFan(fan_radius * lerp(0.88, 1.08, tier / max(1, skirt_tiers - 1))) ]
+    SkirtRing(i + 1, cnt, tier)
+  else -> empty;
+
+DeadFan(rad) as
+  '(2) ContourSides(6) ContourV(0.55) !(0.16) StartGC
+  F(rad * 0.24) !(0.40) F(rad * 0.40) &(10) !(0.22) F(rad * 0.38) !(0) F(rad * 0.24) EndGC;
+
+FanHead ->
+  [ '(1) ContourSides(8) ContourCircle !(trunk_w * 0.68) StartGC F(0.45) !(trunk_w * 0.44) F(0.38) EndGC ]
+  FanSplit(0, max(6, round(fan_n)));
+
+FanSplit(lo, hi) :
+  when hi - lo > 1 ->
+    FanSplit(lo, floor((lo + hi) / 2))
+    FanSplit(floor((lo + hi) / 2), hi)
+  else ->
+    [ /(lo * 137.508 + 8 * sin(lo * 47))
+      f(lerp(0.02, 0.32, fan_u(lo)))
+      &(lerp(96.0, 18.0, smoothstep(0.0, 1.0, fan_u(lo)))) $
+      FanPetiole(0, fan_u(lo)) ];
+
+FanPetiole(s, u) :
+  when s < 5 ->
+    &(lerp(6.5, 2.5, u))
+    '(2) !(0.055 * lerp(1.0, 0.68, s / 5.0))
+    F(petiole_len * lerp(1.06, 0.80, u) / 5.0)
+    FanPetiole(s + 1, u)
+  else ->
+    '(1) !(0.08) F(0.10)
+    PalmateBurst(0, 11, fan_radius * lerp(1.04, 0.84, u));
+
+PalmateBurst(j, rays, rad) :
+  when j < rays ->
+    [ +((j - (rays - 1) / 2) * 20.0)
+      &(8 + 16 * abs((j - (rays - 1) / 2) / max(1, (rays - 1) / 2)))
+      FanFinger(rad * lerp(1.02, 0.68, abs((j - (rays - 1) / 2) / max(1, (rays - 1) / 2)))) ]
+    PalmateBurst(j + 1, rays, rad)
+  else -> empty;
+
+FanFinger(fl) as
+  '(1) ContourSides(4) ContourV(0.72) !(0.045) StartGC
+  !(0.115) F(fl * 0.42) &(14) !(0.082) F(fl * 0.34) &(22) !(0) F(fl * 0.24) EndGC;

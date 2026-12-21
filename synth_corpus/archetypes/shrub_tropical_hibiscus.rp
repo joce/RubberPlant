@@ -1,0 +1,93 @@
+(* Tropical Hibiscus Bush (Hibiscus rosa-sinensis):
+   Open multi-stem woody shrub bearing broad toothed ovate leaves and bold
+   wide-cupped 5-petal crimson blossoms with long protruding golden stamens. *)
+
+let cane_len     = 0.38;
+let cane_w       = 0.044;
+let fork_ang     = 31.0;
+let leaf_size    = 0.24;
+let flower_size  = 0.28;
+let stamen_len   = 0.22;
+let flare_angle  = 74.0;
+let bloom_levels = 4.0;
+
+settings { derivations = 18; elasticity = 0; width_scale = 1; }
+
+fn sw(i) = sin(i * 103.5 + 11.2);
+fn leaf_env(k) = lerp(0.84, 1.08, smoothstep(0.0, 3.0, k));
+
+axiom:
+  HibBase(0, 5, 18.0, 0.10, 19.0)
+  HibBase(0, 5, 54.0, 0.21, 41.0);
+
+HibBase(i, n, az0, rad, pitch) :
+  when i < n ->
+    [ /(az0 + i * (360.0 / n) + sw(i + az0) * 12.0)
+      &(90) f(rad + sw(i * 2.0) * 0.02) ^(90)
+      &(pitch + sw(i * 4.0 + az0) * 5.0)
+      HibLimb(cane_len * (0.94 + sw(i * 6.0) * 0.09), cane_w, bloom_levels, i * 13 + az0, 1 - 2 * (i % 2)) ]
+    HibBase(i + 1, n, az0, rad, pitch)
+  else -> empty;
+
+HibLimb(l, w, k, si, d) :
+  when k <= 0 ->
+    '(1) !(0.008) F(leaf_size * 0.26)
+    [ +(44) &(24) HibLeaf(leaf_size * 0.94) ]
+    [ -(44) &(24) HibLeaf(leaf_size * 0.92) ]
+    &(8) HibBloom(flower_size)
+  when k >= 3 ->
+    '(2) ContourSides(6) ContourCircle !(w) StartGC
+      F(l * 0.48) +(d * 8.0) ^(6) !(w * 0.84) F(l * 0.54) EndGC
+    [ +(fork_ang * d) /(si * 59.0) &(8) HibLimb(l * 0.84, max(0.011, w * 0.72), k - 1, si + 3, -d) ]
+    [ -(fork_ang * 0.82 * d) /(si * 59.0 + 178.0) &(14) HibLimb(l * 0.80, max(0.011, w * 0.70), k - 1, si + 5, d) ]
+    [ /(si * 43.0 + 95.0) &(40) HibLeafTwig(leaf_size * leaf_env(k), 3, d) ]
+  else ->
+    '(2) !(w) F(l * 0.54) +(d * 10.0) !(w * 0.78) F(l * 0.46)
+    [ +(fork_ang * 0.76 * d) /(68.0) HibLeafTwig(leaf_size * 0.98, 3, d) ]
+    [ -(fork_ang * 0.76 * d) /(248.0) HibLeafTwig(leaf_size * 0.94, 3, -d) ]
+    [ /(152.0) &(22) HibBloom(flower_size * 0.92) ]
+    HibLimb(l * 0.82, max(0.009, w * 0.74), k - 1, si + 7, -d);
+
+HibLeafTwig(ls, rem, d) :
+  when rem <= 0 ->
+    '(1) !(0.007) F(ls * 0.25) HibLeaf(ls * 0.96)
+  else ->
+    '(1) !(0.008) F(ls * 0.44)
+    [ +(d * 52.0) &(20) HibLeaf(ls * lerp(0.86, 1.04, rem / 3.0)) ]
+    /(115.0) &(10) HibLeafTwig(ls * 0.94, rem - 1, -d);
+
+HibBloom(fs) ->
+  '(1) !(0.010) F(fs * 0.14)
+  CalyxStar(0, 5, fs * 0.26)
+  HibPetalRing(0, 5, fs)
+  '(4) ContourSides(5) ContourCircle !(fs * 0.05) StartGC
+    F(stamen_len * 0.42) &(7) !(fs * 0.04) F(stamen_len * 0.40) &(5) !(fs * 0.025) F(stamen_len * 0.24) EndGC
+  AntherTuft(0, 5, stamen_len * 0.14);
+
+CalyxStar(j, n, sz) :
+  when j < n ->
+    [ /(j * (360.0 / n) + 36.0) &(78) HibSepal(sz) ]
+    CalyxStar(j + 1, n, sz)
+  else -> empty;
+
+HibPetalRing(j, n, fs) :
+  when j < n ->
+    [ /(j * (360.0 / n)) &(flare_angle) HibPetal(fs) ]
+    HibPetalRing(j + 1, n, fs)
+  else -> empty;
+
+AntherTuft(j, n, r) :
+  when j < n ->
+    [ /(j * (360.0 / n)) &(54) '(3) ContourSides(4) ContourCircle !(r * 0.24) StartGC F(r * 0.48) !(r * 0.65) F(r * 0.55) !(0.0) F(r * 0.30) EndGC ]
+    AntherTuft(j + 1, n, r)
+  else -> empty;
+
+HibPetal(s) as
+  '(4) ContourSides(5) ContourCup(0.32) StartGC
+    !(s * 0.14) F(s * 0.24) !(s * 0.58) F(s * 0.36) !(s * 0.72) F(s * 0.32) !(s * 0.18) F(s * 0.16) EndGC;
+
+HibSepal(s) as
+  '(1) { . +(28) f(s * 0.48) -(24) f(s * 0.52) -(148) f(s * 0.52) -(24) f(s * 0.48) };
+
+HibLeaf(s) as
+  '(1) { . +(58) f(s * 0.22) -(24) f(s * 0.20) -(48) f(s * 0.08) +(54) f(s * 0.18) -(52) f(s * 0.10) +(42) f(s * 0.16) -(50) f(s * 0.22) -(92) f(s * 0.22) -(50) f(s * 0.16) +(42) f(s * 0.10) -(52) f(s * 0.18) +(54) f(s * 0.08) -(48) f(s * 0.20) -(24) f(s * 0.22) };

@@ -1,0 +1,69 @@
+(* Bismarckia nobilis (Bismarck Fan Palm):
+   Stout monumental solitary trunk carrying massive rigid pleated circular
+   star-fan fronds held out cleanly on long straight stiff petioles. *)
+
+let trunk_h      = 9.2;
+let trunk_w      = 0.72;
+let frond_n      = 16;
+let petiole_len  = 2.8;
+let fan_radius   = 2.35;
+let fan_rays     = 17;
+let crown_spread = 94.0;
+
+settings { derivations = 68; elasticity = 0; width_scale = 1; }
+
+let col_steps    = 20;
+let spoke_steps  = 6;
+
+fn bis_r(t)      = trunk_w * lerp(1.34, 0.94, smoothstep(0.0, 0.16, clamp(t, 0, 1))) * lerp(1.0, 0.84, smoothstep(0.22, 0.96, clamp(t, 0, 1)));
+fn bis_u(i)      = i / max(1, max(5, round(frond_n)) - 1);
+fn ray_span(k,n) = (k - (n - 1) / 2.0) / max(1.0, (n - 1) / 2.0);
+
+axiom:
+  '(2) ContourSides(14) ContourCircle !(bis_r(0.0) * 1.08) StartGC
+  BisColumn(0);
+
+BisColumn(k) :
+  when k < col_steps ->
+    !(bis_r(k / col_steps) * 0.93) F((trunk_h / col_steps) * 0.76)
+    !(bis_r((k + 0.7) / col_steps) * 1.05) F((trunk_h / col_steps) * 0.24)
+    BisColumn(k + 1)
+  else ->
+    !(trunk_w * 0.82) F(0.32) EndGC
+    '(1) ContourSides(12) ContourCircle !(trunk_w * 0.74) StartGC
+    F(0.42) !(trunk_w * 0.56) F(0.34) EndGC
+    BisSplit(0, max(5, round(frond_n)));
+
+BisSplit(lo, hi) :
+  when hi - lo > 1 ->
+    BisSplit(lo, floor((lo + hi) / 2))
+    BisSplit(floor((lo + hi) / 2), hi)
+  else ->
+    [ /(lo * 137.508 + 5 * sin(lo * 71))
+      f(lerp(0.02, 0.26, bis_u(lo)))
+      &(lerp(crown_spread, 16.0, smoothstep(0.0, 1.0, bis_u(lo)))) $
+      BisPetiole(0, bis_u(lo)) ];
+
+BisPetiole(s, u) :
+  when s < spoke_steps ->
+    &(lerp(3.2, 1.2, u))
+    '(2) !(trunk_w * 0.14 * lerp(1.0, 0.62, s / spoke_steps))
+    F(petiole_len * lerp(1.08, 0.82, u) / spoke_steps)
+    BisPetiole(s + 1, u)
+  else ->
+    '(1) ContourSides(8) ContourCircle !(0.14) StartGC
+    F(0.16) !(0.18) F(0.10) EndGC
+    BisStar(0, max(7, round(fan_rays)), fan_radius * lerp(1.04, 0.86, u));
+
+(* Rigid pleated circular star-fan wheel tilted slightly upward at the petiole tip *)
+BisStar(j, rays, rad) :
+  when j < rays ->
+    [ +(ray_span(j, rays) * 126.0)
+      &(lerp(24.0, -6.0, abs(ray_span(j, rays))) + (j % 2) * 14.0 - 7.0)
+      BisWedge(rad * lerp(1.02, 0.78, abs(ray_span(j, rays))), j % 2) ]
+    BisStar(j + 1, rays, rad)
+  else -> empty;
+
+BisWedge(wl, alt) as
+  '(1) ContourSides(4) ContourV(lerp(0.86, 0.62, alt)) !(0.068) StartGC
+  !(0.20) F(wl * 0.42) &(4) !(0.165) F(wl * 0.34) &(8) !(0) F(wl * 0.24) EndGC;

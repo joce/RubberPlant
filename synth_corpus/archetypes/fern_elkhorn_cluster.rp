@@ -1,0 +1,112 @@
+(* Giant Elkhorn Fern (Platycerium superbum):
+   Broad scalloped upright green-to-tan crown chalice cradling a mossy mount
+   and launching wide palmate cascading dichotomous antler fronds forward. *)
+
+let mantle_n      = 11;
+let mantle_h      = 2.85;
+let mantle_w      = 0.78;
+let antler_n      = 2;
+let antler_len    = 1.95;
+let antler_spread = 36.0;
+let antler_w      = 0.52;
+let mount_h       = 2.35;
+
+settings { derivations = 44; elasticity = 0; width_scale = 1; }
+
+let n_mantle = max(6, round(mantle_n));
+let n_antler = max(2, round(antler_n));
+
+fn lobe_profile(u)  = mantle_w * lerp(0.52, 1.42, sin(clamp(u, 0.04, 0.96) * 155.0) ^ 0.65);
+fn elk_w(lvl, t)    = antler_w * lerp(0.72, 1.16, smoothstep(0.0, 0.45, clamp(t, 0, 1))) * (0.80 ^ lvl);
+fn chalice_arc(i)   = lerp(-135.0, 135.0, i / max(1, n_mantle - 1));
+fn crest_scale(i)   = lerp(1.08, 0.72, abs(i / max(1, n_mantle - 1) - 0.5) * 1.45);
+
+axiom:
+  [ '(2) ContourSides(12) ContourCircle !(0.92) StartGC
+    !(0.98) F(mount_h * 0.35) !(0.84) F(mount_h * 0.35) !(0.56) F(mount_h * 0.25) !(0) F(0.08) EndGC ]
+  [ f(mount_h * 0.38) MantleChalice(0, n_mantle) ]
+  [ f(mount_h * 0.88) CascadeEmitter(0, n_antler) ];
+
+(* Open fluted scalloped chalice mantle wrapping around mount and flaring upward *)
+MantleChalice(i, total) :
+  when i < total ->
+    [ /(chalice_arc(i))
+      &(90) f(0.52) ^(90)
+      &(lerp(22.0, 34.0, abs(i / max(1, total - 1) - 0.5) * 1.6)) $
+      '(1) ContourSides(10) ContourCup(0.42) ScaleContour(1.65, 0.28)
+      !(mantle_w * 0.48) StartGC
+      ChalicePetal(0, mantle_h * crest_scale(i), i) ]
+    MantleChalice(i + 1, total)
+  else -> empty;
+
+ChalicePetal(k, h, id) :
+  when k < 7 ->
+    &(lerp(-6.0, 7.5, k / 6.0))
+    +(lerp(-2.5, 2.5, (id % 2)))
+    ScaleContour(lerp(1.35, 2.15, k / 6.0), 0.26)
+    !(lobe_profile((k + 0.5) / 7.0))
+    F(h / 7.0)
+    ChalicePetal(k + 1, h, id)
+  else ->
+    !(mantle_w * 0.32) F(0.12) !(0) F(0.04) EndGC
+    [ +(26) &(12) '(1) MantleCrest(h * 0.24) ]
+    [ -(26) &(12) '(1) MantleCrest(h * 0.24) ]
+    [ &(6) '(1) MantleCrest(h * 0.28) ]
+    [ /(180) &(16) '(2) MantleCrest(h * 0.16) ];
+
+MantleCrest(s) as
+  { . +(72) f(s * 0.26) -(42) f(s * 0.34) -(26) f(s * 0.22) -(82) f(s * 0.22)
+    -(26) f(s * 0.34) -(42) f(s * 0.26) };
+
+(* Massive palmate multi-forked curtains cascading forward across the open rim *)
+CascadeEmitter(i, total) :
+  when i < total ->
+    [ /(lerp(152.0, 208.0, i / max(1, total - 1)))
+      &(90) f(0.32) ^(90)
+      &(lerp(46.0, 56.0, i % 2)) $
+      '(1) ContourSides(9) ContourCup(0.28) ScaleContour(2.15, 0.24)
+      !(antler_w * 0.62) StartGC
+      ElkTrunk(0, antler_len * lerp(1.04, 0.92, i % 2), lerp(1, -1, i % 2)) ]
+    CascadeEmitter(i + 1, total)
+  else -> empty;
+
+ElkTrunk(k, len, side) :
+  when k < 4 ->
+    &(lerp(9.0, 14.0, k / 4.0))
+    !(elk_w(0, k / 4.0))
+    F(len * 0.19)
+    ElkTrunk(k + 1, len, side)
+  else ->
+    EndGC ElkBranch(1, len * 0.88, side);
+
+ElkBranch(lvl, len, side) :
+  when lvl <= 2 ->
+    [ +(antler_spread * lerp(1.10, 0.88, lvl - 1)) &(8) /(6 * side)
+      '(1) ContourSides(8) ContourCup(0.24) ScaleContour(2.25, 0.22)
+      !(elk_w(lvl, 0.32)) StartGC
+      ElkRun(0, lvl, len * 0.94, 1) ]
+    [ -(antler_spread * lerp(0.96, 1.12, lvl - 1)) &(10) \(6 * side)
+      '(1) ContourSides(8) ContourCup(0.24) ScaleContour(2.25, 0.22)
+      !(elk_w(lvl, 0.32)) StartGC
+      ElkRun(0, lvl, len * 0.84, -1) ]
+  else ->
+    [ +(18) &(10) '(1) ContourSides(7) ContourCup(0.20) ScaleContour(1.95, 0.22)
+      !(elk_w(lvl, 0.42)) StartGC ElkFinger(0, len * 0.76) ]
+    [ -(18) &(10) '(1) ContourSides(7) ContourCup(0.20) ScaleContour(1.95, 0.22)
+      !(elk_w(lvl, 0.38)) StartGC ElkFinger(0, len * 0.68) ];
+
+ElkRun(k, lvl, len, side) :
+  when k < 4 ->
+    &(lerp(5.0, 9.0, k / 4.0))
+    !(elk_w(lvl, lerp(0.36, 0.96, k / 4.0)))
+    F(len * 0.20)
+    ElkRun(k + 1, lvl, len, side)
+  else ->
+    EndGC ElkBranch(lvl + 1, len * 0.82, side);
+
+ElkFinger(k, len) :
+  when k < 4 ->
+    &(7.0) !(antler_w * lerp(0.42, 0.16, k / 4.0)) F(len * 0.22)
+    ElkFinger(k + 1, len)
+  else ->
+    !(0) F(len * 0.12) EndGC;

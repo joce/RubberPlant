@@ -1,0 +1,91 @@
+(* Japanese Barberry (Berberis thunbergii):
+   Dense arching dome-shaped spiny shrub (?P floor-guarded above y = 0.18)
+   with compact oval foliage and rows of dangling crimson oval GC berries. *)
+
+let cane_step   = 0.25;
+let cane_w      = 0.032;
+let dome_bend   = 11.8;
+let leaf_size   = 0.17;
+let berry_r     = 0.036;
+let spine_len   = 0.068;
+let fork_prob   = 0.96;
+let floor_y     = 0.18;
+
+settings { derivations = 26; elasticity = 0; width_scale = 1; }
+
+fn bbw(i) = sin(i * 83.9 + 27.3);
+
+axiom:
+  BarbRing(0, 7, 10.0, 0.08, 12.0, cane_step * 1.08, cane_w * 1.05, 7)
+  BarbRing(0, 9, 32.0, 0.17, 28.0, cane_step * 0.98, cane_w * 0.94, 6)
+  BarbRing(0, 8, 54.0, 0.25, 45.0, cane_step * 0.88, cane_w * 0.84, 5);
+
+BarbRing(i, n, az0, rad, pitch, l, w, k) :
+  when i < n ->
+    [ /(az0 + i * (360.0 / n) + bbw(i * 2.1 + az0) * 24.0)
+      &(90) f(rad + bbw(i * 3.0) * 0.03) ^(90)
+      &(pitch + bbw(i * 5.0 + az0) * 7.5)
+      '(2) ContourSides(5) ContourCircle !(w * 1.14) StartGC F(l * 0.82) +(bbw(i) * 14.0) &(6) !(w) F(l * 0.72) EndGC
+      ?P(0, 0, 0) BarbCane(l, w, k, i * 13 + az0, 1 - 2 * (i % 2)) ]
+    BarbRing(i + 1, n, az0, rad, pitch, l, w, k)
+  else -> empty;
+
+?P(_, y, _) < BarbCane(l, w, k, si, d) :
+  when k <= 0 || y <= floor_y weight 1.0 ->
+    '(2) !(0.007) F(l * 0.30)
+    BarbRosette(leaf_size * 0.94, si)
+    [ $ &(102) BarbBerry(berry_r * 0.96) ]
+  when k > 0 && y > floor_y weight 1.0 ->
+    $ '(2) ContourSides(5) ContourCircle !(w) StartGC
+      F(l * 0.50) +(d * 8.0) &(dome_bend) !(max(0.009, w * 0.88)) F(l * 0.52) EndGC
+    [ /(75.0 * d) BarbSpine(spine_len) ]
+    [ ^(24) BarbRosette(leaf_size * lerp(0.84, 1.06, k / 7.0), si) ]
+    [ $ &(106) BarbBerryPair(berry_r) ]
+    ?P(0, 0, 0) BarbCane(l * 0.96, max(0.009, w * 0.88), k - 1, si + 3, -d)
+  when k > 0 && y > floor_y weight fork_prob ->
+    $ '(2) ContourSides(5) ContourCircle !(w) StartGC
+      F(l * 0.48) -(d * 9.0) &(dome_bend * 0.86) !(max(0.009, w * 0.86)) F(l * 0.52) EndGC
+    [ /(85.0 * d) BarbSpine(spine_len * 0.92) ]
+    [ +(d * 38.0) ^(10) ?P(0, 0, 0) BarbLateral(l * 0.72, max(0.008, w * 0.64), min(k - 1, 2), si + 5, -d) ]
+    [ ^(20) BarbRosette(leaf_size * 0.96, si + 1) ]
+    [ $ &(106) BarbBerryPair(berry_r * 0.94) ]
+    ?P(0, 0, 0) BarbCane(l * 0.95, max(0.009, w * 0.87), k - 1, si + 7, -d);
+
+?P(_, y, _) < BarbLateral(l, w, k, si, d) :
+  when k <= 0 || y <= floor_y ->
+    '(2) !(0.006) F(l * 0.28)
+    BarbRosette(leaf_size * 0.88, si)
+    [ $ &(104) BarbBerry(berry_r * 0.92) ]
+  else ->
+    $ '(2) !(w) +(d * 10.0) F(l)
+    [ ^(22) BarbRosette(leaf_size * 0.92, si) ]
+    [ $ &(106) BarbBerryPair(berry_r * 0.90) ]
+    &(10) ?P(0, 0, 0) BarbLateral(l * 0.86, max(0.007, w * 0.82), k - 1, si + 4, -d);
+
+?P(_, _, _) -> empty;
+
+BarbRosette(ls, si) ->
+  /(si * 37.0)
+  [ +(56) &(22) BarbLeaf(ls * 1.04, si % 6) ]
+  [ -(56) &(22) BarbLeaf(ls * 1.04, (si + 1) % 6) ]
+  [ +(26) &(34) BarbLeaf(ls * 0.92, (si + 2) % 6) ]
+  [ -(26) &(34) BarbLeaf(ls * 0.92, (si + 3) % 6) ]
+  [ &(40) BarbLeaf(ls * 0.88, (si + 4) % 6) ];
+
+BarbBerryPair(r) ->
+  [ +(18) BarbBerry(r) ]
+  [ -(18) BarbBerry(r * 0.92) ];
+
+BarbBerry(r) as
+  '(1) !(r * 0.14) F(r * 1.45) '(4) ContourSides(5) ContourCircle
+    !(r * 0.20) StartGC F(r * 0.36) !(r * 0.82) F(r * 0.62) !(r * 0.78) F(r * 0.56) !(0.0) F(r * 0.32) EndGC;
+
+BarbSpine(s) as
+  '(3) ContourSides(4) ContourCircle &(68) !(s * 0.14) StartGC
+    F(s * 0.55) !(s * 0.06) F(s * 0.35) !(0.0) F(s * 0.24) EndGC;
+
+BarbLeaf(s, tint) :
+  when tint == 0 as
+    '(7) { . +(46) f(s * 0.30) -(32) f(s * 0.34) -(32) f(s * 0.26) -(80) f(s * 0.26) -(32) f(s * 0.34) -(32) f(s * 0.30) }
+  else as
+    '(1) { . +(46) f(s * 0.30) -(32) f(s * 0.34) -(32) f(s * 0.26) -(80) f(s * 0.26) -(32) f(s * 0.34) -(32) f(s * 0.30) };

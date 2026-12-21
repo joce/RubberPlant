@@ -1,0 +1,74 @@
+(* Cordyline australis (Cabbage Tree Cordyline):
+   Slender forked woody trunks branching dichotomously into ascending curved arms,
+   each terminating in a dense spherical pom-pom burst of arching sword blades. *)
+
+let trunk_h      = 3.0;
+let trunk_w      = 0.42;
+let branch_len   = 3.1;
+let spread_ang   = 30.0;
+let sword_n      = 46;
+let sword_len    = 1.95;
+let sword_w      = 0.125;
+
+settings { derivations = 48; elasticity = 0; width_scale = 1; }
+
+let base_steps   = 12;
+let arm_steps    = 12;
+
+fn cord_r(t)     = trunk_w * lerp(1.32, 0.88, smoothstep(0.0, 0.22, clamp(t, 0, 1))) * lerp(1.0, 0.82, smoothstep(0.25, 0.96, clamp(t, 0, 1)));
+fn sw_u(i)       = i / max(1, max(12, round(sword_n)) - 1);
+
+axiom:
+  '(2) ContourSides(12) ContourCircle !(cord_r(0.0) * 1.06) StartGC
+  CordTrunk(0);
+
+CordTrunk(k) :
+  when k < base_steps ->
+    &(0.45 * sin(180 * k / base_steps))
+    !(cord_r(k / base_steps) * 0.95) F((trunk_h / base_steps) * 0.78)
+    !(cord_r((k + 0.7) / base_steps) * 1.04) F((trunk_h / base_steps) * 0.22)
+    CordTrunk(k + 1)
+  else ->
+    !(trunk_w * 0.78) F(0.22) EndGC
+    [ /(15)  &(spread_ang)        '(2) ContourSides(10) ContourCircle !(trunk_w * 0.60) StartGC CordArm(0, branch_len * 1.06, 1) ]
+    [ /(142) &(spread_ang * 1.12) '(2) ContourSides(10) ContourCircle !(trunk_w * 0.56) StartGC CordArm(0, branch_len * 0.92, 0) ]
+    [ /(256) &(spread_ang * 0.86) '(2) ContourSides(10) ContourCircle !(trunk_w * 0.58) StartGC CordArm(0, branch_len * 0.98, 1) ];
+
+CordArm(m, alen, fork) :
+  when m < arm_steps ->
+    ^(lerp(1.8, 0.4, m / arm_steps))
+    !(trunk_w * lerp(0.58, 0.36, m / arm_steps))
+    F(alen / arm_steps)
+    CordArm(m + 1, alen, fork)
+  when fork == 1 ->
+    !(trunk_w * 0.34) F(0.18) EndGC
+    [ +(26) '(2) ContourSides(8) ContourCircle !(trunk_w * 0.32) StartGC CordSub(0, alen * 0.56) ]
+    [ -(28) '(2) ContourSides(8) ContourCircle !(trunk_w * 0.30) StartGC CordSub(0, alen * 0.46) ]
+  else ->
+    !(trunk_w * 0.32) F(0.16) EndGC
+    PomPom(0, max(12, round(sword_n)), 0.96);
+
+CordSub(q, slen) :
+  when q < 8 ->
+    ^(1.6) !(trunk_w * lerp(0.32, 0.24, q / 8.0))
+    F(slen / 8.0) CordSub(q + 1, slen)
+  else ->
+    !(trunk_w * 0.22) F(0.14) EndGC
+    PomPom(0, max(12, round(sword_n)), 1.0);
+
+(* Dense spherical pom-pom burst of stiff arching sword-like blades *)
+PomPom(lo, hi, sc) :
+  when hi - lo > 1 ->
+    PomPom(lo, floor((lo + hi) / 2), sc)
+    PomPom(floor((lo + hi) / 2), hi, sc)
+  else ->
+    [ /(lo * 137.508 + 9 * sin(lo * 53))
+      f(lerp(-0.14, 0.16, sw_u(lo)))
+      &(lerp(136.0, 12.0, sw_u(lo))) $
+      SwordBlade(sword_len * sc * lerp(0.84, 1.06, sin(180 * sw_u(lo))), lerp(28.0, 8.0, sw_u(lo))) ];
+
+SwordBlade(bl, bend) as
+  '(1) ContourSides(4) ContourV(0.58) !(0.032) StartGC
+  !(sword_w) F(bl * 0.32)
+  &(bend * 0.45) !(sword_w * 0.78) F(bl * 0.36)
+  &(bend * 0.65) !(0) F(bl * 0.32) EndGC;

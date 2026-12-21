@@ -1,0 +1,78 @@
+(* Zamia furfuracea (Cardboard Cycad):
+   Low squat bulbous caudex radiating stiff arched pinnate fronds lined with
+   thick rounded overlapping cupped oval leaflets around central tan seed cones. *)
+
+let caudex_h     = 0.72;
+let caudex_w     = 0.88;
+let frond_n      = 12;
+let frond_len    = 2.8;
+let frond_tilt   = 52.0;
+let leaflet_len  = 0.64;
+let leaflet_w    = 0.26;
+let cone_scale   = 0.92;
+
+settings { derivations = 56; elasticity = 0; width_scale = 1; }
+
+let ca_steps     = 10;
+let z_steps      = 14;
+
+fn z_rad(t)      = caudex_w * (0.76 + 0.34 * sin(180 * clamp(t, 0, 1)) - 0.10 * clamp(t, 0, 1));
+fn z_env(t)      = (sin(180 * clamp((t - 0.14) / 0.86, 0, 1)) ^ 0.42) * lerp(1.06, 0.56, smoothstep(0.68, 1.0, clamp(t, 0, 1)));
+fn z_u(i)        = i / max(1, max(4, round(frond_n)) - 1);
+
+axiom:
+  '(2) ContourSides(14) ContourCircle !(z_rad(0.0) * 1.04) StartGC
+  ZamiaCaudex(0);
+
+ZamiaCaudex(k) :
+  when k < ca_steps ->
+    !(z_rad((k + 0.5) / ca_steps))
+    F(caudex_h / ca_steps)
+    ZamiaCaudex(k + 1)
+  else ->
+    !(caudex_w * 0.62) F(0.10) EndGC
+    [ /(45)  &(10) ZamiaCone(cone_scale) ]
+    [ /(225) &(14) ZamiaCone(cone_scale * 0.84) ]
+    ZamiaCrown(0, max(4, round(frond_n)));
+
+ZamiaCone(cs) as
+  '(2) !(0.055 * cs) F(0.10 * cs)
+  '(3) ContourSides(10) ContourCircle !(0.08 * cs) StartGC
+  F(0.08 * cs) !(0.19 * cs) F(0.14 * cs) !(0.22 * cs) F(0.16 * cs)
+  !(0.17 * cs) F(0.12 * cs) !(0) F(0.10 * cs) EndGC;
+
+ZamiaCrown(i, total) :
+  when i < total ->
+    [ /(i * 137.508 + 11 * sin(i * 67))
+      &(90) f(lerp(0.24, 0.10, z_u(i))) ^(90)
+      &(lerp(frond_tilt + 12.0, frond_tilt * 0.48, z_u(i))) $
+      ZamiaRachis(0, z_u(i)) ]
+    ZamiaCrown(i + 1, total)
+  else -> empty;
+
+ZamiaRachis(s, u) :
+  when s < z_steps ->
+    &(lerp(2.2, 0.9, u) * lerp(0.55, 1.55, s / z_steps))
+    '(1) !(0.072 * lerp(1.0, 0.24, s / z_steps))
+    F(frond_len * lerp(1.04, 0.80, u) / z_steps)
+    ZamiaPair((s + 0.5) / z_steps, u)
+    ZamiaRachis(s + 1, u)
+  else ->
+    '(1) !(0.024) F(0.08)
+    [ +(20) CardLeaf(leaflet_len * 0.62, leaflet_w * 0.68) ]
+    [ -(20) CardLeaf(leaflet_len * 0.62, leaflet_w * 0.68) ];
+
+ZamiaPair(t, u) :
+  when t > 0.16 && t < 0.98 ->
+    [ +(62) ^(20) /(18)  CardLeaf(leaflet_len * z_env(t) * lerp(1.04, 0.86, u), leaflet_w * z_env(t) + 0.04) ]
+    [ -(62) ^(20) /(-18) CardLeaf(leaflet_len * z_env(t) * lerp(1.04, 0.86, u), leaflet_w * z_env(t) + 0.04) ]
+  else -> empty;
+
+(* Thick rounded overlapping cupped oval cardboard-cycad leaflet *)
+CardLeaf(ll, lw) as
+  '(1) ContourSides(8) ContourCup(0.18) ScaleContour(1.0, 0.36)
+  !(0.042) StartGC
+  F(ll * 0.14) !(lw * 0.86) F(ll * 0.28)
+  !(lw) F(ll * 0.28)
+  !(lw * 0.78) F(ll * 0.20)
+  !(0) F(ll * 0.12) EndGC;

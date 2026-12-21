@@ -1,0 +1,76 @@
+(* Northern Lady Fern (Athyrium filix-femina):
+   Delicate feathery finely-divided lance-frond clump forming a tall airy
+   fountain with gracefully out-curved slender tapering tips. *)
+
+let frond_n      = 17;
+let frond_len    = 4.85;
+let pinna_max    = 1.18;
+let fountain_ang = 26.0;
+let tip_curl     = 48.0;
+let stem_w       = 0.084;
+let lace_scale   = 0.34;
+
+settings { derivations = 58; elasticity = 0; width_scale = 1; }
+
+let rachis_n = 13;
+let n_fronds = max(8, round(frond_n));
+
+fn frac(x)       = x - floor(x);
+fn frond_t(i)    = i / max(1, n_fronds - 1);
+fn lance_env(t)  = sin(clamp(t, 0.02, 0.98) * 176.0) ^ 0.82 * lerp(1.0, 0.72, smoothstep(0.55, 1.0, clamp(t, 0, 1)));
+fn s_curve(t)    = lerp(0.32, 1.92, clamp(t, 0, 1) ^ 1.35);
+fn sub_env(u)    = lerp(0.92, 1.00, smoothstep(0.0, 0.14, clamp(u, 0, 1))) * lerp(1.00, 0.16, smoothstep(0.16, 1.0, clamp(u, 0, 1)) ^ 0.92);
+
+axiom:
+  '(2) ContourSides(8) ContourCircle !(0.40) StartGC F(0.18) !(0.30) F(0.16) EndGC
+  FountainEmit(0, n_fronds);
+
+FountainEmit(a, b) :
+  when b - a > 1 ->
+    FountainEmit(a, floor((a + b) / 2)) FountainEmit(floor((a + b) / 2), b)
+  else ->
+    [ /(a * 137.507764 + (frac(a * 0.517) - 0.5) * 12.0)
+      &(lerp(fountain_ang + 18.0, fountain_ang * 0.45, frond_t(a) ^ 0.85)) $
+      '(1) ContourSides(5) ContourCircle !(stem_w * lerp(1.04, 0.76, frond_t(a))) StartGC
+      LadyRachis(0, frond_len * lerp(1.06, 0.78, frond_t(a)), frond_t(a)) ];
+
+LadyRachis(k, len, fu) :
+  when k < 2 ->
+    &(tip_curl / rachis_n * 0.28)
+    !(stem_w * lerp(1.02, 0.76, k / 2.0))
+    F(len * 0.085)
+    LadyRachis(k + 1, len, fu)
+  when k < rachis_n ->
+    &(tip_curl / rachis_n * s_curve((k - 2) / (rachis_n - 2)) * lerp(1.16, 0.72, fu))
+    !(stem_w * lerp(0.74, 0.10, (k - 2) / (rachis_n - 2)))
+    F(len * 0.83 / (rachis_n - 2) * lerp(1.10, 0.72, (k - 2) / (rachis_n - 2)))
+    [ +(lerp(82, 54, (k - 2) / (rachis_n - 2))) ^(7) /(8)
+      LacyRib(0, max(3, round(lerp(5, 3, abs((k - 2) / (rachis_n - 2) - 0.34) * 1.4))), pinna_max * lance_env((k - 1.5) / (rachis_n - 1)) * lerp(1.06, 0.76, fu)) ]
+    [ -(lerp(82, 54, (k - 2) / (rachis_n - 2))) ^(7) \(8)
+      LacyRib(0, max(3, round(lerp(5, 3, abs((k - 2) / (rachis_n - 2) - 0.34) * 1.4))), pinna_max * lance_env((k - 1.5) / (rachis_n - 1)) * lerp(1.06, 0.76, fu)) ]
+    LadyRachis(k + 1, len, fu)
+  else ->
+    &(6) !(0) F(0.10) EndGC '(1) FeatheredTip(lace_scale * 0.88);
+
+LacyRib(j, segs, span) :
+  when j == 0 ->
+    '(1) ContourCircle !(0.022) StartGC &(2.0) F(span / segs * 0.80)
+    FeatherPair(0.10) LacyRib(1, segs, span)
+  when j < segs ->
+    &(3.0) !(0.020 * (1.0 - 0.82 * j / segs)) F(span / segs * lerp(1.08, 0.72, j / segs))
+    FeatherPair((j + 0.45) / segs) LacyRib(j + 1, segs, span)
+  else ->
+    !(0) F(0.03) EndGC '(1) FeatheredTip(lace_scale * 0.54);
+
+FeatherPair(u) ->
+  [ +(lerp(72, 48, u)) ^(4) /(6) '(1) LacyLeaflet(lace_scale * sub_env(u)) ]
+  [ -(lerp(72, 48, u)) ^(4) \(6) '(1) LacyLeaflet(lace_scale * sub_env(u)) ];
+
+LacyLeaflet(s) as
+  { . +(72) f(s * 0.16) -(38) f(s * 0.28) +(54) f(s * 0.16) -(72) f(s * 0.24)
+    +(48) f(s * 0.14) -(64) f(s * 0.20) -(94) f(s * 0.20) -(64) f(s * 0.14)
+    +(48) f(s * 0.24) -(72) f(s * 0.16) +(54) f(s * 0.28) -(38) f(s * 0.16) };
+
+FeatheredTip(s) as
+  { . +(66) f(s * 0.24) -(42) f(s * 0.34) -(24) f(s * 0.24) -(96) f(s * 0.24)
+    -(24) f(s * 0.34) -(42) f(s * 0.24) };
