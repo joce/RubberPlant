@@ -745,21 +745,40 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def audit_reloaded_lora_model(model: Any) -> list[str]:
+    """Assert ZERO `lora_` weights or trainable vision/projector params exist on reloaded model."""
+    _ensure_import_paths()
+    from training.sft_train import audit_language_only_lora, is_vision_or_projector_param
+
+    audit = audit_language_only_lora(model, strict=False)
+    offending: list[str] = list(audit.offending_params)
+    for name, _param in model.named_parameters():
+        if "lora_" in name and is_vision_or_projector_param(name) and name not in offending:
+            offending.append(name)
+    if offending:
+        preview = ", ".join(offending[:10])
+        more = f" (+{len(offending) - 10} more)" if len(offending) > 10 else ""
+        raise RuntimeError(
+            f"reloaded LoRA adapter contains vision/projector parameter(s): {preview}{more}"
+        )
+    return offending
+
+
 def run_smoke_test(args: argparse.Namespace) -> dict[str, Any]:
     """Execute Stage 0 local smoke test (or `--dry-run-schema-only` offline verification)."""
     _ensure_import_paths()
 
     from training.dataset import (
         PerMessageTrainCollator,
+        SftRecordDataset,
         load_sft_jsonl,
         verify_loss_masking,
         verify_zero_truncation,
     )
     from training.sft_train import (
-        _filter_kwargs_for_callable,
         apply_language_only_lora,
-        audit_language_only_lora,
         build_gguf_commands,
+        prepare_trainer_config_kwargs,
     )
 
     work_dir = Path(args.work_dir).resolve()
@@ -943,15 +962,19 @@ def run_smoke_test(args: argparse.Namespace) -> dict[str, Any]:
         "packing": False,
         "dataset_text_field": "",
         "dataset_kwargs": {"skip_prepare_dataset": True},
-        "max_seq_length": args.max_seq_length,
-        "max_length": args.max_seq_length,
         "report_to": "none",
     }
-    sft_args = SFTConfig(**_filter_kwargs_for_callable(SFTConfig.__init__, sft_cfg_kwargs))
+    sft_args = SFTConfig(
+        **prepare_trainer_config_kwargs(
+            SFTConfig,
+            sft_cfg_kwargs,
+            max_seq_length=args.max_seq_length,
+        )
+    )
     trainer_kwargs: dict[str, Any] = {
         "model": model,
         "args": sft_args,
-        "train_dataset": [rec.model_dump() for rec in records],
+        "train_dataset": SftRecordDataset(records),
         "data_collator": collator,
         "callbacks": [_SmokeMonitorCallback()],
     }
@@ -996,7 +1019,7 @@ def run_smoke_test(args: argparse.Namespace) -> dict[str, Any]:
         max_seq_length=args.max_seq_length,
         load_in_4bit=False,
     )
-    audit_language_only_lora(reloaded_model, strict=False)
+    audit_reloaded_lora_model(reloaded_model)
     merged_dir.mkdir(parents=True, exist_ok=True)
     reloaded_model.save_pretrained_merged(
         str(merged_dir), reloaded_proc, save_method="merged_16bit"
@@ -1020,6 +1043,7 @@ def run_smoke_test(args: argparse.Namespace) -> dict[str, Any]:
         starter_rp_path.write_text(
             _sample_rp(trunk_h=1.5, branch_ang=26.0, width=0.09), encoding="utf-8"
         )
+        repo_root = Path(__file__).resolve().parents[2]
         live_cmd = [
             "uv",
             "run",
@@ -1034,7 +1058,7 @@ def run_smoke_test(args: argparse.Namespace) -> dict[str, Any]:
             "--json",
         ]
         print(f"[smoke] Running live server check: {' '.join(live_cmd)}", flush=True)
-        proc = subprocess.run(live_cmd, check=False)
+        proc = subprocess.run(live_cmd, cwd=str(repo_root), check=False)
         live_check_exit = proc.returncode
         if proc.returncode != 0:
             raise RuntimeError(f"live `rp-ai edit` smoke check failed with exit {proc.returncode}")

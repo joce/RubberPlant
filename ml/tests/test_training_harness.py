@@ -6,13 +6,16 @@ Runs completely without `torch`, `unsloth`, or `trl` installed.
 from __future__ import annotations
 
 import ast
+import dataclasses
 import json
 import sys
+import types
 from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import Future
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 from PIL import Image
 from pydantic import ValidationError
@@ -25,8 +28,10 @@ if str(ML_DIR) not in sys.path:
 from training.dataset import (  # noqa: E402
     IGNORE_INDEX,
     GrpoRecord,
+    LossMaskAlignmentError,
     PerMessageTrainCollator,
     SftRecord,
+    SftRecordDataset,
     TruncationError,
     build_sft_labels,
     load_grpo_jsonl,
@@ -37,22 +42,33 @@ from training.dataset import (  # noqa: E402
 )
 from training.grpo_reward import (  # noqa: E402
     GrpoRewardEngine,
+    _clamp,
+    _extract_completion_text,
+    _resolve_record_base_dir,
     compute_concise_shaping,
     compute_rule_similarity,
     make_trl_reward_func,
 )
-from training.grpo_train import CLI_HEALTH_PROBE_SOURCE, resolve_grpo_grad_accum  # noqa: E402
+from training.grpo_train import (  # noqa: E402
+    CLI_HEALTH_PROBE_SOURCE,
+    configure_grpo_tokenizer,
+    resolve_grpo_grad_accum,
+    validate_grpo_text_only_prompts,
+)
 from training.grpo_train import build_parser as build_grpo_parser  # noqa: E402
 from training.sft_train import (  # noqa: E402
     apply_language_only_lora,
     audit_language_only_lora,
     build_gguf_commands,
+    prepare_trainer_config_kwargs,
+    select_stratified_sanity_sample,
     sync_checkpoint_to_drive,
 )
 from training.sft_train import build_parser as build_sft_parser  # noqa: E402
 from training.smoke_test_local import (  # noqa: E402
     DeterministicMockProcessor,
     _sample_rp,
+    audit_reloaded_lora_model,
     run_smoke_test,
 )
 from training.smoke_test_local import build_parser as build_smoke_parser  # noqa: E402
@@ -805,6 +821,7 @@ def test_drive_sync_pruning_gguf_commands_and_cli_parsers(tmp_path: Path) -> Non
     cmds = build_gguf_commands(merge_bf16_dir="/content/merged", run_name="sft_v1b_210")
     assert len(cmds) == 4
     assert "convert_hf_to_gguf.py" in cmds[0]
+    assert "--outtype bf16" in cmds[0]
     assert "Q5_K_M" in cmds[1]
     assert "Q8_0" in cmds[2]
     assert "--mmproj" in cmds[3]
@@ -1345,3 +1362,641 @@ def test_colab_notebooks_valid_nbformat4_and_python_syntax(
     assert expected_script in full_text
     assert "requirements.txt" in full_text
     assert "pip install --no-deps -e" in full_text
+    assert "--outtype" in full_text and "bf16" in full_text
+    assert "-DLLAMA_CURL=OFF" in full_text
+    assert "not quant_bin.is_file()" in full_text
+    assert "hashlib.file_digest" in full_text
+    assert ".read_bytes()" not in full_text
+
+
+# ---------------------------------------------------------------------------
+# 7. Adversarial Review Regression Tests (P0-1..P0-3, P1-1..P1-6, P2)
+# ---------------------------------------------------------------------------
+
+
+def test_collator_qwen3vl_multimodal_pt_and_no_token_type_ids(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """P0-1: list[ndarray] vision tensors flatten cleanly, pt mode, drop token_type_ids."""
+    _save_tiny_png(tmp_path / "images" / "a.png")
+    _save_tiny_png(tmp_path / "images" / "b.png")
+
+    class _FakeTensor:
+        def __init__(self, arr: np.ndarray) -> None:
+            self.arr = np.asarray(arr)
+
+        @property
+        def ndim(self) -> int:
+            return self.arr.ndim
+
+        @property
+        def shape(self) -> tuple[int, ...]:
+            return self.arr.shape
+
+        def reshape(self, *shape: int) -> _FakeTensor:
+            return _FakeTensor(self.arr.reshape(*shape))
+
+        def tolist(self) -> Any:
+            return self.arr.tolist()
+
+    fake_torch = types.ModuleType("torch")
+    fake_torch.Tensor = _FakeTensor  # type: ignore[attr-defined]
+    fake_torch.long = np.int64  # type: ignore[attr-defined]
+    fake_torch.tensor = lambda data, dtype=None: _FakeTensor(  # type: ignore[attr-defined]
+        np.asarray(data, dtype=dtype)
+    )
+    fake_torch.as_tensor = lambda data: (  # type: ignore[attr-defined]
+        data if isinstance(data, _FakeTensor) else _FakeTensor(np.asarray(data))
+    )
+    fake_torch.cat = lambda seq, dim=0: _FakeTensor(  # type: ignore[attr-defined]
+        np.concatenate([t.arr for t in seq], axis=dim)
+    )
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+
+    base_proc = DeterministicMockProcessor(image_tokens_per_image=8, think_mode="gen_only")
+    seen_calls: list[dict[str, Any]] = []
+
+    class _Qwen3VLSimProcessor:
+        tokenizer = base_proc
+        image_token_id = base_proc.image_token_id
+        vision_start_token_id = base_proc.vision_start_token_id
+        vision_end_token_id = base_proc.vision_end_token_id
+
+        def apply_chat_template(self, messages: Any, **kw: Any) -> str:
+            return base_proc.apply_chat_template(messages, **kw)
+
+        def __call__(
+            self,
+            text: Any,
+            *,
+            images: Any = None,
+            text_kwargs: dict[str, Any] | None = None,
+            padding: bool = False,
+            truncation: bool = False,
+            return_tensors: str | None = None,
+        ) -> dict[str, Any]:
+            # Explicitly does NOT accept top-level `add_special_tokens`, matching Qwen3VLProcessor.
+            seen_calls.append(
+                {
+                    "has_images": bool(images),
+                    "text_kwargs": text_kwargs,
+                    "return_tensors": return_tensors,
+                }
+            )
+            out = base_proc(text, images=images, padding=padding, truncation=truncation)
+            n_seq = len(out["input_ids"][0])
+            out["token_type_ids"] = [[0] * n_seq]  # Must NOT be forwarded to Qwen3.5!
+            if images:
+                if len(images) == 1:
+                    out["pixel_values"] = np.ones((3, 8), dtype=np.float32)
+                    out["image_grid_thw"] = np.array([1, 1, 3], dtype=np.int64)
+                else:
+                    # Simulate list[np.ndarray] with variable patch counts per image.
+                    out["pixel_values"] = [
+                        np.ones((4, 8), dtype=np.float32),
+                        np.full((6, 8), 2.0, dtype=np.float32),
+                    ]
+                    out["image_grid_thw"] = [
+                        np.array([1, 2, 2], dtype=np.int64),
+                        np.array([1, 2, 3], dtype=np.int64),
+                    ]
+            return out
+
+    rec_text = SftRecord.model_validate(_base_sft_dict(record_id="t0"))
+    rec_one_img = SftRecord.model_validate(
+        _base_sft_dict(
+            record_id="m1",
+            task_kind="param_edit",
+            messages=[
+                {"role": "system", "train": False, "parts": [{"type": "text", "text": "SYS"}]},
+                {
+                    "role": "user",
+                    "train": False,
+                    "parts": [
+                        {"type": "text", "text": "Edit."},
+                        {"type": "image", "path": "images/a.png"},
+                    ],
+                },
+                {"role": "assistant", "train": True, "parts": [{"type": "text", "text": "Done."}]},
+            ],
+        )
+    )
+    rec_two_img = SftRecord.model_validate(
+        _base_sft_dict(
+            record_id="m2",
+            task_kind="critique",
+            messages=[
+                {"role": "system", "train": False, "parts": [{"type": "text", "text": "SYS"}]},
+                {
+                    "role": "user",
+                    "train": False,
+                    "parts": [
+                        {"type": "text", "text": "Edit."},
+                        {"type": "image", "path": "images/a.png"},
+                    ],
+                },
+                {"role": "assistant", "train": False, "parts": [{"type": "text", "text": "T1."}]},
+                {
+                    "role": "user",
+                    "train": False,
+                    "parts": [
+                        {"type": "text", "text": "Critique."},
+                        {"type": "image", "path": "images/b.png"},
+                    ],
+                },
+                {
+                    "role": "assistant",
+                    "train": True,
+                    "parts": [{"type": "text", "text": "<ACCEPT/>"}],
+                },
+            ],
+        )
+    )
+
+    collator = PerMessageTrainCollator(
+        processor=_Qwen3VLSimProcessor(),
+        dataset_dir=tmp_path,
+        max_seq_length=2048,
+        return_tensors="pt",
+    )
+    batch = collator([rec_text, rec_one_img, rec_two_img])
+
+    assert all(c["return_tensors"] == "pt" for c in seen_calls)
+    assert all(c["text_kwargs"] == {"add_special_tokens": False} for c in seen_calls)
+    assert batch["pixel_values"].shape == (13, 8)  # 3 + 4 + 6 patches flattened 2D
+    assert batch["image_grid_thw"].shape == (3, 3)  # 1 + 2 images
+    assert "mm_token_type_ids" in batch
+    assert batch["mm_token_type_ids"].shape == batch["input_ids"].shape
+    assert "token_type_ids" not in batch
+
+
+def test_prepare_trainer_config_kwargs_transformers_v5_and_unsloth_wrapper() -> None:
+    """P0-2: strict dataclass field inspection even under `**kwargs` Unsloth wrappers."""
+
+    @dataclasses.dataclass
+    class _TransformersV5Config:
+        output_dir: str = ""
+        warmup_steps: float = 0.0
+        eval_strategy: str = "no"
+        max_length: int = 1024
+        generation_batch_size: int = 4
+
+    class _UnslothV5Wrapper(_TransformersV5Config):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            super().__init__(*args, **kwargs)
+
+    resolved_v5 = prepare_trainer_config_kwargs(
+        _UnslothV5Wrapper,
+        {
+            "output_dir": "/tmp/out",
+            "generation_batch_size": 8,
+            "totally_unknown_flag": True,
+        },
+        warmup_ratio=0.05,
+        eval_strategy="steps",
+        max_seq_length=12288,
+    )
+    assert resolved_v5 == {
+        "output_dir": "/tmp/out",
+        "warmup_steps": 0.05,
+        "eval_strategy": "steps",
+        "max_length": 12288,
+        "generation_batch_size": 8,
+    }
+    assert "warmup_ratio" not in resolved_v5
+    assert "evaluation_strategy" not in resolved_v5
+    assert "max_seq_length" not in resolved_v5
+    assert "totally_unknown_flag" not in resolved_v5
+    inst = _UnslothV5Wrapper(**resolved_v5)
+    assert inst.warmup_steps == pytest.approx(0.05)
+
+    @dataclasses.dataclass
+    class _LegacyV4Config:
+        output_dir: str = ""
+        warmup_ratio: float = 0.0
+        evaluation_strategy: str = "no"
+        max_seq_length: int = 1024
+
+    resolved_v4 = prepare_trainer_config_kwargs(
+        _LegacyV4Config,
+        {"output_dir": "/tmp/out", "generation_batch_size": 8},
+        warmup_ratio=0.05,
+        eval_strategy="steps",
+        max_seq_length=12288,
+    )
+    assert resolved_v4 == {
+        "output_dir": "/tmp/out",
+        "warmup_ratio": 0.05,
+        "evaluation_strategy": "steps",
+        "max_seq_length": 12288,
+    }
+
+
+def test_grpo_clamp_nan_and_inf_resilience() -> None:
+    """P0-3: `_clamp` maps NaN to `lo` so NaN can never become `+2.00`."""
+    assert _clamp(float("nan"), -1.0, 2.0) == pytest.approx(-1.0)
+    assert _clamp(float("-inf"), -1.0, 2.0) == pytest.approx(-1.0)
+    assert _clamp(float("inf"), -1.0, 2.0) == pytest.approx(2.0)
+    assert _clamp(0.5, -1.0, 2.0) == pytest.approx(0.5)
+
+    # Non-finite target metric in stats cannot leak NaN into smooth shaping or final reward
+    gen_rec = _base_grpo_record(
+        record_id="grpo_nan_metric",
+        category="generation",
+        starter_source=None,
+        starter_stats=None,
+        assertions=[
+            {
+                "kind": "stats_range",
+                "metric": "geometry.total_segment_length",
+                "min": 10.0,
+                "role": "target",
+            }
+        ],
+    )
+    bad_metric_stats = _make_stats(height=4.0, crown_width=2.5)
+    bad_metric_stats["geometry"]["total_segment_length"] = float("nan")
+    pool = _FakeCliPool(
+        _FakeCliWorker(
+            stats_fn=lambda _s, _a: BatchResponse(
+                0, json.dumps(bad_metric_stats, allow_nan=True), ""
+            )
+        )
+    )
+    br = GrpoRewardEngine(pool=pool).score_candidate(  # type: ignore[arg-type]
+        gen_rec, f"```rp\n{EDITED_RP_VALID}```", completion_tokens=500
+    )
+    assert br.smooth_shaping == pytest.approx(0.0)
+    assert br.reward == pytest.approx(0.60)
+
+
+def test_grpo_trl_padded_completion_ids_and_empty_completions() -> None:
+    """P1-1: strip pad_token_id (both pad!=eos and pad==eos) and guard empty/None completions."""
+    rec = _base_grpo_record(record_id="r_pad")
+    pass_stats = _make_stats(height=5.6, crown_width=2.5)
+    pool = _FakeCliPool(
+        _FakeCliWorker(stats_fn=lambda _s, _a: BatchResponse(0, json.dumps(pass_stats), ""))
+    )
+    engine = GrpoRewardEngine(pool=pool)  # type: ignore[arg-type]
+
+    assert _extract_completion_text([]) == ""
+    assert _extract_completion_text(None) == ""
+    assert _extract_completion_text([{"role": "assistant", "content": None}]) == ""
+
+    # Case 1: pad_token_id (0) != eos_token_id (2) -> 1000 real tokens + 2072 pad tokens == 1000
+    class _TokDistinctPad:
+        pad_token_id = 0
+        eos_token_id = 2
+
+    seen1: list[Any] = []
+    fn1 = make_trl_reward_func(
+        engine, {"r_pad": rec}, tokenizer=_TokDistinctPad(), on_batch_scored=seen1.extend
+    )
+    r1 = fn1(
+        prompts=["p", "p", "p"],
+        completions=[
+            f"```rp\n{EDITED_RP_VALID}```",
+            [],
+            [{"role": "assistant", "content": None}],
+        ],
+        record_id=["r_pad", "r_pad", "r_pad"],
+        completion_ids=[[7] * 999 + [2] + [0] * 2072, [], [0] * 10],
+    )
+    assert r1 == pytest.approx([2.00, -1.00, -1.00])
+    assert seen1[0].completion_tokens == 1000
+    assert seen1[0].overlong_penalty == pytest.approx(0.0)
+    assert seen1[1].stopped_at == "gate1_extract"
+    assert seen1[2].stopped_at == "gate1_extract"
+
+    # Case 2: pad_token_id == eos_token_id == 2 -> stops at first EOS inclusive (1001, not 3072!)
+    class _TokSamePadEos:
+        pad_token_id = 2
+        eos_token_id = 2
+
+    seen2: list[Any] = []
+    fn2 = make_trl_reward_func(
+        engine, {"r_pad": rec}, tokenizer=_TokSamePadEos(), on_batch_scored=seen2.extend
+    )
+    r2 = fn2(
+        prompts=["p"],
+        completions=[f"```rp\n{EDITED_RP_VALID}```"],
+        record_id=["r_pad"],
+        completion_ids=[[7] * 1000 + [2] * 2072],
+    )
+    assert r2 == pytest.approx([2.00])
+    assert seen2[0].completion_tokens == 1001
+    assert seen2[0].overlong_penalty == pytest.approx(0.0)
+
+
+def test_grpo_starter_stats_cache_no_poisoning_and_source_key() -> None:
+    """P1-2: transient BridgeError never caches None; cache key includes starter_source hash."""
+    starter_stats = _make_stats(height=4.0, crown_width=2.5)
+    cand_stats = _make_stats(height=5.6, crown_width=2.5)
+    starter_calls = [0]
+
+    def _stats_fn(src: str, _args: Sequence[str]) -> BatchResponse:
+        if "trunk_h = 1.5" in src or "trunk_h = 1.6" in src:
+            starter_calls[0] += 1
+            if starter_calls[0] == 1:
+                raise WorkerTimeoutError("stats", 5.0)
+            return BatchResponse(0, json.dumps(starter_stats), "")
+        return BatchResponse(0, json.dumps(cand_stats), "")
+
+    engine = GrpoRewardEngine(pool=_FakeCliPool(_FakeCliWorker(stats_fn=_stats_fn)))  # type: ignore[arg-type]
+    rec = _base_grpo_record(record_id="retry_id", starter_source=STARTER_RP).model_copy(
+        update={"starter_stats": None}
+    )
+    comp = f"```rp\n{EDITED_RP_VALID}```"
+
+    # Call 1 hits transient WorkerTimeoutError on starter_stats -> fails assertions, NOT cached
+    br1 = engine.score_candidate(rec, comp, completion_tokens=800)
+    assert br1.p_target == pytest.approx(0.0)
+    assert starter_calls[0] == 1
+
+    # Call 2 retries starter_stats -> succeeds and caches (+2.00)
+    br2 = engine.score_candidate(rec, comp, completion_tokens=800)
+    assert br2.reward == pytest.approx(2.00)
+    assert starter_calls[0] == 2
+
+    # Call 3 reuses cached starter_stats (still 2 calls)
+    br3 = engine.score_candidate(rec, comp, completion_tokens=800)
+    assert br3.reward == pytest.approx(2.00)
+    assert starter_calls[0] == 2
+
+    # Different starter_source under same record.id misses cache
+    rec_alt = _base_grpo_record(
+        record_id="retry_id",
+        starter_source=STARTER_RP.replace("trunk_h = 1.5", "trunk_h = 1.6"),
+    ).model_copy(update={"starter_stats": None})
+    br4 = engine.score_candidate(rec_alt, comp, completion_tokens=800)
+    assert br4.reward == pytest.approx(2.00)
+    assert starter_calls[0] == 3
+
+
+def test_sft_dataset_wrapper_stratified_sanity_and_lora_guards() -> None:
+    """P1-3, P1-6, P2 #11, P2 #12: SftRecordDataset, stratified sanity, vision/projector guards."""
+    recs = [
+        *(
+            SftRecord.model_validate(_base_sft_dict(record_id=f"g{i}", task_kind="generation"))
+            for i in range(10)
+        ),
+        *(
+            SftRecord.model_validate(_base_sft_dict(record_id=f"r{i}", task_kind="repair"))
+            for i in range(6)
+        ),
+        *(
+            SftRecord.model_validate(_base_sft_dict(record_id=f"c{i}", task_kind="critique"))
+            for i in range(6)
+        ),
+    ]
+    ds = SftRecordDataset(recs)
+    assert ds.column_names == ["id", "messages"]
+    assert len(ds) == 22
+    assert isinstance(ds[0], SftRecord)
+
+    strat = select_stratified_sanity_sample(recs, max_per_kind=4)
+    assert len(strat) == 12
+    assert {r.task_kind for r in strat} == {"generation", "repair", "critique"}
+
+    # P2 #12: extra forbidden vision segments & **kwargs fallback for multimodal projector flag
+    for leaked in (
+        "model.vision.blocks.0.lora_A",
+        "model.embed_vision.weight",
+        "model.image_proj.lora_B",
+        "model.img_proj.lora_A",
+    ):
+        with pytest.raises(RuntimeError, match="vision/projector"):
+            audit_language_only_lora(
+                _FakeModel(
+                    [
+                        ("model.language_model.layers.0.q_proj.lora_A", _FakeParam(64, True)),
+                        (leaked, _FakeParam(32, True)),
+                    ]
+                )
+            )
+
+    seen_attempts: list[dict[str, Any]] = []
+
+    class _VarKwFvm:
+        @staticmethod
+        def get_peft_model(model: Any, **kwargs: Any) -> Any:
+            seen_attempts.append(dict(kwargs))
+            if "finetune_multimodal_projector" in kwargs:
+                raise TypeError("unexpected keyword argument 'finetune_multimodal_projector'")
+            return model
+
+    clean_m = _FakeModel([("model.language_model.layers.0.q_proj.lora_A", _FakeParam(64, True))])
+    apply_language_only_lora(_VarKwFvm, clean_m)
+    assert len(seen_attempts) == 2
+    assert seen_attempts[0]["finetune_multimodal_projector"] is False
+    assert "finetune_multimodal_projector" not in seen_attempts[1]
+
+    # P1-6: reloaded model with FROZEN vision LoRA weight is caught by audit_reloaded_lora_model
+    reloaded_bad = _FakeModel(
+        [
+            ("model.language_model.layers.0.q_proj.lora_A", _FakeParam(64, False)),
+            ("model.visual.blocks.0.attn.qkv.lora_A", _FakeParam(32, False)),
+        ]
+    )
+    with pytest.raises(RuntimeError, match="vision/projector"):
+        audit_reloaded_lora_model(reloaded_bad)
+
+
+def test_grpo_stage2a_text_only_and_left_padding_guards() -> None:
+    """P1-4: reject image parts in Stage 2A GRPO prompts and enforce left-padding tokenizer."""
+    text_only_rec = _base_grpo_record(record_id="g_text")
+    validate_grpo_text_only_prompts([text_only_rec])
+
+    img_rec = GrpoRecord.model_validate(
+        {
+            **text_only_rec.model_dump(),
+            "id": "g_with_img",
+            "prompt_messages": [
+                {"role": "system", "parts": [{"type": "text", "text": "SYS"}]},
+                {
+                    "role": "user",
+                    "parts": [
+                        {"type": "text", "text": "Edit."},
+                        {"type": "image", "path": "images/starter.png"},
+                    ],
+                },
+            ],
+        }
+    )
+    with pytest.raises(ValueError, match="g_with_img"):
+        validate_grpo_text_only_prompts([text_only_rec, img_rec])
+
+    class _FakeTokNoPad:
+        padding_side = "right"
+        pad_token = None
+        pad_token_id = None
+        eos_token = "<|im_end|>"
+        eos_token_id = 2
+
+    class _FakeProc:
+        tokenizer = _FakeTokNoPad()
+
+    tok = configure_grpo_tokenizer(_FakeProc())
+    assert tok.padding_side == "left"
+    assert tok.pad_token == "<|im_end|>"
+    assert tok.pad_token_id == 2
+
+
+def test_loss_masking_prefilled_leading_newline_and_missing_eos() -> None:
+    """P1-5: pre-prefilled assistant text, Qwen3.5 lstrip('\\n'), and missing EOS hard-fail."""
+    # (A) Pre-prefilled assistant text with `<think>\n\n</think>\n\n` masks the prefill to -100
+    proc_gen = DeterministicMockProcessor(think_mode="gen_only")
+    prefilled_rec = SftRecord.model_validate(
+        _base_sft_dict(
+            record_id="prefilled_01",
+            messages=[
+                {"role": "system", "train": False, "parts": [{"type": "text", "text": "SYS"}]},
+                {"role": "user", "train": False, "parts": [{"type": "text", "text": "Gen."}]},
+                {
+                    "role": "assistant",
+                    "train": True,
+                    "parts": [{"type": "text", "text": "<think>\n\n</think>\n\nDone."}],
+                },
+            ],
+        )
+    )
+    ex_pre = build_sft_labels(prefilled_rec, proc_gen)
+    s0, e0 = ex_pre.report.trained_token_spans[0]
+    assert proc_gen.decode(ex_pre.labels[s0:e0]) == "Done.<|im_end|>"
+    assert all(lbl == IGNORE_INDEX for lbl in ex_pre.labels[:s0])
+
+    # (B) Qwen3.5 template stripping leading `\n` from assistant content after `</think>\n\n`
+    class _LstripNewlineProc(DeterministicMockProcessor):
+        def apply_chat_template(self, messages: Any, **kw: Any) -> str:
+            rendered = super().apply_chat_template(messages, **kw)
+            return rendered.replace("<think>\n\n</think>\n\n\n", "<think>\n\n</think>\n\n")
+
+    proc_lstrip = _LstripNewlineProc(think_mode="gen_only")
+    nl_rec = SftRecord.model_validate(
+        _base_sft_dict(
+            record_id="leading_nl_01",
+            messages=[
+                {"role": "system", "train": False, "parts": [{"type": "text", "text": "SYS"}]},
+                {"role": "user", "train": False, "parts": [{"type": "text", "text": "Gen."}]},
+                {
+                    "role": "assistant",
+                    "train": True,
+                    "parts": [{"type": "text", "text": "\nHello."}],
+                },
+            ],
+        )
+    )
+    ex_nl = build_sft_labels(nl_rec, proc_lstrip)
+    s1, e1 = ex_nl.report.trained_token_spans[0]
+    assert proc_lstrip.decode(ex_nl.labels[s1:e1]) == "Hello.<|im_end|>"
+
+    # (C) Missing closing EOS delimiter on train=True turn raises LossMaskAlignmentError loudly
+    class _NoEosProc(DeterministicMockProcessor):
+        def apply_chat_template(
+            self,
+            messages: Any,
+            *,
+            tokenize: bool = False,
+            add_generation_prompt: bool = False,
+            enable_thinking: bool = False,
+        ) -> str:
+            del tokenize, add_generation_prompt, enable_thinking
+            return "".join(
+                f"[{m['role']}]:{self._render_content(m['content'])}\n" for m in messages
+            )
+
+    with pytest.raises(LossMaskAlignmentError, match="no recognized closing EOS"):
+        build_sft_labels(
+            SftRecord.model_validate(_base_sft_dict(record_id="no_eos")), _NoEosProc()
+        )
+
+
+def test_grpo_smooth_shaping_wrong_direction_and_diagnostics(tmp_path: Path) -> None:
+    """P2 #10 & #15: zero wrong-direction credit, base_dir fallback, gate3_budget warnings."""
+    starter_stats = _make_stats(height=4.0, crown_width=2.5)
+
+    # (A) StatsDeltaVsStarterAssertion with max_delta=0.0: positive delta (+2.0) gets 0.0 shaping
+    delta_rec = _base_grpo_record(
+        record_id="delta_wrong_dir",
+        starter_stats=starter_stats,
+        assertions=[
+            {
+                "kind": "stats_delta_vs_starter",
+                "metric": "geometry.height",
+                "max_delta": 0.0,
+                "role": "target",
+            }
+        ],
+    )
+    taller_stats = _make_stats(height=6.0, crown_width=2.5)
+    br_d = GrpoRewardEngine(
+        pool=_FakeCliPool(  # type: ignore[arg-type]
+            _FakeCliWorker(stats_fn=lambda _s, _a: BatchResponse(0, json.dumps(taller_stats), ""))
+        )
+    ).score_candidate(delta_rec, f"```rp\n{EDITED_RP_VALID}```", completion_tokens=500)
+    assert br_d.smooth_shaping == pytest.approx(0.0)
+
+    # (B) StatsRangeAssertion with negative max (min_y <= -1.0): +0.5 -> 0.0, -0.5 -> 0.075
+    neg_range_rec = _base_grpo_record(
+        record_id="neg_max_range",
+        category="generation",
+        starter_source=None,
+        starter_stats=None,
+        assertions=[
+            {
+                "kind": "stats_range",
+                "metric": "geometry.bbox.min[1]",
+                "max": -1.0,
+                "role": "target",
+            }
+        ],
+    )
+    pos_y = _make_stats(height=4.0, crown_width=2.5)
+    pos_y["geometry"]["bbox"]["min"][1] = 0.5
+    br_pos = GrpoRewardEngine(
+        pool=_FakeCliPool(  # type: ignore[arg-type]
+            _FakeCliWorker(stats_fn=lambda _s, _a: BatchResponse(0, json.dumps(pos_y), ""))
+        )
+    ).score_candidate(neg_range_rec, f"```rp\n{EDITED_RP_VALID}```", completion_tokens=500)
+    assert br_pos.smooth_shaping == pytest.approx(0.0)
+
+    half_neg_y = _make_stats(height=4.0, crown_width=2.5)
+    half_neg_y["geometry"]["bbox"]["min"][1] = -0.5
+    br_half = GrpoRewardEngine(
+        pool=_FakeCliPool(  # type: ignore[arg-type]
+            _FakeCliWorker(stats_fn=lambda _s, _a: BatchResponse(0, json.dumps(half_neg_y), ""))
+        )
+    ).score_candidate(neg_range_rec, f"```rp\n{EDITED_RP_VALID}```", completion_tokens=500)
+    assert br_half.smooth_shaping == pytest.approx(0.075)
+
+    # (C) P2 #15: nonexistent absolute base_dir falls back to default_base_dir
+    nonexistent_abs = str((tmp_path / "does_not_exist_dir").resolve())
+    assert _resolve_record_base_dir(nonexistent_abs, tmp_path) == tmp_path
+
+    # (D) P2 #15: gate3_budget early-stop preserves check warnings and accurate gate2 score
+    pool_b_warn = _FakeCliPool(
+        _FakeCliWorker(
+            check_fn=lambda _s: BatchResponse(0, "", "warning RP0301: shadowed rule"),
+            stats_fn=lambda _s, _a: BatchResponse(1, "", "error RP0206: budget exceeded"),
+        )
+    )
+    br_bw = GrpoRewardEngine(pool=pool_b_warn).score_candidate(  # type: ignore[arg-type]
+        _base_grpo_record(), f"```rp\n{EDITED_RP_VALID}```", completion_tokens=500
+    )
+    assert br_bw.stopped_at == "gate3_budget"
+    assert br_bw.reward == pytest.approx(-0.40)
+    assert br_bw.gate2 == pytest.approx(0.20)
+    assert len(br_bw.warnings) == 1
+
+    pool_b_clean = _FakeCliPool(
+        _FakeCliWorker(
+            check_fn=lambda _s: BatchResponse(0, "", ""),
+            stats_fn=lambda _s, _a: BatchResponse(1, "", "error RP0206: budget exceeded"),
+        )
+    )
+    br_bc = GrpoRewardEngine(pool=pool_b_clean).score_candidate(  # type: ignore[arg-type]
+        _base_grpo_record(), f"```rp\n{EDITED_RP_VALID}```", completion_tokens=500
+    )
+    assert br_bc.stopped_at == "gate3_budget"
+    assert br_bc.gate2 == pytest.approx(0.30)
+    assert br_bc.warnings == ()

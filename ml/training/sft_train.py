@@ -9,6 +9,7 @@ and GGUF command helpers can be unit-tested offline without GPU dependencies.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import inspect
 import json
 import shutil
@@ -22,11 +23,15 @@ DEFAULT_SFT_MODEL = "unsloth/Qwen3.5-4B"
 
 _FORBIDDEN_VISION_SEGMENTS = frozenset(
     {
+        "vision",
         "visual",
         "vision_tower",
         "vision_model",
         "vision_encoder",
         "vision_proj",
+        "embed_vision",
+        "image_proj",
+        "img_proj",
         "multi_modal_projector",
         "multimodal_projector",
         "mm_projector",
@@ -154,7 +159,10 @@ def apply_language_only_lora(
 
     try:
         sig = inspect.signature(fast_vision_model_cls.get_peft_model)
-        if "finetune_multimodal_projector" in sig.parameters:
+        has_var_kw = any(
+            p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+        )
+        if "finetune_multimodal_projector" in sig.parameters or has_var_kw:
             kwargs["finetune_multimodal_projector"] = False
     except (TypeError, ValueError):
         pass
@@ -184,13 +192,16 @@ def build_gguf_commands(
 ) -> list[str]:
     """Return copy-paste GGUF export & local `llama-server` commands paired with base `mmproj`."""
     merged = str(merge_bf16_dir)
-    f16_out = f"{run_name}-F16.gguf"
+    bf16_out = f"{run_name}-BF16.gguf"
     q5_out = f"{run_name}-Q5_K_M.gguf"
     q8_out = f"{run_name}-Q8_0.gguf"
     return [
-        f"python {llama_cpp_dir}/convert_hf_to_gguf.py {merged} --outfile {f16_out} --outtype f16",
-        f"llama-quantize {f16_out} {q5_out} Q5_K_M",
-        f"llama-quantize {f16_out} {q8_out} Q8_0",
+        (
+            f"python {llama_cpp_dir}/convert_hf_to_gguf.py {merged} "
+            f"--outfile {bf16_out} --outtype bf16"
+        ),
+        f"llama-quantize {bf16_out} {q5_out} Q5_K_M",
+        f"llama-quantize {bf16_out} {q8_out} Q8_0",
         (
             f"llama-server -m {q5_out} --mmproj {base_mmproj} "
             "--jinja -c 32768 -np 2 -ngl 99 -fa on "
@@ -230,14 +241,94 @@ def sync_checkpoint_to_drive(
     return target
 
 
-def _filter_kwargs_for_callable(fn: Any, kwargs: dict[str, Any]) -> dict[str, Any]:
-    try:
-        sig = inspect.signature(fn)
-    except (TypeError, ValueError):
-        return dict(kwargs)
-    if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()):
-        return dict(kwargs)
-    return {k: v for k, v in kwargs.items() if k in sig.parameters}
+def _known_config_fields(cfg_cls: Any) -> set[str] | None:
+    """Return known field names for a HF/TRL/Unsloth dataclass config (strict over `**kwargs`)."""
+    if dataclasses.is_dataclass(cfg_cls):
+        return {f.name for f in dataclasses.fields(cfg_cls)}
+    for base in getattr(cfg_cls, "__mro__", ()):
+        if dataclasses.is_dataclass(base):
+            return {f.name for f in dataclasses.fields(base)}
+
+    collected: set[str] = set()
+    has_concrete_sig = False
+    for base in getattr(cfg_cls, "__mro__", (cfg_cls,)):
+        if base is object:
+            continue
+        try:
+            sig = inspect.signature(base.__init__)
+        except (TypeError, ValueError):
+            continue
+        params = [
+            name
+            for name, p in sig.parameters.items()
+            if name != "self"
+            and p.kind not in (inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD)
+        ]
+        if params:
+            collected.update(params)
+            has_concrete_sig = True
+    return collected if has_concrete_sig else None
+
+
+def prepare_trainer_config_kwargs(
+    cfg_cls: Any,
+    base_kwargs: dict[str, Any],
+    *,
+    warmup_ratio: float | None = None,
+    eval_strategy: str | None = None,
+    max_seq_length: int | None = None,
+) -> dict[str, Any]:
+    """Resolve Transformers v4/v5 & TRL config fields strictly against dataclass fields."""
+    fields = _known_config_fields(cfg_cls)
+    out = dict(base_kwargs)
+    # Remove version-aliased keys before resolving a single canonical spelling per group.
+    for alias in (
+        "warmup_ratio",
+        "eval_strategy",
+        "evaluation_strategy",
+        "max_length",
+        "max_seq_length",
+    ):
+        out.pop(alias, None)
+
+    if warmup_ratio is not None:
+        if fields is None or "warmup_ratio" in fields:
+            out["warmup_ratio"] = float(warmup_ratio)
+        elif "warmup_steps" in fields and "warmup_steps" not in out:
+            out["warmup_steps"] = float(warmup_ratio)
+
+    if eval_strategy is not None:
+        if fields is None or "eval_strategy" in fields:
+            out["eval_strategy"] = eval_strategy
+        elif "evaluation_strategy" in fields:
+            out["evaluation_strategy"] = eval_strategy
+
+    if max_seq_length is not None:
+        if fields is None or "max_length" in fields:
+            out["max_length"] = int(max_seq_length)
+        elif "max_seq_length" in fields:
+            out["max_seq_length"] = int(max_seq_length)
+
+    if fields is not None:
+        out = {k: v for k, v in out.items() if k in fields}
+    return out
+
+
+def select_stratified_sanity_sample(
+    records: Sequence[Any],
+    *,
+    max_per_kind: int = 4,
+) -> list[Any]:
+    """Select up to `max_per_kind` records per `task_kind` so all slices are mask-checked."""
+    counts: dict[str, int] = {}
+    selected: list[Any] = []
+    for rec in records:
+        kind = str(getattr(rec, "task_kind", "unknown"))
+        cur = counts.get(kind, 0)
+        if cur < max_per_kind:
+            counts[kind] = cur + 1
+            selected.append(rec)
+    return selected
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -364,6 +455,7 @@ def run_sft(args: argparse.Namespace) -> dict[str, Any]:
 
     from training.dataset import (
         PerMessageTrainCollator,
+        SftRecordDataset,
         load_sft_jsonl,
         verify_loss_masking,
         verify_zero_truncation,
@@ -451,17 +543,18 @@ def run_sft(args: argparse.Namespace) -> dict[str, Any]:
             flush=True,
         )
 
-    # --- Pre-flight Gate 2: Per-message `train` loss-masking sanity check ---
-    sanity_slice = train_records[: min(len(train_records), 16)]
+    # --- Pre-flight Gate 2: Stratified per-message `train` loss-masking sanity check ---
+    sanity_slice = select_stratified_sanity_sample(train_records, max_per_kind=4)
     mask_reports = verify_loss_masking(
         sanity_slice,
         processor,
         dataset_dir=dataset_dir,
         enable_thinking=False,
     )
+    checked_kinds = sorted({r.task_kind for r in sanity_slice})
     print(
-        f"[sft] Loss-masking sanity check passed on {len(mask_reports)} sample(s) "
-        f"(trained tokens: {sum(r.unmasked_tokens for r in mask_reports)}, "
+        f"[sft] Loss-masking sanity check passed on {len(mask_reports)} stratified sample(s) "
+        f"(kinds={checked_kinds}, trained tokens: {sum(r.unmasked_tokens for r in mask_reports)}, "
         f"masked tokens: {sum(r.masked_tokens for r in mask_reports)}, "
         f"masked vision tokens: {sum(r.vision_token_count for r in mask_reports)}).",
         flush=True,
@@ -515,7 +608,6 @@ def run_sft(args: argparse.Namespace) -> dict[str, Any]:
         "per_device_eval_batch_size": 1,
         "gradient_accumulation_steps": args.grad_accum,
         "learning_rate": args.lr,
-        "warmup_ratio": args.warmup_ratio,
         "lr_scheduler_type": "cosine",
         "optim": "adamw_8bit",
         "bf16": True,
@@ -530,24 +622,28 @@ def run_sft(args: argparse.Namespace) -> dict[str, Any]:
         "packing": False,
         "dataset_text_field": "",
         "dataset_kwargs": {"skip_prepare_dataset": True},
-        "max_seq_length": args.max_seq_length,
-        "max_length": args.max_seq_length,
         "report_to": "none",
     }
     if dev_records is not None:
-        sft_cfg_kwargs["eval_strategy"] = "steps"
-        sft_cfg_kwargs["evaluation_strategy"] = "steps"
         sft_cfg_kwargs["eval_steps"] = args.eval_steps
 
-    training_args = SFTConfig(**_filter_kwargs_for_callable(SFTConfig.__init__, sft_cfg_kwargs))
+    training_args = SFTConfig(
+        **prepare_trainer_config_kwargs(
+            SFTConfig,
+            sft_cfg_kwargs,
+            warmup_ratio=args.warmup_ratio,
+            eval_strategy="steps" if dev_records is not None else None,
+            max_seq_length=args.max_seq_length,
+        )
+    )
 
-    train_items = [rec.model_dump() for rec in train_records]
-    eval_items = [rec.model_dump() for rec in dev_records] if dev_records is not None else None
+    train_dataset = SftRecordDataset(train_records)
+    eval_dataset = SftRecordDataset(dev_records) if dev_records is not None else None
     trainer_kwargs: dict[str, Any] = {
         "model": model,
         "args": training_args,
-        "train_dataset": train_items,
-        "eval_dataset": eval_items,
+        "train_dataset": train_dataset,
+        "eval_dataset": eval_dataset,
         "data_collator": collator,
         "callbacks": callbacks,
     }

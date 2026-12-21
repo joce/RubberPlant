@@ -679,32 +679,64 @@ def _tokenize_full(
     processor: Any,
     text: str,
     images: list[Image.Image],
+    *,
+    return_tensors: Literal["pt", "list"] | None = None,
 ) -> tuple[dict[str, Any], list[int]]:
+    rt_kw: dict[str, Any] = {"return_tensors": "pt"} if return_tensors == "pt" else {}
     if images:
         try:
             batch = processor(
                 text=[text],
                 images=images,
-                add_special_tokens=False,
+                text_kwargs={"add_special_tokens": False},
                 padding=False,
                 truncation=False,
+                **rt_kw,
             )
         except TypeError:
-            batch = processor(text=[text], images=images, padding=False, truncation=False)
+            try:
+                batch = processor(
+                    text=[text],
+                    images=images,
+                    add_special_tokens=False,
+                    padding=False,
+                    truncation=False,
+                    **rt_kw,
+                )
+            except TypeError:
+                batch = processor(
+                    text=[text], images=images, padding=False, truncation=False, **rt_kw
+                )
     else:
         try:
             batch = processor(
                 text=[text],
-                add_special_tokens=False,
+                text_kwargs={"add_special_tokens": False},
                 padding=False,
                 truncation=False,
+                **rt_kw,
             )
         except TypeError:
             try:
-                batch = processor(text=[text], padding=False, truncation=False)
+                batch = processor(
+                    text=[text],
+                    add_special_tokens=False,
+                    padding=False,
+                    truncation=False,
+                    **rt_kw,
+                )
             except TypeError:
-                tok = _extract_text_tokenizer(processor)
-                batch = tok([text], add_special_tokens=False, padding=False, truncation=False)
+                try:
+                    batch = processor(text=[text], padding=False, truncation=False, **rt_kw)
+                except TypeError:
+                    tok = _extract_text_tokenizer(processor)
+                    batch = tok(
+                        [text],
+                        add_special_tokens=False,
+                        padding=False,
+                        truncation=False,
+                        **rt_kw,
+                    )
 
     out = dict(batch)
     full_ids = _to_int_list(out["input_ids"])
@@ -867,11 +899,29 @@ def _find_char_span_by_sentinel(
     content_start = len(prefix_char)
     content_end = len(full_text) - len(suffix_char)
     extracted_body = full_text[content_start:content_end]
-    if extracted_body != expected_body:
-        raise LossMaskAlignmentError(
-            f"assistant message[{msg_idx}] body mismatch: expected {len(expected_body)} chars, "
-            f"aligned {len(extracted_body)} chars"
-        )
+
+    expected_effective = expected_body
+    if assistant_prefill and expected_effective.startswith(assistant_prefill):
+        expected_effective = expected_effective[len(assistant_prefill) :]
+        if not expected_effective:
+            raise LossMaskAlignmentError(
+                f"assistant message[{msg_idx}] contains only the empty-think prefill"
+            )
+
+    if extracted_body != expected_effective:
+        # Some Qwen3/Qwen3.5 templates call `content.lstrip('\n')` after `<think>\n\n</think>\n\n`.
+        stripped_expected = expected_effective.lstrip("\n")
+        if (
+            stripped_expected
+            and extracted_body == stripped_expected
+            and (assistant_prefill or prefix_char.endswith("\n"))
+        ):
+            pass
+        else:
+            raise LossMaskAlignmentError(
+                f"assistant message[{msg_idx}] body mismatch: expected {len(expected_effective)} "
+                f"chars, aligned {len(extracted_body)} chars"
+            )
 
     closing_delim = _detect_closing_delimiter(suffix_char, processor)
     return content_start, content_end, closing_delim
@@ -968,6 +1018,7 @@ def build_sft_labels(
     *,
     dataset_dir: Path | None = None,
     enable_thinking: bool = False,
+    return_tensors: Literal["pt", "list"] | None = None,
 ) -> MaskedSftExample:
     """Tokenize one §5.3 `SftRecord` and compute exact per-message `train` token labels.
 
@@ -986,7 +1037,9 @@ def build_sft_labels(
         enable_thinking=enable_thinking,
         load_images=True,
     )
-    model_inputs, full_ids = _tokenize_full(processor, full_text, images)
+    model_inputs, full_ids = _tokenize_full(
+        processor, full_text, images, return_tensors=return_tensors
+    )
     text_only_ids = _tokenize_text_only(processor, full_text)
     image_pad_id = _get_image_pad_token_id(processor)
     boundary_map = _build_text_to_full_index_map(text_only_ids, full_ids, image_pad_id)
@@ -1010,6 +1063,12 @@ def build_sft_labels(
             assistant_prefill=assistant_prefill,
             enable_thinking=enable_thinking,
         )
+        if msg.train and not closing_delim:
+            suffix_preview = full_text[c_end : c_end + 32]
+            raise LossMaskAlignmentError(
+                f"record {record.id!r} message[{idx}] (train=true) has no recognized closing "
+                f"EOS/turn delimiter (suffix starts with {suffix_preview!r})"
+            )
         turn_close_end = c_end + len(closing_delim)
 
         if boundary_map is not None:
@@ -1028,14 +1087,17 @@ def build_sft_labels(
             # Fallback when processor alters tokens beyond simple image_pad run expansion:
             # run full multimodal tokenization on prefixes up to content_start and turn_close_end.
             imgs_before = [
-                img
-                for m_i, m in enumerate(record.messages[:idx])
+                _load_rgb_image(resolve_image_path(p.path, dataset_dir))
+                for m in record.messages[:idx]
                 for p in m.parts
                 if isinstance(p, ImagePartSpec)
-                for img in (_load_rgb_image(resolve_image_path(p.path, dataset_dir)),)
             ]
-            _, pref_full = _tokenize_full(processor, full_text[:c_start], imgs_before)
-            _, close_full = _tokenize_full(processor, full_text[:turn_close_end], imgs_before)
+            _, pref_full = _tokenize_full(
+                processor, full_text[:c_start], imgs_before, return_tensors=return_tensors
+            )
+            _, close_full = _tokenize_full(
+                processor, full_text[:turn_close_end], imgs_before, return_tensors=return_tensors
+            )
             if (
                 full_ids[: len(pref_full)] != pref_full
                 or full_ids[: len(close_full)] != close_full
@@ -1253,6 +1315,42 @@ def verify_grpo_prompt_lengths(
     )
 
 
+class SftRecordDataset:
+    """Lightweight map-style dataset for TRL `SFTTrainer` without redundant dict round-trips."""
+
+    column_names: list[str] = ["id", "messages"]
+
+    def __init__(self, records: Sequence[SftRecord]) -> None:
+        self._records: tuple[SftRecord, ...] = tuple(records)
+
+    def __len__(self) -> int:
+        return len(self._records)
+
+    def __getitem__(self, index: int) -> SftRecord:
+        return self._records[index]
+
+
+def _normalize_vision_value_to_tensors(
+    val: Any,
+    *,
+    is_grid: bool,
+    torch_mod: Any,
+) -> list[Any]:
+    """Normalize a processor vision field (`Tensor`, `ndarray`, or `list` thereof) to tensors."""
+    raw_items = list(val) if isinstance(val, (list, tuple)) else [val]
+    out: list[Any] = []
+    for item in raw_items:
+        if item is None:
+            continue
+        tensor = item if isinstance(item, torch_mod.Tensor) else torch_mod.as_tensor(item)
+        if is_grid:
+            tensor = tensor.reshape(-1, 3)
+        elif tensor.ndim >= 3:
+            tensor = tensor.reshape(-1, tensor.shape[-1])
+        out.append(tensor)
+    return out
+
+
 @dataclass
 class PerMessageTrainCollator:
     """Multimodal SFT data collator applying exact per-message `train` loss masking.
@@ -1293,6 +1391,7 @@ class PerMessageTrainCollator:
                 self.processor,
                 dataset_dir=self.dataset_dir,
                 enable_thinking=self.enable_thinking,
+                return_tensors=self.return_tensors,
             )
             if len(ex.input_ids) > self.max_seq_length:
                 raise TruncationError(
@@ -1316,24 +1415,23 @@ class PerMessageTrainCollator:
             padded_mask.append([1] * len(ex.input_ids) + [0] * pad_n)
             padded_labels.append(ex.labels + [IGNORE_INDEX] * pad_n)
 
-        padded_seq_extras: dict[str, list[list[int]]] = {}
-        for seq_key in ("mm_token_type_ids", "token_type_ids"):
-            if any(ex.inputs.get(seq_key) is not None for ex in examples):
-                rows: list[list[int]] = []
-                for ex in examples:
-                    raw_val = ex.inputs.get(seq_key)
-                    if raw_val is not None:
-                        seq = _to_int_list(raw_val)
-                        if len(seq) != len(ex.input_ids):
-                            raise LossMaskAlignmentError(
-                                f"{seq_key} length ({len(seq)}) != input_ids length "
-                                f"({len(ex.input_ids)}) for record {ex.report.record_id!r}"
-                            )
-                    else:
-                        seq = [0] * len(ex.input_ids)
-                    pad_n = max_len - len(seq)
-                    rows.append(seq + [0] * pad_n)
-                padded_seq_extras[seq_key] = rows
+        # Forward ONLY `mm_token_type_ids` (never `token_type_ids`, which breaks Qwen3.5 forward).
+        padded_mm_types: list[list[int]] | None = None
+        if any(ex.inputs.get("mm_token_type_ids") is not None for ex in examples):
+            padded_mm_types = []
+            for ex in examples:
+                raw_val = ex.inputs.get("mm_token_type_ids")
+                if raw_val is not None:
+                    seq = _to_int_list(raw_val)
+                    if len(seq) != len(ex.input_ids):
+                        raise LossMaskAlignmentError(
+                            f"mm_token_type_ids length ({len(seq)}) != input_ids length "
+                            f"({len(ex.input_ids)}) for record {ex.report.record_id!r}"
+                        )
+                else:
+                    seq = [0] * len(ex.input_ids)
+                pad_n = max_len - len(seq)
+                padded_mm_types.append(seq + [0] * pad_n)
 
         if self.return_tensors == "list":
             batch: dict[str, Any] = {
@@ -1341,7 +1439,8 @@ class PerMessageTrainCollator:
                 "attention_mask": padded_mask,
                 "labels": padded_labels,
             }
-            batch.update(padded_seq_extras)
+            if padded_mm_types is not None:
+                batch["mm_token_type_ids"] = padded_mm_types
             return batch
 
         import torch
@@ -1351,16 +1450,23 @@ class PerMessageTrainCollator:
             "attention_mask": torch.tensor(padded_mask, dtype=torch.long),
             "labels": torch.tensor(padded_labels, dtype=torch.long),
         }
-        for seq_key, rows in padded_seq_extras.items():
-            batch[seq_key] = torch.tensor(rows, dtype=torch.long)
+        if padded_mm_types is not None:
+            batch["mm_token_type_ids"] = torch.tensor(padded_mm_types, dtype=torch.long)
 
-        # Concatenate multimodal vision tensors across batch items when present.
-        for key in ("pixel_values", "image_grid_thw", "pixel_values_videos", "video_grid_thw"):
+        # Concatenate multimodal vision tensors across batch items (normalizing list/ndarray).
+        for key, is_grid in (
+            ("pixel_values", False),
+            ("image_grid_thw", True),
+            ("pixel_values_videos", False),
+            ("video_grid_thw", True),
+        ):
             tensors: list[Any] = []
             for ex in examples:
                 val = ex.inputs.get(key)
                 if val is not None:
-                    tensors.append(val if isinstance(val, torch.Tensor) else torch.as_tensor(val))
+                    tensors.extend(
+                        _normalize_vision_value_to_tensors(val, is_grid=is_grid, torch_mod=torch)
+                    )
             if tensors:
                 batch[key] = torch.cat(tensors, dim=0)
 

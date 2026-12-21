@@ -12,6 +12,7 @@ Never spawns an OpenGL viewer and never applies naive `count == 0` rule-firing p
 from __future__ import annotations
 
 import difflib
+import hashlib
 import math
 import re
 import threading
@@ -268,7 +269,14 @@ def compute_rule_similarity(starter_source: str, candidate_source: str) -> float
 
 
 def _clamp(value: float, lo: float, hi: float) -> float:
-    return max(lo, min(hi, value))
+    """Clamp `value` to `[lo, hi]`, returning `lo` on NaN so NaN can never become `+2.00`."""
+    if math.isnan(value):
+        return lo
+    if value < lo:
+        return lo
+    if value > hi:
+        return hi
+    return value
 
 
 def _target_assertion_progress(
@@ -306,13 +314,19 @@ def _target_assertion_progress(
         if assertion.min_delta is not None and delta < assertion.min_delta:
             if assertion.min_delta > 0.0:
                 return _clamp(delta / assertion.min_delta, 0.0, 0.999)
-            scale = max(abs(assertion.min_delta), 1.0)
-            return _clamp(0.5 / (1.0 + (assertion.min_delta - delta) / scale), 0.0, 0.999)
+            # Only grant overshoot credit if target interval lies strictly below 0 (max_delta < 0).
+            if assertion.max_delta is not None and assertion.max_delta < 0.0:
+                scale = max(abs(assertion.min_delta), 1.0)
+                return _clamp(0.5 / (1.0 + (assertion.min_delta - delta) / scale), 0.0, 0.999)
+            return 0.0
         if assertion.max_delta is not None and delta > assertion.max_delta:
             if assertion.max_delta < 0.0:
                 return _clamp(delta / assertion.max_delta, 0.0, 0.999)
-            scale = max(abs(assertion.max_delta), 1.0)
-            return _clamp(0.5 / (1.0 + (delta - assertion.max_delta) / scale), 0.0, 0.999)
+            # Only grant overshoot credit if target interval lies strictly above 0 (min_delta > 0).
+            if assertion.min_delta is not None and assertion.min_delta > 0.0:
+                scale = max(abs(assertion.max_delta), 1.0)
+                return _clamp(0.5 / (1.0 + (delta - assertion.max_delta) / scale), 0.0, 0.999)
+            return 0.0
         return 0.0
 
     if isinstance(assertion, StatsRangeAssertion):
@@ -334,8 +348,10 @@ def _target_assertion_progress(
                 return _clamp((starter_val - val) / (starter_val - assertion.max), 0.0, 0.999)
             if assertion.max > 0.0:
                 return _clamp(assertion.max / val, 0.0, 0.999)
-            scale = max(abs(assertion.max), 1.0)
-            return _clamp(1.0 / (1.0 + (val - assertion.max) / scale), 0.0, 0.999)
+            if assertion.max < 0.0:
+                # Negative upper bound (e.g. root depth min_y <= -1.0): 0 credit for val >= 0.
+                return _clamp(val / assertion.max, 0.0, 0.999)
+            return 0.0
         return 0.0
 
     return 0.0
@@ -383,6 +399,10 @@ def _resolve_record_base_dir(
 ) -> Path:
     raw = Path(record_base_dir)
     if raw.is_absolute():
+        if raw.is_dir():
+            return raw
+        if default_base_dir is not None and default_base_dir.is_dir():
+            return default_base_dir
         return raw
     if default_base_dir is not None:
         if default_base_dir.name == raw.name and default_base_dir.is_dir():
@@ -432,7 +452,7 @@ class GrpoRewardEngine:
         self.base_dir = Path(base_dir).resolve() if base_dir is not None else None
         self.max_completion_length = max_completion_length
         self._token_counter = token_counter
-        self._starter_stats_cache: dict[tuple[str, int], dict[str, Any] | None] = {}
+        self._starter_stats_cache: dict[tuple[str, int, str, str], dict[str, Any]] = {}
         self._cache_lock = threading.Lock()
 
     def __enter__(self) -> GrpoRewardEngine:
@@ -463,7 +483,8 @@ class GrpoRewardEngine:
             return record.starter_stats
         if record.starter_source is None:
             return None
-        cache_key = (record.id, record.seed)
+        src_sha = hashlib.sha256(record.starter_source.encode("utf-8")).hexdigest()
+        cache_key = (record.id, record.seed, src_sha, str(resolved_base_dir))
         with self._cache_lock:
             if cache_key in self._starter_stats_cache:
                 return self._starter_stats_cache[cache_key]
@@ -476,9 +497,10 @@ class GrpoRewardEngine:
             )
             stats = resp.json_stdout() if resp.ok else None
         except BridgeError:
-            stats = None
-        with self._cache_lock:
-            self._starter_stats_cache[cache_key] = stats
+            return None
+        if stats is not None:
+            with self._cache_lock:
+                self._starter_stats_cache[cache_key] = stats
         return stats
 
     def _validate_no_silhouette_assertions(self, record: GrpoRecord) -> None:
@@ -540,6 +562,9 @@ class GrpoRewardEngine:
             )
 
         check_warnings = _extract_warnings(check_resp.stderr)
+        gate2_after_check = GATE2_COMPILE_BONUS + (
+            GATE2_ZERO_WARN_BONUS if not check_warnings else 0.0
+        )
 
         # --- Gate 3: Budget & Geometry (`stats`) ---
         try:
@@ -556,8 +581,9 @@ class GrpoRewardEngine:
                 stopped_at="gate3_budget",
                 reason=f"cli stats bridge failure: {exc}",
                 gate1=gate1,
-                gate2=GATE2_COMPILE_BONUS,
+                gate2=gate2_after_check,
                 completion_tokens=tok,
+                warnings=tuple(check_warnings),
             )
         if not stats_resp.ok:
             return RewardBreakdown(
@@ -566,8 +592,9 @@ class GrpoRewardEngine:
                 stopped_at="gate3_budget",
                 reason=stats_resp.stderr.strip() or "rubberplant stats failed",
                 gate1=gate1,
-                gate2=GATE2_COMPILE_BONUS,
+                gate2=gate2_after_check,
                 completion_tokens=tok,
+                warnings=tuple(check_warnings),
             )
         try:
             cand_stats = stats_resp.json_stdout()
@@ -578,8 +605,9 @@ class GrpoRewardEngine:
                 stopped_at="gate3_budget",
                 reason=f"invalid stats JSON: {exc}",
                 gate1=gate1,
-                gate2=GATE2_COMPILE_BONUS,
+                gate2=gate2_after_check,
                 completion_tokens=tok,
+                warnings=tuple(check_warnings),
             )
 
         all_warnings: list[str] = list(check_warnings)
@@ -783,21 +811,56 @@ class GrpoRewardEngine:
 
 def _extract_completion_text(item: Any) -> str:
     """Normalize TRL `GRPOTrainer` completion entry (`str` or conversational message list)."""
+    if item is None:
+        return ""
     if isinstance(item, str):
         return item
-    if isinstance(item, Sequence) and item:
+    if isinstance(item, Sequence):
+        if not item:
+            return ""
         last = item[-1]
+        if last is None:
+            return ""
         if isinstance(last, Mapping):
             content = last.get("content")
+            if content is None:
+                return ""
             if isinstance(content, str):
                 return content
             if isinstance(content, Sequence):
                 return "".join(
                     str(part.get("text", ""))
                     for part in content
-                    if isinstance(part, Mapping) and part.get("type") == "text"
+                    if isinstance(part, Mapping)
+                    and part.get("type") == "text"
+                    and part.get("text") is not None
                 )
+            return str(content)
+        return str(last)
     return str(item)
+
+
+def _count_completion_ids(
+    cids: Any,
+    *,
+    pad_token_id: int | None,
+    eos_token_id: int | None,
+) -> int | None:
+    """Count unpadded completion tokens from TRL `completion_ids`."""
+    raw = cids.tolist() if hasattr(cids, "tolist") else cids
+    if not isinstance(raw, Sequence) or isinstance(raw, (str, bytes)):
+        return None
+    seq = [int(t) for t in raw]
+    if not seq:
+        return 0
+    if pad_token_id is not None and eos_token_id is not None and pad_token_id == eos_token_id:
+        for idx, tid in enumerate(seq):
+            if tid == eos_token_id:
+                return idx + 1
+        return len(seq)
+    if pad_token_id is not None:
+        return sum(1 for tid in seq if tid != pad_token_id)
+    return len(seq)
 
 
 def make_trl_reward_func(
@@ -809,6 +872,14 @@ def make_trl_reward_func(
 ) -> Callable[..., list[float]]:
     """Wrap `GrpoRewardEngine` as a TRL `GRPOTrainer` reward function."""
     tok_obj = getattr(tokenizer, "tokenizer", tokenizer) if tokenizer is not None else None
+    raw_pad = getattr(tok_obj, "pad_token_id", None) if tok_obj is not None else None
+    raw_eos = getattr(tok_obj, "eos_token_id", None) if tok_obj is not None else None
+    pad_token_id = (
+        int(raw_pad) if isinstance(raw_pad, int) and not isinstance(raw_pad, bool) else None
+    )
+    eos_token_id = (
+        int(raw_eos) if isinstance(raw_eos, int) and not isinstance(raw_eos, bool) else None
+    )
 
     def _reward_func(
         prompts: Sequence[Any],
@@ -831,9 +902,11 @@ def make_trl_reward_func(
             text = _extract_completion_text(comp)
             tok_count: int | None = None
             if completion_ids_list is not None and idx < len(completion_ids_list):
-                cids = completion_ids_list[idx]
-                if hasattr(cids, "__len__"):
-                    tok_count = len(cids)
+                tok_count = _count_completion_ids(
+                    completion_ids_list[idx],
+                    pad_token_id=pad_token_id,
+                    eos_token_id=eos_token_id,
+                )
             elif tok_obj is not None:
                 try:
                     encoded = tok_obj(text, add_special_tokens=False)

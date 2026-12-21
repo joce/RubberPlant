@@ -192,6 +192,44 @@ def resolve_grpo_grad_accum(
     return eff
 
 
+def validate_grpo_text_only_prompts(records: Sequence[Any]) -> None:
+    """Reject any image parts in Stage 2A text-only GRPO prompts (avoids orphan `<|image_pad|>`)."""
+    from training.dataset import ImagePartSpec
+
+    offenders: list[str] = []
+    for rec in records:
+        if any(
+            isinstance(part, ImagePartSpec)
+            for msg in rec.prompt_messages
+            for part in msg.parts
+        ):
+            offenders.append(str(rec.id))
+    if offenders:
+        preview = ", ".join(offenders[:10])
+        more = f" (+{len(offenders) - 10} more)" if len(offenders) > 10 else ""
+        raise ValueError(
+            f"Stage 2A GRPO requires text-only prompt_messages; found image part(s) in "
+            f"{len(offenders)} record(s): {preview}{more}"
+        )
+
+
+def configure_grpo_tokenizer(processor: Any) -> Any:
+    """Ensure left-padding and a defined pad token on the tokenizer passed to `GRPOTrainer`."""
+    tok_obj = getattr(processor, "tokenizer", processor)
+    tok_obj.padding_side = "left"
+    if (
+        getattr(tok_obj, "pad_token", None) is None
+        or getattr(tok_obj, "pad_token_id", None) is None
+    ):
+        eos = getattr(tok_obj, "eos_token", None)
+        if eos is not None:
+            tok_obj.pad_token = eos
+        eos_id = getattr(tok_obj, "eos_token_id", None)
+        if getattr(tok_obj, "pad_token_id", None) is None and eos_id is not None:
+            tok_obj.pad_token_id = eos_id
+    return tok_obj
+
+
 def run_grpo(args: argparse.Namespace) -> dict[str, Any]:
     """Execute Stage 2 single-turn GRPO over verifiable `rubberplant` CLI rewards."""
     _ensure_import_paths()
@@ -209,10 +247,10 @@ def run_grpo(args: argparse.Namespace) -> dict[str, Any]:
     )
     from training.grpo_reward import GrpoRewardEngine, RewardBreakdown, make_trl_reward_func
     from training.sft_train import (
-        _filter_kwargs_for_callable,
         apply_language_only_lora,
         audit_language_only_lora,
         build_gguf_commands,
+        prepare_trainer_config_kwargs,
         sync_checkpoint_to_drive,
     )
 
@@ -234,8 +272,12 @@ def run_grpo(args: argparse.Namespace) -> dict[str, Any]:
         verify_prompt_pack=bool(args.verify_prompt_pack),
         max_records=args.max_samples,
     )
+    validate_grpo_text_only_prompts(records)
     records_by_id = {rec.id: rec for rec in records}
-    print(f"[grpo] Loaded {len(records)} verifiable GRPO task(s) (0 silhouette_*).", flush=True)
+    print(
+        f"[grpo] Loaded {len(records)} text-only verifiable GRPO task(s) (0 silhouette_*).",
+        flush=True,
+    )
 
     # Lazy GPU imports (Unsloth before TRL/Transformers).
     from unsloth import FastVisionModel  # type: ignore[import-not-found]
@@ -380,12 +422,12 @@ def run_grpo(args: argparse.Namespace) -> dict[str, Any]:
             "adam_beta1": 0.9,
             "adam_beta2": 0.99,
             "weight_decay": 0.05,
-            "warmup_ratio": 0.05,
             "lr_scheduler_type": "cosine",
             "optim": "adamw_8bit",
             "per_device_train_batch_size": 1,
             "gradient_accumulation_steps": eff_grad_accum,
             "num_generations": args.num_generations,
+            "generation_batch_size": args.num_generations,
             "max_prompt_length": args.max_prompt_length,
             "max_completion_length": args.max_completion_length,
             "max_steps": args.max_steps,
@@ -398,9 +440,15 @@ def run_grpo(args: argparse.Namespace) -> dict[str, Any]:
             "seed": args.seed,
             "report_to": "none",
         }
-        grpo_args = GRPOConfig(**_filter_kwargs_for_callable(GRPOConfig.__init__, grpo_cfg_kwargs))
+        grpo_args = GRPOConfig(
+            **prepare_trainer_config_kwargs(
+                GRPOConfig,
+                grpo_cfg_kwargs,
+                warmup_ratio=0.05,
+            )
+        )
 
-        tok_obj = getattr(processor, "tokenizer", processor)
+        tok_obj = configure_grpo_tokenizer(processor)
         trainer_kwargs: dict[str, Any] = {
             "model": model,
             "reward_funcs": [reward_func],

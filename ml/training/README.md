@@ -149,13 +149,13 @@ Because the vision tower and multimodal projector stay frozen, convert **only** 
 language model to GGUF and pair it with the untouched base `mmproj-Qwen3.5-4B-BF16.gguf`:
 
 ```bash
-# 1. Convert merged bf16 HF directory -> F16 GGUF
+# 1. Convert merged bf16 HF directory -> BF16 GGUF
 python llama.cpp/convert_hf_to_gguf.py /content/merged/sft_v1b_210_bf16 \
-  --outfile Qwen3.5-4B-v1-F16.gguf --outtype f16
+  --outfile Qwen3.5-4B-v1-BF16.gguf --outtype bf16
 
 # 2. Quantize to Q5_K_M (~3.2 GB) and Q8_0 (~4.5 GB)
-llama-quantize Qwen3.5-4B-v1-F16.gguf Qwen3.5-4B-v1-Q5_K_M.gguf Q5_K_M
-llama-quantize Qwen3.5-4B-v1-F16.gguf Qwen3.5-4B-v1-Q8_0.gguf Q8_0
+llama-quantize Qwen3.5-4B-v1-BF16.gguf Qwen3.5-4B-v1-Q5_K_M.gguf Q5_K_M
+llama-quantize Qwen3.5-4B-v1-BF16.gguf Qwen3.5-4B-v1-Q8_0.gguf Q8_0
 
 # 3. Serve locally on RTX 4070 (8 GB) with 2 concurrent 16K slots + base mmproj
 llama-server -m Qwen3.5-4B-v1-Q5_K_M.gguf \
