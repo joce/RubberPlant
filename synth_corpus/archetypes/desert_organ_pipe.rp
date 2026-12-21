@@ -60,16 +60,15 @@ OrganCoreGC(k, n, h, w, fl) :
 (* Longitudinal rib flutes + spine tufts riding along each curving column *)
 OrganRibs(r, mr, h, w, fl) :
   when r < mr ->
-    [ /(r * 360.0 / mr)
-      OrganRibTrack(0, 10, h, w, fl, r * 360.0 / mr) ]
+    [ OrganRibTrack(0, 10, h, w, fl, r * 360.0 / mr) ]
     OrganRibs(r + 1, mr, h, w, fl)
   else -> empty;
 
 OrganRibTrack(k, n, h, w, fl, az) :
   when k < n ->
     +(curve_step(k, n, fl))
-    [ &(90) f(w * organ_taper((k + 0.5) / n) * 0.46)
-      +(0) OrganSpinePick(k, spine_size * lerp(0.8, 1.05, k / n)) ]
+    [ /(az) &(90) f(w * organ_taper((k + 0.5) / n) * 0.46)
+      OrganSpinePick(k, spine_size * lerp(0.8, 1.05, k / n)) ]
     f(h / n)
     OrganRibTrack(k + 1, n, h, w, fl, az)
   else -> empty;
