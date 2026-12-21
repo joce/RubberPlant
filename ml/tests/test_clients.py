@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import json
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import httpx
 import pytest
@@ -19,6 +20,7 @@ from rubberplant_ai.clients import (
     ImagePart,
     Message,
     MockModelClient,
+    ModelProfile,
     OpenAICompatClient,
     Pricing,
     RetryConfig,
@@ -415,6 +417,51 @@ def test_openai_compat_local_extra_body_merge_overrides_and_non_mutation() -> No
     assert "chat_template_kwargs" not in payloads[6]
     assert top_override == {"enable_thinking": True}
 
+    # Explicit falsy extra_body overrides win even when thinking_level="high"
+    falsy_nested = {"chat_template_kwargs": {"enable_thinking": False, "keep": "yes"}}
+    falsy_nested_client = OpenAICompatClient(
+        llama_profile,
+        extra_body=falsy_nested,
+        http_client=http_client,
+    )
+    falsy_nested_client.complete([Message.text("user", "falsy nested")], thinking_level="high")
+    assert payloads[7]["chat_template_kwargs"] == {"enable_thinking": False, "keep": "yes"}
+    assert "enable_thinking" not in payloads[7]
+    assert falsy_nested == {"chat_template_kwargs": {"enable_thinking": False, "keep": "yes"}}
+
+    falsy_top = {"enable_thinking": False}
+    falsy_top_llama = OpenAICompatClient(
+        llama_profile,
+        extra_body=falsy_top,
+        http_client=http_client,
+    )
+    falsy_top_llama.complete([Message.text("user", "falsy top llama")], thinking_level="high")
+    assert payloads[8]["enable_thinking"] is False
+    assert "chat_template_kwargs" not in payloads[8]
+
+    ollama_profile = parse_model_spec("ollama:qwen3.5:4b")
+    falsy_top_ollama = OpenAICompatClient(
+        ollama_profile,
+        extra_body=falsy_top,
+        http_client=http_client,
+    )
+    falsy_top_ollama.complete([Message.text("user", "falsy top ollama")], thinking_level="high")
+    assert payloads[9]["enable_thinking"] is False
+    assert "chat_template_kwargs" not in payloads[9]
+
+    falsy_nested_ollama = OpenAICompatClient(
+        ollama_profile,
+        extra_body=falsy_nested,
+        http_client=http_client,
+    )
+    falsy_nested_ollama.complete(
+        [Message.text("user", "falsy nested ollama")],
+        thinking_level="high",
+    )
+    assert payloads[10]["chat_template_kwargs"] == {"enable_thinking": False, "keep": "yes"}
+    assert "enable_thinking" not in payloads[10]
+    assert falsy_top == {"enable_thinking": False}
+
     # Non-mapping chat_template_kwargs fails cleanly with ClientConfigError
     for bad_kwargs in ("not-a-dict", None, 123):
         bad_client = OpenAICompatClient(
@@ -426,6 +473,56 @@ def test_openai_compat_local_extra_body_merge_overrides_and_non_mutation() -> No
             bad_client.complete([Message.text("user", "bad")])
 
 
+def test_openai_compat_profile_default_extra_body_deep_clone_isolation() -> None:
+    payloads: list[dict] = []
+    http_client = _make_openai_mock_client(payloads, expect_auth=False, model_name="qwen3.5-4b")
+
+    nested_dict = {"tag": "orig"}
+    nested_list = ["a"]
+    tuple_dict = {"inner": "orig"}
+    tuple_list = ["x"]
+    default_extra: dict[str, Any] = {
+        "chat_template_kwargs": {"custom": nested_dict},
+        "items": [nested_list],
+        "packed": (tuple_dict, tuple_list),
+    }
+    profile = ModelProfile(
+        provider="openai_compat",
+        provider_alias="llamacpp",
+        model="qwen3.5-4b",
+        base_url="http://localhost:8080/v1",
+        is_local=True,
+        default_extra_body=default_extra,
+    )
+
+    caller_tuple_dict = {"caller": "orig"}
+    caller_extra: dict[str, Any] = {"caller_packed": (caller_tuple_dict, ["c"])}
+    client = OpenAICompatClient(profile, extra_body=caller_extra, http_client=http_client)
+
+    # Mutate original profile.default_extra_body and caller extra_body containers post-init
+    nested_dict["tag"] = "mutated"
+    nested_list.append("b")
+    tuple_dict["inner"] = "mutated"
+    tuple_list.append("y")
+    caller_tuple_dict["caller"] = "mutated"
+
+    client.complete([Message.text("user", "first")])
+    client.complete([Message.text("user", "second")], thinking_level="high")
+
+    assert payloads[0]["chat_template_kwargs"] == {
+        "custom": {"tag": "orig"},
+        "enable_thinking": False,
+    }
+    assert payloads[1]["chat_template_kwargs"] == {
+        "custom": {"tag": "orig"},
+        "enable_thinking": True,
+    }
+    assert payloads[0]["items"] == [["a"]]
+    assert payloads[0]["packed"] == [{"inner": "orig"}, ["x"]]
+    assert payloads[0]["caller_packed"] == [{"caller": "orig"}, ["c"]]
+    assert "enable_thinking" not in profile.default_extra_body["chat_template_kwargs"]
+
+
 @pytest.mark.parametrize("model_spec", ["llamacpp:qwen3.5-4b", "ollama:qwen3.5:4b"])
 @pytest.mark.parametrize("bad_level", ["", "   ", "bogus", "meduim", "minimal", "yes", "no", "2"])
 def test_openai_compat_local_rejects_unrecognized_thinking_level(
@@ -435,6 +532,19 @@ def test_openai_compat_local_rejects_unrecognized_thinking_level(
     http_client = _make_openai_mock_client(payloads, expect_auth=False)
     client = OpenAICompatClient(parse_model_spec(model_spec), http_client=http_client)
     with pytest.raises(ClientConfigError, match="accepted:"):
+        client.complete([Message.text("user", "hi")], thinking_level=bad_level)
+    assert payloads == []
+
+
+@pytest.mark.parametrize("model_spec", ["llamacpp:qwen3.5-4b", "ollama:qwen3.5:4b"])
+@pytest.mark.parametrize("bad_level", [True, False, 1])
+def test_openai_compat_local_rejects_non_string_thinking_level(
+    model_spec: str, bad_level: Any
+) -> None:
+    payloads: list[dict] = []
+    http_client = _make_openai_mock_client(payloads, expect_auth=False)
+    client = OpenAICompatClient(parse_model_spec(model_spec), http_client=http_client)
+    with pytest.raises(ClientConfigError, match="string or None"):
         client.complete([Message.text("user", "hi")], thinking_level=bad_level)
     assert payloads == []
 

@@ -23,6 +23,8 @@ def _clone_extra_value(value: Any) -> Any:
         return {k: _clone_extra_value(v) for k, v in value.items()}
     if isinstance(value, list):
         return [_clone_extra_value(item) for item in value]
+    if type(value) is tuple:
+        return tuple(_clone_extra_value(item) for item in value)
     return value
 
 
