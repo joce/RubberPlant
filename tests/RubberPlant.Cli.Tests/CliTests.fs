@@ -216,6 +216,9 @@ let tests =
                   Expect.equal (run [ "stats"; input; "--pretty" ]) 0 "stats --pretty"
                   Expect.equal (run [ "fmt"; input; "--pretty" ]) 2 "fmt --pretty"
                   Expect.equal (run [ "fmt"; input; "--drawing" ]) 2 "fmt --drawing"
+                  Expect.equal (run [ "render"; input; "--op"; "alpha_rename" ]) 2 "render rejects --op"
+                  Expect.equal (run [ "check"; input; "--bounds-json"; "[]" ]) 2 "check rejects --bounds-json"
+                  Expect.equal (run [ "fmt"; input; "--bounds-file"; "b.json" ]) 2 "fmt rejects --bounds-file"
 
                   for opt, value in
                       [ "-o", "x.svg"
@@ -236,7 +239,34 @@ let tests =
                         "--seed", "42"
                         "--max-modules", "100"
                         "--max-primitives", "100" ] do
-                      Expect.equal (run [ "fmt"; input; opt; value ]) 2 $"fmt rejects %s{opt}")
+                      Expect.equal (run [ "fmt"; input; opt; value ]) 2 $"fmt rejects %s{opt}"
+
+                  for opt, value in
+                      [ "-o", "x.svg"
+                        "--format", "obj"
+                        "--size", "100"
+                        "--sides", "6"
+                        "--surface-div", "3"
+                        "--width-scale", "1"
+                        "-n", "2"
+                        "--derivations", "2"
+                        "--time", "1"
+                        "--angle", "30"
+                        "--step", "2"
+                        "--width", "1"
+                        "--taper", "10"
+                        "--tropism", "0,-1,0"
+                        "--elasticity", "0.2"
+                        "--max-modules", "100"
+                        "--max-primitives", "100" ] do
+                      Expect.equal (run [ "mutate"; input; "--op"; "alpha_rename"; opt; value ]) 2 $"mutate rejects %s{opt}"
+
+                  Expect.equal (run [ "mutate"; input; "--op"; "alpha_rename"; "--pretty" ]) 2 "mutate rejects --pretty"
+                  Expect.equal (run [ "mutate"; input; "--op"; "alpha_rename"; "--drawing" ]) 2 "mutate rejects --drawing"
+                  Expect.equal (run [ "mutate"; input ]) 2 "mutate requires --op"
+                  Expect.equal (run [ "mutate"; input; "--op"; "not_a_real_op" ]) 2 "mutate rejects unknown --op"
+                  Expect.equal (run [ "mutate"; input; "--op"; "param_let_single"; "--bounds-json"; "not-json" ]) 2 "mutate rejects bad --bounds-json"
+                  Expect.equal (run [ "mutate"; input; "--op"; "param_let_single"; "--bounds-json"; "[]"; "--bounds-file"; "b.json" ]) 2 "mutate rejects both --bounds-json and --bounds-file")
           }
 
           test "--sides and --width-scale values" {
@@ -702,6 +732,60 @@ let batchTests =
                   Expect.stringContains errBad "RP0025" "parse error diagnostic on stderr")
           }
 
+          test "mutate standalone CLI supports --op, --seed, --bounds-json, --bounds-file, not_applicable, and exit codes" {
+              withTempDir (fun dir ->
+                  let fp = Path.Combine(dir, "plant.rp")
+
+                  File.WriteAllText(
+                      fp,
+                      "settings { derivations = 2; angle = 25; }\nlet stem_len = 2.0;\naxiom: Stem(stem_len);\nStem(l) -> F(l) [ +(25) F(l * 0.6) ] Stem(l * 0.8);\n"
+                  )
+
+                  let boundsJson = """[{"name":"stem_len","min":1.0,"max":4.0,"default":2.0,"scale":"linear"}]"""
+                  let boundsPath = Path.Combine(dir, "bounds.json")
+                  File.WriteAllText(boundsPath, boundsJson)
+
+                  // Applied via --bounds-json
+                  let c1, o1, e1 = capturedRaw (fun () -> run [ "mutate"; fp; "--op"; "param_let_single"; "--seed"; "3"; "--bounds-json"; boundsJson ])
+                  Expect.equal c1 0 "mutate exit 0"
+                  Expect.equal e1 "" "no stderr"
+                  Expect.isFalse ((o1.TrimEnd '\n').Contains "\n") "single-line JSON"
+                  use d1 = JsonDocument.Parse o1
+                  Expect.isTrue (d1.RootElement.GetProperty("ok").GetBoolean()) "ok true"
+                  Expect.equal (d1.RootElement.GetProperty("op").GetString()) "param_let_single" "op name"
+                  Expect.equal (d1.RootElement.GetProperty("direction").GetString()) "forward" "direction"
+
+                  // Exact match via --bounds-file
+                  let c2, o2, e2 = capturedRaw (fun () -> run [ "mutate"; fp; "--op"; "param_let_single"; "--seed"; "3"; "--bounds-file"; boundsPath ])
+                  Expect.equal c2 0 "bounds-file exit 0"
+                  Expect.equal e2 "" "no stderr"
+                  Expect.equal o2 o1 "bounds-file matches bounds-json byte-for-byte"
+
+                  // NotApplicable -> exit 0 with ok:false, reason:not_applicable
+                  let cNa, oNa, eNa = capturedRaw (fun () -> run [ "mutate"; fp; "--op"; "struct_strip_weight"; "--seed"; "0" ])
+                  Expect.equal cNa 0 "not_applicable exits 0"
+                  Expect.equal eNa "" "no stderr on not_applicable"
+                  use dNa = JsonDocument.Parse oNa
+                  Expect.isFalse (dNa.RootElement.GetProperty("ok").GetBoolean()) "ok false"
+                  Expect.equal (dNa.RootElement.GetProperty("reason").GetString()) "not_applicable" "reason"
+
+                  // Parse error -> exit 1 with diagnostic on stderr
+                  let badFp = Path.Combine(dir, "broken.rp")
+                  File.WriteAllText(badFp, "axiom: ???;\n")
+                  let cBad, oBad, eBad = capturedRaw (fun () -> run [ "mutate"; badFp; "--op"; "alpha_rename"; "--seed"; "0" ])
+                  Expect.equal cBad 1 "parse error exit 1"
+                  Expect.equal oBad "" "empty stdout on parse error"
+                  Expect.stringContains eBad "RP0025" "parse error diagnostic on stderr"
+
+                  // Bad JSON inside --bounds-file -> exit 2
+                  let badBoundsPath = Path.Combine(dir, "bad_bounds.json")
+                  File.WriteAllText(badBoundsPath, "{not an array}")
+                  Expect.equal (run [ "mutate"; fp; "--op"; "param_let_single"; "--bounds-file"; badBoundsPath ]) 2 "bad bounds-file JSON exit 2"
+
+                  // Missing --bounds-file -> exit 1
+                  Expect.equal (run [ "mutate"; fp; "--op"; "param_let_single"; "--bounds-file"; Path.Combine(dir, "missing.json") ]) 1 "missing bounds-file exit 1")
+          }
+
           test "timed DOL-systems: --time, derive, stats, render, check, and conflict errors" {
               withTempDir (fun dir ->
                   let discrete = Path.Combine(dir, "koch.rp")
@@ -1118,6 +1202,73 @@ let batchJsonTests =
                   Expect.equal (e6, o6, err6) (0, "axiom: F;\n", "") "fmt accepts null base_dir"
 
                   Expect.equal (parseResp lines[7]) (0, "", "") "quit ok")
+          }
+
+          test "batch --json mutate supports inline/file sources, bounds-json, not_applicable, and strict flag/base_dir checks" {
+              withTempDir (fun dir ->
+                  let src = "settings { derivations = 2; }\nlet stem_len = 2.0;\naxiom: Stem(stem_len);\nStem(l) -> F(l) [ +(25) F(l * 0.5) ] Stem(l * 0.8);\n"
+                  let fp = Path.Combine(dir, "plant.rp")
+                  File.WriteAllText(fp, src)
+                  let boundsJson = """[{"name":"stem_len","min":1.0,"max":4.0,"default":2.0,"scale":"linear"}]"""
+
+                  let reqs =
+                      [ JsonSerializer.Serialize({| cmd = "mutate"; source = src; args = [| "--op"; "alpha_rename"; "--seed"; "5" |] |})
+                        JsonSerializer.Serialize({| cmd = "mutate"; file = fp; args = [| "--op"; "param_let_single"; "--seed"; "2"; "--bounds-json"; boundsJson |] |})
+                        JsonSerializer.Serialize({| cmd = "mutate"; source = src; args = [| "--op"; "struct_strip_weight"; "--seed"; "0" |] |})
+                        JsonSerializer.Serialize({| cmd = "mutate"; source = "axiom: ???;\n"; args = [| "--op"; "alpha_rename" |] |})
+                        JsonSerializer.Serialize({| cmd = "mutate"; source = src; args = [| "--op"; "bogus_op" |] |})
+                        JsonSerializer.Serialize({| cmd = "mutate"; source = src; args = [| "--op"; "alpha_rename"; "--angle"; "30" |] |})
+                        JsonSerializer.Serialize({| cmd = "mutate"; source = src; base_dir = dir; args = [| "--op"; "alpha_rename" |] |})
+                        "{\"cmd\":\"mutate\",\"source\":\"let a = 1;\\naxiom: F(a);\\n\",\"base_dir\":null,\"args\":[\"--op\",\"alpha_rename\",\"--seed\",\"0\"]}"
+                        JsonSerializer.Serialize({| cmd = "quit" |}) ]
+
+                  let bCode, raw = runBatchJson reqs
+                  Expect.equal bCode 0 "batch --json exits 0"
+                  let lines = parseLines raw
+                  Expect.equal lines.Length 9 "9 responses"
+
+                  let parseResp (s: string) =
+                      use d = JsonDocument.Parse s
+                      let r = d.RootElement
+                      r.GetProperty("exit").GetInt32(), r.GetProperty("stdout").GetString(), r.GetProperty("stderr").GetString()
+
+                  let e0, o0, err0 = parseResp lines[0]
+                  Expect.equal (e0, err0) (0, "") "inline alpha_rename ok"
+                  use d0 = JsonDocument.Parse o0
+                  Expect.isTrue (d0.RootElement.GetProperty("ok").GetBoolean()) "applied"
+                  Expect.equal (d0.RootElement.GetProperty("op").GetString()) "alpha_rename" "op"
+
+                  let e1, o1, err1 = parseResp lines[1]
+                  Expect.equal (e1, err1) (0, "") "file param_let_single with bounds-json ok"
+                  use d1 = JsonDocument.Parse o1
+                  Expect.isTrue (d1.RootElement.GetProperty("ok").GetBoolean()) "applied"
+
+                  let e2, o2, err2 = parseResp lines[2]
+                  Expect.equal (e2, err2) (0, "") "not_applicable ok"
+                  use d2 = JsonDocument.Parse o2
+                  Expect.isFalse (d2.RootElement.GetProperty("ok").GetBoolean()) "ok false"
+                  Expect.equal (d2.RootElement.GetProperty("reason").GetString()) "not_applicable" "reason"
+
+                  let e3, o3, err3 = parseResp lines[3]
+                  Expect.equal (e3, o3) (1, "") "parse error exit 1"
+                  Expect.stringContains err3 "<inline>" "inline label"
+
+                  let e4, o4, _ = parseResp lines[4]
+                  Expect.equal (e4, o4) (2, "") "unknown op exit 2"
+
+                  let e5, o5, _ = parseResp lines[5]
+                  Expect.equal (e5, o5) (2, "") "forbidden --angle exit 2"
+
+                  let e6, o6, err6 = parseResp lines[6]
+                  Expect.equal (e6, o6) (2, "") "non-null base_dir exit 2"
+                  Expect.stringContains err6 "base_dir" "mentions base_dir"
+
+                  let e7, o7, err7 = parseResp lines[7]
+                  Expect.equal (e7, err7) (0, "") "null base_dir accepted"
+                  use d7 = JsonDocument.Parse o7
+                  Expect.isTrue (d7.RootElement.GetProperty("ok").GetBoolean()) "ok true"
+
+                  Expect.equal (parseResp lines[8]) (0, "", "") "quit ok")
           } ]
 
 // Native AOT: F# printf-style formatting of a value type (`%d`, `%g`, `%c`, `%x`, …) builds its

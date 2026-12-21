@@ -14,7 +14,7 @@ from typing import Any
 
 from .budgets import DEFAULT_BUDGET, ExecutionBudget
 from .errors import BridgeError
-from .worker import BatchResponse, CliWorker, ViewerWorker
+from .worker import BatchResponse, CliWorker, MutateResult, ViewerWorker
 
 
 def default_cli_workers() -> int:
@@ -148,6 +148,9 @@ class CliWorkerPool(_WorkerPool[CliWorker]):
 
     def fmt(self, **kwargs: Any) -> Future[BatchResponse]:
         return self.submit(lambda w: w.fmt(**kwargs))
+
+    def mutate(self, *args: Any, **kwargs: Any) -> Future[MutateResult]:
+        return self.submit(lambda w: w.mutate(*args, **kwargs))
 
     def derive(self, **kwargs: Any) -> Future[BatchResponse]:
         return self.submit(lambda w: w.derive(**kwargs))

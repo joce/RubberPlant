@@ -11,6 +11,7 @@ open RubberPlant
 open RubberPlant.Model
 open RubberPlant.Backends
 open RubberPlant.Synth
+open RubberPlant.Synth.Types
 
 let usage =
     """Usage:
@@ -19,6 +20,7 @@ let usage =
   rubberplant stats  <file.rp> [--pretty] [options]
   rubberplant check  <file.rp> [options]
   rubberplant fmt    <file.rp>
+  rubberplant mutate <file.rp> --op <op> [--seed <n>] [--bounds-json <json> | --bounds-file <path>]
   rubberplant batch [--json]
 
 Commands:
@@ -31,6 +33,14 @@ Commands:
   check    Parse and check the file; report errors and warnings.
   fmt      Parse and pretty-print the file in canonical syntax (no surface
            loading or derivation).
+  mutate   Apply a deterministic seeded AST mutator and print single-line
+           UTF-8 JSON on stdout. Canonical --op names:
+           alpha_rename, param_let_single, param_let_multi, param_settings,
+           param_fn_const, struct_strip_weight, struct_add_weight,
+           struct_inline_fn, struct_inline_as, struct_strip_query_p,
+           struct_truncate_order, struct_strip_gc_organs, struct_poly_gc_swap,
+           fault_syntax, fault_scope, fault_budget_or_domain,
+           fault_warning_or_blank.
   batch    Run many commands in one process, which saves the startup time of
            each: reads one command per line on stdin, as you'd type it after
            `rubberplant` (e.g. render "my tree.rp" -o tree.svg). Double quotes
@@ -81,6 +91,7 @@ type Command =
     | Stats
     | Check
     | Fmt
+    | Mutate
 
 /// Output formats (backends.md §8).
 type Format =
@@ -144,7 +155,10 @@ type Args =
       /// Some None: unlimited.
       MaxModules: int option option
       /// Some None: unlimited.
-      MaxPrimitives: int option option }
+      MaxPrimitives: int option option
+      MutationOp: MutationOp option
+      BoundsJson: string option
+      BoundsFile: string option }
 
 exception UsageError of string
 
@@ -169,6 +183,7 @@ let private parseArgsCore (inputSupplied: InputSource option) (argv: string list
         | "stats" :: rest -> Stats, rest
         | "check" :: rest -> Check, rest
         | "fmt" :: rest -> Fmt, rest
+        | "mutate" :: rest -> Mutate, rest
         | "batch" :: _ -> raise (UsageError "batch accepts only optional --json and can't run inside a batch")
         | c :: _ -> raise (UsageError $"unknown command '%s{c}'")
         | [] -> raise (UsageError "missing command")
@@ -194,7 +209,10 @@ let private parseArgsCore (inputSupplied: InputSource option) (argv: string list
           Elasticity = None
           Seed = None
           MaxModules = None
-          MaxPrimitives = None }
+          MaxPrimitives = None
+          MutationOp = None
+          BoundsJson = None
+          BoundsFile = None }
 
     let rec go args acc =
         match args with
@@ -280,6 +298,14 @@ let private parseArgsCore (inputSupplied: InputSource option) (argv: string list
                 raise (UsageError $"--seed expects an integer between -%s{max} and %s{max}, got '%s{v}'")
         | "--max-modules" :: v :: rest -> go rest { acc with MaxModules = Some(parseLimit "--max-modules" v) }
         | "--max-primitives" :: v :: rest -> go rest { acc with MaxPrimitives = Some(parseLimit "--max-primitives" v) }
+        | "--op" :: v :: rest ->
+            match MutationOp.tryParse v with
+            | Some op -> go rest { acc with MutationOp = Some op }
+            | None ->
+                let known = MutationOp.all |> List.map MutationOp.toWireName |> String.concat ", "
+                raise (UsageError $"unknown mutation op '%s{v}'; expected one of: %s{known}")
+        | "--bounds-json" :: v :: rest -> go rest { acc with BoundsJson = Some v }
+        | "--bounds-file" :: v :: rest -> go rest { acc with BoundsFile = Some v }
         | opt :: [] when opt.StartsWith "-" -> raise (UsageError $"%s{opt} expects a value")
         | opt :: _ when opt.StartsWith "-" -> raise (UsageError $"unknown option '%s{opt}'")
         | input :: rest ->
@@ -325,12 +351,27 @@ let private parseArgsCore (inputSupplied: InputSource option) (argv: string list
     if args.Pretty && args.Command <> Stats then
         raise (UsageError "--pretty only applies to stats")
 
-    if args.MaxModules.IsSome && (args.Command = Check || args.Command = Fmt) then
-        let cmdName = if args.Command = Fmt then "fmt" else "check"
+    if args.MaxModules.IsSome && (args.Command = Check || args.Command = Fmt || args.Command = Mutate) then
+        let cmdName =
+            match args.Command with
+            | Fmt -> "fmt"
+            | Mutate -> "mutate"
+            | _ -> "check"
+
         raise (UsageError $"--max-modules doesn't apply to %s{cmdName}")
 
     if args.MaxPrimitives.IsSome && args.Command <> Render && args.Command <> Stats then
         raise (UsageError "--max-primitives only applies to render and stats")
+
+    if args.Command <> Mutate then
+        if args.MutationOp.IsSome then
+            raise (UsageError "--op only applies to mutate")
+
+        if args.BoundsJson.IsSome then
+            raise (UsageError "--bounds-json only applies to mutate")
+
+        if args.BoundsFile.IsSome then
+            raise (UsageError "--bounds-file only applies to mutate")
 
     if args.Command = Fmt then
         let modelGiven =
@@ -346,6 +387,34 @@ let private parseArgsCore (inputSupplied: InputSource option) (argv: string list
 
         match modelGiven |> List.tryFind snd with
         | Some(opt, _) -> raise (UsageError $"%s{opt} doesn't apply to fmt")
+        | None -> ()
+
+    if args.Command = Mutate then
+        let forbiddenForMutate =
+            [ "--derivations", args.Derivations.IsSome
+              "--time", args.Time.IsSome
+              "--angle", args.Angle.IsSome
+              "--step", args.Step.IsSome
+              "--width", args.Width.IsSome
+              "--taper", args.Taper.IsSome
+              "--tropism", args.Tropism.IsSome
+              "--elasticity", args.Elasticity.IsSome ]
+
+        match forbiddenForMutate |> List.tryFind snd with
+        | Some(opt, _) -> raise (UsageError $"%s{opt} doesn't apply to mutate")
+        | None -> ()
+
+        if args.MutationOp.IsNone then
+            raise (UsageError "mutate requires --op <op>")
+
+        if args.BoundsJson.IsSome && args.BoundsFile.IsSome then
+            raise (UsageError "--bounds-json and --bounds-file cannot be used together")
+
+        match args.BoundsJson with
+        | Some raw ->
+            match parseBoundsJson raw with
+            | Error msg -> raise (UsageError msg)
+            | Ok _ -> ()
         | None -> ()
 
     if args.Derivations.IsSome && args.Time.IsSome then
@@ -448,6 +517,40 @@ let private run (args: Args) (stdout: TextWriter) (stderr: TextWriter) : int =
             | Ok formatted ->
                 stdout.Write formatted
                 0
+    | Ok source when args.Command = Mutate ->
+        let boundsResult =
+            match args.BoundsJson, args.BoundsFile with
+            | Some raw, None -> parseBoundsJson raw |> Result.mapError (fun m -> 2, m)
+            | None, Some path ->
+                try
+                    let content = File.ReadAllText path
+                    parseBoundsJson content |> Result.mapError (fun m -> 2, m)
+                with e ->
+                    Error(1, e.Message)
+            | None, None -> Ok []
+            | Some _, Some _ -> Error(2, "--bounds-json and --bounds-file cannot be used together")
+
+        match boundsResult with
+        | Error(code, msg) ->
+            if code = 2 then
+                raise (UsageError msg)
+            else
+                stderr.WriteLine($"%s{displayName}: error: %s{msg}")
+                1
+        | Ok bounds ->
+            let op = args.MutationOp.Value
+            let seed = defaultArg args.Seed 0L
+
+            match Mutate.mutate op seed bounds source with
+            | Error diags ->
+                report displayName diags stderr
+                1
+            | Ok(Failed msg) ->
+                stderr.WriteLine($"%s{displayName}: error: %s{msg}")
+                1
+            | Ok outcome ->
+                stdout.Write(formatOutcomeJson outcome)
+                0
     | Ok source ->
         match Pipeline.compile source with
         | Error diags ->
@@ -499,7 +602,8 @@ let private run (args: Args) (stdout: TextWriter) (stderr: TextWriter) : int =
 
                     match args.Command with
                     | Check
-                    | Fmt -> 0
+                    | Fmt
+                    | Mutate -> 0
                     | Derive ->
                         let derivedResult =
                             if timed then
@@ -794,9 +898,9 @@ let internal parseJsonRequest (line: string) : Result<JsonBatchRequest, string> 
                         else
                             Ok JsonQuit
                     | Some "batch" -> Error "batch can't run inside a batch"
-                    | Some(("check" | "derive" | "stats" | "render" | "fmt") as cmd) ->
-                        if cmd = "fmt" && baseDirOpt.IsSome then
-                            Error "fmt does not accept 'base_dir'"
+                    | Some(("check" | "derive" | "stats" | "render" | "fmt" | "mutate") as cmd) ->
+                        if (cmd = "fmt" || cmd = "mutate") && baseDirOpt.IsSome then
+                            Error $"%s{cmd} does not accept 'base_dir'"
                         else
                             match fileOpt, sourceOpt with
                             | Some _, Some _ -> Error "'file' and 'source' cannot be used together"

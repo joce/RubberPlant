@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import json
 import sys
 import textwrap
 import threading
@@ -637,3 +638,93 @@ def test_cli_worker_fmt_omits_budget_args_and_pool_forwards(tmp_path: Path) -> N
         resp = fut.result(timeout=5.0)
         assert resp.ok
         assert resp.json_stdout() == {"cmd": "fmt", "source": "axiom: G;"}
+
+
+def test_cli_worker_mutate_protocol_bounds_and_pool(tmp_path: Path) -> None:
+    cmd = _write_mock_script(
+        tmp_path,
+        """
+        import json, sys
+        for raw in sys.stdin.buffer:
+            req = json.loads(raw.decode("utf-8"))
+            if req["cmd"] == "quit":
+                sys.stdout.buffer.write(b'{"exit":0,"stdout":"","stderr":""}\\n')
+                sys.stdout.buffer.flush()
+                break
+            args = req.get("args", [])
+            op = args[args.index("--op") + 1] if "--op" in args else ""
+            if op == "not_applicable_op":
+                out = json.dumps({"ok": False, "reason": "not_applicable", "detail": "missing"})
+                resp = {"exit": 0, "stdout": out + "\\n", "stderr": ""}
+            elif op == "parse_err_op":
+                resp = {"exit": 1, "stdout": "", "stderr": "<inline>(1,1): error RP0001: bad\\n"}
+            else:
+                out = json.dumps({
+                    "ok": True,
+                    "op": op,
+                    "direction": "forward",
+                    "before": req.get("source", ""),
+                    "after": "mutated",
+                    "metadata": {"echo_req": req},
+                })
+                resp = {"exit": 0, "stdout": out + "\\n", "stderr": ""}
+            sys.stdout.buffer.write((json.dumps(resp) + "\\n").encode("utf-8"))
+            sys.stdout.buffer.flush()
+        """,
+    )
+
+    with CliWorker(cmd, append_batch_args=False) as worker:
+        # 1. Dict-style bounds (matching corpus/manifest.json tunable_params)
+        r1 = worker.mutate(
+            "let a = 2.0;\naxiom: F(a);\n",
+            "param_let_single",
+            seed=7,
+            bounds={"a": {"min": 1.0, "max": 4.0, "default": 2.0, "scale": "linear"}},
+        )
+        assert r1.exit_code == 0 and r1.ok
+        assert r1.op == "param_let_single"
+        assert r1.direction == "forward"
+        assert r1.after == "mutated"
+        echo = r1.metadata["echo_req"]
+        assert echo["cmd"] == "mutate"
+        assert "base_dir" not in echo
+        assert "--max-modules" not in echo["args"]
+        assert "--max-primitives" not in echo["args"]
+        assert echo["args"][:4] == ["--op", "param_let_single", "--seed", "7"]
+        assert echo["args"][4] == "--bounds-json"
+        assert json.loads(echo["args"][5]) == [
+            {"min": 1.0, "max": 4.0, "default": 2.0, "scale": "linear", "name": "a"}
+        ]
+
+        # 2. List-style bounds
+        r2 = worker.mutate(
+            source="axiom: F;\n",
+            op="alpha_rename",
+            seed=3,
+            bounds=[{"name": "k", "min": 1.0, "max": 2.0, "default": 1.5, "scale": "log"}],
+        )
+        assert r2.ok
+        echo2 = r2.metadata["echo_req"]
+        assert json.loads(echo2["args"][5])[0]["name"] == "k"
+
+        # 3. NotApplicable
+        r_na = worker.mutate("axiom: F;\n", "not_applicable_op")
+        assert r_na.exit_code == 0 and not r_na.ok
+        assert r_na.reason == "not_applicable"
+        assert r_na.detail == "missing"
+
+        # 4. Error exit
+        r_err = worker.mutate("axiom: ???;\n", "parse_err_op")
+        assert r_err.exit_code == 1 and not r_err.ok
+        assert r_err.reason == "error"
+        assert "RP0001" in r_err.stderr
+
+        # 5. Bool seed rejected
+        with pytest.raises(ValueError, match="seed"):
+            worker.mutate("axiom: F;\n", "alpha_rename", seed=True)
+
+    with CliWorkerPool(max_workers=2, binary=cmd, append_batch_args=False) as pool:
+        fut = pool.mutate("axiom: F;\n", "alpha_rename", seed=11)
+        res = fut.result(timeout=5.0)
+        assert res.ok and res.op == "alpha_rename"
+        assert res.metadata["echo_req"]["args"] == ["--op", "alpha_rename", "--seed", "11"]

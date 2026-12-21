@@ -13,7 +13,7 @@ import time
 import weakref
 from collections import deque
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
@@ -65,6 +65,37 @@ class BatchResponse:
         if not isinstance(parsed, dict):
             raise ProtocolError(f"expected JSON object in stdout, got {type(parsed).__name__}")
         return parsed
+
+
+@dataclass(frozen=True, slots=True)
+class MutateResult:
+    """Parsed response from `rubberplant mutate` via `batch --json`."""
+
+    exit_code: int
+    ok: bool
+    op: str | None = None
+    direction: str | None = None
+    before: str | None = None
+    after: str | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
+    reason: str | None = None
+    detail: str | None = None
+    stderr: str = ""
+
+
+def _normalize_bounds_arg(
+    bounds: Sequence[Mapping[str, Any]] | Mapping[str, Mapping[str, Any]],
+) -> list[dict[str, Any]]:
+    if isinstance(bounds, Mapping):
+        out: list[dict[str, Any]] = []
+        for name, spec in bounds.items():
+            if not isinstance(spec, Mapping):
+                raise ValueError(f"bounds[{name!r}] must be a mapping")
+            entry = dict(spec)
+            entry.setdefault("name", str(name))
+            out.append(entry)
+        return out
+    return [dict(item) for item in bounds]
 
 
 def _build_input_payload(
@@ -664,7 +695,7 @@ class CliWorker(_JsonBatchWorker):
 
     def _run_model_cmd(
         self,
-        cmd: Literal["check", "derive", "stats", "render", "fmt"],
+        cmd: Literal["check", "derive", "stats", "render", "fmt", "mutate"],
         *,
         file: str | Path | None = None,
         source: str | None = None,
@@ -721,6 +752,74 @@ class CliWorker(_JsonBatchWorker):
             budget=None,
             timeout_s=timeout_s,
         )
+
+    def mutate(
+        self,
+        source: str | None = None,
+        op: str = "",
+        *,
+        file: str | Path | None = None,
+        seed: int = 0,
+        bounds: Sequence[Mapping[str, Any]] | Mapping[str, Mapping[str, Any]] | None = None,
+        extra_args: Sequence[str] = (),
+        timeout_s: float | None = None,
+    ) -> MutateResult:
+        if isinstance(seed, bool) or not isinstance(seed, int):
+            raise ValueError(f"seed must be an integer, got {seed!r}")
+        cli_args: list[str] = ["--op", str(op), "--seed", str(seed)]
+        if bounds is not None:
+            norm_bounds = _normalize_bounds_arg(bounds)
+            cli_args.extend(["--bounds-json", json.dumps(norm_bounds, separators=(",", ":"))])
+        if extra_args:
+            cli_args.extend(str(a) for a in extra_args)
+
+        resp = self._run_model_cmd(
+            "mutate",
+            file=file,
+            source=source,
+            base_dir=None,
+            args=cli_args,
+            budget=None,
+            timeout_s=timeout_s,
+        )
+        if not resp.ok:
+            return MutateResult(
+                exit_code=resp.exit_code,
+                ok=False,
+                reason="error",
+                detail=resp.stderr.strip() or None,
+                stderr=resp.stderr,
+            )
+
+        data = resp.json_stdout()
+        ok_flag = data.get("ok")
+        if ok_flag is True:
+            metadata = data.get("metadata")
+            if not isinstance(metadata, dict):
+                raise ProtocolError(
+                    f"expected JSON object for mutate metadata, got {type(metadata).__name__}"
+                )
+            return MutateResult(
+                exit_code=resp.exit_code,
+                ok=True,
+                op=str(data["op"]),
+                direction=str(data["direction"]),
+                before=str(data["before"]),
+                after=str(data["after"]),
+                metadata=metadata,
+                stderr=resp.stderr,
+            )
+        if ok_flag is False:
+            reason = data.get("reason")
+            detail = data.get("detail")
+            return MutateResult(
+                exit_code=resp.exit_code,
+                ok=False,
+                reason=str(reason) if reason is not None else None,
+                detail=str(detail) if detail is not None else None,
+                stderr=resp.stderr,
+            )
+        raise ProtocolError(f"unexpected mutate response payload: {data!r}")
 
     def derive(
         self,
