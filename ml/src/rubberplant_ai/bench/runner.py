@@ -42,6 +42,10 @@ from .assertions import (
     evaluate_assertions,
     prewarm_starter_silhouettes,
 )
+from .memorization import (
+    audit_generation_memorization,
+    summarize_generation_subject_split,
+)
 from .schema import (
     BenchmarkSuite,
     BenchmarkTask,
@@ -467,39 +471,44 @@ class BenchmarkRunReport:
     by_category: dict[str, dict[str, Any]]
     tasks: tuple[TaskRunResult, ...]
     wall_time_s: float
+    generation_memorization: dict[str, Any] | None = None
+    generation_subject_split: dict[str, Any] | None = None
 
     def to_summary_dict(self) -> dict[str, Any]:
-        return _json_safe(
+        payload: dict[str, Any] = {
+            "suite": self.suite,
+            "model": self.model,
+            "provider": self.provider,
+            "run_dir": self.run_dir,
+            "manifest_path": self.manifest_path,
+            "results_path": self.results_path,
+            "wall_time_s": round(self.wall_time_s, 3),
+            "overall": self.overall,
+            "by_category": self.by_category,
+        }
+        if self.generation_subject_split is not None:
+            payload["generation_subject_split"] = self.generation_subject_split
+        if self.generation_memorization is not None:
+            payload["generation_memorization"] = self.generation_memorization
+        payload["tasks"] = [
             {
-                "suite": self.suite,
-                "model": self.model,
-                "provider": self.provider,
-                "run_dir": self.run_dir,
-                "manifest_path": self.manifest_path,
-                "results_path": self.results_path,
-                "wall_time_s": round(self.wall_time_s, 3),
-                "overall": self.overall,
-                "by_category": self.by_category,
-                "tasks": [
-                    {
-                        "task_id": t.task_id,
-                        "category": t.category,
-                        "final_status": t.final_status,
-                        "compile_at_1": t.compile_at_1,
-                        "compile_at_3": t.compile_at_3,
-                        "zero_warning": t.zero_warning,
-                        "budget_pass": t.budget_pass,
-                        "render_pass": t.render_pass,
-                        "constraint_pass_all": t.constraint_pass_all,
-                        "constraint_pass_rate": round(t.constraint_pass_rate, 4),
-                        "unexercised_rules_count": t.unexercised_rules_count,
-                        "turns_count": t.turns_count,
-                        "estimated_usd": t.estimated_usd,
-                    }
-                    for t in self.tasks
-                ],
+                "task_id": t.task_id,
+                "category": t.category,
+                "final_status": t.final_status,
+                "compile_at_1": t.compile_at_1,
+                "compile_at_3": t.compile_at_3,
+                "zero_warning": t.zero_warning,
+                "budget_pass": t.budget_pass,
+                "render_pass": t.render_pass,
+                "constraint_pass_all": t.constraint_pass_all,
+                "constraint_pass_rate": round(t.constraint_pass_rate, 4),
+                "unexercised_rules_count": t.unexercised_rules_count,
+                "turns_count": t.turns_count,
+                "estimated_usd": t.estimated_usd,
             }
-        )
+            for t in self.tasks
+        ]
+        return _json_safe(payload)
 
 
 def run_benchmark(
@@ -828,6 +837,14 @@ def run_benchmark(
         if cat_items:
             by_cat[cat] = _aggregate_group(cat_items)
 
+    has_generation = any(r.category == "generation" for r in results)
+    gen_mem = audit_generation_memorization(results, root) if has_generation else None
+    gen_split = (
+        summarize_generation_subject_split(results, _aggregate_group)
+        if has_generation
+        else None
+    )
+
     wall_total = time.monotonic() - t_start
     report = BenchmarkRunReport(
         run_dir=str(out_dir),
@@ -841,6 +858,8 @@ def run_benchmark(
         by_category=by_cat,
         tasks=tuple(results),
         wall_time_s=wall_total,
+        generation_memorization=gen_mem,
+        generation_subject_split=gen_split,
     )
     summary_json.write_text(
         json.dumps(

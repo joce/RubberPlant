@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "suite_file": "benchmarks/v2/gen_unseen.json",
+  "subjects": {
+    "unseen_gen_pyramidal_fir": {
+      "subject_slug": "pyramidal_fir",
+      "category": "conifers",
+      "origin": "corpus_test_concept",
+      "source_family_id": "conifer_pyramidal_fir",
+      "banned_tokens": ["fir", "firs", "abies"]
+    },
+    "unseen_gen_orchard_apple": {
+      "subject_slug": "orchard_apple",
+      "category": "broadleaf",
+      "origin": "corpus_test_concept",
+      "source_family_id": "broadleaf_orchard_apple",
+      "banned_tokens": ["apple", "apples", "malus"]
+    },
+    "unseen_gen_pergola_wisteria": {
+      "subject_slug": "pergola_wisteria",
+      "category": "weeping",
+      "origin": "corpus_test_concept",
+      "source_family_id": "weeping_pergola_wisteria",
+      "banned_tokens": ["wisteria"]
+    },
+    "unseen_gen_banana_clump": {
+      "subject_slug": "banana_clump",
+      "category": "palms",
+      "origin": "corpus_test_concept",
+      "source_family_id": "palm_banana_clump",
+      "banned_tokens": ["banana", "bananas", "musa", "plantain", "plantains"]
+    },
+    "unseen_gen_hartstongue_fern": {
+      "subject_slug": "hartstongue_fern",
+      "category": "ferns",
+      "origin": "corpus_test_concept",
+      "source_family_id": "fern_hartstongue_rosette",
+      "banned_tokens": ["hartstongue", "hart_s_tongue", "harts_tongue", "scolopendrium", "asplenium"]
+    },
+    "unseen_gen_compound_umbel": {
+      "subject_slug": "compound_umbel",
+      "category": "flowers",
+      "origin": "corpus_test_concept",
+      "source_family_id": "flower_compound_umbel",
+      "banned_tokens": ["umbel", "daucus", "queen_anne", "carrot", "carrots"]
+    },
+    "unseen_gen_trailing_gourd": {
+      "subject_slug": "trailing_gourd",
+      "category": "fruiting_herbs",
+      "origin": "corpus_test_concept",
+      "source_family_id": "fruit_trailing_gourd",
+      "banned_tokens": ["gourd", "gourds", "pumpkin", "pumpkins", "squash", "squashes", "cucurbita"]
+    },
+    "unseen_gen_papyrus_clump": {
+      "subject_slug": "papyrus_clump",
+      "category": "grasses",
+      "origin": "corpus_test_concept",
+      "source_family_id": "grass_papyrus_umbel",
+      "banned_tokens": ["papyrus", "cyperus"]
+    },
+    "unseen_gen_mangrove_props": {
+      "subject_slug": "mangrove_props",
+      "category": "roots",
+      "origin": "corpus_test_concept",
+      "source_family_id": "root_aerial_prop",
+      "banned_tokens": ["mangrove", "mangroves", "rhizophora"]
+    },
+    "unseen_gen_gnarled_olive": {
+      "subject_slug": "gnarled_olive",
+      "category": "bonsai_desert",
+      "origin": "corpus_test_concept",
+      "source_family_id": "desert_gnarled_olive",
+      "banned_tokens": ["olive", "olives", "olea"]
+    },
+    "unseen_gen_hydrangea_shrub": {
+      "subject_slug": "hydrangea_shrub",
+      "category": "shrubs",
+      "origin": "novel_species",
+      "source_family_id": null,
+      "banned_tokens": ["hydrangea", "hydrangeas"]
+    },
+    "unseen_gen_ginkgo_tree": {
+      "subject_slug": "ginkgo_tree",
+      "category": "broadleaf",
+      "origin": "novel_species",
+      "source_family_id": null,
+      "banned_tokens": ["ginkgo", "ginkgos"]
+    },
+    "unseen_gen_giant_sequoia": {
+      "subject_slug": "giant_sequoia",
+      "category": "conifers",
+      "origin": "novel_species",
+      "source_family_id": null,
+      "banned_tokens": ["sequoia", "sequoias", "sequoiadendron"]
+    },
+    "unseen_gen_monstera_clump": {
+      "subject_slug": "monstera_clump",
+      "category": "palms",
+      "origin": "novel_species",
+      "source_family_id": null,
+      "banned_tokens": ["monstera", "monsteras"]
+    },
+    "unseen_gen_joshua_tree": {
+      "subject_slug": "joshua_tree",
+      "category": "bonsai_desert",
+      "origin": "novel_species",
+      "source_family_id": null,
+      "banned_tokens": ["joshua", "yucca_brevifolia"]
+    }
+  }
+}

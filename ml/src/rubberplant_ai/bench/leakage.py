@@ -12,14 +12,16 @@ from ..agent.prompts import EXEMPLAR_SPECS_V2
 from ..agent.verify import BatchVerificationBackend
 from ..bridge import DEFAULT_BUDGET, CliWorker, ViewerWorker, find_repo_root
 from ..corpus.let_params import parse_includes
-from ..corpus.schema import load_manifest, load_split_lock, split_lock_filename
-from ..corpus.similarity import normalize_rules_tokens
+from ..corpus.schema import CATEGORIES, load_manifest, load_split_lock, split_lock_filename
+from ..corpus.similarity import find_banned_token_hits, normalize_rules_tokens
+from ..corpus.synth_corpus import load_species_plan, load_synth_manifest
 from .assertions import evaluate_assertions, prewarm_starter_silhouettes
 from .schema import (
     BenchmarkSuite,
     StartersLock,
     compute_text_sha256,
     load_benchmark_suite,
+    load_gen_unseen_subjects,
     load_starters_lock,
 )
 
@@ -31,11 +33,12 @@ _IDIOMS_DIR = (
 
 @dataclass(frozen=True, slots=True)
 class BenchmarkValidationReport:
-    """Result of validating `smoke.json` and `tasks.json`."""
+    """Result of validating `smoke.json`, `tasks.json`, and (v2) `gen_unseen.json`."""
 
     ok: bool
     smoke_count: int
     full_count: int
+    gen_unseen_count: int = 0
     errors: tuple[str, ...] = field(default_factory=tuple)
     warnings: tuple[str, ...] = field(default_factory=tuple)
 
@@ -44,6 +47,7 @@ class BenchmarkValidationReport:
             "ok": self.ok,
             "smoke_count": self.smoke_count,
             "full_count": self.full_count,
+            "gen_unseen_count": self.gen_unseen_count,
             "errors": list(self.errors),
             "warnings": list(self.warnings),
         }
@@ -116,6 +120,8 @@ def validate_benchmark_suites(
     version: Literal[1, 2] | None = None,
     smoke_path: Path | None = None,
     tasks_path: Path | None = None,
+    gen_unseen_path: Path | None = None,
+    gen_unseen_subjects_path: Path | None = None,
     check_renders: bool = True,
     check_unchanged_starters_fail: bool = True,
     cli_binary: str | Path | None = None,
@@ -751,10 +757,168 @@ def validate_benchmark_suites(
                             "surface_count"
                         )
 
+    gen_unseen_count = 0
+    if eff_version >= 2:
+        eff_gen_unseen = (
+            (eff_dir / "gen_unseen.json")
+            if gen_unseen_path is None
+            else Path(gen_unseen_path).resolve()
+        )
+        eff_gen_subjects = (
+            (eff_dir / "gen_unseen_subjects.json")
+            if gen_unseen_subjects_path is None
+            else Path(gen_unseen_subjects_path).resolve()
+        )
+        gen_unseen_suite: BenchmarkSuite | None = None
+        if not eff_gen_unseen.is_file():
+            errors.append(f"missing v2 unseen generation suite: {eff_gen_unseen}")
+        else:
+            try:
+                gen_unseen_suite = load_benchmark_suite(eff_gen_unseen)
+            except (OSError, ValueError) as exc:
+                errors.append(f"invalid gen_unseen.json: {exc}")
+            else:
+                gen_unseen_count = len(gen_unseen_suite.tasks)
+                if gen_unseen_suite.version != eff_version:
+                    errors.append(
+                        f"gen_unseen.json version={gen_unseen_suite.version} != expected "
+                        f"{eff_version}"
+                    )
+                if gen_unseen_suite.suite != "custom":
+                    errors.append(
+                        f"gen_unseen.json must declare suite='custom', got "
+                        f"{gen_unseen_suite.suite!r}"
+                    )
+                if len(gen_unseen_suite.tasks) != 15:
+                    errors.append(
+                        f"gen_unseen.json must contain 15 generation tasks, got "
+                        f"{len(gen_unseen_suite.tasks)}"
+                    )
+                non_gen = [t.id for t in gen_unseen_suite.tasks if t.category != "generation"]
+                if non_gen:
+                    errors.append(
+                        f"gen_unseen.json contains non-generation tasks: {non_gen}"
+                    )
+                unseen_ids = {t.id for t in gen_unseen_suite.tasks}
+                overlap_smoke = sorted(unseen_ids & smoke_ids)
+                overlap_full = sorted(unseen_ids & full_ids)
+                if overlap_smoke:
+                    errors.append(
+                        f"gen_unseen.json task IDs overlap smoke.json: {overlap_smoke}"
+                    )
+                if overlap_full:
+                    errors.append(
+                        f"gen_unseen.json task IDs overlap tasks.json: {overlap_full}"
+                    )
+                existing_instr = {
+                    t.instruction.strip() for t in (*smoke.tasks, *full.tasks)
+                }
+                for t in gen_unseen_suite.tasks:
+                    if t.instruction.strip() in existing_instr:
+                        errors.append(
+                            f"gen_unseen.json task {t.id!r} duplicates an instruction from "
+                            "smoke.json/tasks.json"
+                        )
+
+        if not eff_gen_subjects.is_file():
+            errors.append(f"missing v2 unseen generation subjects lockfile: {eff_gen_subjects}")
+        else:
+            try:
+                subjects_lock = load_gen_unseen_subjects(eff_gen_subjects)
+            except (OSError, ValueError) as exc:
+                errors.append(f"invalid gen_unseen_subjects.json: {exc}")
+            else:
+                if gen_unseen_suite is not None:
+                    suite_task_ids = {t.id for t in gen_unseen_suite.tasks}
+                    lock_task_ids = set(subjects_lock.subjects.keys())
+                    missing_subj = sorted(suite_task_ids - lock_task_ids)
+                    extra_subj = sorted(lock_task_ids - suite_task_ids)
+                    if missing_subj:
+                        errors.append(
+                            f"gen_unseen_subjects.json missing task(s): {missing_subj}"
+                        )
+                    if extra_subj:
+                        errors.append(
+                            f"gen_unseen_subjects.json has extra task(s) not in gen_unseen.json: "
+                            f"{extra_subj}"
+                        )
+
+                covered_cats = {s.category for s in subjects_lock.subjects.values()}
+                missing_cats = [c for c in CATEGORIES if c not in covered_cats]
+                if missing_cats:
+                    errors.append(
+                        f"gen_unseen_subjects.json does not cover all 11 categories; missing: "
+                        f"{missing_cats}"
+                    )
+
+                all_banned: set[str] = set()
+                for tid, subj in sorted(subjects_lock.subjects.items()):
+                    all_banned.update(subj.banned_tokens)
+                    if (
+                        subj.origin == "corpus_test_concept"
+                        and fam_split_by_id.get(subj.source_family_id or "") != "test"
+                    ):
+                            errors.append(
+                                f"gen_unseen_subjects.json task {tid!r} claims "
+                                f"corpus_test_concept {subj.source_family_id!r} which is not in "
+                                "corpus test split"
+                            )
+
+                # Zero banned_tokens collision with corpus train families
+                for fam in manifest.families:
+                    if fam.split != "train":
+                        continue
+                    haystack = f"{fam.family_id} {fam.description} {' '.join(fam.tags)}"
+                    hits = find_banned_token_hits(haystack, all_banned)
+                    if hits:
+                        errors.append(
+                            f"corpus train family {fam.family_id!r} collides with "
+                            f"gen_unseen banned_tokens: {', '.join(hits)}"
+                        )
+
+                # Zero banned_tokens collision with synth_corpus/species_plan.json & manifest.json
+                synth_plan_path = root / "synth_corpus" / "species_plan.json"
+                if synth_plan_path.is_file():
+                    try:
+                        splan = load_species_plan(synth_plan_path)
+                    except (OSError, ValueError) as exc:
+                        errors.append(f"invalid synth_corpus/species_plan.json: {exc}")
+                    else:
+                        for sp in splan.species:
+                            haystack = (
+                                f"{sp.species_id} {sp.common_name} {sp.botanical_name} {sp.brief}"
+                            )
+                            hits = find_banned_token_hits(haystack, all_banned)
+                            if hits:
+                                errors.append(
+                                    f"synth_corpus plan entry {sp.species_id!r} collides with "
+                                    f"gen_unseen banned_tokens: {', '.join(hits)}"
+                                )
+
+                synth_manifest_path = root / "synth_corpus" / "manifest.json"
+                if synth_manifest_path.is_file():
+                    try:
+                        smanifest = load_synth_manifest(synth_manifest_path)
+                    except (OSError, ValueError) as exc:
+                        errors.append(f"invalid synth_corpus/manifest.json: {exc}")
+                    else:
+                        for sp in smanifest.species:
+                            haystack = (
+                                f"{sp.species_id} {sp.common_name} {sp.botanical_name} "
+                                f"{sp.description} {' '.join(sp.tags)}"
+                            )
+                            hits = find_banned_token_hits(haystack, all_banned)
+                            if hits:
+                                errors.append(
+                                    f"synth_corpus manifest entry {sp.species_id!r} collides with "
+                                    f"gen_unseen banned_tokens: {', '.join(hits)}"
+                                )
+
     return BenchmarkValidationReport(
         ok=len(errors) == 0,
         smoke_count=len(smoke.tasks),
         full_count=len(full.tasks),
+        gen_unseen_count=gen_unseen_count,
         errors=tuple(errors),
         warnings=tuple(warnings),
     )

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import difflib
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,6 +18,25 @@ _TOKEN_RE = re.compile(
 _PRELUDE_STOP_KEYWORDS = frozenset(
     {"settings", "let", "fn", "include", "ignore", "consider", "axiom"}
 )
+_ALNUM_TOKEN_RE = re.compile(r"[a-z0-9]+")
+_NON_ALNUM_RUN_RE = re.compile(r"[^a-z0-9]+")
+
+
+def find_banned_token_hits(text: str, banned_tokens: Iterable[str]) -> list[str]:
+    """Return sorted banned tokens matching `text` on word boundaries (single or multi-word)."""
+    lowered = text.lower()
+    word_set = set(_ALNUM_TOKEN_RE.findall(lowered))
+    padded_norm = f" {_NON_ALNUM_RUN_RE.sub(' ', lowered).strip()} "
+
+    hits: list[str] = []
+    for raw_tok in sorted({tok.strip().lower() for tok in banned_tokens if tok and tok.strip()}):
+        if _NON_ALNUM_RUN_RE.search(raw_tok):
+            phrase = _NON_ALNUM_RUN_RE.sub(" ", raw_tok).strip()
+            if phrase and f" {phrase} " in padded_norm:
+                hits.append(raw_tok)
+        elif raw_tok in word_set:
+            hits.append(raw_tok)
+    return hits
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,5 +206,6 @@ def check_grammar_similarity(
 __all__ = [
     "SimilarityMatch",
     "check_grammar_similarity",
+    "find_banned_token_hits",
     "normalize_rules_tokens",
 ]
