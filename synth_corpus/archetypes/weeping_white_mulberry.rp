@@ -1,0 +1,82 @@
+(* Weeping White Mulberry (Morus alba Pendula):
+   Compact mushroom-dome umbrella tree whose straight stout trunk bursts at a
+   graft union into sharply reflexed horizontal ribs dropping thick vertical
+   curtains of broad lobed mulberry leaves and small dark fruits above y = 0. *)
+
+let stem_height  = 2.15;
+let stem_width   = 0.30;
+let dome_ribs    = 7;
+let dome_radius  = 1.25;
+let vine_step    = 0.36;
+let leaf_scale   = 0.34;
+let trim_height  = 0.56;
+
+settings { derivations = 30; width_scale = 1; tropism = (0, -1, 0); elasticity = 0.25; }
+
+fn rib_yaw(i, total) = i * (360.0 / total) + sin(i * 67.0) * 6.0;
+fn lobe_size(rem, tot) = leaf_scale * (0.68 + 0.38 * clamp(rem / max(1.0, tot), 0.0, 1.0));
+
+axiom:
+  '(2) !(stem_width * 1.28) ContourSides(12) StartGC
+    F(stem_height * 0.20) !(stem_width * 0.98) F(stem_height * 0.34)
+    !(stem_width * 0.88) F(stem_height * 0.36)
+    !(stem_width * 1.12) F(stem_height * 0.10)
+  EndGC
+  GraftBurst(0, dome_ribs, dome_radius, stem_width * 0.32)
+  [ /(26) GraftBurst(0, 5, dome_radius * 0.62, stem_width * 0.22) ]
+  [ &(18) DomeCap(0, 4) ];
+
+(* Thick flat-domed knuckle ribs radiating outward and plunging vertically *)
+GraftBurst(idx, total, span, rad) :
+  when idx < total ->
+    [ /(rib_yaw(idx, total)) &(76 + sin(idx * 53.0) * 4.0) $
+      MushroomRib(span, rad, 1 - 2 * (idx % 2), idx) ]
+    GraftBurst(idx + 1, total, span, rad)
+  else -> empty;
+
+DomeCap(idx, total) :
+  when idx < total ->
+    [ /(idx * 90.0 + 18.0) &(46) $
+      '(2) !(0.032) ContourSides(6) StartGC F(dome_radius * 0.48) &(38) !(0.016) F(dome_radius * 0.36) EndGC
+      &(24) MulberryLeaf(leaf_scale * 1.08)
+      [ +(40) MulberryLeaf(leaf_scale * 0.95) ]
+      [ -(40) MulberryLeaf(leaf_scale * 0.95) ]
+      &(22) ?P(0, 0, 0) MulberryHang(vine_step, 6, 6, 1 - 2 * (idx % 2)) ]
+    DomeCap(idx + 1, total)
+  else -> empty;
+
+MushroomRib(span, rad, sgn, idx) ->
+  '(2) !(rad) ContourSides(6) StartGC
+    F(span * 0.46) &(26) !(max(0.022, rad * 0.76)) F(span * 0.44)
+  EndGC
+  [ +(36 * sgn) &(32) ?P(0, 0, 0) MulberryHang(vine_step * 0.95, 7, 7, sgn) ]
+  [ -(36 * sgn) &(30) ?P(0, 0, 0) MulberryHang(vine_step * 0.95, 6 + (idx % 2), 7, -sgn) ]
+  &(34) ?P(0, 0, 0) MulberryHang(vine_step, 8, 8, sgn);
+
+(* Vertical leafy curtain halting cleanly above ground *)
+?P(_, my, _) < MulberryHang(ds, rem, tot, sgn) :
+  when my <= trim_height -> empty
+  when my <= trim_height + 0.38 || rem <= 1 ->
+    '(2) !(0.010) F(ds * 0.65)
+    [ +(42 * sgn) &(16) MulberryLeaf(leaf_scale * 0.64) ]
+    MulberryLeaf(leaf_scale * 0.58)
+  else ->
+    '(2) !(lerp(0.011, 0.020, rem / max(1.0, tot)))
+    +(4.2 * sgn) F(ds * 0.46) -(4.2 * sgn)
+    [ +(64 * sgn) &(20) MulberryLeaf(lobe_size(rem, tot)) ]
+    [ -(62 * sgn) &(22) MulberryLeaf(lobe_size(rem, tot) * 0.94) ]
+    MulberryBerry(rem, sgn)
+    F(ds * 0.54) /(74.0 * sgn)
+    ?P(0, 0, 0) MulberryHang(ds * 0.98, rem - 1, tot, -sgn);
+
+MulberryBerry(rem, sgn) :
+  when (rem % 3) == 0 ->
+    [ /(45 * sgn) &(35) '(6) !(0) ContourSides(6) StartGC F(0.01) !(0.036) F(0.045) !(0.030) F(0.045) !(0) F(0.025) EndGC ]
+  else -> empty;
+
+?P(_, _, _) -> empty;
+
+(* Broad asymmetric mitten-lobed white mulberry polygon leaf *)
+MulberryLeaf(ls) as
+  '(1) !(ls * 0.035) F(ls * 0.28) &(16)
+  { . +(42) f(ls * 0.26) -(22) f(ls * 0.24) -(48) f(ls * 0.14) +(56) f(ls * 0.22) -(28) f(ls * 0.28) -(84) f(ls * 0.28) -(28) f(ls * 0.22) +(56) f(ls * 0.14) -(48) f(ls * 0.24) -(22) f(ls * 0.26) };

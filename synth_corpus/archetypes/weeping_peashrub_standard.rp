@@ -1,0 +1,91 @@
+(* Weeping Siberian Peashrub (Caragana arborescens Pendula):
+   Slender erect standard trunk crowned by a tight compact weeping umbrella
+   skirt of even-pinnate compound polygon leaves and bright yellow pea blooms. *)
+
+let standard_h    = 2.35;
+let standard_w    = 0.14;
+let umbrella_ribs = 8;
+let rib_span      = 0.82;
+let cane_step     = 0.34;
+let leaflet_len   = 0.16;
+let bloom_size    = 0.15;
+let skirt_floor   = 0.60;
+
+settings { derivations = 30; width_scale = 1; tropism = (0, -1, 0); elasticity = 0.28; }
+
+fn rib_angle(k, m) = k * (360.0 / m) + sin(k * 77.0) * 5.0;
+fn frond_scale(rem, tot) = leaflet_len * (0.74 + 0.32 * clamp(rem / max(1.0, tot), 0.0, 1.0));
+
+axiom:
+  '(2) !(standard_w * 1.28) ContourSides(10) StartGC
+    F(standard_h * 0.20) !(standard_w * 0.96) F(standard_h * 0.36)
+    !(standard_w * 0.88) F(standard_h * 0.36)
+    !(standard_w * 1.22) F(standard_h * 0.08)
+  EndGC
+  StandardHead(0, umbrella_ribs, rib_span, standard_w * 0.34)
+  /(22) InnerTuft(0, 4, rib_span * 0.56);
+
+StandardHead(idx, total, span, rad) :
+  when idx < total ->
+    [ /(rib_angle(idx, total)) &(68 + sin(idx * 49.0) * 4.0) $
+      UmbrellaRib(span, rad, 1 - 2 * (idx % 2), idx) ]
+    StandardHead(idx + 1, total, span, rad)
+  else -> empty;
+
+InnerTuft(idx, total, span) :
+  when idx < total ->
+    [ /(idx * 90.0 + 14.0) &(42) $
+      '(2) !(0.024) ContourSides(6) StartGC F(span * 0.58) &(36) !(0.014) F(span * 0.45) EndGC
+      PinnateLeaf(leaflet_len * 1.05)
+      [ +(44) YellowPea(bloom_size * 1.02) ]
+      &(28) ?P(0, 0, 0) PeaCane(cane_step * 0.96, 5, 6, 1 - 2 * (idx % 2)) ]
+    InnerTuft(idx + 1, total, span)
+  else -> empty;
+
+UmbrellaRib(span, rad, sgn, idx) ->
+  '(2) !(rad) ContourSides(6) StartGC
+    F(span * 0.44) &(32) !(max(0.018, rad * 0.72)) F(span * 0.44)
+  EndGC
+  [ +(28 * sgn) &(26) ?P(0, 0, 0) PeaCane(cane_step, 5 + (idx % 2), 6, sgn) ]
+  &(28) ?P(0, 0, 0) PeaCane(cane_step, 6, 6, -sgn);
+
+(* Compact vertical cane draped in even-pinnate fronds & bright yellow blossoms *)
+?P(_, sy, _) < PeaCane(ds, rem, tot, sgn) :
+  when sy <= skirt_floor -> empty
+  when sy <= skirt_floor + 0.34 || rem <= 1 ->
+    '(2) !(0.008) F(ds * 0.62)
+    [ +(48 * sgn) PinnateLeaf(leaflet_len * 0.78) ]
+    YellowPea(bloom_size * 0.85)
+  else ->
+    '(2) !(lerp(0.009, 0.016, rem / max(1.0, tot)))
+    F(ds * 0.46) +(3.8 * sgn)
+    [ +(68 * sgn) &(24) PinnateLeaf(frond_scale(rem, tot)) ]
+    [ -(66 * sgn) &(22) PinnateLeaf(frond_scale(rem, tot) * 0.95) ]
+    [ /(42 * sgn) &(36) YellowPea(bloom_size) ]
+    F(ds * 0.54) /(84.0 * sgn)
+    ?P(0, 0, 0) PeaCane(ds * 0.98, rem - 1, tot, -sgn);
+
+?P(_, _, _) -> empty;
+
+(* Even-pinnate compound leaf: 4 pairs of neat oval leaflets along a fine rachis *)
+PinnateLeaf(lf) as
+  '(1) !(lf * 0.06)
+  F(lf * 0.38)
+  [ +(72) { . +(34) f(lf * 0.38) -(36) f(lf * 0.32) -(88) f(lf * 0.32) -(36) f(lf * 0.38) } ]
+  [ -(72) { . +(34) f(lf * 0.38) -(36) f(lf * 0.32) -(88) f(lf * 0.32) -(36) f(lf * 0.38) } ]
+  F(lf * 0.40)
+  [ +(68) { . +(34) f(lf * 0.40) -(36) f(lf * 0.34) -(88) f(lf * 0.34) -(36) f(lf * 0.40) } ]
+  [ -(68) { . +(34) f(lf * 0.40) -(36) f(lf * 0.34) -(88) f(lf * 0.34) -(36) f(lf * 0.40) } ]
+  F(lf * 0.40)
+  [ +(64) { . +(34) f(lf * 0.36) -(36) f(lf * 0.31) -(88) f(lf * 0.31) -(36) f(lf * 0.36) } ]
+  [ -(64) { . +(34) f(lf * 0.36) -(36) f(lf * 0.31) -(88) f(lf * 0.31) -(36) f(lf * 0.36) } ]
+  F(lf * 0.38)
+  [ +(58) { . +(34) f(lf * 0.31) -(36) f(lf * 0.26) -(88) f(lf * 0.26) -(36) f(lf * 0.31) } ]
+  [ -(58) { . +(34) f(lf * 0.31) -(36) f(lf * 0.26) -(88) f(lf * 0.26) -(36) f(lf * 0.31) } ];
+
+(* Bright golden-yellow nodding pea blossom (banner petal + keel wing) *)
+YellowPea(bs) as
+  '(1) !(0.006) F(bs * 0.45) '(3)
+  [ ^(48) { . +(44) f(bs * 0.55) -(88) f(bs * 0.55) } ]
+  [ &(30) +(22) { . +(28) f(bs * 0.52) -(56) f(bs * 0.52) } ]
+  [ &(30) -(22) { . +(28) f(bs * 0.52) -(56) f(bs * 0.52) } ];

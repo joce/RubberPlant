@@ -1,0 +1,76 @@
+(* Burro's Tail Succulent (Sedum morganianum):
+   Grounded flared urn pedestal overflowing with plump rosette crowns spilling
+   thick braided pendulous ropes densely shingled with pinched-GC teardrop leaves,
+   halted cleanly above y = 0 via ?P queries. *)
+
+let urn_height   = 2.60;
+let urn_radius   = 0.52;
+let tail_count   = 14;
+let node_step    = 0.16;
+let drop_len     = 0.25;
+let stop_y       = 0.24;
+
+settings { derivations = 34; width_scale = 1; tropism = (0, -1, 0); elasticity = 0.22; }
+
+fn tail_yaw(k, m) = k * (360.0 / m) + sin(k * 83.0) * 6.0;
+fn drop_scale(rem, tot) = drop_len * (0.72 + 0.34 * clamp(rem / max(1.0, tot), 0.0, 1.0));
+
+axiom:
+  [ UrnPedestal ]
+  [ f(urn_height + 0.02) RosetteTop(0, 6) TailRing(0, tail_count) ];
+
+UrnPedestal ->
+  '(2) !(0.34) ContourSides(14) StartGC
+    F(0.10) !(0.22) F(0.16) !(0.12) F(0.28)
+    !(0.105) F(urn_height - 0.88)
+    !(0.20) F(0.16) !(urn_radius * 0.84) F(0.18)
+    !(urn_radius * 1.04) F(0.16) !(urn_radius * 1.10) F(0.08)
+  EndGC;
+
+RosetteTop(i, total) :
+  when i < total ->
+    [ /(i * (360.0 / total) + 18.0) &(48) $
+      '(1) !(0.022) F(urn_radius * 0.30) DropWhorl(drop_len * 1.02)
+      &(24) F(urn_radius * 0.26) DropWhorl(drop_len * 0.96)
+      &(26) F(urn_radius * 0.22) DropWhorl(drop_len * 0.90) ]
+    RosetteTop(i + 1, total)
+  else -> empty;
+
+TailRing(i, total) :
+  when i < total ->
+    [ /(tail_yaw(i, total)) &(84) f(urn_radius * 0.96) &(26) $
+      '(1) !(0.024) F(node_step * 0.80) DropWhorl(drop_len * 1.06)
+      &(26) ?P(0, 0, 0) BurroTail(node_step, 10 + ((i * 5) % 6), 15, 1 - 2 * (i % 2)) ]
+    TailRing(i + 1, total)
+  else -> empty;
+
+(* Thick braided succulent rope tightly shingled with plump teardrop whorls *)
+?P(_, ty, _) < BurroTail(ds, rem, tot, dir) :
+  when ty <= stop_y -> empty
+  when ty <= stop_y + 0.22 || rem <= 1 ->
+    '(1) !(0.016) F(ds * 0.72) DropWhorl(drop_len * 0.68)
+    F(ds * 0.40) TeardropLeaf(drop_len * 0.60)
+  else ->
+    '(1) !(lerp(0.018, 0.028, rem / max(1.0, tot)))
+    +(3.0 * dir) F(ds * 0.50)
+    DropWhorl(drop_scale(rem, tot))
+    -(3.0 * dir) F(ds * 0.50) /(45.0)
+    DropWhorl(drop_scale(rem, tot) * 0.96)
+    ?P(0, 0, 0) BurroTail(ds * 0.99, rem - 1, tot, -dir);
+
+?P(_, _, _) -> empty;
+
+DropWhorl(dl) as
+  [ +(16) &(50) '(1) !(0) ContourSides(7) StartGC F(dl * 0.14) !(dl * 0.30) F(dl * 0.28) !(dl * 0.36) F(dl * 0.26) !(dl * 0.18) F(dl * 0.20) !(0) F(dl * 0.16) EndGC ] /(90)
+  [ +(14) &(52) '(1) !(0) ContourSides(7) StartGC F(dl * 0.13) !(dl * 0.29) F(dl * 0.27) !(dl * 0.35) F(dl * 0.25) !(dl * 0.17) F(dl * 0.19) !(0) F(dl * 0.15) EndGC ] /(90)
+  [ +(16) &(50) '(1) !(0) ContourSides(7) StartGC F(dl * 0.14) !(dl * 0.30) F(dl * 0.28) !(dl * 0.36) F(dl * 0.26) !(dl * 0.18) F(dl * 0.20) !(0) F(dl * 0.16) EndGC ] /(90)
+  [ +(14) &(52) '(1) !(0) ContourSides(7) StartGC F(dl * 0.13) !(dl * 0.29) F(dl * 0.27) !(dl * 0.35) F(dl * 0.25) !(dl * 0.17) F(dl * 0.19) !(0) F(dl * 0.15) EndGC ];
+
+(* Plump pinched-GC teardrop tip leaf pointing downward along the braid *)
+TeardropLeaf(dl) as
+  '(1) !(0) ContourSides(7) StartGC
+    F(dl * 0.14) !(dl * 0.30) F(dl * 0.28)
+    !(dl * 0.36) F(dl * 0.26)
+    !(dl * 0.18) F(dl * 0.20)
+    !(0) F(dl * 0.16)
+  EndGC;

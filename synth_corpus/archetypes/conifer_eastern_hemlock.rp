@@ -1,0 +1,85 @@
+(* Eastern Hemlock (Tsuga canadensis):
+   Graceful pyramidal conifer with a characteristically nodding apex leader
+   and soft layered drooping feathery boughs clothed down low. *)
+
+let tier_count  = 13;
+let tier_h      = 0.50;
+let trunk_w     = 0.38;
+let base_width  = 2.15;
+let bough_pitch = 82.0;
+let apex_nod    = 52.0;
+let spray_s     = 0.36;
+let droop       = 0.036;
+
+settings { derivations = 26; width_scale = 1; tropism = (0, -1, 0); elasticity = droop; }
+
+fn hem_wob(i) = sin(i * 107.0 + 11.0);
+fn hem_reach(t) = base_width * lerp(1.04, 0.18, clamp(t, 0, 1) ^ 1.02);
+fn hem_pitch(t) = lerp(bough_pitch + 6.0, 48.0, smoothstep(0.05, 0.96, clamp(t, 0, 1)));
+
+axiom:
+  '(2) !(trunk_w * 1.24) ContourSides(10) StartGC
+    F(0.24) !(trunk_w * 1.06) F(0.32) !(trunk_w * 0.96) F(0.26)
+  EndGC
+  HemlockRing(0, 5, 16.0, 86.0, base_width * 0.96, trunk_w * 0.30, 0.0)
+  HemlockAxis(0, round(tier_count));
+
+HemlockAxis(k, n) :
+  when k < n - 2 ->
+    '(2) !(trunk_w * lerp(0.88, 0.16, k / max(1, n))) F(tier_h * lerp(1.05, 0.78, k / max(1, n)))
+    HemlockTier(k, k / max(1, n))
+    HemlockAxis(k + 1, n)
+  when k < n ->
+    '(2) !(trunk_w * lerp(0.18, 0.08, (k - (n - 2)) / 2.0)) &(apex_nod * 0.30) F(tier_h * 0.68)
+    HemlockRing(0, 4, 137.5 * k, 52.0, hem_reach(k / max(1, n)) * 1.12, 0.026, k / max(1, n))
+    HemlockAxis(k + 1, n)
+  else ->
+    '(2) !(0.032) &(apex_nod * 0.55) F(tier_h * 0.60)
+    [ /(60) &(32) HemlockSpray(spray_s * 0.78) ] [ /(240) &(32) HemlockSpray(spray_s * 0.78) ]
+    !(0.022) &(apex_nod * 0.65) F(tier_h * 0.52)
+    [ /(150) &(28) HemlockSpray(spray_s * 0.72) ]
+    !(0.015) &(apex_nod * 0.45) F(tier_h * 0.40)
+    HemlockSpray(spray_s * 0.78);
+
+HemlockTier(k, ht) :
+  weight 0.56 -> HemlockRing(0, 5, 137.5 * k + 18.0, hem_pitch(ht), hem_reach(ht), trunk_w * lerp(0.28, 0.10, ht), ht)
+  weight 0.44 -> HemlockRing(0, 4, 137.5 * k + 46.0, hem_pitch(ht), hem_reach(ht) * 1.05, trunk_w * lerp(0.28, 0.10, ht), ht);
+
+HemlockRing(i, m, a0, pitch, r, w, ht) :
+  when i < m ->
+    [ /(a0 + i * (360.0 / m) + hem_wob(i + a0) * 11.0) &(pitch + hem_wob(i * 3.0 + a0) * 4.0) $
+      HemlockBough(r * (0.94 + hem_wob(i * 5.0 + a0) * 0.12), w, max(1, round(lerp(3.0, 1.0, ht))), 1 - 2 * (i % 2)) ]
+    HemlockRing(i + 1, m, a0, pitch, r, w, ht)
+  else -> empty;
+
+HemlockBough(l, w, rem, sgn) :
+  when rem > 1 ->
+    '(2) !(w) $ F(l * 0.46) HemJit(7.0 * sgn) &(5.0)
+    [ +(44) &(12) $ LacySide(l * 0.64, max(0.014, w * 0.58), sgn) ]
+    [ -(44) &(12) $ LacySide(l * 0.62, max(0.014, w * 0.58), -sgn) ]
+    HemlockBough(l * 0.80, max(0.016, w * 0.72), rem - 1, -sgn)
+  else ->
+    '(2) !(w) $ &(10) F(l * 0.44)
+    [ +(38) &(18) HemlockSpray(spray_s * 0.96) ]
+    [ -(38) &(18) HemlockSpray(spray_s * 0.94) ]
+    &(20) HemlockSpray(spray_s * 1.04);
+
+HemJit(a) :
+  weight 0.54 -> +(a)
+  weight 0.46 -> -(a);
+
+LacySide(l, w, sgn) ->
+  '(2) !(w) $ &(8) F(l * 0.46) +(9 * sgn)
+  [ +(40) &(16) HemlockSpray(spray_s * 0.90) ]
+  [ -(40) &(16) HemlockSpray(spray_s * 0.90) ]
+  !(max(0.011, w * 0.62)) F(l * 0.34) &(18)
+  HemlockSpray(spray_s * 0.96);
+
+(* Soft feathery flat Eastern Hemlock spray *)
+HemlockSpray(s) as
+  '(1) !(0.014) F(s * 0.14)
+  [ +(72) &(8) F(s * 0.32) ] [ -(72) &(8) F(s * 0.32) ] F(s * 0.13)
+  [ +(68) &(10) F(s * 0.36) ] [ -(68) &(10) F(s * 0.36) ] F(s * 0.13)
+  [ +(62) &(12) F(s * 0.34) ] [ -(62) &(12) F(s * 0.34) ] F(s * 0.13)
+  [ +(56) &(14) F(s * 0.30) ] [ -(56) &(14) F(s * 0.30) ] F(s * 0.13)
+  [ +(46) &(16) F(s * 0.24) ] [ -(46) &(16) F(s * 0.24) ] F(s * 0.16);

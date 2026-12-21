@@ -1,0 +1,87 @@
+(* Ponderosa Pine (Pinus ponderosa):
+   Towering straight-trunked conifer with a tall clear lower bole, stout open
+   horizontal boughs separated by generous vertical gaps, and long tufted needles. *)
+
+let clear_h     = 4.9;
+let trunk_w     = 0.50;
+let tier_count  = 9;
+let tier_step   = 0.72;
+let bough_span  = 2.15;
+let bough_pitch = 88.0;
+let tuft_size   = 0.52;
+let droop       = 0.016;
+
+settings { derivations = 26; width_scale = 1; tropism = (0, -1, 0); elasticity = droop; }
+
+fn pond_wob(i) = sin(i * 89.0 + 31.0);
+fn pond_span(t) = bough_span * lerp(1.06, 0.30, smoothstep(0.08, 0.96, clamp(t, 0, 1)));
+fn pond_pitch(t) = lerp(bough_pitch + 4.0, 52.0, smoothstep(0.10, 0.96, clamp(t, 0, 1)));
+
+axiom:
+  '(2) !(trunk_w * 1.18) ContourSides(12) StartGC
+    F(clear_h * 0.16) !(trunk_w * 1.04) F(clear_h * 0.26)
+    !(trunk_w * 0.96) F(clear_h * 0.30)
+    !(trunk_w * 0.90) F(clear_h * 0.28)
+  EndGC
+  [ &(180) f(clear_h * 0.24) &(180) /(120) &(86) '(2) !(trunk_w * 0.16) F(0.42) +(10) !(0.04) F(0.24) ]
+  TallSpine(0, round(tier_count));
+
+TallSpine(k, n) :
+  when k < n ->
+    '(2) !(trunk_w * lerp(0.84, 0.18, k / max(1, n))) F(tier_step * lerp(1.12, 0.76, k / max(1, n)))
+    OpenWhorl(k, k / max(1, n))
+    TallSpine(k + 1, n)
+  else ->
+    '(2) !(trunk_w * 0.14) F(tier_step * 0.56)
+    SpokeSet(0, 3, 25.0, 44.0, bough_span * 0.32, 0.042, 1.0, 1)
+    !(0.036) F(tier_step * 0.36)
+    LongTuft(tuft_size * 1.02);
+
+OpenWhorl(k, ht) :
+  weight 0.56 -> SpokeSet(0, 3, 137.5 * k + 14.0, pond_pitch(ht), pond_span(ht), trunk_w * lerp(0.30, 0.14, ht), ht, 2)
+  weight 0.44 -> SpokeSet(0, 4, 137.5 * k + 52.0, pond_pitch(ht), pond_span(ht) * 0.94, trunk_w * lerp(0.28, 0.13, ht), ht, 2);
+
+SpokeSet(i, m, a0, pitch, r, w, ht, lv) :
+  when i < m ->
+    [ /(a0 + i * (360.0 / m) + pond_wob(i + a0) * 14.0) &(pitch + pond_wob(i * 3.0 + a0) * 4.5) $
+      OpenBough(r * (0.94 + pond_wob(i * 5.0 + a0) * 0.12), w, lv, 1 - 2 * (i % 2)) ]
+    SpokeSet(i + 1, m, a0, pitch, r, w, ht, lv)
+  else -> empty;
+
+OpenBough(l, w, lv, sgn) :
+  when lv > 1 ->
+    '(2) !(w) F(l * 0.52) YawFlip(7.5 * sgn) ^(8.0)
+    [ +(44) ^(14) $ ForkTwig(l * 0.56, max(0.022, w * 0.62), sgn) ]
+    [ -(44) ^(12) $ ForkTwig(l * 0.54, max(0.022, w * 0.62), -sgn) ]
+    OpenBough(l * 0.78, max(0.024, w * 0.72), lv - 1, -sgn)
+  else ->
+    '(2) !(w) F(l * 0.50) ^(18)
+    [ +(36) ^(18) LongTuft(tuft_size * 0.96) ]
+    [ -(36) ^(18) LongTuft(tuft_size * 0.96) ]
+    [ &(68) DropCone(0.18) ]
+    ^(18) LongTuft(tuft_size * 1.06);
+
+YawFlip(a) :
+  weight 0.54 -> +(a)
+  weight 0.46 -> -(a);
+
+ForkTwig(l, w, sgn) ->
+  '(2) !(w) F(l * 0.54) +(10 * sgn) ^(16)
+  [ +(36) ^(20) LongTuft(tuft_size * 0.92) ]
+  [ -(36) ^(20) LongTuft(tuft_size * 0.90) ]
+  ^(14) LongTuft(tuft_size * 0.98);
+
+(* Long radiating 3-needle ponderosa fascicle pom-pom *)
+LongTuft(s) as
+  '(2) !(0.018) F(s * 0.22)
+  '(1) !(0.017)
+  [ +(62) F(s * 0.68) ] /(60) [ +(60) F(s * 0.70) ] /(60) [ +(64) F(s * 0.66) ] /(60)
+  [ +(60) F(s * 0.68) ] /(60) [ +(62) F(s * 0.70) ] /(60) [ +(58) F(s * 0.66) ] F(s * 0.14)
+  /(30) [ +(42) F(s * 0.72) ] /(72) [ +(40) F(s * 0.74) ] /(72) [ +(44) F(s * 0.70) ] /(72)
+  [ +(40) F(s * 0.72) ] /(72) [ +(42) F(s * 0.70) ] F(s * 0.14)
+  /(18) [ +(22) F(s * 0.64) ] /(120) [ +(24) F(s * 0.62) ] /(120) [ +(22) F(s * 0.64) ] F(s * 0.48);
+
+DropCone(c) as
+  '(2) ContourSides(6) StartGC
+    !(0.01) F(c * 0.12) !(c * 0.30) F(c * 0.36) !(c * 0.34) F(c * 0.28) !(0.0) F(c * 0.14)
+  EndGC;

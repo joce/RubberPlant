@@ -1,0 +1,100 @@
+(* Rainbow Eucalyptus (Eucalyptus deglupta):
+   Towering slender trunk striped with multicolored peeling bark bands in brown,
+   green, orange, purple, and blue, opening high into airy drooping lance leaves. *)
+
+let bole_h   = 3.90;
+let trunk_w  = 0.44;
+let seg_h    = 0.82;
+let limb_l   = 2.15;
+let fork_deg = 48.0;
+let blade_l  = 0.78;
+let blade_w  = 0.13;
+
+settings { derivations = 26; width_scale = 1; }
+
+fn rbe_wob(k) = sin(k * 97.0 + 41.0);
+fn rbe_r(t)   = trunk_w * (lerp(1.0, 0.22, clamp(t, 0, 1) ^ 0.84) + 0.30 * (1.0 - smoothstep(0.0, 0.22, clamp(t, 0, 1))) ^ 2.0);
+
+axiom:
+  RbeBarkBand(0, 11);
+
+(* Smooth striped trunk cycling palette hues like peeling Eucalyptus deglupta bark *)
+RbeBarkBand(i, n) :
+  when i < n ->
+    RbeStripeColor(i)
+    !(rbe_r(i / n)) ContourSides(lerp(12, 8, i >= 7)) StartGC
+      F(bole_h / n) +(rbe_wob(i * 2.0) * 1.4)
+      RbeStripeColor(i + 1)
+      !(rbe_r((i + 1) / n)) F(bole_h * 0.08)
+    EndGC
+    RbeBarkBand(i + 1, n)
+  else ->
+    RbeCrownCore(0, 7);
+
+RbeStripeColor(i) :
+  when i % 5 == 0 -> '(2)
+  when i % 5 == 1 -> '(1)
+  when i % 5 == 2 -> '(7)
+  when i % 5 == 3 -> '(6)
+  else            -> '(5);
+
+RbeCrownCore(j, m) :
+  when j < m ->
+    '(2) !(rbe_r(0.76 + 0.04 * j)) ContourSides(8) StartGC
+      F(seg_h * 0.65) +(rbe_wob(j + 9.0) * 2.0)
+      RbeStripeColor(j + 2)
+      !(rbe_r(0.80 + 0.04 * j)) F(seg_h * 0.55)
+    EndGC
+    [ /(j * 137.508 + 16.0) &(lerp(fork_deg + 10.0, fork_deg - 12.0, j / m))
+      RbeLimb(limb_l * lerp(1.06, 0.78, j / m), max(0.026, rbe_r(0.76 + 0.04 * j) * 0.44), 3, 1 - 2 * (j % 2)) ]
+    RbeCrownCore(j + 1, m)
+  else ->
+    '(2) !(0.042) ContourSides(6) StartGC F(seg_h * 0.85) !(0.020) F(seg_h * 0.65) EndGC
+    [ /(25)  &(26) RbeLimb(limb_l * 0.66, 0.024, 2,  1) ]
+    [ /(145) &(28) RbeLimb(limb_l * 0.64, 0.024, 2, -1) ]
+    [ /(265) &(24) RbeLimb(limb_l * 0.62, 0.022, 2,  1) ];
+
+RbeLimb(len, w, depth, sgn) :
+  when depth == 3 ->
+    RbeStripeColor(1)
+    !(w) ContourSides(6) StartGC
+      F(len * 0.44) RbeKink(8.0 * sgn) ^(5.0)
+      '(2) !(w * 0.74) F(len * 0.56)
+    EndGC
+    [ +(40.0 * sgn) ^(6.0) $ RbeLimb(len * 0.78, w * 0.60, 2, -sgn) ]
+    [ -(38.0 * sgn) ^(8.0) $ RbeLimb(len * 0.76, w * 0.58, 2,  sgn) ]
+    RbeTwig(len * 0.56, max(0.012, w * 0.44), sgn)
+  when depth == 2 ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(len * 0.48) RbeKink(9.0 * sgn) ^(4.0) !(max(0.014, w * 0.66)) F(len * 0.52)
+    EndGC
+    [ +(44.0 * sgn) $ &(12.0) RbeTwig(len * 0.66, max(0.011, w * 0.54), -sgn) ]
+    [ -(42.0 * sgn) $ &(14.0) RbeTwig(len * 0.64, max(0.011, w * 0.52),  sgn) ]
+    RbeTwig(len * 0.72, max(0.012, w * 0.56), sgn)
+  else -> empty;
+
+RbeKink(a) : weight 0.54 -> +(a) weight 0.46 -> -(a);
+
+RbeTwig(len, w, sgn) ->
+  '(2) !(w) F(len * 0.42)
+  [ +(46.0 * sgn) $ &(46.0) RbeLanceCluster(blade_l, 5) ]
+  [ -(46.0 * sgn) $ &(48.0) RbeLanceCluster(blade_l * 0.96, 5) ]
+  [ /(72.0 * sgn) &(32.0) RbeLanceCluster(blade_l * 0.92, 4) ]
+  F(len * 0.42)
+  $ &(54.0) RbeLanceCluster(blade_l * 1.06, 6);
+
+RbeLanceCluster(l, count) :
+  when count > 0 ->
+    [ /(count * 72.0) &(18.0) RbeLance(l * (0.90 + 0.14 * sin(count * 57.0))) ]
+    RbeLanceCluster(l, count - 1)
+  else -> empty;
+
+(* Narrow drooping sickle-lance eucalyptus leaf with folded ContourV midrib *)
+RbeLance(l) as
+  '(1) ContourV(0.55) ScaleContour(1.0, 0.30) ContourSides(5) StartGC
+    !(blade_w * 0.24) F(l * 0.14)
+    +(3.5) !(blade_w * 1.00) F(l * 0.28)
+    +(4.5) !(blade_w * 0.84) F(l * 0.28)
+    +(3.5) !(blade_w * 0.42) F(l * 0.20)
+    !(blade_w * 0.04) F(l * 0.10)
+  EndGC;

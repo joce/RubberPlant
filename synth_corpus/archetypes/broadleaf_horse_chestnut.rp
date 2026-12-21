@@ -1,0 +1,95 @@
+(* Horse Chestnut (Aesculus hippocastanum):
+   Broad domed shade tree with sweeping U-curved lower boughs that dip and turn up
+   at their tips, bold 7-leaflet palmate leaf fans, and upright floral candles. *)
+
+let trunk_h    = 2.15;
+let trunk_w    = 0.58;
+let sweep_deg  = 54.0;
+let bough_l    = 1.76;
+let fan_s      = 0.50;
+let candle_h   = 0.78;
+let upturn_deg = 24.0;
+
+settings { derivations = 12; width_scale = 1; }
+
+fn chs_trunk_r(t) = trunk_w * (lerp(1.0, 0.72, clamp(t, 0, 1)) + 0.46 * (1.0 - smoothstep(0.0, 0.36, clamp(t, 0, 1))) ^ 2.0);
+fn chs_fan_ang(i) = -84.0 + i * 28.0;
+fn chs_fan_len(i) = lerp(0.62, 1.06, sin(i * 30.0));
+
+axiom:
+  '(2) !(chs_trunk_r(0.0)) ContourSides(12) StartGC
+    F(trunk_h * 0.25) !(chs_trunk_r(0.30)) F(trunk_h * 0.28)
+    !(chs_trunk_r(0.60)) F(trunk_h * 0.25) !(chs_trunk_r(0.85)) F(trunk_h * 0.22)
+  EndGC
+  ChsWhorl(0, 5, 16.0, sweep_deg + 10.0, bough_l * 1.08, trunk_w * 0.35, 3)
+  !(chs_trunk_r(0.85)) ContourSides(10) StartGC F(1.05) !(trunk_w * 0.48) F(1.05) EndGC
+  ChsWhorl(0, 4, 52.0, sweep_deg - 10.0, bough_l * 1.02, trunk_w * 0.33, 3)
+  !(trunk_w * 0.48) ContourSides(8) StartGC F(0.98) !(trunk_w * 0.30) F(0.92) EndGC
+  ChsWhorl(0, 4, 14.0, 26.0, bough_l * 0.88, trunk_w * 0.26, 2)
+  ChsCandle(candle_h * 1.10);
+
+ChsWhorl(j, m, a0, pitch, len, w, depth) :
+  when j < m ->
+    [ /(a0 + j * (360.0 / m)) &(pitch)
+      ChsBough(len * (0.94 + 0.08 * sin(j * 97.0 + a0)), w, depth, 1 - 2 * (j % 2)) ]
+    ChsWhorl(j + 1, m, a0, pitch, len, w, depth)
+  else -> empty;
+
+(* Sweeping candelabra bough: arches outward, dips slightly, then turns sharply upward *)
+ChsBough(len, w, depth, sgn) :
+  when depth == 3 ->
+    '(2) !(w) ContourSides(8) StartGC
+      F(len * 0.34) &(8.0) !(w * 0.80)
+      F(len * 0.34) ^(10.0) +(4.0 * sgn) !(w * 0.65)
+      F(len * 0.32) ^(upturn_deg * 0.55)
+    EndGC
+    [ +(42.0 * sgn) &(10.0) $ ChsBough(len * 0.78, w * 0.60, 2, -sgn) ]
+    [ -(42.0 * sgn) &(8.0)  $ ChsBough(len * 0.76, w * 0.58, 2,  sgn) ]
+    ChsBough(len * 0.74, w * 0.56, 2, sgn)
+  when depth == 2 ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(len * 0.48) ^(upturn_deg * 0.45) +(5.0 * sgn) !(max(0.018, w * 0.68)) F(len * 0.52)
+    EndGC
+    [ +(44.0 * sgn) $ ChsShoot(len * 0.64, max(0.014, w * 0.54), -sgn) ]
+    [ -(44.0 * sgn) $ ChsShoot(len * 0.62, max(0.014, w * 0.52),  sgn) ]
+    ^(upturn_deg * 0.45) ChsShoot(len * 0.72, max(0.015, w * 0.56), sgn)
+  else -> empty;
+
+ChsShoot(len, w, sgn) ->
+  '(2) !(w) F(len * 0.52)
+  [ +(54.0 * sgn) &(10.0) ChsPalmate(fan_s * 0.96, 0) ]
+  [ -(54.0 * sgn) &(10.0) ChsPalmate(fan_s * 0.94, 0) ]
+  ^(18.0) F(len * 0.42)
+  [ +(48.0 * sgn) &(16.0) ChsPalmate(fan_s * 1.00, 0) ]
+  [ -(48.0 * sgn) &(16.0) ChsPalmate(fan_s * 0.98, 0) ]
+  [ ^(20.0) $ ChsCandle(candle_h) ];
+
+(* Bold 7-leaflet palmate chestnut fan radiating from one central petiole *)
+ChsPalmate(s, idx) :
+  when idx == 0 ->
+    '(2) !(0.008) F(s * 0.44) ChsPalmate(s, 1)
+  when idx <= 7 ->
+    [ +(chs_fan_ang(idx - 1)) &(lerp(18.0, 6.0, sin((idx - 1) * 30.0)))
+      ChsLeaflet(s * chs_fan_len(idx - 1)) ]
+    ChsPalmate(s, idx + 1)
+  else -> empty;
+
+(* Oblanceolate leaflet widest near its outer tip *)
+ChsLeaflet(s) as
+  '(1) F(s * 0.06)
+  { . +(26.0) f(s * 0.30) -(12.0) f(s * 0.34) -(32.0) f(s * 0.24) -(46.0) f(s * 0.14)
+      -(72.0) f(s * 0.14) -(46.0) f(s * 0.24) -(32.0) f(s * 0.34) -(12.0) f(s * 0.30) };
+
+(* Upright conical cream-gold and scarlet-blotched chestnut flower panicle *)
+ChsCandle(h) as
+  '(2) !(0.012) F(h * 0.18)
+  ContourCircle ContourSides(6)
+  '(3) StartGC
+    !(0) F(0.001)
+    !(h * 0.16) F(h * 0.14)
+    !(h * 0.20) F(h * 0.16)
+    '(7) !(h * 0.15) F(h * 0.16)
+    '(3) !(h * 0.11) F(h * 0.15)
+    !(h * 0.06) F(h * 0.12)
+    !(0) F(0.001)
+  EndGC;

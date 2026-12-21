@@ -1,0 +1,113 @@
+(* Royal Poinciana / Flamboyant (Delonix regia):
+   Wide low-forking umbrella shade tree with flaring buttressed bole, dichotomous
+   table-flat spreading limbs, airy feathery foliage layers, and blazing scarlet-
+   orange blossoms hovering across the flat upper crown roof. *)
+
+let trunk_h    = 1.85;
+let trunk_w    = 0.58;
+let spread_deg = 62.0;
+let bough_l    = 2.15;
+let tier_flat  = 0.14;
+let petal_s    = 0.48;
+let fern_s     = 0.34;
+
+settings { derivations = 13; width_scale = 1; }
+
+fn pnc_flare(t) = trunk_w * (lerp(1.0, 0.72, clamp(t, 0, 1)) + 0.58 * (1.0 - smoothstep(0.0, 0.42, clamp(t, 0, 1))) ^ 2.3);
+fn pnc_yaw(i)   = i * 72.0 + sin(i * 61.0) * 10.0;
+
+axiom:
+  '(2) !(pnc_flare(0.0)) ContourSides(14) StartGC
+    F(trunk_h * 0.28) +(1.5) !(pnc_flare(0.32)) F(trunk_h * 0.32) -(1.2)
+    !(pnc_flare(0.66)) F(trunk_h * 0.24) !(pnc_flare(0.95)) F(trunk_h * 0.16)
+  EndGC
+  PncWheel(0, 5);
+
+PncWheel(i, n) :
+  when i < n ->
+    [ /(pnc_yaw(i)) &(spread_deg + sin(i * 47.0) * 4.0)
+      PncFork(bough_l * (0.96 + 0.08 * cos(i * 53.0)), trunk_w * 0.35, 0, 1 - 2 * (i % 2)) ]
+    PncWheel(i + 1, n)
+  else ->
+    [ /(32.0)  &(spread_deg - 24.0) PncMid(bough_l * 0.94, trunk_w * 0.30,  1) ]
+    [ /(152.0) &(spread_deg - 26.0) PncMid(bough_l * 0.92, trunk_w * 0.29, -1) ]
+    [ /(272.0) &(spread_deg - 22.0) PncMid(bough_l * 0.90, trunk_w * 0.29,  1) ];
+
+(* Three-stage spreading dichotomous fork curving into a flat table-top roof *)
+PncFork(len, w, gen, sgn) :
+  when gen == 0 ->
+    '(2) !(w) ContourSides(8) StartGC
+      F(len * 0.42) PncDrift(7.0 * sgn) &(5.0 * (1.0 - tier_flat)) !(w * 0.78)
+      F(len * 0.34) ^(9.0) !(w * 0.62) F(len * 0.24)
+    EndGC
+    [ +(36.0 * sgn) $ &(4.0) PncFork(len * 0.82, w * 0.58, 1, -sgn) ]
+    [ -(38.0 * sgn) $ &(6.0) PncFork(len * 0.80, w * 0.56, 1,  sgn) ]
+  when gen == 1 ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(len * 0.50) PncDrift(8.0 * sgn) ^(8.0) !(max(0.016, w * 0.66)) F(len * 0.50)
+    EndGC
+    [ +(42.0 * sgn) $ &(3.0) PncFork(len * 0.76, max(0.014, w * 0.56), 2, -sgn) ]
+    [ -(42.0 * sgn) $ &(5.0) PncFork(len * 0.74, max(0.014, w * 0.54), 2,  sgn) ]
+    [ ^(20.0) $ PncTableBloom(petal_s * 1.06) ]
+  else ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(len * 0.52) ^(10.0) !(max(0.011, w * 0.64)) F(len * 0.48)
+    EndGC
+    [ +(52.0 * sgn) $ &(6.0) PncLeafFan(fern_s, 0) ]
+    [ -(52.0 * sgn) $ &(6.0) PncLeafFan(fern_s, 0) ]
+    [ ^(18.0) $ PncTableBloom(petal_s * 1.12) ]
+    PncLeafFan(fern_s * 1.04, 1);
+
+PncMid(len, w, sgn) ->
+  '(2) !(w) ContourSides(6) StartGC F(len * 0.52) ^(6.0) !(w * 0.68) F(len * 0.48) EndGC
+  [ +(40.0 * sgn) $ &(8.0) PncFork(len * 0.78, w * 0.58, 2, -sgn) ]
+  [ -(40.0 * sgn) $ &(8.0) PncFork(len * 0.76, w * 0.56, 2,  sgn) ]
+  [ ^(18.0) $ PncTableBloom(petal_s * 1.04) ];
+
+PncDrift(a) : weight 0.56 -> +(a) weight 0.44 -> -(a);
+
+PncLeafFan(s, bloom_flag) :
+  when bloom_flag == 1 ->
+    '(2) !(0.008) F(s * 0.75)
+    [ +(64.0) PncFrond(s, 4) ]
+    [ -(64.0) PncFrond(s, 4) ]
+    F(s * 0.65)
+    [ +(48.0) PncFrond(s * 0.92, 3) ]
+    [ -(48.0) PncFrond(s * 0.92, 3) ]
+    [ ^(22.0) $ PncTableBloom(petal_s * 0.94) ]
+  else ->
+    '(2) !(0.008) F(s * 0.70)
+    [ +(60.0) PncFrond(s * 0.96, 4) ]
+    [ -(60.0) PncFrond(s * 0.96, 4) ]
+    PncFrond(s * 0.88, 3);
+
+PncFrond(s, k) :
+  when k > 0 ->
+    '(1) !(0.005) F(s * 0.54)
+    [ +(74.0) PncLeaflet(s) ]
+    [ -(74.0) PncLeaflet(s) ]
+    PncFrond(s * 0.92, k - 1)
+  else -> PncLeaflet(s * 0.84);
+
+PncLeaflet(s) as
+  '(1) F(s * 0.08)
+  { . +(34.0) f(s * 0.50) -(28.0) f(s * 0.44) -(126.0) f(s * 0.44) -(28.0) f(s * 0.50) };
+
+(* Broad scarlet-orange Delonix regia umbrella flower cluster *)
+PncTableBloom(s) ->
+  '(2) !(0.008) F(s * 0.30)
+  PncPetalRing(0, 5, s)
+  [ /(36.0)  &(34.0) '(7) PncPetal(s * 0.80) ]
+  [ /(180.0) &(34.0) '(4) PncPetal(s * 0.84) ];
+
+PncPetalRing(j, total, s) :
+  when j < total ->
+    [ /(j * 72.0) &(66.0) PncHue PncPetal(s * (0.94 + 0.08 * (j % 2))) ]
+    PncPetalRing(j + 1, total, s)
+  else -> empty;
+
+PncHue : weight 0.64 -> '(4) weight 0.36 -> '(7);
+
+PncPetal(s) as
+  F(s * 0.14)
+  { . +(44.0) f(s * 0.44) -(30.0) f(s * 0.38) -(62.0) f(s * 0.24) -(62.0) f(s * 0.24) -(62.0) f(s * 0.38) -(30.0) f(s * 0.44) };

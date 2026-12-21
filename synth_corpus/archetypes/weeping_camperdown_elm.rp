@@ -1,0 +1,86 @@
+(* Camperdown Weeping Elm (Ulmus glabra Camperdownii):
+   Gnarled flat-topped arbor-like umbrella tree with heavy contorted horizontal
+   boughs forming a broad living tent roof dropping dense broad leafy curtains. *)
+
+let bole_height   = 2.05;
+let bole_thick    = 0.44;
+let roof_span     = 2.25;
+let bough_spokes  = 6;
+let curtain_step  = 0.36;
+let elm_leaf_len  = 0.38;
+let floor_clear   = 0.62;
+
+settings { derivations = 32; width_scale = 1; tropism = (0, -1, 0); elasticity = 0.24; }
+
+fn gnarl(k) = sin(k * 79.0 + 17.0) * 14.0;
+fn leaf_ramp(rem, tot) = elm_leaf_len * (0.64 + 0.44 * clamp(rem / max(1.0, tot), 0.0, 1.0));
+
+axiom:
+  '(2) !(bole_thick * 1.30) ContourSides(12) StartGC
+    F(bole_height * 0.24) +(4.5) !(bole_thick * 1.04) F(bole_height * 0.32)
+    -(6.0) !(bole_thick * 0.92) F(bole_height * 0.34)
+    !(bole_thick * 1.18) F(bole_height * 0.10)
+  EndGC
+  ArborSpokes(0, bough_spokes, roof_span, bole_thick * 0.38)
+  ArborCrownCap(0, 4, roof_span * 0.48, bole_thick * 0.22);
+
+ArborSpokes(idx, count, span, rad) :
+  when idx < count ->
+    [ /(idx * (360.0 / count) + gnarl(idx) * 0.6) &(82 + sin(idx * 61.0) * 4.0) $
+      ContortedBough(span, rad, 3, 1 - 2 * (idx % 2), idx) ]
+    ArborSpokes(idx + 1, count, span, rad)
+  else -> empty;
+
+ArborCrownCap(idx, count, span, rad) :
+  when idx < count ->
+    [ /(idx * 90.0 + 28.0) &(56) $
+      '(2) !(rad) ContourSides(6) StartGC F(span * 0.62) &(24) !(rad * 0.56) F(span * 0.58) EndGC
+      [ +(42) ElmLeaf(elm_leaf_len * 1.12) ]
+      [ -(42) ElmLeaf(elm_leaf_len * 1.08) ]
+      &(26) ?P(0, 0, 0) ElmCurtain(curtain_step, 6, 7, 1 - 2 * (idx % 2)) ]
+    ArborCrownCap(idx + 1, count, span, rad)
+  else -> empty;
+
+(* Heavy twisting horizontal roof limb arching flat across before plunging *)
+ContortedBough(span, rad, rem, sgn, seed_i) :
+  when rem > 1 ->
+    '(2) !(rad) ContourSides(8) StartGC
+      +(gnarl(seed_i + rem * 3.0) * 0.55) F(span * 0.22)
+      -(gnarl(seed_i + rem * 5.0) * 0.65) !(max(0.032, rad * 0.74)) F(span * 0.22)
+    EndGC
+    [ +(44 * sgn) &(18) ?P(0, 0, 0) ElmCurtain(curtain_step, 7, 7, sgn) ]
+    [ -(38 * sgn) &(22) ?P(0, 0, 0) ElmCurtain(curtain_step * 0.96, 6, 7, -sgn) ]
+    [ ^(20) ElmCluster(elm_leaf_len * 1.05, sgn) ]
+    ContortedBough(span * 0.84, max(0.032, rad * 0.74), rem - 1, -sgn, seed_i + 1)
+  else ->
+    '(2) !(rad) ContourSides(6) StartGC
+      F(span * 0.26) &(28) !(max(0.022, rad * 0.66)) F(span * 0.24)
+    EndGC
+    [ +(36 * sgn) &(32) ?P(0, 0, 0) ElmCurtain(curtain_step, 7, 7, sgn) ]
+    [ -(36 * sgn) &(32) ?P(0, 0, 0) ElmCurtain(curtain_step, 7, 7, -sgn) ]
+    &(28) ?P(0, 0, 0) ElmCurtain(curtain_step, 7, 7, sgn);
+
+ElmCluster(ls, sgn) ->
+  [ +(36 * sgn) ElmLeaf(ls) ] [ -(36 * sgn) ElmLeaf(ls * 0.94) ] ElmLeaf(ls * 1.02);
+
+(* Broad dense arbor skirt halting cleanly above ground *)
+?P(_, ey, _) < ElmCurtain(ds, rem, tot, sgn) :
+  when ey <= floor_clear -> empty
+  when ey <= floor_clear + 0.36 || rem <= 1 ->
+    '(2) !(0.011) F(ds * 0.62)
+    [ +(44 * sgn) ElmLeaf(elm_leaf_len * 0.66) ]
+    ElmLeaf(elm_leaf_len * 0.60)
+  else ->
+    '(2) !(lerp(0.012, 0.024, rem / max(1.0, tot)))
+    F(ds * 0.48) +(5.0 * sgn)
+    [ +(58 * sgn) &(20) ElmLeaf(leaf_ramp(rem, tot)) ]
+    [ -(58 * sgn) &(22) ElmLeaf(leaf_ramp(rem, tot) * 0.95) ]
+    F(ds * 0.52) /(82.0 * sgn)
+    ?P(0, 0, 0) ElmCurtain(ds * 0.97, rem - 1, tot, -sgn);
+
+?P(_, _, _) -> empty;
+
+(* Asymmetric double-toothed broad oval elm polygon leaf *)
+ElmLeaf(ls) as
+  '(1) !(ls * 0.036) F(ls * 0.24) &(16)
+  { . +(44) f(ls * 0.22) -(24) f(ls * 0.14) +(20) f(ls * 0.18) -(36) f(ls * 0.18) +(18) f(ls * 0.14) -(72) f(ls * 0.14) +(18) f(ls * 0.18) -(36) f(ls * 0.18) +(20) f(ls * 0.14) -(24) f(ls * 0.22) };

@@ -1,0 +1,104 @@
+(* Bald Cypress (Taxodium distichum):
+   Swamp conifer with strongly fluted buttressed trunk base, basal cypress knees,
+   feathery flat horizontal foliage sprays, and ?P height-gated pruning above ground. *)
+
+let trunk_h     = 8.8;
+let trunk_w     = 0.58;
+let buttress_w  = 1.18;
+let knee_dist   = 1.65;
+let knee_h      = 0.85;
+let tier_count  = 10;
+let bough_reach = 2.45;
+let spray_len   = 0.42;
+let min_y       = 2.1;
+
+settings { derivations = 28; width_scale = 1; tropism = (0, -1, 0); elasticity = 0.012; }
+
+fn cy_wob(i) = sin(i * 91.0 + 17.0);
+fn cy_reach(t) = bough_reach * lerp(1.06, 0.38, smoothstep(0.10, 0.96, clamp(t, 0, 1)));
+fn cy_pitch(t) = lerp(88.0, 56.0, smoothstep(0.08, 0.96, clamp(t, 0, 1)));
+
+axiom:
+  ButtressRing(0, 6)
+  KneeRing(0, 7)
+  '(2) !(trunk_w * buttress_w) ContourSides(14) StartGC
+    F(trunk_h * 0.05) !(trunk_w * 1.12) F(trunk_h * 0.08)
+    !(trunk_w * 0.96) F(trunk_h * 0.10) !(trunk_w * 0.84) F(trunk_h * 0.10)
+  EndGC
+  CypressSpine(0, round(tier_count));
+
+ButtressRing(i, m) :
+  when i < m ->
+    [ /(i * (360.0 / m) + cy_wob(i) * 8.0) &(90) f(trunk_w * 0.42) ^(90)
+      '(2) !(trunk_w * 0.36) ContourSides(6) StartGC
+        F(trunk_h * 0.03) ^(6) !(trunk_w * 0.28) F(trunk_h * 0.11)
+        ^(3) !(trunk_w * 0.18) F(trunk_h * 0.12) !(0.0) F(trunk_h * 0.04)
+      EndGC ]
+    ButtressRing(i + 1, m)
+  else -> empty;
+
+KneeRing(i, m) :
+  when i < m ->
+    [ /(i * (360.0 / m) + cy_wob(i * 2.0) * 16.0) &(90)
+      f(knee_dist * (0.72 + (i % 3) * 0.24)) ^(90)
+      '(2) !(0.22 + (i % 2) * 0.05) ContourSides(8) StartGC
+        F(knee_h * 0.22)
+        !(0.16 + (i % 2) * 0.04) F(knee_h * (0.38 + (i % 3) * 0.14))
+        !(0.10) F(knee_h * 0.22)
+        !(0.0) F(knee_h * 0.12)
+      EndGC ]
+    KneeRing(i + 1, m)
+  else -> empty;
+
+CypressSpine(k, n) :
+  when k < n ->
+    '(2) !(trunk_w * lerp(0.76, 0.14, k / max(1, n))) F((trunk_h * 0.67) / max(1, n))
+    CypressTier(0, 4, 137.5 * k + 18.0, cy_pitch(k / max(1, n)), cy_reach(k / max(1, n)), trunk_w * lerp(0.24, 0.08, k / max(1, n)), k / max(1, n))
+    CypressSpine(k + 1, n)
+  else ->
+    '(2) !(trunk_w * 0.12) F(0.46)
+    CypressTier(0, 4, 24.0, 56.0, bough_reach * 0.34, 0.036, 1.0)
+    !(0.032) F(0.32) FlatPlume(spray_len * 0.90);
+
+CypressTier(i, m, a0, pitch, r, w, ht) :
+  when i < m ->
+    [ /(a0 + i * (360.0 / m) + cy_wob(i + a0) * 10.0) &(pitch + cy_wob(i * 3.0 + a0) * 3.5) $
+      CypressArm(r * (0.94 + cy_wob(i * 5.0) * 0.12), w, max(1, round(lerp(3.0, 1.0, ht))), 1 - 2 * (i % 2)) ]
+    CypressTier(i + 1, m, a0, pitch, r, w, ht)
+  else -> empty;
+
+CypressArm(l, w, rem, sgn) :
+  when rem > 1 ->
+    '(2) !(w) $ F(l * 0.44) +(6 * sgn) ^(4)
+    [ +(44) $ CypressSub(l * 0.64, max(0.016, w * 0.58), sgn) ]
+    [ -(44) $ CypressSub(l * 0.64, max(0.016, w * 0.58), -sgn) ]
+    [ ^(18) ?P(0, 0, 0) SprayGate(spray_len * 0.94) ]
+    CypressArm(l * 0.78, max(0.018, w * 0.68), rem - 1, -sgn)
+  else ->
+    '(2) !(w) $ F(l * 0.40) ^(6)
+    [ +(42) ?P(0, 0, 0) SprayGate(spray_len * 1.02) ]
+    [ -(42) ?P(0, 0, 0) SprayGate(spray_len * 1.02) ]
+    [ +(18) ?P(0, 0, 0) SprayGate(spray_len * 0.92) ]
+    [ -(18) ?P(0, 0, 0) SprayGate(spray_len * 0.92) ]
+    ?P(0, 0, 0) SprayGate(spray_len * 1.10);
+
+CypressSub(l, w, sgn) ->
+  '(2) !(w) $ F(l * 0.46) +(8 * sgn)
+  [ +(46) ?P(0, 0, 0) SprayGate(spray_len * 0.98) ]
+  [ -(46) ?P(0, 0, 0) SprayGate(spray_len * 0.98) ]
+  [ +(20) ?P(0, 0, 0) SprayGate(spray_len * 0.88) ]
+  [ -(20) ?P(0, 0, 0) SprayGate(spray_len * 0.88) ]
+  ?P(0, 0, 0) SprayGate(spray_len * 1.06);
+
+?P(_, py, _) < SprayGate(s) : when py > min_y -> FlatPlume(s) else -> empty;
+?P(_, _, _) -> empty;
+
+(* Feathery horizontal two-ranked bald cypress needle spray *)
+FlatPlume(s) as
+  '(1) !(0.016) F(s * 0.16)
+  [ +(68) F(s * 0.34) ] [ -(68) F(s * 0.34) ] F(s * 0.14)
+  [ +(64) F(s * 0.38) ] [ -(64) F(s * 0.38) ] F(s * 0.14)
+  [ +(60) F(s * 0.38) ] [ -(60) F(s * 0.38) ] F(s * 0.14)
+  [ +(56) F(s * 0.34) ] [ -(56) F(s * 0.34) ] F(s * 0.14)
+  [ +(48) F(s * 0.28) ] [ -(48) F(s * 0.28) ] F(s * 0.14)
+  [ +(36) F(s * 0.22) ] [ -(36) F(s * 0.22) ] F(s * 0.18);

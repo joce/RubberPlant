@@ -1,0 +1,99 @@
+(* Austrian Black Pine (Pinus nigra):
+   Sturdy broad-crowned conifer with dark furrowed bole, heavy spreading tiered limbs,
+   and dense clusters of long dark needles with stubby egg-shaped cones. *)
+
+let clear_bole  = 2.6;
+let trunk_w     = 0.54;
+let tier_num    = 8;
+let tier_h      = 0.78;
+let bough_len   = 2.55;
+let bough_pitch = 82.0;
+let needle_s    = 0.48;
+let droop       = 0.018;
+
+settings { derivations = 26; width_scale = 1; tropism = (0, -1, 0); elasticity = droop; }
+
+fn nigra_wob(i) = sin(i * 113.0 + 23.0);
+fn nigra_reach(t) =
+  bough_len * lerp(1.06, 0.58, smoothstep(0.15, 0.96, clamp(t, 0, 1)))
+            * lerp(0.90, 1.08, smoothstep(0.0, 0.32, clamp(t, 0, 1)));
+fn nigra_pitch(t) = lerp(bough_pitch + 6.0, 56.0, smoothstep(0.12, 0.98, clamp(t, 0, 1)));
+
+axiom:
+  '(2) !(trunk_w * 1.28) ContourSides(10) StartGC
+    F(clear_bole * 0.14) !(trunk_w * 1.08) F(clear_bole * 0.24)
+    +(1.2) !(trunk_w * 0.98) F(clear_bole * 0.30)
+    -(1.0) !(trunk_w * 0.92) F(clear_bole * 0.32)
+  EndGC
+  NigraTrunk(0, round(tier_num));
+
+NigraTrunk(k, n) :
+  when k < n ->
+    '(2) !(trunk_w * lerp(0.84, 0.20, k / max(1, n))) F(tier_h * lerp(1.06, 0.78, k / max(1, n))) +(nigra_wob(k) * 2.2)
+    NigraWhorl(k, k / max(1, n))
+    NigraTrunk(k + 1, n)
+  else ->
+    '(2) !(trunk_w * 0.16) F(tier_h * 0.52)
+    HeavyRing(0, 4, 34.0, 48.0, bough_len * 0.54, 0.068, 1.0, 1)
+    !(0.045) F(tier_h * 0.34)
+    HeavyRing(0, 3, 88.0, 34.0, bough_len * 0.30, 0.042, 1.0, 0)
+    BlackPineMop(needle_s * 1.05);
+
+NigraWhorl(k, ht) :
+  weight 0.58 -> HeavyRing(0, 4, 137.5 * k + 12.0, nigra_pitch(ht), nigra_reach(ht), trunk_w * lerp(0.32, 0.14, ht), ht, 2)
+  weight 0.42 -> HeavyRing(0, 3, 137.5 * k + 48.0, nigra_pitch(ht) - 2.0, nigra_reach(ht) * 1.04, trunk_w * lerp(0.34, 0.15, ht), ht, 2);
+
+HeavyRing(i, m, a0, pitch, r, w, ht, lv) :
+  when i < m ->
+    [ /(a0 + i * (360.0 / m) + nigra_wob(i + a0) * 13.0) &(pitch + nigra_wob(i * 3.0 + a0) * 4.5) $
+      StoutLimb(r * (0.94 + nigra_wob(i * 5.0 + a0) * 0.14), w, lv, 1 - 2 * (i % 2)) ]
+    HeavyRing(i + 1, m, a0, pitch, r, w, ht, lv)
+  else -> empty;
+
+StoutLimb(l, w, lv, sgn) :
+  when lv > 1 ->
+    '(2) !(w) F(l * 0.44) Twist(8.5 * sgn) ^(6.0)
+    [ +(42) ^(12) $ SecondaryLimb(l * 0.58, max(0.028, w * 0.66), sgn) ]
+    [ -(42) ^(12) $ SecondaryLimb(l * 0.56, max(0.028, w * 0.66), -sgn) ]
+    [ ^(32) BlackPineMop(needle_s * 0.96) ]
+    StoutLimb(l * 0.80, max(0.030, w * 0.72), lv - 1, -sgn)
+  when lv == 1 ->
+    '(2) !(w) F(l * 0.46) ^(14)
+    [ +(36) ^(18) BlackPineMop(needle_s * 1.02) ]
+    [ -(36) ^(18) BlackPineMop(needle_s * 1.00) ]
+    [ &(52) EggCone(0.18) ]
+    ^(16) BlackPineMop(needle_s * 1.08)
+  else ->
+    '(2) !(w) F(l * 0.44) ^(18) BlackPineMop(needle_s * 0.96);
+
+Twist(a) :
+  weight 0.50 -> +(a)
+  weight 0.50 -> -(a);
+
+SecondaryLimb(l, w, sgn) ->
+  '(2) !(w) F(l * 0.48) +(10 * sgn) ^(14)
+  [ +(38) ^(18) BlackPineMop(needle_s * 0.96) ]
+  [ -(38) ^(16) BlackPineMop(needle_s * 0.96) ]
+  [ /(40) &(66) MaybeEggCone ]
+  !(max(0.018, w * 0.64)) F(l * 0.34) ^(18)
+  [ +(28) ^(16) BlackPineMop(needle_s * 0.92) ]
+  [ -(28) ^(16) BlackPineMop(needle_s * 0.92) ]
+  BlackPineMop(needle_s * 1.04);
+
+MaybeEggCone :
+  weight 0.42 -> EggCone(0.17)
+  weight 0.58 -> empty;
+
+(* Dense long dark-needle brush mop of Pinus nigra *)
+BlackPineMop(s) as
+  '(2) !(0.022) F(s * 0.16)
+  '(1) !(0.022)
+  [ +(58) F(s * 0.62) ] /(72) [ +(56) F(s * 0.64) ] /(72) [ +(60) F(s * 0.60) ] /(72) [ +(56) F(s * 0.62) ] /(72) [ +(58) F(s * 0.64) ] F(s * 0.12)
+  /(36) [ +(40) F(s * 0.66) ] /(72) [ +(42) F(s * 0.64) ] /(72) [ +(38) F(s * 0.68) ] /(72) [ +(42) F(s * 0.64) ] /(72) [ +(40) F(s * 0.66) ] F(s * 0.12)
+  /(20) [ +(22) F(s * 0.58) ] /(90) [ +(24) F(s * 0.56) ] /(90) [ +(20) F(s * 0.60) ] /(90) [ +(24) F(s * 0.56) ] F(s * 0.14)
+  /(45) [ +(10) F(s * 0.48) ] /(180) [ +(10) F(s * 0.48) ] F(s * 0.40);
+
+EggCone(c) as
+  '(2) ContourSides(6) StartGC
+    !(0.01) F(c * 0.14) !(c * 0.34) F(c * 0.34) !(c * 0.38) F(c * 0.28) !(0.0) F(c * 0.14)
+  EndGC;

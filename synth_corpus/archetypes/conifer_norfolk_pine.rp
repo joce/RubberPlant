@@ -1,0 +1,94 @@
+(* Norfolk Island Pine (Araucaria heterophylla):
+   Strict architectural symmetry with widely spaced 5-spoke radial pagoda tiers
+   and feathery upturned secondary branchlet sprays. Deterministic grammar. *)
+
+let tier_count  = 11;
+let tier_space  = 0.92;
+let trunk_w     = 0.32;
+let base_spoke  = 2.35;
+let spoke_taper = 0.88;
+let spoke_pitch = 84.0;
+let frond_len   = 0.34;
+let droop       = 0.006;
+
+settings { derivations = 26; width_scale = 1; tropism = (0, -1, 0); elasticity = droop; }
+
+fn norfolk_r(t) = base_spoke * lerp(1.04, 0.16, clamp(t, 0, 1) ^ spoke_taper);
+fn norfolk_pitch(t) = lerp(spoke_pitch + 5.0, 58.0, smoothstep(0.05, 0.98, clamp(t, 0, 1)));
+fn norfolk_segs(t) = max(2, round(lerp(5.0, 2.0, smoothstep(0.0, 0.92, clamp(t, 0, 1)))));
+fn tier_gap(t) = tier_space * lerp(1.12, 0.62, smoothstep(0.05, 0.98, clamp(t, 0, 1)));
+
+axiom:
+  '(2) !(trunk_w * 1.18) ContourSides(10) StartGC
+    F(0.28) !(trunk_w * 1.04) F(0.46) !(trunk_w * 0.96) F(0.42)
+  EndGC
+  PagodaSpine(0, round(tier_count));
+
+PagodaSpine(k, n) :
+  when k < n ->
+    '(2) !(trunk_w * lerp(0.92, 0.14, k / max(1, n))) F(tier_gap(k / max(1, n)))
+    FiveSpokeTier(0, 36.0 * k, norfolk_pitch(k / max(1, n)), norfolk_r(k / max(1, n)), trunk_w * lerp(0.26, 0.08, k / max(1, n)), k / max(1, n))
+    PagodaSpine(k + 1, n)
+  else ->
+    '(2) !(trunk_w * 0.12) F(tier_space * 0.48)
+    MiniStar(0, 5, 18.0, 54.0, base_spoke * 0.14)
+    !(0.028) F(tier_space * 0.36)
+    MiniStar(0, 5, 54.0, 38.0, base_spoke * 0.08)
+    FeatheryTip(frond_len * 0.95);
+
+FiveSpokeTier(i, a0, pitch, r, w, ht) :
+  when i < 5 ->
+    [ /(a0 + i * 72.0) &(pitch) $
+      RadialSpoke(r, w, norfolk_segs(ht), 0, ht) ]
+    FiveSpokeTier(i + 1, a0, pitch, r, w, ht)
+  else -> empty;
+
+RadialSpoke(l, w, rem, st, ht) :
+  when rem > 1 ->
+    '(2) !(w) F(l * 0.28)
+    [ +(68) ^(22) $ PlumeArm(l * lerp(0.40, 0.28, st / 5.0), max(0.012, w * 0.56), ht) ]
+    [ -(68) ^(22) $ PlumeArm(l * lerp(0.40, 0.28, st / 5.0), max(0.012, w * 0.56), ht) ]
+    [ ^(38) FeatherUnit(frond_len * 0.68) ]
+    ^(4.5)
+    RadialSpoke(l * 0.86, max(0.018, w * 0.78), rem - 1, st + 1, ht)
+  else ->
+    SpokeTip(l, max(0.016, w * 0.72), ht);
+
+PlumeArm(l, w, ht) ->
+  '(2) !(w) ^(14) F(l * 0.46)
+  [ +(54) ^(24) FeatherUnit(frond_len * lerp(0.95, 0.72, ht)) ]
+  [ -(54) ^(24) FeatherUnit(frond_len * lerp(0.95, 0.72, ht)) ]
+  ^(12) F(l * 0.42)
+  [ +(46) ^(26) FeatherUnit(frond_len * lerp(0.88, 0.66, ht)) ]
+  [ -(46) ^(26) FeatherUnit(frond_len * lerp(0.88, 0.66, ht)) ]
+  ^(18) FeatherUnit(frond_len * lerp(0.82, 0.62, ht));
+
+SpokeTip(l, w, ht) ->
+  '(2) !(w) ^(14) F(l * 0.28)
+  [ +(58) ^(26) FeatherUnit(frond_len * lerp(0.92, 0.72, ht)) ]
+  [ -(58) ^(26) FeatherUnit(frond_len * lerp(0.92, 0.72, ht)) ]
+  ^(16) !(max(0.012, w * 0.72)) F(l * 0.24)
+  [ +(40) ^(28) FeatherUnit(frond_len * lerp(0.80, 0.64, ht)) ]
+  [ -(40) ^(28) FeatherUnit(frond_len * lerp(0.80, 0.64, ht)) ]
+  ^(22) FeatheryTip(frond_len * lerp(0.86, 0.68, ht));
+
+MiniStar(i, m, a0, pitch, r) :
+  when i < m ->
+    [ /(a0 + i * (360.0 / m)) &(pitch) $
+      '(2) !(0.022) F(r * 0.55) FeatheryTip(frond_len * 0.85) ]
+    MiniStar(i + 1, m, a0, pitch, r)
+  else -> empty;
+
+(* Crisp opposite-paired upturned Norfolk needle cord *)
+FeatherUnit(s) as
+  '(1) !(0.016) F(s * 0.18)
+  [ +(58) ^(26) F(s * 0.40) ] [ -(58) ^(26) F(s * 0.40) ] F(s * 0.16)
+  [ +(52) ^(30) F(s * 0.38) ] [ -(52) ^(30) F(s * 0.38) ] F(s * 0.16)
+  [ +(46) ^(32) F(s * 0.34) ] [ -(46) ^(32) F(s * 0.34) ] F(s * 0.16)
+  [ +(36) ^(34) F(s * 0.28) ] [ -(36) ^(34) F(s * 0.28) ] F(s * 0.22);
+
+FeatheryTip(s) as
+  '(1) !(0.018) F(s * 0.20)
+  [ +(44) ^(24) F(s * 0.38) ] [ -(44) ^(24) F(s * 0.38) ] F(s * 0.20)
+  [ +(34) ^(28) F(s * 0.32) ] [ -(34) ^(28) F(s * 0.32) ] F(s * 0.20)
+  [ +(22) ^(30) F(s * 0.26) ] [ -(22) ^(30) F(s * 0.26) ] F(s * 0.24);

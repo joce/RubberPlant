@@ -1,0 +1,76 @@
+(* Spanish Moss Festoon (Tillandsia usneoides):
+   Grounded curving live-oak-like horizontal woody host limb draped in long
+   sinusoidal wavy curtains of curled silvery-green epiphyte festoons stopped
+   cleanly above ground via ?P queries. *)
+
+let limb_height  = 3.25;
+let limb_span    = 3.80;
+let trunk_rad    = 0.24;
+let wave_step    = 0.28;
+let wave_amp     = 22.0;
+let scale_len    = 0.20;
+let floor_gap    = 0.32;
+
+settings { derivations = 36; width_scale = 1; tropism = (0, -1, 0); elasticity = 0.08; }
+
+axiom:
+  [ HostLimb ]
+  [ f(limb_height) -(90) f(0.18) +(90) CurtainStations(0, 12) ];
+
+(* Grounded gnarly host trunk sweeping directly into a horizontal overhanging bough *)
+HostLimb ->
+  '(2) !(trunk_rad * 1.25) ContourSides(10) StartGC
+    F(limb_height * 0.28) +(4) !(trunk_rad * 1.00) F(limb_height * 0.34)
+    -(4) !(trunk_rad * 0.86) F(limb_height * 0.38)
+  EndGC
+  [ f(0.0) -(90) '(2) !(trunk_rad * 0.78) ContourSides(8) StartGC
+      F(limb_span * 0.26) +(4) !(trunk_rad * 0.62) F(limb_span * 0.28)
+      -(4) !(trunk_rad * 0.44) F(limb_span * 0.26)
+      +(3) !(trunk_rad * 0.20) F(limb_span * 0.24)
+    EndGC ]
+  [ -(42) '(2) !(0.12) F(0.45) +(28) !(0.06) F(0.32) ];
+
+CurtainStations(idx, total) :
+  when idx < total ->
+    [ -(90) f((idx / max(1.0, total - 1)) * limb_span * 0.94) +(90)
+      [ /(idx * 29.0) &(165) MossPlume(wave_step, 10 + ((idx * 5) % 6), 14, 1 - 2 * (idx % 2), idx) ]
+      [ /(idx * 41.0 + 90.0) &(172) MossPlume(wave_step * 0.94, 7 + ((idx * 3) % 6), 12, -1 + 2 * (idx % 2), idx + 3) ]
+      [ /(idx * 53.0 + 180.0) &(168) MossPlume(wave_step * 0.98, 9 + ((idx * 7) % 5), 13, 1 - 2 * (idx % 2), idx + 6) ] ]
+    CurtainStations(idx + 1, total)
+  else -> empty;
+
+MossPlume(ds, rem, tot, dir, seed_k) ->
+  '(1) !(0.024) F(ds * 0.45) CurlCluster(scale_len * 1.12, dir)
+  ?P(0, 0, 0) MossWave(ds, rem, tot, dir, seed_k);
+
+(* Sinusoidal wavy festoon strand with stochastic side-tassels halted near y = 0 *)
+?P(_, my, _) < MossWave(ds, rem, tot, dir, phase) :
+  when my <= floor_gap weight 1.0 -> empty
+  when my <= floor_gap + 0.30 || rem <= 1 weight 1.0 ->
+    '(1) !(0.014) F(ds * 0.65) CurlCluster(scale_len * 0.72, dir)
+  when rem > 1 weight 0.60 ->
+    '(1) !(lerp(0.015, 0.028, rem / max(1.0, tot)))
+    +(wave_amp * dir) F(ds * 0.52)
+    [ +(36 * dir) CurlCluster(scale_len, dir) ]
+    -(wave_amp * 1.9 * dir) F(ds * 0.52)
+    [ -(34 * dir) CurlCluster(scale_len * 0.94, -dir) ]
+    +(wave_amp * 0.9 * dir) /(38.0 * dir)
+    ?P(0, 0, 0) MossWave(ds * 0.98, rem - 1, tot, -dir, phase + 1)
+  when rem > 1 weight 0.40 ->
+    '(1) !(lerp(0.014, 0.026, rem / max(1.0, tot)))
+    -(wave_amp * 0.85 * dir) F(ds * 0.48)
+    [ +(44 * dir) &(18) CurlCluster(scale_len * 0.90, dir) ]
+    [ -(44 * dir) &(16) CurlCluster(scale_len * 0.86, -dir) ]
+    +(wave_amp * 0.85 * dir) F(ds * 0.48)
+    [ +(28 * dir) '(1) !(0.013) F(ds * 0.65) CurlCluster(scale_len * 0.76, -dir) ]
+    /(52.0 * dir)
+    ?P(0, 0, 0) MossWave(ds * 0.96, rem - 1, tot, -dir, phase + 2)
+  else -> empty;
+
+?P(_, _, _) -> empty;
+
+(* Curled twisted epiphyte ribbon scales along each wavy strand *)
+CurlCluster(sl, dir) as
+  [ '(1) +(42 * dir) !(sl * 0.07) ContourFlat StartGC F(sl * 0.28) +(24) !(sl * 0.14) F(sl * 0.36) -(42) !(sl * 0.08) F(sl * 0.28) !(0) F(sl * 0.18) EndGC ]
+  [ '(1) -(42 * dir) !(sl * 0.07) ContourFlat StartGC F(sl * 0.26) +(24) !(sl * 0.13) F(sl * 0.33) -(42) !(sl * 0.08) F(sl * 0.26) !(0) F(sl * 0.16) EndGC ]
+  [ '(3) /(65 * dir) +(26) !(sl * 0.05) ContourFlat StartGC F(sl * 0.18) +(24) !(sl * 0.09) F(sl * 0.22) -(42) !(sl * 0.05) F(sl * 0.16) !(0) F(sl * 0.12) EndGC ];
