@@ -204,7 +204,7 @@ def build_gguf_commands(
         f"llama-quantize {bf16_out} {q8_out} Q8_0",
         (
             f"llama-server -m {q5_out} --mmproj {base_mmproj} "
-            "--jinja -c 32768 -np 2 -ngl 99 -fa on "
+            "--jinja -c 49152 -np 2 --kv-unified -ngl 99 -fa on "
             "--cache-type-k q8_0 --cache-type-v q8_0 --port 8080"
         ),
     ]
@@ -239,6 +239,73 @@ def sync_checkpoint_to_drive(
             stale = ckpts.pop(0)
             shutil.rmtree(stale, ignore_errors=True)
     return target
+
+
+def _remove_path(path: Path) -> None:
+    """Remove a directory, regular file, or symlink (including broken symlinks)."""
+    if path.is_symlink() or path.is_file():
+        path.unlink()
+    elif path.is_dir():
+        shutil.rmtree(path)
+
+
+def _latest_step_checkpoint(root: Path | None) -> tuple[int, Path] | None:
+    """Return `(step, path)` for the highest-step intact `checkpoint-<N>` directory under `root`.
+
+    Requires `trainer_state.json` (written last by HuggingFace `Trainer._save_checkpoint`) so
+    partial checkpoints left by Colab preemption or Drive FUSE disconnects are safely skipped.
+    """
+    if root is None or not root.is_dir():
+        return None
+    best: tuple[int, Path] | None = None
+    for entry in root.iterdir():
+        if not entry.is_dir() or not entry.name.startswith("checkpoint-"):
+            continue
+        suffix = entry.name.split("-", 1)[1]
+        if not (suffix.isascii() and suffix.isdigit()):
+            continue
+        if not (entry / "trainer_state.json").is_file():
+            continue
+        step = int(suffix)
+        if best is None or step > best[0]:
+            best = (step, entry.resolve())
+    return best
+
+
+def resolve_resume_checkpoint(
+    resume_arg: str | None,
+    *,
+    output_dir: Path,
+    drive_dir: Path | None = None,
+) -> Path | None:
+    """Resolve `--resume-from-checkpoint` (`None`, explicit path, or `'auto'` from Drive)."""
+    if resume_arg is None or not resume_arg.strip():
+        return None
+    token = resume_arg.strip()
+    if token.lower() != "auto":
+        ckpt = Path(token).resolve()
+        if not ckpt.is_dir():
+            raise FileNotFoundError(f"--resume-from-checkpoint directory not found: {ckpt}")
+        return ckpt
+
+    out_resolved = output_dir.resolve()
+    drive_resolved = drive_dir.resolve() if drive_dir is not None else None
+    local_best = _latest_step_checkpoint(out_resolved)
+    drive_best = (
+        None
+        if (drive_resolved is None or drive_resolved == out_resolved)
+        else _latest_step_checkpoint(drive_resolved)
+    )
+    if drive_best is not None and (local_best is None or drive_best[0] > local_best[0]):
+        out_resolved.mkdir(parents=True, exist_ok=True)
+        restored = out_resolved / drive_best[1].name
+        tmp_restored = out_resolved / f".{drive_best[1].name}.restore.tmp"
+        _remove_path(tmp_restored)
+        shutil.copytree(drive_best[1], tmp_restored)
+        _remove_path(restored)
+        tmp_restored.rename(restored)
+        return restored.resolve()
+    return local_best[1] if local_best is not None else None
 
 
 def _known_config_fields(cfg_cls: Any) -> set[str] | None:
@@ -435,6 +502,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional output directory for merged bf16 weights ready for GGUF export.",
     )
     parser.add_argument(
+        "--resume-from-checkpoint",
+        default=None,
+        help=(
+            "Optional checkpoint path to resume from, or 'auto' to resume from the latest "
+            "checkpoint-* in --output-dir (restoring from --save-to-drive-dir if newer)."
+        ),
+    )
+    parser.add_argument(
         "--max-train-samples",
         type=int,
         default=None,
@@ -467,6 +542,11 @@ def run_sft(args: argparse.Namespace) -> dict[str, Any]:
     output_dir = Path(args.output_dir).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     drive_dir = Path(args.save_to_drive_dir).resolve() if args.save_to_drive_dir else None
+    resume_ckpt = resolve_resume_checkpoint(
+        args.resume_from_checkpoint, output_dir=output_dir, drive_dir=drive_dir
+    )
+    if resume_ckpt is not None:
+        print(f"[sft] Will resume training from checkpoint: {resume_ckpt}", flush=True)
 
     print(f"[sft] Loading train dataset: {train_path}", flush=True)
     train_records = load_sft_jsonl(
@@ -654,7 +734,9 @@ def run_sft(args: argparse.Namespace) -> dict[str, Any]:
         trainer_kwargs["tokenizer"] = processor
 
     trainer = SFTTrainer(**trainer_kwargs)
-    train_result = trainer.train()
+    train_result = trainer.train(
+        resume_from_checkpoint=str(resume_ckpt) if resume_ckpt is not None else None
+    )
 
     final_adapter_dir = output_dir / "final_adapter"
     model.save_pretrained(str(final_adapter_dir))
@@ -685,6 +767,7 @@ def run_sft(args: argparse.Namespace) -> dict[str, Any]:
         "lora_audit": lora_audit.to_dict(),
         "global_step": int(getattr(train_result, "global_step", 0)),
         "training_loss": float(getattr(train_result, "training_loss", 0.0)),
+        "resumed_from_checkpoint": str(resume_ckpt) if resume_ckpt is not None else None,
         "final_adapter_dir": str(final_adapter_dir),
         "merge_bf16_dir": str(Path(args.merge_bf16_dir).resolve()) if args.merge_bf16_dir else None,
         "gguf_commands": gguf_cmds,

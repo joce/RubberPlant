@@ -61,6 +61,7 @@ from training.sft_train import (  # noqa: E402
     audit_language_only_lora,
     build_gguf_commands,
     prepare_trainer_config_kwargs,
+    resolve_resume_checkpoint,
     select_stratified_sanity_sample,
     sync_checkpoint_to_drive,
 )
@@ -2010,3 +2011,198 @@ def test_grpo_smooth_shaping_wrong_direction_and_diagnostics(tmp_path: Path) -> 
     assert br_bc.stopped_at == "gate3_budget"
     assert br_bc.gate2 == pytest.approx(0.30)
     assert br_bc.warnings == ()
+
+
+def test_sft_record_dataset_is_trl_list_subclass_and_resume_helper(tmp_path: Path) -> None:
+    """TRL >= 1.20 compatibility for SftRecordDataset plus Drive-backed resume resolution."""
+    rec = SftRecord.model_validate(_base_sft_dict(record_id="trl_list_01"))
+    ds = SftRecordDataset([rec])
+    assert isinstance(ds, list)
+    assert ds.column_names == ["id", "record"]
+    assert len(ds) == 1
+    assert isinstance(ds[0], dict)
+    assert ds[0]["id"] == "trl_list_01"
+    assert ds[0]["record"] is rec
+
+    out_dir = tmp_path / "out"
+    drive_dir = tmp_path / "drive"
+    assert resolve_resume_checkpoint(None, output_dir=out_dir, drive_dir=drive_dir) is None
+    assert resolve_resume_checkpoint("auto", output_dir=out_dir, drive_dir=drive_dir) is None
+
+    with pytest.raises(FileNotFoundError, match="not found"):
+        resolve_resume_checkpoint(str(tmp_path / "missing"), output_dir=out_dir)
+
+    # Drive has intact checkpoint-200 + incomplete checkpoint-250 (no trainer_state.json)
+    # and Unicode-digit checkpoint-² -> restores intact checkpoint-200 cleanly.
+    (drive_dir / "checkpoint-200").mkdir(parents=True)
+    (drive_dir / "checkpoint-200" / "trainer_state.json").write_text("{}", encoding="utf-8")
+    (drive_dir / "checkpoint-250").mkdir(parents=True)  # partial save: no trainer_state.json
+    (drive_dir / "checkpoint-\u00b2").mkdir(parents=True)  # non-ASCII digit
+    (drive_dir / ".checkpoint-999.tmp").mkdir(parents=True)  # ignored tmp dir
+    # Incomplete local checkpoint-200 must NOT block restoring intact Drive checkpoint-200!
+    (out_dir / "checkpoint-200").mkdir(parents=True)
+    restored = resolve_resume_checkpoint("auto", output_dir=out_dir, drive_dir=drive_dir)
+    assert restored == (out_dir / "checkpoint-200").resolve()
+    assert (restored / "trainer_state.json").is_file()
+
+    # Local advances to intact checkpoint-300 + partial checkpoint-400 (no trainer_state.json)
+    # -> prefers intact local checkpoint-300 over both Drive-200 and partial local-400.
+    (out_dir / "checkpoint-300").mkdir(parents=True)
+    (out_dir / "checkpoint-300" / "trainer_state.json").write_text("{}", encoding="utf-8")
+    (out_dir / "checkpoint-400").mkdir(parents=True)
+    preferred = resolve_resume_checkpoint("auto", output_dir=out_dir, drive_dir=drive_dir)
+    assert preferred == (out_dir / "checkpoint-300").resolve()
+
+    # Explicit checkpoint path still wins when specified
+    explicit = resolve_resume_checkpoint(
+        str(out_dir / "checkpoint-200"), output_dir=out_dir, drive_dir=drive_dir
+    )
+    assert explicit == (out_dir / "checkpoint-200").resolve()
+
+    # Per-instance column_names (no shared mutable class list)
+    ds2 = SftRecordDataset([rec])
+    ds.column_names.append("mutated")
+    assert ds2.column_names == ["id", "record"]
+
+
+def test_verify_zero_truncation_fast_path_and_nonadditive_fallback(tmp_path: Path) -> None:
+    """Fast `(w, h)` image-delta audit matches exact lengths and falls back when non-additive."""
+    img_dir = tmp_path / "images"
+    img_dir.mkdir()
+    Image.new("RGB", (64, 64), (10, 20, 30)).save(img_dir / "a.png")
+    Image.new("RGB", (96, 64), (40, 50, 60)).save(img_dir / "b.png")
+
+    recs = [
+        SftRecord.model_validate(
+            _base_sft_dict(
+                record_id="fast_1img",
+                messages=[
+                    {"role": "system", "train": False, "parts": [{"type": "text", "text": "SYS"}]},
+                    {
+                        "role": "user",
+                        "train": False,
+                        "parts": [
+                            {"type": "text", "text": "Edit plant."},
+                            {"type": "image", "path": "images/a.png"},
+                        ],
+                    },
+                    {
+                        "role": "assistant",
+                        "train": True,
+                        "parts": [{"type": "text", "text": "OK."}],
+                    },
+                ],
+            )
+        ),
+        SftRecord.model_validate(
+            _base_sft_dict(
+                record_id="fast_2img",
+                messages=[
+                    {"role": "system", "train": False, "parts": [{"type": "text", "text": "SYS"}]},
+                    {
+                        "role": "user",
+                        "train": False,
+                        "parts": [
+                            {"type": "text", "text": "Compare two renders."},
+                            {"type": "image", "path": "images/a.png"},
+                            {"type": "image", "path": "images/b.png"},
+                        ],
+                    },
+                    {
+                        "role": "assistant",
+                        "train": True,
+                        "parts": [{"type": "text", "text": "OK."}],
+                    },
+                ],
+            )
+        ),
+    ]
+
+    proc = DeterministicMockProcessor(image_tokens_per_image=24, think_mode="gen_only")
+    summary = verify_zero_truncation(recs, proc, dataset_dir=tmp_path, max_seq_length=4096)
+    assert summary.count == 2
+    assert summary.max_record_id == "fast_2img"
+    assert summary.max_tokens > summary.min_tokens
+
+    # Non-additive processor (second image adds +5 extra tokens) triggers automatic exact fallback.
+    class _NonAdditiveProc(DeterministicMockProcessor):
+        def __call__(
+            self,
+            text: str | Sequence[str],
+            *,
+            images: Sequence[Any] | None = None,
+            add_special_tokens: bool = False,
+            padding: bool = False,
+            truncation: bool = False,
+        ) -> dict[str, Any]:
+            out = super().__call__(
+                text,
+                images=images,
+                add_special_tokens=add_special_tokens,
+                padding=padding,
+                truncation=truncation,
+            )
+            if images and len(images) >= 2:
+                ids = out["input_ids"]
+                if ids and isinstance(ids[0], list):
+                    ids[0] = list(ids[0]) + [self.image_token_id] * 5
+                else:
+                    out["input_ids"] = list(ids) + [self.image_token_id] * 5
+            return out
+
+    na_proc = _NonAdditiveProc(image_tokens_per_image=24, think_mode="gen_only")
+    na_summary = verify_zero_truncation(recs, na_proc, dataset_dir=tmp_path, max_seq_length=4096)
+    assert na_summary.max_tokens == summary.max_tokens + 5
+
+    # Text-only processor whose `__call__` appends +2 BOS/EOS tokens not in `tokenizer(...)`
+    # must still trigger cross-check fallback on 0-image GRPO / SFT datasets!
+    class _TextOnlyBosProc(DeterministicMockProcessor):
+        def __init__(self) -> None:
+            super().__init__(image_tokens_per_image=16, think_mode="gen_only")
+            self.tokenizer = DeterministicMockProcessor(
+                image_tokens_per_image=16, think_mode="gen_only"
+            )
+
+        def __call__(
+            self,
+            text: str | Sequence[str],
+            *,
+            images: Sequence[Any] | None = None,
+            add_special_tokens: bool = False,
+            padding: bool = False,
+            truncation: bool = False,
+        ) -> dict[str, Any]:
+            out = super().__call__(
+                text,
+                images=images,
+                add_special_tokens=add_special_tokens,
+                padding=padding,
+                truncation=truncation,
+            )
+            ids = out["input_ids"]
+            if ids and isinstance(ids[0], list):
+                ids[0] = [1] + list(ids[0]) + [2]
+            else:
+                out["input_ids"] = [1] + list(ids) + [2]
+            return out
+
+    grpo_rec = _base_grpo_record(record_id="grpo_bos_01")
+    plain_grpo = verify_grpo_prompt_lengths([grpo_rec], proc, max_prompt_length=4096)
+    bos_grpo = verify_grpo_prompt_lengths([grpo_rec], _TextOnlyBosProc(), max_prompt_length=4096)
+    assert bos_grpo.max_tokens == plain_grpo.max_tokens + 2
+
+    # Verify Colab notebooks parse cleanly, compile all code cells, carry concrete repo URL & flags.
+    for nb_name in ("colab_sft_qwen35.ipynb", "colab_grpo_qwen35.ipynb"):
+        raw = (REPO_ROOT / "ml/training" / nb_name).read_text(encoding="utf-8")
+        nb = json.loads(raw)
+        for cell in nb["cells"]:
+            if cell.get("cell_type") == "code":
+                src_lines = [
+                    ln for ln in cell.get("source", []) if not ln.lstrip().startswith("!")
+                ]
+                ast.parse("".join(src_lines))
+        joined = "\n".join("".join(c.get("source", [])) for c in nb["cells"])
+        assert "<your-org>" not in joined
+        assert "https://github.com/joce/RubberPlant.git" in joined
+        assert "--resume-from-checkpoint" in joined
+    assert "--kv-unified" in build_gguf_commands(merge_bf16_dir="/m", run_name="r")[3]
