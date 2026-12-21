@@ -75,13 +75,14 @@ CornLeaf(s, len, w, bend) :
   else -> &(bend * 1.1) !(0) F(0.08) EndGC;
 
 CornEar(elen, er) ->
-  '(1) ContourSides(10) ContourCircle !(er * 0.30) StartGC
-  F(0.14)
-  '(3) !(cob_r(0.18, er)) F(elen * 0.22)
-  !(cob_r(0.45, er)) F(elen * 0.26)
-  !(cob_r(0.72, er)) F(elen * 0.24)
-  !(cob_r(0.92, er)) F(elen * 0.16)
-  !(0) F(elen * 0.10) EndGC
+  [ '(1) ContourSides(10) ContourCircle !(er * 0.30) StartGC
+    F(0.14)
+    '(3) !(cob_r(0.18, er)) F(elen * 0.22)
+    !(cob_r(0.45, er)) F(elen * 0.26)
+    !(cob_r(0.72, er)) F(elen * 0.24)
+    !(cob_r(0.92, er)) F(elen * 0.16)
+    !(0) F(elen * 0.10) EndGC ]
+  f(0.14)
   [ /(0)   &(6) HuskBlade(elen * 0.96, er * 1.05) ]
   [ /(95)  &(8) HuskBlade(elen * 0.90, er * 0.98) ]
   [ /(185) &(7) HuskBlade(elen * 0.98, er * 1.08) ]

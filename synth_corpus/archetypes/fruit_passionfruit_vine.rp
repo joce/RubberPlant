@@ -31,8 +31,8 @@ axiom:
 PassHelix(k, maxk, w) :
   when k < maxk ->
     [ &(90) f(vine_rad) ^(90)
-      [ /(34.0) +(px_tilt(vine_rad, vine_step, 68.0))
-        VineWood(px_chord(vine_rad, vine_step, 68.0), w, k) ]
+      [ /(34.0) -(px_tilt(vine_rad, vine_step, 68.0))
+        VineWood(px_chord(vine_rad, vine_step, 68.0), w) ]
       &(52) PassNode(k, leaf_sz * (1.04 - k * 0.02)) ]
     /(68.0) f(vine_step)
     PassHelix(k + 1, maxk, max(0.018, w * 0.95))
@@ -42,8 +42,8 @@ PassHelix(k, maxk, w) :
       [ /(195) &(42) PassLeaf(leaf_sz * 0.74) ]
       CoilTendril(0.28) ];
 
-VineWood(ds, w, k) as
-  '(2) ContourCircle ContourSides(6) !(w) StartGC F(ds * 0.52) +(3.5 * wob(k)) !(w * 0.97) F(ds * 0.48) EndGC;
+VineWood(ds, w) as
+  '(2) ContourCircle ContourSides(6) !(w) StartGC F(ds * 0.50) !(w * 0.97) F(ds * 0.50) EndGC;
 
 PassNode(k, sz) :
   when k == 2 || k == 4 || k == 6 || k == 8 ->

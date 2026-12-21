@@ -31,8 +31,8 @@ axiom:
 PeaHelix(k, maxk, w) :
   when k < maxk ->
     [ &(90) f(vine_rad) ^(90)
-      [ /(31.0) +(hx_tilt(vine_rad, turn_step, 62.0))
-        VineStep(hx_chord(vine_rad, turn_step, 62.0), w, k) ]
+      [ /(31.0) -(hx_tilt(vine_rad, turn_step, 62.0))
+        VineStep(hx_chord(vine_rad, turn_step, 62.0), w) ]
       &(56) PeaNode(k, leaf_sz * (1.04 - k * 0.02)) ]
     /(62.0) f(turn_step)
     PeaHelix(k + 1, maxk, max(0.014, w * 0.96))
@@ -42,9 +42,9 @@ PeaHelix(k, maxk, w) :
       [ /(205) &(40) PeaLeaf(leaf_sz * 0.78) ]
       TendrilCoil(tendril_len * 0.9) ];
 
-VineStep(ds, w, k) as
+VineStep(ds, w) as
   '(1) ContourCircle ContourSides(5) !(w) StartGC
-    F(ds * 0.52) +(3.0 * wob(k)) !(w * 0.97) F(ds * 0.48)
+    F(ds * 0.50) !(w * 0.97) F(ds * 0.50)
   EndGC;
 
 PeaNode(k, sz) :
