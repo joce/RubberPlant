@@ -1,0 +1,511 @@
+{
+  "schema_version": 1,
+  "suite": "smoke",
+  "hardware": "RTX 4070 Laptop (8,188 MiB VRAM, 64 GB RAM)",
+  "modes": [
+    {
+      "mode": "A",
+      "model": "Qwen3.5-4B-Q5_K_M",
+      "thinking": "off",
+      "vision": true,
+      "llama_server_flags": "-c 49152 -np 2 --kv-unified",
+      "vram_mib": 5233,
+      "wall_time_total_s": 727.985,
+      "overall": {
+        "task_count": 9,
+        "compile@1": 0.2222,
+        "compile@3": 0.3333,
+        "zero_warning": 0.3333,
+        "budget_pass": 0.3333,
+        "render_pass": 0.3333,
+        "constraint_pass_all": 0.1111,
+        "constraint_pass_mean": 0.2407,
+        "informational": {
+          "unexercised_rules_free_rate": 1.0,
+          "avg_unexercised_rules": 0.0
+        },
+        "avg_turns": 2.778,
+        "total_input_tokens": 331925,
+        "total_output_tokens": 58749,
+        "total_cached_tokens": 240360,
+        "wall_time_s": 1352.984,
+        "estimated_usd": null
+      },
+      "by_category": {
+        "param_edit": {
+          "task_count": 3,
+          "compile@1": 0.6667,
+          "compile@3": 0.6667,
+          "zero_warning": 0.6667,
+          "budget_pass": 0.6667,
+          "render_pass": 0.6667,
+          "constraint_pass_all": 0.3333,
+          "constraint_pass_mean": 0.5556,
+          "informational": {
+            "unexercised_rules_free_rate": 1.0,
+            "avg_unexercised_rules": 0.0
+          },
+          "avg_turns": 2.333,
+          "total_input_tokens": 111048,
+          "total_output_tokens": 20413,
+          "total_cached_tokens": 67710,
+          "wall_time_s": 508.062,
+          "estimated_usd": null
+        },
+        "struct_edit": {
+          "task_count": 3,
+          "compile@1": 0.0,
+          "compile@3": 0.3333,
+          "zero_warning": 0.3333,
+          "budget_pass": 0.3333,
+          "render_pass": 0.3333,
+          "constraint_pass_all": 0.0,
+          "constraint_pass_mean": 0.1667,
+          "informational": {
+            "unexercised_rules_free_rate": 1.0,
+            "avg_unexercised_rules": 0.0
+          },
+          "avg_turns": 3.0,
+          "total_input_tokens": 127911,
+          "total_output_tokens": 21216,
+          "total_cached_tokens": 96329,
+          "wall_time_s": 495.265,
+          "estimated_usd": null
+        },
+        "generation": {
+          "task_count": 3,
+          "compile@1": 0.0,
+          "compile@3": 0.0,
+          "zero_warning": 0.0,
+          "budget_pass": 0.0,
+          "render_pass": 0.0,
+          "constraint_pass_all": 0.0,
+          "constraint_pass_mean": 0.0,
+          "informational": {
+            "unexercised_rules_free_rate": 0.0,
+            "avg_unexercised_rules": 0.0
+          },
+          "avg_turns": 3.0,
+          "total_input_tokens": 92966,
+          "total_output_tokens": 17120,
+          "total_cached_tokens": 76321,
+          "wall_time_s": 349.657,
+          "estimated_usd": null
+        }
+      },
+      "rp_error_counts": {
+        "RP0013": 6,
+        "RP0107": 2,
+        "RP0002": 1,
+        "RP0206": 1
+      },
+      "extract_error_counts": {
+        "unclosed fenced code block": 9,
+        "expected a fenced ```rp code block": 1
+      }
+    },
+    {
+      "mode": "B",
+      "model": "Qwen3.5-4B-Q5_K_M",
+      "thinking": "low (budget 1024)",
+      "vision": true,
+      "llama_server_flags": "-c 49152 -np 2 --kv-unified --reasoning-budget 1024",
+      "vram_mib": 5233,
+      "wall_time_total_s": 969.187,
+      "overall": {
+        "task_count": 9,
+        "compile@1": 0.3333,
+        "compile@3": 0.4444,
+        "zero_warning": 0.4444,
+        "budget_pass": 0.4444,
+        "render_pass": 0.4444,
+        "constraint_pass_all": 0.1111,
+        "constraint_pass_mean": 0.2704,
+        "informational": {
+          "unexercised_rules_free_rate": 0.75,
+          "avg_unexercised_rules": 0.5
+        },
+        "avg_turns": 2.667,
+        "total_input_tokens": 323215,
+        "total_output_tokens": 76537,
+        "total_cached_tokens": 231640,
+        "wall_time_s": 1752.188,
+        "estimated_usd": null
+      },
+      "by_category": {
+        "param_edit": {
+          "task_count": 3,
+          "compile@1": 0.6667,
+          "compile@3": 0.6667,
+          "zero_warning": 0.6667,
+          "budget_pass": 0.6667,
+          "render_pass": 0.6667,
+          "constraint_pass_all": 0.3333,
+          "constraint_pass_mean": 0.4444,
+          "informational": {
+            "unexercised_rules_free_rate": 1.0,
+            "avg_unexercised_rules": 0.0
+          },
+          "avg_turns": 2.333,
+          "total_input_tokens": 110445,
+          "total_output_tokens": 26669,
+          "total_cached_tokens": 67676,
+          "wall_time_s": 650.61,
+          "estimated_usd": null
+        },
+        "struct_edit": {
+          "task_count": 3,
+          "compile@1": 0.0,
+          "compile@3": 0.3333,
+          "zero_warning": 0.3333,
+          "budget_pass": 0.3333,
+          "render_pass": 0.3333,
+          "constraint_pass_all": 0.0,
+          "constraint_pass_mean": 0.1667,
+          "informational": {
+            "unexercised_rules_free_rate": 1.0,
+            "avg_unexercised_rules": 0.0
+          },
+          "avg_turns": 3.0,
+          "total_input_tokens": 135023,
+          "total_output_tokens": 28187,
+          "total_cached_tokens": 98667,
+          "wall_time_s": 670.734,
+          "estimated_usd": null
+        },
+        "generation": {
+          "task_count": 3,
+          "compile@1": 0.3333,
+          "compile@3": 0.3333,
+          "zero_warning": 0.3333,
+          "budget_pass": 0.3333,
+          "render_pass": 0.3333,
+          "constraint_pass_all": 0.0,
+          "constraint_pass_mean": 0.2,
+          "informational": {
+            "unexercised_rules_free_rate": 0.0,
+            "avg_unexercised_rules": 2.0
+          },
+          "avg_turns": 2.667,
+          "total_input_tokens": 77747,
+          "total_output_tokens": 21681,
+          "total_cached_tokens": 65297,
+          "wall_time_s": 430.844,
+          "estimated_usd": null
+        }
+      },
+      "rp_error_counts": {
+        "RP0019": 5,
+        "RP0001": 3,
+        "RP0107": 2,
+        "RP0013": 1
+      },
+      "extract_error_counts": {
+        "unclosed fenced code block": 6
+      }
+    },
+    {
+      "mode": "C",
+      "model": "Qwen3.5-4B-Q5_K_M",
+      "thinking": "off",
+      "vision": false,
+      "llama_server_flags": "-c 49152 -np 2 --kv-unified",
+      "vram_mib": 5233,
+      "wall_time_total_s": 798.937,
+      "overall": {
+        "task_count": 9,
+        "compile@1": 0.2222,
+        "compile@3": 0.3333,
+        "zero_warning": 0.3333,
+        "budget_pass": 0.3333,
+        "render_pass": 0.3333,
+        "constraint_pass_all": 0.1111,
+        "constraint_pass_mean": 0.1481,
+        "informational": {
+          "unexercised_rules_free_rate": 1.0,
+          "avg_unexercised_rules": 0.0
+        },
+        "avg_turns": 2.778,
+        "total_input_tokens": 333053,
+        "total_output_tokens": 66357,
+        "total_cached_tokens": 247592,
+        "wall_time_s": 1525.031,
+        "estimated_usd": null
+      },
+      "by_category": {
+        "param_edit": {
+          "task_count": 3,
+          "compile@1": 0.3333,
+          "compile@3": 0.6667,
+          "zero_warning": 0.6667,
+          "budget_pass": 0.6667,
+          "render_pass": 0.6667,
+          "constraint_pass_all": 0.3333,
+          "constraint_pass_mean": 0.4444,
+          "informational": {
+            "unexercised_rules_free_rate": 1.0,
+            "avg_unexercised_rules": 0.0
+          },
+          "avg_turns": 2.667,
+          "total_input_tokens": 128409,
+          "total_output_tokens": 23044,
+          "total_cached_tokens": 89748,
+          "wall_time_s": 572.39,
+          "estimated_usd": null
+        },
+        "struct_edit": {
+          "task_count": 3,
+          "compile@1": 0.3333,
+          "compile@3": 0.3333,
+          "zero_warning": 0.3333,
+          "budget_pass": 0.3333,
+          "render_pass": 0.3333,
+          "constraint_pass_all": 0.0,
+          "constraint_pass_mean": 0.0,
+          "informational": {
+            "unexercised_rules_free_rate": 1.0,
+            "avg_unexercised_rules": 0.0
+          },
+          "avg_turns": 2.667,
+          "total_input_tokens": 104781,
+          "total_output_tokens": 17529,
+          "total_cached_tokens": 79000,
+          "wall_time_s": 400.641,
+          "estimated_usd": null
+        },
+        "generation": {
+          "task_count": 3,
+          "compile@1": 0.0,
+          "compile@3": 0.0,
+          "zero_warning": 0.0,
+          "budget_pass": 0.0,
+          "render_pass": 0.0,
+          "constraint_pass_all": 0.0,
+          "constraint_pass_mean": 0.0,
+          "informational": {
+            "unexercised_rules_free_rate": 0.0,
+            "avg_unexercised_rules": 0.0
+          },
+          "avg_turns": 3.0,
+          "total_input_tokens": 99863,
+          "total_output_tokens": 25784,
+          "total_cached_tokens": 78844,
+          "wall_time_s": 552.0,
+          "estimated_usd": null
+        }
+      },
+      "rp_error_counts": {
+        "RP0013": 3,
+        "RP0002": 2,
+        "RP0107": 1,
+        "RP0001": 1
+      },
+      "extract_error_counts": {
+        "unclosed fenced code block": 12
+      }
+    },
+    {
+      "mode": "D",
+      "model": "Qwen3.5-9B-Q4_K_M",
+      "thinking": "off",
+      "vision": true,
+      "llama_server_flags": "-c 24576 -np 1",
+      "vram_mib": 6811,
+      "wall_time_total_s": 1555.031,
+      "overall": {
+        "task_count": 9,
+        "compile@1": 0.2222,
+        "compile@3": 0.4444,
+        "zero_warning": 0.2222,
+        "budget_pass": 0.3333,
+        "render_pass": 0.2222,
+        "constraint_pass_all": 0.2222,
+        "constraint_pass_mean": 0.2222,
+        "informational": {
+          "unexercised_rules_free_rate": 1.0,
+          "avg_unexercised_rules": 0.0
+        },
+        "avg_turns": 2.778,
+        "total_input_tokens": 340822,
+        "total_output_tokens": 57071,
+        "total_cached_tokens": 243288,
+        "wall_time_s": 1552.313,
+        "estimated_usd": null
+      },
+      "by_category": {
+        "param_edit": {
+          "task_count": 3,
+          "compile@1": 0.3333,
+          "compile@3": 0.3333,
+          "zero_warning": 0.3333,
+          "budget_pass": 0.3333,
+          "render_pass": 0.3333,
+          "constraint_pass_all": 0.3333,
+          "constraint_pass_mean": 0.3333,
+          "informational": {
+            "unexercised_rules_free_rate": 1.0,
+            "avg_unexercised_rules": 0.0
+          },
+          "avg_turns": 2.667,
+          "total_input_tokens": 129519,
+          "total_output_tokens": 22534,
+          "total_cached_tokens": 82779,
+          "wall_time_s": 626.875,
+          "estimated_usd": null
+        },
+        "struct_edit": {
+          "task_count": 3,
+          "compile@1": 0.3333,
+          "compile@3": 0.3333,
+          "zero_warning": 0.3333,
+          "budget_pass": 0.3333,
+          "render_pass": 0.3333,
+          "constraint_pass_all": 0.3333,
+          "constraint_pass_mean": 0.3333,
+          "informational": {
+            "unexercised_rules_free_rate": 1.0,
+            "avg_unexercised_rules": 0.0
+          },
+          "avg_turns": 2.667,
+          "total_input_tokens": 119580,
+          "total_output_tokens": 14693,
+          "total_cached_tokens": 85252,
+          "wall_time_s": 405.188,
+          "estimated_usd": null
+        },
+        "generation": {
+          "task_count": 3,
+          "compile@1": 0.0,
+          "compile@3": 0.6667,
+          "zero_warning": 0.0,
+          "budget_pass": 0.3333,
+          "render_pass": 0.0,
+          "constraint_pass_all": 0.0,
+          "constraint_pass_mean": 0.0,
+          "informational": {
+            "unexercised_rules_free_rate": 1.0,
+            "avg_unexercised_rules": 0.0
+          },
+          "avg_turns": 3.0,
+          "total_input_tokens": 91723,
+          "total_output_tokens": 19844,
+          "total_cached_tokens": 75257,
+          "wall_time_s": 520.25,
+          "estimated_usd": null
+        }
+      },
+      "rp_error_counts": {
+        "RP0019": 4,
+        "RP0013": 3,
+        "RP0002": 2,
+        "RP0110": 1,
+        "RP0206": 1,
+        "RP0001": 1,
+        "RP0305": 1
+      },
+      "extract_error_counts": {
+        "unclosed fenced code block": 5,
+        "expected a fenced ```rp code block": 1
+      }
+    },
+    {
+      "mode": "E",
+      "model": "Qwen3.5-9B-Q4_K_M",
+      "thinking": "low (budget 1024)",
+      "vision": true,
+      "llama_server_flags": "-c 24576 -np 1 --reasoning-budget 1024",
+      "vram_mib": 6811,
+      "wall_time_total_s": 1698.329,
+      "overall": {
+        "task_count": 9,
+        "compile@1": 0.5556,
+        "compile@3": 0.5556,
+        "zero_warning": 0.4444,
+        "budget_pass": 0.5556,
+        "render_pass": 0.4444,
+        "constraint_pass_all": 0.1111,
+        "constraint_pass_mean": 0.2926,
+        "informational": {
+          "unexercised_rules_free_rate": 1.0,
+          "avg_unexercised_rules": 0.0
+        },
+        "avg_turns": 2.667,
+        "total_input_tokens": 303444,
+        "total_output_tokens": 63031,
+        "total_cached_tokens": 244485,
+        "wall_time_s": 1692.0,
+        "estimated_usd": null
+      },
+      "by_category": {
+        "param_edit": {
+          "task_count": 3,
+          "compile@1": 0.6667,
+          "compile@3": 0.6667,
+          "zero_warning": 0.6667,
+          "budget_pass": 0.6667,
+          "render_pass": 0.6667,
+          "constraint_pass_all": 0.3333,
+          "constraint_pass_mean": 0.4444,
+          "informational": {
+            "unexercised_rules_free_rate": 1.0,
+            "avg_unexercised_rules": 0.0
+          },
+          "avg_turns": 2.333,
+          "total_input_tokens": 111157,
+          "total_output_tokens": 25165,
+          "total_cached_tokens": 84668,
+          "wall_time_s": 687.25,
+          "estimated_usd": null
+        },
+        "struct_edit": {
+          "task_count": 3,
+          "compile@1": 0.3333,
+          "compile@3": 0.3333,
+          "zero_warning": 0.3333,
+          "budget_pass": 0.3333,
+          "render_pass": 0.3333,
+          "constraint_pass_all": 0.0,
+          "constraint_pass_mean": 0.1667,
+          "informational": {
+            "unexercised_rules_free_rate": 1.0,
+            "avg_unexercised_rules": 0.0
+          },
+          "avg_turns": 2.667,
+          "total_input_tokens": 110304,
+          "total_output_tokens": 25613,
+          "total_cached_tokens": 87621,
+          "wall_time_s": 687.062,
+          "estimated_usd": null
+        },
+        "generation": {
+          "task_count": 3,
+          "compile@1": 0.6667,
+          "compile@3": 0.6667,
+          "zero_warning": 0.3333,
+          "budget_pass": 0.6667,
+          "render_pass": 0.3333,
+          "constraint_pass_all": 0.0,
+          "constraint_pass_mean": 0.2667,
+          "informational": {
+            "unexercised_rules_free_rate": 1.0,
+            "avg_unexercised_rules": 0.0
+          },
+          "avg_turns": 3.0,
+          "total_input_tokens": 81983,
+          "total_output_tokens": 12253,
+          "total_cached_tokens": 72196,
+          "wall_time_s": 317.688,
+          "estimated_usd": null
+        }
+      },
+      "rp_error_counts": {
+        "RP0019": 4,
+        "RP0305": 3,
+        "RP0001": 2
+      },
+      "extract_error_counts": {
+        "unclosed fenced code block": 6
+      }
+    }
+  ]
+}
