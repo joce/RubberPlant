@@ -1,0 +1,79 @@
+(* Port Orford Cedar (Chamaecyparis lawsoniana):
+   Tall narrow pyramidal conifer with drooping feathery flat foliage plumes
+   and a gracefully nodding apex leader. Deterministic grammar. *)
+
+let tier_num    = 14;
+let step_h      = 0.56;
+let trunk_w     = 0.36;
+let base_reach  = 1.62;
+let bow_pitch   = 74.0;
+let nod_deg     = 42.0;
+let plume_len   = 0.38;
+let droop       = 0.032;
+
+settings { derivations = 26; width_scale = 1; tropism = (0, -1, 0); elasticity = droop; }
+
+fn po_wob(i) = sin(i * 61.0 + 9.0);
+fn po_reach(t) = base_reach * lerp(1.06, 0.16, clamp(t, 0, 1) ^ 0.92);
+fn po_pitch(t) = lerp(bow_pitch + 8.0, 42.0, smoothstep(0.0, 0.96, clamp(t, 0, 1)));
+fn po_segs(t) = max(1, round(lerp(3.0, 1.0, smoothstep(0.10, 0.88, clamp(t, 0, 1)))));
+
+axiom:
+  '(2) !(trunk_w * 1.22) ContourSides(10) StartGC
+    F(0.28) !(trunk_w * 1.04) F(0.42) !(trunk_w * 0.94) F(0.36)
+  EndGC
+  PortTrunk(0, round(tier_num));
+
+PortTrunk(k, n) :
+  when k < n - 2 ->
+    '(2) !(trunk_w * lerp(0.88, 0.16, k / max(1, n))) F(step_h * lerp(1.04, 0.78, k / max(1, n)))
+    PlumeRing(0, 4 + (k % 2), 137.5 * k + 14.0, po_pitch(k / max(1, n)), po_reach(k / max(1, n)), trunk_w * lerp(0.26, 0.09, k / max(1, n)), k / max(1, n))
+    PortTrunk(k + 1, n)
+  when k < n ->
+    '(2) !(trunk_w * lerp(0.18, 0.08, (k - (n - 2)) / 2.0)) &(nod_deg * 0.35) F(step_h * 0.68)
+    PlumeRing(0, 3, 95.0 * k, 46.0, po_reach(k / max(1, n)) * 1.15, 0.028, k / max(1, n))
+    PortTrunk(k + 1, n)
+  else ->
+    NoddingLeader(nod_deg);
+
+NoddingLeader(ang) ->
+  '(2) !(0.036) &(ang * 0.42) F(step_h * 0.56)
+  [ /(90) &(36) LacePlume(plume_len * 0.78) ] [ /(270) &(36) LacePlume(plume_len * 0.78) ]
+  !(0.024) &(ang * 0.58) F(step_h * 0.52)
+  [ /(180) &(28) LacePlume(plume_len * 0.68) ]
+  !(0.016) &(ang * 0.45) F(step_h * 0.42)
+  LacePlume(plume_len * 0.74);
+
+PlumeRing(i, m, a0, pitch, r, w, ht) :
+  when i < m ->
+    [ /(a0 + i * (360.0 / m) + po_wob(i + a0) * 9.0) &(pitch + po_wob(i * 3.0) * 3.0) $
+      DroopBough(r * (0.94 + po_wob(i * 5.0) * 0.10), w, po_segs(ht), 1 - 2 * (i % 2)) ]
+    PlumeRing(i + 1, m, a0, pitch, r, w, ht)
+  else -> empty;
+
+DroopBough(l, w, rem, sgn) :
+  when rem > 1 ->
+    '(2) !(w) $ F(l * 0.44) &(7.5)
+    [ +(42) &(18) $ PendulousFan(l * 0.62, max(0.014, w * 0.58), sgn) ]
+    [ -(42) &(18) $ PendulousFan(l * 0.62, max(0.014, w * 0.58), -sgn) ]
+    DroopBough(l * 0.78, max(0.016, w * 0.70), rem - 1, -sgn)
+  else ->
+    '(2) !(w) $ &(12) F(l * 0.40)
+    [ +(36) &(22) LacePlume(plume_len * 0.96) ]
+    [ -(36) &(22) LacePlume(plume_len * 0.96) ]
+    &(24) LacePlume(plume_len * 1.06);
+
+PendulousFan(l, w, sgn) ->
+  '(2) !(w) $ &(16) F(l * 0.44) +(6 * sgn)
+  [ +(38) &(20) LacePlume(plume_len * 0.90) ]
+  [ -(38) &(20) LacePlume(plume_len * 0.90) ]
+  &(22) LacePlume(plume_len * 0.98);
+
+(* Drooping feathery flat scale-foliage plume *)
+LacePlume(s) as
+  '(1) !(0.015) F(s * 0.14)
+  [ +(62) &(10) F(s * 0.34) ] [ -(62) &(10) F(s * 0.34) ] F(s * 0.14)
+  [ +(56) &(14) F(s * 0.38) ] [ -(56) &(14) F(s * 0.38) ] F(s * 0.14)
+  [ +(50) &(16) F(s * 0.36) ] [ -(50) &(16) F(s * 0.36) ] F(s * 0.14)
+  [ +(42) &(18) F(s * 0.30) ] [ -(42) &(18) F(s * 0.30) ] F(s * 0.14)
+  [ +(32) &(18) F(s * 0.24) ] [ -(32) &(18) F(s * 0.24) ] F(s * 0.18);

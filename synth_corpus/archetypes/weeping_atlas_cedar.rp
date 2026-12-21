@@ -1,0 +1,89 @@
+(* Weeping Blue Atlas Cedar (Cedrus atlantica Pendula):
+   Dramatic serpentine overarching conifer trunk looping into a sweeping living
+   arch and spilling long vertical curtains of tufted glaucous needle rosettes
+   halted gracefully above ground via ?P queries. *)
+
+let arch_height  = 5.20;
+let arch_reach   = 3.40;
+let bole_radius  = 0.36;
+let arm_length   = 2.15;
+let drape_step   = 0.42;
+let needle_len   = 0.24;
+let stop_height  = 0.65;
+let sag_pull     = 0.24;
+
+settings { derivations = 34; width_scale = 1; tropism = (0, -1, 0); elasticity = sag_pull; }
+
+fn jitter(k) = sin(k * 97.3 + 21.7);
+fn rosette_scale(step_i, total_n) = 0.68 + 0.40 * clamp(step_i / max(1.0, total_n), 0.0, 1.0);
+
+axiom:
+  '(2) !(bole_radius * 1.32) ContourSides(10) StartGC
+    F(arch_height * 0.16) -(5.0) !(bole_radius * 1.08) F(arch_height * 0.22)
+    -(8.0) !(bole_radius * 0.90) F(arch_height * 0.22)
+  EndGC
+  CedarArch(0, 7, arch_height * 0.12, bole_radius * 0.88);
+
+(* Serpentine looping trunk cresting over and descending gracefully on the far side *)
+CedarArch(idx, total, seg, rad) :
+  when idx < total ->
+    '(2) !(rad) ContourSides(8) StartGC
+      F(seg * 0.50) -(8.0 + jitter(idx) * 1.8) !(max(0.04, rad * 0.89)) F(seg * 0.50)
+    EndGC
+    /(16.0 * (1 - 2 * (idx % 2)))
+    [ +(72 + idx * 8) &(54) $ LateralBough(arm_length * (1.0 - idx * 0.045), max(0.03, rad * 0.48), 3, 1) ]
+    [ -(68 + idx * 7) &(58) $ LateralBough(arm_length * (0.94 - idx * 0.04), max(0.03, rad * 0.45), 3, -1) ]
+    [ &(105) $ CurtainSeed(drape_step, 11 - (idx % 3), 11, 1 - 2 * (idx % 2)) ]
+    CedarArch(idx + 1, total, seg * 0.95, max(0.04, rad * 0.86))
+  else ->
+    '(2) !(rad) ContourSides(6) StartGC F(seg * 0.60) !(0.025) &(24) F(seg * 0.50) EndGC
+    [ +(38) &(65) $ CurtainSeed(drape_step, 9, 9, 1) ]
+    [ -(38) &(65) $ CurtainSeed(drape_step, 9, 9, -1) ]
+    $ CurtainSeed(drape_step, 10, 10, 1);
+
+(* Crooked weeping shoulder arm sending off dense hanging needle cords *)
+LateralBough(len, rad, rem, dir) :
+  when rem > 1 ->
+    '(2) !(rad) ContourSides(6) StartGC
+      F(len * 0.34) +(12 * dir) &(16) !(max(0.018, rad * 0.72)) F(len * 0.32)
+    EndGC
+    [ +(34 * dir) &(52) $ CurtainSeed(drape_step, 9, 9, dir) ]
+    [ -(28 * dir) &(48) $ CurtainSeed(drape_step * 0.95, 8, 8, -dir) ]
+    [ ^(18) NeedleBurst(needle_len * 1.15) ]
+    LateralBough(len * 0.78, max(0.018, rad * 0.70), rem - 1, -dir)
+  else ->
+    '(2) !(rad) ContourSides(6) StartGC F(len * 0.36) &(26) !(0.014) F(len * 0.30) EndGC
+    [ +(24 * dir) &(56) $ CurtainSeed(drape_step * 0.92, 7, 7, dir) ]
+    $ CurtainSeed(drape_step, 8, 8, -dir);
+
+CurtainSeed(ds, rem, tot, dir) ->
+  '(2) !(0.014) &(18) F(ds * 0.45) NeedleBurst(needle_len * 1.05)
+  &(14) ?P(0, 0, 0) CedarCord(ds, rem, tot, dir);
+
+(* Stochastic hanging cord of tufted cedar spurs halted above y = 0 *)
+?P(_, py, _) < CedarCord(ds, rem, tot, dir) :
+  when py <= stop_height weight 1.0 -> empty
+  when py > stop_height && py <= stop_height + 0.48 weight 1.0 ->
+    '(2) !(0.010) F(ds * 0.55) NeedleBurst(needle_len * 0.78)
+  when py > stop_height + 0.48 && rem > 1 weight 0.58 -> CedarCordStep(ds, rem, tot, dir, 1.0)
+  when py > stop_height + 0.48 && rem > 1 weight 0.42 -> CedarCordStep(ds * 0.94, rem, tot, -dir, 0.72)
+  else -> '(2) !(0.010) F(ds * 0.65) NeedleBurst(needle_len * 0.85);
+
+CedarCordStep(ds, rem, tot, dir, swing) ->
+  '(2) !(lerp(0.010, 0.017, rem / max(1.0, tot)))
+  +(5.5 * dir * swing) F(ds * 0.48) -(5.5 * dir * swing)
+  [ +(28 * dir) NeedleBurst(needle_len * rosette_scale(rem, tot)) ]
+  F(ds * 0.52) /(137.508)
+  [ -(26 * dir) NeedleBurst(needle_len * rosette_scale(rem, tot) * 0.92) ]
+  ?P(0, 0, 0) CedarCord(ds * 0.97, rem - 1, tot, -dir);
+
+?P(_, _, _) -> empty;
+
+(* Glaucous blue-green atlas cedar short-shoot needle rosette whorl *)
+NeedleBurst(nl) as
+  [ '(5) +(16) &(64) !(nl * 0.14) ContourSides(4) StartGC F(nl * 0.35) !(nl * 0.11) F(nl * 0.35) !(0) F(nl * 0.30) EndGC ] /(60)
+  [ '(1) +(14) &(68) !(nl * 0.14) ContourSides(4) StartGC F(nl * 0.38) !(nl * 0.11) F(nl * 0.38) !(0) F(nl * 0.30) EndGC ] /(60)
+  [ '(5) +(12) &(62) !(nl * 0.14) ContourSides(4) StartGC F(nl * 0.34) !(nl * 0.11) F(nl * 0.34) !(0) F(nl * 0.28) EndGC ] /(60)
+  [ '(1) +(15) &(66) !(nl * 0.14) ContourSides(4) StartGC F(nl * 0.36) !(nl * 0.11) F(nl * 0.36) !(0) F(nl * 0.30) EndGC ] /(60)
+  [ '(5) +(14) &(63) !(nl * 0.14) ContourSides(4) StartGC F(nl * 0.35) !(nl * 0.11) F(nl * 0.35) !(0) F(nl * 0.28) EndGC ] /(60)
+  [ '(1) +(13) &(67) !(nl * 0.14) ContourSides(4) StartGC F(nl * 0.37) !(nl * 0.11) F(nl * 0.37) !(0) F(nl * 0.30) EndGC ];

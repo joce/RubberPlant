@@ -1,0 +1,94 @@
+(* English Yew (Taxus baccata):
+   Broad-crowned ancient evergreen with a thick fluted trunk, heavy spreading limbs,
+   dark flat two-ranked needle sprays, and bright red pinched-GC aril berries. *)
+
+let bole_h      = 2.6;
+let trunk_w     = 0.72;
+let crown_span  = 2.55;
+let limb_count  = 6;
+let fork_deg    = 36.0;
+let spray_len   = 0.44;
+let berry_sz    = 0.105;
+let droop       = 0.018;
+
+settings { derivations = 18; width_scale = 1; tropism = (0, -1, 0); elasticity = droop; }
+
+fn yew_wob(i) = sin(i * 83.0 + 19.0);
+
+axiom:
+  FluteRibs(0, 7)
+  '(2) !(trunk_w * 1.18) ContourSides(14) StartGC
+    F(bole_h * 0.16) !(trunk_w * 1.04) F(bole_h * 0.24)
+    +(2.0) !(trunk_w * 0.94) F(bole_h * 0.30)
+    -(1.5) !(trunk_w * 0.88) F(bole_h * 0.30)
+  EndGC
+  YewHub(0, round(limb_count));
+
+FluteRibs(i, m) :
+  when i < m ->
+    [ /(i * (360.0 / m) + yew_wob(i) * 10.0) &(90) f(trunk_w * 0.40) ^(90)
+      '(2) !(trunk_w * 0.30) ContourSides(6) StartGC
+        F(bole_h * 0.18) +(2.5) !(trunk_w * 0.24) F(bole_h * 0.36)
+        -(2.0) !(trunk_w * 0.16) F(bole_h * 0.30) !(0.0) F(bole_h * 0.12)
+      EndGC ]
+    FluteRibs(i + 1, m)
+  else -> empty;
+
+YewHub(i, m) :
+  when i < m ->
+    [ /(i * (360.0 / m) + yew_wob(i) * 14.0) &(lerp(42.0, 62.0, (i % 3) / 2.0))
+      YewLimb(crown_span * (0.94 + yew_wob(i * 3.0) * 0.12), trunk_w * 0.34, 3, 1 - 2 * (i % 2)) ]
+    YewHub(i + 1, m)
+  else ->
+    [ &(16) YewLimb(crown_span * 0.88, trunk_w * 0.32, 3, 1) ]
+    [ /(120) &(22) YewLimb(crown_span * 0.84, trunk_w * 0.30, 3, -1) ]
+    [ /(240) &(20) YewLimb(crown_span * 0.80, trunk_w * 0.28, 2, 1) ];
+
+YewLimb(l, w, depth, sgn) :
+  when depth > 1 ->
+    '(2) !(w) F(l * 0.46) YewSway(9.0 * sgn) ^(8.0)
+    [ +(fork_deg) &(14) $ YewLimb(l * 0.74, max(0.036, w * 0.68), depth - 1, 1) ]
+    [ -(fork_deg * 0.96) &(16) $ YewLimb(l * 0.72, max(0.036, w * 0.66), depth - 1, -1) ]
+    [ /(90 * sgn) &(18) $ YewLimb(l * 0.58, max(0.030, w * 0.58), depth - 1, -sgn) ]
+  else ->
+    '(2) !(w) $ F(l * 0.44) ^(10)
+    [ +(40) YewCluster(spray_len * 0.96) ]
+    [ -(40) YewCluster(spray_len * 0.96) ]
+    YewCluster(spray_len * 1.06);
+
+YewSway(a) :
+  weight 0.55 -> +(a)
+  weight 0.45 -> -(a);
+
+YewCluster(s) :
+  weight 0.68 ->
+    [ +(36) ^(8) YewSpray(s * 0.94) ]
+    [ -(36) ^(8) YewSpray(s * 0.94) ]
+    [ /(90) +(24) ^(14) YewSpray(s * 0.88) ]
+    [ &(18) YewBerry(berry_sz) ]
+    YewSpray(s * 1.04)
+  weight 0.32 ->
+    [ +(34) ^(10) YewSpray(s * 0.96) ]
+    [ -(34) ^(10) YewSpray(s * 0.92) ]
+    [ +(18) &(22) YewBerry(berry_sz * 1.08) ]
+    [ -(22) &(18) YewBerry(berry_sz * 0.92) ]
+    YewSpray(s * 1.02);
+
+(* Two-ranked flat dark evergreen yew needle spray *)
+YewSpray(s) as
+  '(1) !(0.019) F(s * 0.14)
+  [ +(70) F(s * 0.32) ] [ -(70) F(s * 0.32) ] F(s * 0.14)
+  [ +(66) F(s * 0.34) ] [ -(66) F(s * 0.34) ] F(s * 0.14)
+  [ +(62) F(s * 0.34) ] [ -(62) F(s * 0.34) ] F(s * 0.14)
+  [ +(54) F(s * 0.28) ] [ -(54) F(s * 0.28) ] F(s * 0.14)
+  [ +(42) F(s * 0.22) ] [ -(42) F(s * 0.22) ] F(s * 0.16);
+
+(* Watertight red pinched-GC yew aril berry *)
+YewBerry(b) as
+  '(4) ContourSides(7) StartGC
+    !(0.0) F(b * 0.10)
+    !(b * 0.62) F(b * 0.36)
+    !(b * 0.72) F(b * 0.42)
+    !(b * 0.56) F(b * 0.32)
+    !(0.0) F(b * 0.12)
+  EndGC;

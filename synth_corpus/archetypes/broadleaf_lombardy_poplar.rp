@@ -1,0 +1,85 @@
+(* Lombardy Poplar (Populus nigra Italica):
+   Tall narrow fastigiate deciduous column with steep nearly-vertical branches
+   hugging the straight tapered trunk and crisp deltoid poplar foliage. *)
+
+let low_clear   = 0.92;
+let node_step   = 0.84;
+let trunk_w     = 0.34;
+let spire_reach = 1.62;
+let hug_pitch   = 26.0;
+let taper_exp   = 0.82;
+let blade_s     = 0.46;
+
+settings { derivations = 16; width_scale = 1; }
+
+fn lom_sway(k)     = sin(k * 91.0 + 3.0);
+fn lom_trunk_r(t)  = trunk_w * (lerp(1.0, 0.10, clamp(t, 0, 1) ^ taper_exp) + 0.32 * (1.0 - smoothstep(0.0, 0.22, clamp(t, 0, 1))) ^ 2.0);
+fn lom_profile(t)  = spire_reach * (0.38 + 0.72 * sin(clamp(t, 0, 1) * 165.0 + 14.0) ^ 0.85);
+
+axiom:
+  '(2) !(lom_trunk_r(0.0)) ContourSides(12) StartGC
+    F(low_clear * 0.36) !(lom_trunk_r(0.04)) F(low_clear * 0.36) !(lom_trunk_r(0.08)) F(low_clear * 0.28)
+  EndGC
+  LomColumn(0, 12);
+
+LomColumn(idx, n) :
+  when idx < n ->
+    '(2) !(lom_trunk_r(0.08 + 0.86 * idx / n)) ContourSides(8) StartGC
+      F(node_step * 0.50) +(lom_sway(idx) * 0.9)
+      !(lom_trunk_r(0.08 + 0.86 * (idx + 1) / n)) F(node_step * 0.50)
+    EndGC
+    LomTier(idx, idx / n)
+    LomColumn(idx + 1, n)
+  else ->
+    '(2) !(0.026) ContourSides(6) StartGC F(node_step * 0.65) !(0.010) F(node_step * 0.55) EndGC
+    LomTipFan(blade_s * 0.95);
+
+LomTier(idx, t) ->
+  LomRing(0, 5, idx * 137.508 + 12.0, t, lom_profile(t), max(0.020, lom_trunk_r(0.08 + 0.82 * t) * 0.44));
+
+LomRing(j, count, a0, t, reach, w) :
+  when j < count ->
+    [ /(a0 + j * (360.0 / count) + lom_sway(j * 4.0 + a0) * 11.0)
+      &(lerp(hug_pitch + 9.0, hug_pitch - 6.0, t) + lom_sway(j + a0) * 2.5)
+      LomAscender(reach * (0.90 + 0.14 * lom_sway(j * 3.0 + a0)), w, lerp(2, 1, t >= 0.72), 1 - 2 * (j % 2)) ]
+    LomRing(j + 1, count, a0, t, reach, w)
+  else -> empty;
+
+(* Steeply hugging upright branch curving gently back inward toward the spire axis *)
+LomAscender(len, w, depth, sgn) :
+  when depth >= 2 ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(len * 0.48) ^(lerp(6.0, 9.0, len > 0.8)) +(4.0 * sgn) !(max(0.014, w * 0.68)) F(len * 0.52)
+    EndGC
+    [ +(24.0 * sgn) ^(10.0) LomShoot(len * 0.68, max(0.010, w * 0.58), -sgn) ]
+    [ -(22.0 * sgn) ^(8.0)  LomShoot(len * 0.62, max(0.010, w * 0.55),  sgn) ]
+    ^(7.0) LomAscender(len * 0.78, max(0.012, w * 0.62), 1, -sgn)
+  else ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(len * 0.55) ^(8.0) !(max(0.010, w * 0.62)) F(len * 0.45)
+    EndGC
+    [ +(22.0 * sgn) ^(9.0) LomShoot(len * 0.66, max(0.008, w * 0.58),  sgn) ]
+    [ -(20.0 * sgn) ^(9.0) LomShoot(len * 0.64, max(0.008, w * 0.58), -sgn) ]
+    LomTipFan(blade_s * 0.96);
+
+LomShoot(len, w, sgn) ->
+  '(2) !(w) F(len * 0.42)
+  [ +(36.0 * sgn) ^(12.0) LomBlade(blade_s * 0.98) ]
+  [ -(34.0 * sgn) ^(10.0) LomBlade(blade_s * 0.95) ]
+  /(68.0 * sgn) F(len * 0.38)
+  [ +(32.0 * sgn) ^(14.0) LomBlade(blade_s * 1.02) ]
+  [ -(30.0 * sgn) ^(12.0) LomBlade(blade_s * 0.96) ]
+  LomTipFan(blade_s * 0.94);
+
+LomTipFan(s) ->
+  '(2) !(0.006) F(s * 0.25)
+  [ +(30.0) ^(10.0) LomBlade(s * 0.96) ]
+  [ -(30.0) ^(10.0) LomBlade(s * 0.94) ]
+  [ /(90.0) +(26.0) ^(12.0) LomBlade(s * 1.00) ]
+  LomBlade(s * 1.04);
+
+(* Broad triangular-rhombic deltoid poplar leaf *)
+LomBlade(s) as
+  '(1) F(s * 0.22)
+  { . +(68.0) f(s * 0.34) -(92.0) f(s * 0.14) +(20.0) f(s * 0.24) -(24.0) f(s * 0.22) -(28.0) f(s * 0.19)
+      -(102.0) f(s * 0.19) -(28.0) f(s * 0.22) -(24.0) f(s * 0.24) +(20.0) f(s * 0.14) -(92.0) f(s * 0.34) };

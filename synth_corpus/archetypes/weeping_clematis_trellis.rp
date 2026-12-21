@@ -1,0 +1,105 @@
+(* Mountain Clematis Cascade (Clematis montana):
+   Twin-post curved wooden garden archway scaled by twining helical woody vines
+   spilling lush flowering curtains of trifoliate leaves and abundant 4-petal
+   star blossoms halted cleanly above y = 0 via ?P queries. *)
+
+let arch_post_h  = 2.30;
+let arch_span_w  = 2.20;
+let post_radius  = 0.095;
+let drape_step   = 0.28;
+let star_size    = 0.24;
+let leaf_scale   = 0.22;
+let stop_floor   = 0.30;
+
+settings { derivations = 34; width_scale = 1; tropism = (0, -1, 0); elasticity = 0.06; }
+
+axiom:
+  [ GardenArch ]
+  [ +(90) f(arch_span_w * 0.48) -(90) TwiningStem(arch_post_h * 0.145, 0.044, 7, 1) ]
+  [ -(90) f(arch_span_w * 0.48) +(90) TwiningStem(arch_post_h * 0.145, 0.044, 7, -1) ]
+  ArchCurtains(0, 11);
+
+(* Curved twin-post wooden garden arbor frame *)
+GardenArch ->
+  '(2)
+  [ +(90) f(arch_span_w * 0.5) -(90) !(post_radius) F(arch_post_h) ArchCurve(1) ]
+  [ -(90) f(arch_span_w * 0.5) +(90) !(post_radius) F(arch_post_h) ArchCurve(-1) ]
+  RungPair(0.65) RungPair(1.30) RungPair(1.95);
+
+ArchCurve(side) ->
+  !(post_radius * 0.85)
+  +(22.5 * side) F(arch_span_w * 0.21)
+  +(22.5 * side) F(arch_span_w * 0.21)
+  +(22.5 * side) F(arch_span_w * 0.21)
+  +(22.5 * side) F(arch_span_w * 0.21);
+
+RungPair(ry) ->
+  [ f(ry) +(90) f(arch_span_w * 0.5) &(180) !(post_radius * 0.34) F(arch_span_w) ];
+
+(* Helical climbing vine wrapping up each arbor post *)
+TwiningStem(seg, rad, rem, dir) :
+  when rem > 1 ->
+    '(2) !(rad) ContourSides(6) StartGC
+      +(11 * dir) F(seg * 0.54) -(22 * dir) !(max(0.018, rad * 0.90)) F(seg * 0.54)
+    EndGC
+    +(11 * dir)
+    [ +(48 * dir) &(24) ClematisTrifoliate(leaf_scale) ]
+    [ -(44 * dir) &(28) StarBloom(star_size * 0.92) ]
+    TwiningStem(seg, max(0.018, rad * 0.90), rem - 1, -dir)
+  else ->
+    '(2) !(rad) ContourSides(6) StartGC F(seg * 0.58) !(0.016) F(seg * 0.50) EndGC
+    [ +(40 * dir) StarBloom(star_size) ]
+    [ -(40 * dir) ClematisTrifoliate(leaf_scale * 1.05) ];
+
+ArchCurtains(idx, total) :
+  when idx < total ->
+    [ f(arch_post_h + sin((idx / max(1.0, total - 1)) * 180.0) * (arch_span_w * 0.44))
+      +(90) f((0.5 - (idx / max(1.0, total - 1))) * (arch_span_w * 0.98)) -(90)
+      [ /(idx * 37.0) ^(24) ClematisCrownSpray(leaf_scale * 1.06) ]
+      [ /(idx * 53.0 + 180.0) &(168) ?P(0, 0, 0) ClematisDrape(drape_step, 7 + ((idx * 5) % 6), 12, 1 - 2 * (idx % 2)) ]
+      [ /(idx * 61.0 + 90.0) &(162) ?P(0, 0, 0) ClematisDrape(drape_step * 0.96, 6 + ((idx * 3) % 5), 11, -1 + 2 * (idx % 2)) ] ]
+    ArchCurtains(idx + 1, total)
+  else -> empty;
+
+ClematisCrownSpray(ls) ->
+  '(1) !(0.014) F(0.18)
+  [ +(48) StarBloom(star_size * 1.08) ]
+  [ -(48) ClematisTrifoliate(ls) ]
+  F(0.16) StarBloom(star_size * 1.02);
+
+(* Stochastic hanging clematis curtain studded with 4-petal star blooms *)
+?P(_, cy, _) < ClematisDrape(ds, rem, tot, dir) :
+  when cy <= stop_floor weight 1.0 -> empty
+  when cy > stop_floor && (cy <= stop_floor + 0.28 || rem <= 1) weight 1.0 ->
+    '(1) !(0.010) F(ds * 0.62) StarBloom(star_size * 0.88)
+  when cy > stop_floor + 0.28 && rem > 1 weight 0.54 ->
+    '(1) !(lerp(0.010, 0.016, rem / max(1.0, tot))) +(7.5 * dir) F(ds * 0.50)
+    [ +(52 * dir) &(22) ClematisTrifoliate(leaf_scale) ]
+    [ -(48 * dir) &(34) StarBloom(star_size) ]
+    -(7.5 * dir) F(ds * 0.50) /(64.0 * dir)
+    ?P(0, 0, 0) ClematisDrape(ds * 0.98, rem - 1, tot, -dir)
+  when cy > stop_floor + 0.28 && rem > 1 weight 0.46 ->
+    '(1) !(lerp(0.010, 0.016, rem / max(1.0, tot))) -(6.8 * dir) F(ds * 0.50)
+    [ +(48 * dir) &(32) StarBloom(star_size * 0.96) ]
+    [ -(52 * dir) &(22) ClematisTrifoliate(leaf_scale * 0.94) ]
+    +(6.8 * dir) F(ds * 0.50) /(78.0 * dir)
+    ?P(0, 0, 0) ClematisDrape(ds * 0.96, rem - 1, tot, dir)
+  else -> empty;
+
+?P(_, _, _) -> empty;
+
+ClematisTrifoliate(ls) as
+  '(1) !(0.008) F(ls * 0.36)
+  [ +(52) { . +(34) f(ls * 0.30) -(32) f(ls * 0.28) -(96) f(ls * 0.28) -(32) f(ls * 0.30) } ]
+  [ -(52) { . +(34) f(ls * 0.30) -(32) f(ls * 0.28) -(96) f(ls * 0.28) -(32) f(ls * 0.30) } ]
+  { . +(34) f(ls * 0.34) -(32) f(ls * 0.32) -(96) f(ls * 0.32) -(32) f(ls * 0.34) };
+
+(* Characteristic 4-petal mountain clematis star blossom with golden center *)
+StarBloom(bs) as
+  '(1) !(0.007) F(bs * 0.42)
+  '(6)
+  [ &(72) { . +(26) f(bs * 0.48) -(28) f(bs * 0.42) -(104) f(bs * 0.42) -(28) f(bs * 0.48) } ] /(90)
+  [ &(72) { . +(26) f(bs * 0.48) -(28) f(bs * 0.42) -(104) f(bs * 0.42) -(28) f(bs * 0.48) } ] /(90)
+  [ &(72) { . +(26) f(bs * 0.48) -(28) f(bs * 0.42) -(104) f(bs * 0.42) -(28) f(bs * 0.48) } ] /(90)
+  [ &(72) { . +(26) f(bs * 0.48) -(28) f(bs * 0.42) -(104) f(bs * 0.42) -(28) f(bs * 0.48) } ]
+  '(3) !(0.007) [ &(20) F(bs * 0.24) ] /(72) [ &(20) F(bs * 0.24) ] /(72) [ &(20) F(bs * 0.24) ] /(72) [ &(20) F(bs * 0.24) ] /(72) [ &(20) F(bs * 0.24) ];

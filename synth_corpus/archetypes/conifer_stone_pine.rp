@@ -1,0 +1,85 @@
+(* Mediterranean Stone Pine (Pinus pinea):
+   Tall bare slightly curved trunk opening high into a broad umbrella-shaped
+   flat-domed canopy of ascending forked limbs and dense tufted needle cushions. *)
+
+let bare_h       = 6.4;
+let trunk_w      = 0.56;
+let trunk_lean   = 7.5;
+let dome_spread  = 2.65;
+let fork_deg     = 34.0;
+let tuft_len     = 0.42;
+let droop        = 0.010;
+
+settings { derivations = 20; width_scale = 1; tropism = (0, -1, 0); elasticity = droop; }
+
+fn curve_seg(i) = sin(i * 53.0 + 7.0);
+fn limb_len(lv) = dome_spread * (0.64 ^ lv);
+
+axiom:
+  '(2) !(trunk_w * 1.24) ContourSides(12) StartGC
+    F(bare_h * 0.14) +(trunk_lean * 0.28)
+    !(trunk_w * 1.04) F(bare_h * 0.20) +(trunk_lean * 0.36)
+    !(trunk_w * 0.94) F(bare_h * 0.22) -(trunk_lean * 0.22)
+    !(trunk_w * 0.86) F(bare_h * 0.22) -(trunk_lean * 0.38)
+    !(trunk_w * 0.78) F(bare_h * 0.22)
+  EndGC
+  UmbrellaHub(0, 7, trunk_w * 0.42);
+
+UmbrellaHub(i, m, w) :
+  when i < m ->
+    [ /(i * (360.0 / m) + curve_seg(i) * 10.0) &(lerp(42.0, 54.0, (i % 2)))
+      ScaffoldLimb(limb_len(0) * (0.95 + curve_seg(i * 3.0) * 0.08), w, 2, i % 2) ]
+    UmbrellaHub(i + 1, m, w)
+  else ->
+    [ &(14) ScaffoldLimb(limb_len(0) * 0.88, w * 0.88, 2, 1) ];
+
+ScaffoldLimb(l, w, depth, side) :
+  when depth > 1 ->
+    '(2) !(w) F(l * 0.56) Sway(5.0)
+    [ +(fork_deg) &(18) ScaffoldLimb(l * 0.78, max(0.045, w * 0.70), depth - 1, 1) ]
+    [ -(fork_deg * 0.92) &(16) ScaffoldLimb(l * 0.76, max(0.045, w * 0.68), depth - 1, 0) ]
+    [ /(90 * (1 - 2 * side)) &(22) ScaffoldLimb(l * 0.68, max(0.040, w * 0.62), depth - 1, 1 - side) ]
+  when depth == 1 ->
+    '(2) !(w) F(l * 0.52) $
+    [ +(36) ^(24) CrownStrut(l * 0.66, max(0.026, w * 0.64)) ]
+    [ -(36) ^(24) CrownStrut(l * 0.66, max(0.026, w * 0.64)) ]
+    ^(28) CrownStrut(l * 0.70, max(0.028, w * 0.66))
+  else ->
+    CrownStrut(l, w);
+
+Sway(a) :
+  weight 0.52 -> +(a)
+  weight 0.48 -> -(a);
+
+CrownStrut(l, w) ->
+  '(2) !(w) F(l * 0.54) ^(26)
+  [ +(36) ^(18) CanopyPad(tuft_len * 1.05) ]
+  [ -(36) ^(18) CanopyPad(tuft_len * 1.05) ]
+  !(max(0.018, w * 0.68)) F(l * 0.36) ^(14)
+  CanopyPad(tuft_len * 1.12);
+
+CanopyPad(s) :
+  weight 0.60 ->
+    [ +(30) ^(12) NeedleCushion(s * 0.96) ]
+    [ -(30) ^(12) NeedleCushion(s * 0.96) ]
+    [ ^(26) NeedleCushion(s * 1.08) ]
+    [ /(75) &(14) PineConeSmall(0.16) ]
+  weight 0.40 ->
+    [ +(26) ^(16) NeedleCushion(s * 1.02) ]
+    [ -(28) ^(14) NeedleCushion(s * 0.94) ]
+    [ ^(22) NeedleCushion(s * 1.10) ];
+
+(* Thick flat-domed Mediterranean pine needle cushion *)
+NeedleCushion(s) as
+  '(2) !(0.020) F(s * 0.24)
+  '(1) !(0.022)
+  [ +(54) F(s * 0.52) ] /(60) [ +(52) F(s * 0.54) ] /(60) [ +(56) F(s * 0.50) ] /(60)
+  [ +(52) F(s * 0.52) ] /(60) [ +(55) F(s * 0.54) ] /(60) [ +(50) F(s * 0.52) ] F(s * 0.14)
+  /(30) [ +(36) F(s * 0.56) ] /(72) [ +(38) F(s * 0.54) ] /(72) [ +(34) F(s * 0.56) ] /(72)
+  [ +(36) F(s * 0.54) ] /(72) [ +(38) F(s * 0.52) ] F(s * 0.16)
+  /(18) [ +(18) F(s * 0.48) ] /(120) [ +(20) F(s * 0.46) ] /(120) [ +(18) F(s * 0.48) ] F(s * 0.36);
+
+PineConeSmall(c) as
+  '(2) ContourSides(6) StartGC
+    !(0.01) F(c * 0.12) !(c * 0.38) F(c * 0.34) !(c * 0.44) F(c * 0.32) !(0.0) F(c * 0.16)
+  EndGC;

@@ -1,4 +1,3548 @@
 {
   "schema_version": 1,
-  "species": []
+  "species": [
+    {
+      "species_id": "conifer_arborvitae_column",
+      "category": "conifers",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/conifer_arborvitae_column.rp",
+      "sha256": "e19679923e0e7fad79b6daa57936f2f12169f385c54e6d62c2f91e3e06e2b101",
+      "common_name": "Eastern Arborvitae",
+      "botanical_name": "Thuja occidentalis",
+      "description": "Compact columnar evergreen spire clothed to the base in dense upright vertical fan-like scale-foliage sprays.",
+      "tags": [
+        "columnar",
+        "spire",
+        "upright-fans",
+        "scale-foliage",
+        "evergreen"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "tier_num": {
+          "min": 13.0,
+          "max": 20.0,
+          "default": 17.0,
+          "scale": "linear",
+          "description": "Number of tightly stacked columnar tiers"
+        },
+        "step_h": {
+          "min": 0.24,
+          "max": 0.46,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Vertical gap between tiers"
+        },
+        "trunk_w": {
+          "min": 0.18,
+          "max": 0.36,
+          "default": 0.26,
+          "scale": "linear",
+          "description": "Base central stem diameter"
+        },
+        "max_radius": {
+          "min": 0.64,
+          "max": 1.24,
+          "default": 0.92,
+          "scale": "linear",
+          "description": "Maximum columnar foliage radius"
+        },
+        "fan_len": {
+          "min": 0.26,
+          "max": 0.5,
+          "default": 0.38,
+          "scale": "linear",
+          "description": "Size of upright vertical foliage fans"
+        },
+        "fan_pitch": {
+          "min": 24.0,
+          "max": 52.0,
+          "default": 38.0,
+          "scale": "linear",
+          "description": "Ascending pitch angle of fan sprigs"
+        },
+        "droop": {
+          "min": 0.001,
+          "max": 0.02,
+          "default": 0.008,
+          "scale": "linear",
+          "description": "Gravity tropism elasticity"
+        }
+      }
+    },
+    {
+      "species_id": "conifer_austrian_pine",
+      "category": "conifers",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/conifer_austrian_pine.rp",
+      "sha256": "04636d6be533461c18e015533ef8829c89e181bfffea14c2cf6ca084842e6020",
+      "common_name": "Austrian Black Pine",
+      "botanical_name": "Pinus nigra",
+      "description": "Sturdy broad-crowned conifer with dark furrowed bole, stout tiered spreading limbs, and dense clusters of long dark needles.",
+      "tags": [
+        "broad-crown",
+        "dark-needle",
+        "sturdy",
+        "tiered",
+        "evergreen"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "clear_bole": {
+          "min": 1.6,
+          "max": 3.8,
+          "default": 2.6,
+          "scale": "linear",
+          "description": "Clear lower trunk height"
+        },
+        "trunk_w": {
+          "min": 0.38,
+          "max": 0.72,
+          "default": 0.54,
+          "scale": "linear",
+          "description": "Base trunk diameter"
+        },
+        "tier_num": {
+          "min": 6.0,
+          "max": 10.0,
+          "default": 8.0,
+          "scale": "linear",
+          "description": "Number of heavy spreading limb whorls"
+        },
+        "tier_h": {
+          "min": 0.56,
+          "max": 1.02,
+          "default": 0.78,
+          "scale": "linear",
+          "description": "Vertical spacing between whorls"
+        },
+        "bough_len": {
+          "min": 1.8,
+          "max": 3.3,
+          "default": 2.55,
+          "scale": "linear",
+          "description": "Reach of primary spreading limbs"
+        },
+        "bough_pitch": {
+          "min": 70.0,
+          "max": 92.0,
+          "default": 82.0,
+          "scale": "linear",
+          "description": "Pitch angle of lower limbs"
+        },
+        "needle_s": {
+          "min": 0.34,
+          "max": 0.62,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Size of dark needle-cluster mops"
+        },
+        "droop": {
+          "min": 0.004,
+          "max": 0.036,
+          "default": 0.018,
+          "scale": "linear",
+          "description": "Gravity tropism elasticity"
+        }
+      }
+    },
+    {
+      "species_id": "conifer_bald_cypress",
+      "category": "conifers",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/conifer_bald_cypress.rp",
+      "sha256": "c17cfa21870ca41a53de9dedd339b6dea81db3980ee7cab6897d5d7d48bacef3",
+      "common_name": "Bald Cypress",
+      "botanical_name": "Taxodium distichum",
+      "description": "Swamp conifer with a strongly fluted buttressed trunk base, pyramidal-to-flat crown, feathery flat foliage sprays, and basal knees.",
+      "tags": [
+        "swamp",
+        "buttressed",
+        "knees",
+        "feathery",
+        "query-position"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "as",
+        "query-position"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_h": {
+          "min": 6.6,
+          "max": 11.2,
+          "default": 8.8,
+          "scale": "linear",
+          "description": "Total trunk height"
+        },
+        "trunk_w": {
+          "min": 0.42,
+          "max": 0.78,
+          "default": 0.58,
+          "scale": "linear",
+          "description": "Trunk diameter above buttress flare"
+        },
+        "buttress_w": {
+          "min": 1.05,
+          "max": 1.42,
+          "default": 1.18,
+          "scale": "linear",
+          "description": "Base buttress flare multiplier"
+        },
+        "knee_dist": {
+          "min": 1.1,
+          "max": 2.3,
+          "default": 1.65,
+          "scale": "linear",
+          "description": "Radial ring distance of basal knees"
+        },
+        "knee_h": {
+          "min": 0.48,
+          "max": 1.32,
+          "default": 0.85,
+          "scale": "linear",
+          "description": "Height of protruding basal knees"
+        },
+        "tier_count": {
+          "min": 7.0,
+          "max": 12.0,
+          "default": 10.0,
+          "scale": "linear",
+          "description": "Number of crown branch tiers"
+        },
+        "bough_reach": {
+          "min": 1.8,
+          "max": 3.1,
+          "default": 2.45,
+          "scale": "linear",
+          "description": "Horizontal reach of feathery boughs"
+        },
+        "spray_len": {
+          "min": 0.28,
+          "max": 0.56,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Length of flat feathery foliage sprays"
+        },
+        "min_y": {
+          "min": 1.4,
+          "max": 3.2,
+          "default": 2.1,
+          "scale": "linear",
+          "description": "Height threshold gating foliage via ?P"
+        }
+      }
+    },
+    {
+      "species_id": "conifer_bristlecone_pine",
+      "category": "conifers",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/conifer_bristlecone_pine.rp",
+      "sha256": "5c0554194118243ec31cdeb85621174f0034664487b35955e04d7fa027d815db",
+      "common_name": "Great Basin Bristlecone Pine",
+      "botanical_name": "Pinus longaeva",
+      "description": "Ancient twisted subalpine conifer combining sculpted deadwood snags with dense dark-green bottlebrush needle shoots.",
+      "tags": [
+        "ancient",
+        "gnarled",
+        "deadwood",
+        "subalpine",
+        "foxtail"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_h": {
+          "min": 3.2,
+          "max": 6.4,
+          "default": 4.8,
+          "scale": "linear",
+          "description": "Height of main contorted trunk"
+        },
+        "trunk_w": {
+          "min": 0.42,
+          "max": 0.84,
+          "default": 0.62,
+          "scale": "linear",
+          "description": "Base trunk diameter"
+        },
+        "twist_deg": {
+          "min": 8.0,
+          "max": 30.0,
+          "default": 18.0,
+          "scale": "linear",
+          "description": "Gnarled twist and bend angle"
+        },
+        "snag_len": {
+          "min": 1.3,
+          "max": 3.0,
+          "default": 2.15,
+          "scale": "linear",
+          "description": "Length of weathered deadwood snags"
+        },
+        "live_reach": {
+          "min": 1.5,
+          "max": 3.0,
+          "default": 2.25,
+          "scale": "linear",
+          "description": "Reach of living twisted limbs"
+        },
+        "foxtail_len": {
+          "min": 0.48,
+          "max": 0.96,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Length of dense foxtail needle brushes"
+        },
+        "droop": {
+          "min": 0.002,
+          "max": 0.026,
+          "default": 0.01,
+          "scale": "linear",
+          "description": "Gravity tropism elasticity"
+        }
+      }
+    },
+    {
+      "species_id": "conifer_eastern_hemlock",
+      "category": "conifers",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/conifer_eastern_hemlock.rp",
+      "sha256": "4af063f24fe9ad2e3803eaba9b6aaa0fea4f95ec9cb80d82cd5e761fa64816da",
+      "common_name": "Eastern Hemlock",
+      "botanical_name": "Tsuga canadensis",
+      "description": "Graceful pyramidal conifer with a characteristically nodding apex leader and layered drooping feathery boughs.",
+      "tags": [
+        "pyramidal",
+        "nodding-apex",
+        "feathery",
+        "drooping",
+        "evergreen"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "tier_count": {
+          "min": 10.0,
+          "max": 15.0,
+          "default": 13.0,
+          "scale": "linear",
+          "description": "Number of feathery drooping tiers"
+        },
+        "tier_h": {
+          "min": 0.38,
+          "max": 0.64,
+          "default": 0.5,
+          "scale": "linear",
+          "description": "Vertical spacing between tiers"
+        },
+        "trunk_w": {
+          "min": 0.28,
+          "max": 0.52,
+          "default": 0.38,
+          "scale": "linear",
+          "description": "Base trunk diameter"
+        },
+        "base_width": {
+          "min": 1.55,
+          "max": 2.75,
+          "default": 2.15,
+          "scale": "linear",
+          "description": "Reach of lowest drooping boughs"
+        },
+        "bough_pitch": {
+          "min": 70.0,
+          "max": 92.0,
+          "default": 82.0,
+          "scale": "linear",
+          "description": "Pitch angle of lower horizontal boughs"
+        },
+        "apex_nod": {
+          "min": 28.0,
+          "max": 72.0,
+          "default": 52.0,
+          "scale": "linear",
+          "description": "Graceful nodding angle of leader tip"
+        },
+        "spray_s": {
+          "min": 0.25,
+          "max": 0.48,
+          "default": 0.36,
+          "scale": "linear",
+          "description": "Length of lacy flat foliage sprays"
+        },
+        "droop": {
+          "min": 0.014,
+          "max": 0.06,
+          "default": 0.036,
+          "scale": "linear",
+          "description": "Gravity tropism elasticity"
+        }
+      }
+    },
+    {
+      "species_id": "conifer_english_yew",
+      "category": "conifers",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/conifer_english_yew.rp",
+      "sha256": "6d7e4123316217ece6a18dc845d5850dc1c77a28f16dec4c80e23258dc10de9a",
+      "common_name": "English Yew",
+      "botanical_name": "Taxus baccata",
+      "description": "Broad-crowned ancient evergreen conifer with a thick fluted trunk, spreading dark foliage sprays, and red pinched-GC berries.",
+      "tags": [
+        "broad-crown",
+        "fluted-trunk",
+        "berries",
+        "ancient",
+        "evergreen"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "bole_h": {
+          "min": 1.8,
+          "max": 3.6,
+          "default": 2.6,
+          "scale": "linear",
+          "description": "Height of thick fluted lower trunk"
+        },
+        "trunk_w": {
+          "min": 0.52,
+          "max": 0.96,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Main fluted trunk diameter"
+        },
+        "crown_span": {
+          "min": 1.85,
+          "max": 3.25,
+          "default": 2.55,
+          "scale": "linear",
+          "description": "Reach of primary spreading limbs"
+        },
+        "limb_count": {
+          "min": 5.0,
+          "max": 8.0,
+          "default": 6.0,
+          "scale": "linear",
+          "description": "Number of primary crown scaffold limbs"
+        },
+        "fork_deg": {
+          "min": 26.0,
+          "max": 48.0,
+          "default": 36.0,
+          "scale": "linear",
+          "description": "Branch fork divergence angle"
+        },
+        "spray_len": {
+          "min": 0.3,
+          "max": 0.58,
+          "default": 0.44,
+          "scale": "linear",
+          "description": "Length of flat two-ranked needle sprays"
+        },
+        "berry_sz": {
+          "min": 0.055,
+          "max": 0.13,
+          "default": 0.105,
+          "scale": "linear",
+          "description": "Diameter scale of red aril berries"
+        },
+        "droop": {
+          "min": 0.005,
+          "max": 0.036,
+          "default": 0.018,
+          "scale": "linear",
+          "description": "Gravity tropism elasticity"
+        }
+      }
+    },
+    {
+      "species_id": "conifer_japanese_black_pine",
+      "category": "conifers",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/conifer_japanese_black_pine.rp",
+      "sha256": "23ddf10ff9ea79b9079f9567b3a3b21e03804b4e77a601cbf2ae9be0f8e6eb56",
+      "common_name": "Japanese Black Pine",
+      "botanical_name": "Pinus thunbergii",
+      "description": "Sculptural leaning coastal conifer with bold irregular spreading boughs and crisp upward-pointing needle candles.",
+      "tags": [
+        "leaning",
+        "cloud-pad",
+        "candles",
+        "sculptural",
+        "evergreen"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_len": {
+          "min": 4.0,
+          "max": 7.2,
+          "default": 5.6,
+          "scale": "linear",
+          "description": "Total curving trunk length"
+        },
+        "trunk_w": {
+          "min": 0.34,
+          "max": 0.66,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Base trunk diameter"
+        },
+        "lean_deg": {
+          "min": 8.0,
+          "max": 32.0,
+          "default": 20.0,
+          "scale": "linear",
+          "description": "Characteristic trunk lean angle"
+        },
+        "pad_reach": {
+          "min": 1.9,
+          "max": 3.4,
+          "default": 2.65,
+          "scale": "linear",
+          "description": "Horizontal reach of sweeping cloud pads"
+        },
+        "candle_h": {
+          "min": 0.18,
+          "max": 0.48,
+          "default": 0.32,
+          "scale": "linear",
+          "description": "Height of upright spring needle candles"
+        },
+        "needle_l": {
+          "min": 0.28,
+          "max": 0.54,
+          "default": 0.4,
+          "scale": "linear",
+          "description": "Length of sunburst needle tufts"
+        },
+        "droop": {
+          "min": 0.003,
+          "max": 0.028,
+          "default": 0.012,
+          "scale": "linear",
+          "description": "Gravity tropism elasticity"
+        }
+      }
+    },
+    {
+      "species_id": "conifer_japanese_sugi",
+      "category": "conifers",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/conifer_japanese_sugi.rp",
+      "sha256": "cd817ae56965da0897aaa62f6c769427130be16e29475238c6d578a052172ad8",
+      "common_name": "Japanese Sugi",
+      "botanical_name": "Cryptomeria japonica",
+      "description": "Towering narrow conical spire with fibrous tapered trunk and tufted drooping cord-like evergreen shoots.",
+      "tags": [
+        "narrow-spire",
+        "tall",
+        "cord-shoots",
+        "drooping",
+        "evergreen"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "tier_count": {
+          "min": 12.0,
+          "max": 19.0,
+          "default": 16.0,
+          "scale": "linear",
+          "description": "Number of narrow spire whorls"
+        },
+        "step_len": {
+          "min": 0.4,
+          "max": 0.7,
+          "default": 0.54,
+          "scale": "linear",
+          "description": "Vertical spacing between whorls"
+        },
+        "trunk_w": {
+          "min": 0.34,
+          "max": 0.64,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Base fibrous trunk diameter"
+        },
+        "base_reach": {
+          "min": 0.96,
+          "max": 1.85,
+          "default": 1.38,
+          "scale": "linear",
+          "description": "Reach of lowest spire branches"
+        },
+        "cord_len": {
+          "min": 0.3,
+          "max": 0.58,
+          "default": 0.44,
+          "scale": "linear",
+          "description": "Length of drooping cord-like shoots"
+        },
+        "droop": {
+          "min": 0.01,
+          "max": 0.048,
+          "default": 0.028,
+          "scale": "linear",
+          "description": "Gravity tropism elasticity"
+        }
+      }
+    },
+    {
+      "species_id": "conifer_monkey_puzzle",
+      "category": "conifers",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/conifer_monkey_puzzle.rp",
+      "sha256": "905853cb212ae1371380a2e741045355d428afb2d31d3e19c0b839cfa9f49969",
+      "common_name": "Monkey Puzzle Tree",
+      "botanical_name": "Araucaria araucana",
+      "description": "Tall symmetrical conifer with tiered horizontal-to-upturned whorled boughs armored in overlapping triangular scale leaves.",
+      "tags": [
+        "prehistoric",
+        "whorled",
+        "scale-leaves",
+        "candelabra",
+        "evergreen"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "as",
+        "stochastic"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "bole_h": {
+          "min": 2.8,
+          "max": 5.8,
+          "default": 4.2,
+          "scale": "linear",
+          "description": "Height of bare lower trunk before first arm whorl"
+        },
+        "trunk_w": {
+          "min": 0.32,
+          "max": 0.58,
+          "default": 0.44,
+          "scale": "linear",
+          "description": "Base trunk diameter"
+        },
+        "tier_count": {
+          "min": 5.0,
+          "max": 9.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Number of whorled bough tiers"
+        },
+        "tier_gap": {
+          "min": 0.54,
+          "max": 0.96,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Vertical spacing between bough tiers"
+        },
+        "arm_reach": {
+          "min": 1.9,
+          "max": 3.3,
+          "default": 2.65,
+          "scale": "linear",
+          "description": "Horizontal reach of lower candelabra arms"
+        },
+        "arm_pitch": {
+          "min": 76.0,
+          "max": 102.0,
+          "default": 92.0,
+          "scale": "linear",
+          "description": "Initial pitch angle of lower arms from vertical"
+        },
+        "upturn_deg": {
+          "min": 28.0,
+          "max": 56.0,
+          "default": 42.0,
+          "scale": "linear",
+          "description": "Upward claw curl angle along arms"
+        },
+        "scale_len": {
+          "min": 0.16,
+          "max": 0.34,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "Length of triangular armored scale leaves"
+        },
+        "droop": {
+          "min": 0.002,
+          "max": 0.025,
+          "default": 0.008,
+          "scale": "linear",
+          "description": "Gravity tropism elasticity"
+        }
+      }
+    },
+    {
+      "species_id": "conifer_norfolk_pine",
+      "category": "conifers",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/conifer_norfolk_pine.rp",
+      "sha256": "8cee7fc08dbf125f837fc8059ecbabbaac2645fa97fd1f9fd0b4d10c70f4765b",
+      "common_name": "Norfolk Island Pine",
+      "botanical_name": "Araucaria heterophylla",
+      "description": "Architectural tall conifer with widely spaced 5-spoke radial pagoda tiers and feathery upturned branchlet sprays.",
+      "tags": [
+        "symmetrical",
+        "pagoda",
+        "five-spoke",
+        "tiered",
+        "evergreen"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "tier_count": {
+          "min": 8.0,
+          "max": 13.0,
+          "default": 11.0,
+          "scale": "linear",
+          "description": "Number of radial 5-spoke pagoda tiers"
+        },
+        "tier_space": {
+          "min": 0.68,
+          "max": 1.18,
+          "default": 0.92,
+          "scale": "linear",
+          "description": "Vertical gap between pagoda tiers"
+        },
+        "trunk_w": {
+          "min": 0.22,
+          "max": 0.44,
+          "default": 0.32,
+          "scale": "linear",
+          "description": "Base trunk diameter"
+        },
+        "base_spoke": {
+          "min": 1.6,
+          "max": 3.0,
+          "default": 2.35,
+          "scale": "linear",
+          "description": "Reach of lowest radial spoke tier"
+        },
+        "spoke_taper": {
+          "min": 0.65,
+          "max": 1.25,
+          "default": 0.88,
+          "scale": "linear",
+          "description": "Exponent controlling radial tier taper"
+        },
+        "spoke_pitch": {
+          "min": 72.0,
+          "max": 94.0,
+          "default": 84.0,
+          "scale": "linear",
+          "description": "Pitch angle of horizontal spokes"
+        },
+        "frond_len": {
+          "min": 0.22,
+          "max": 0.46,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Length of feathery branchlet sprays"
+        },
+        "droop": {
+          "min": 0.001,
+          "max": 0.022,
+          "default": 0.006,
+          "scale": "linear",
+          "description": "Gravity tropism elasticity"
+        }
+      }
+    },
+    {
+      "species_id": "conifer_plum_pine",
+      "category": "conifers",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/conifer_plum_pine.rp",
+      "sha256": "614448cd2871a9039a9d587a7dd58caa300a715f44a42a4513411d99530a04f7",
+      "common_name": "Buddhist Plum Pine",
+      "botanical_name": "Podocarpus macrophyllus",
+      "description": "Upright dense evergreen conifer bearing spiraled whorls of broad lance-shaped flat needle blades.",
+      "tags": [
+        "upright",
+        "lance-blades",
+        "contour-v",
+        "dense",
+        "evergreen"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "tier_count": {
+          "min": 9.0,
+          "max": 15.0,
+          "default": 12.0,
+          "scale": "linear",
+          "description": "Number of ascending blade-bearing tiers"
+        },
+        "step_h": {
+          "min": 0.36,
+          "max": 0.62,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Vertical spacing between tiers"
+        },
+        "trunk_w": {
+          "min": 0.24,
+          "max": 0.46,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Base trunk diameter"
+        },
+        "crown_r": {
+          "min": 1.05,
+          "max": 1.95,
+          "default": 1.48,
+          "scale": "linear",
+          "description": "Maximum branch spread radius"
+        },
+        "blade_len": {
+          "min": 0.26,
+          "max": 0.52,
+          "default": 0.38,
+          "scale": "linear",
+          "description": "Length of ContourV lance blades"
+        },
+        "blade_w": {
+          "min": 0.036,
+          "max": 0.082,
+          "default": 0.056,
+          "scale": "linear",
+          "description": "Width of ContourV lance blades"
+        },
+        "v_depth": {
+          "min": 0.18,
+          "max": 0.62,
+          "default": 0.36,
+          "scale": "linear",
+          "description": "Cross-section keel depth for ContourV"
+        },
+        "droop": {
+          "min": 0.002,
+          "max": 0.024,
+          "default": 0.01,
+          "scale": "linear",
+          "description": "Gravity tropism elasticity"
+        }
+      }
+    },
+    {
+      "species_id": "conifer_ponderosa_pine",
+      "category": "conifers",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/conifer_ponderosa_pine.rp",
+      "sha256": "f616cd9f1a0969d68189685ff987de6be679d7beee5e4638750679592afb7821",
+      "common_name": "Ponderosa Pine",
+      "botanical_name": "Pinus ponderosa",
+      "description": "Towering straight-trunked conifer with a tall clear lower bole, stout open horizontal boughs, and long tufted needles.",
+      "tags": [
+        "tall",
+        "clear-bole",
+        "open-crown",
+        "long-needle",
+        "evergreen"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "clear_h": {
+          "min": 3.4,
+          "max": 6.8,
+          "default": 4.9,
+          "scale": "linear",
+          "description": "Height of straight clear lower bole"
+        },
+        "trunk_w": {
+          "min": 0.36,
+          "max": 0.68,
+          "default": 0.5,
+          "scale": "linear",
+          "description": "Base trunk diameter"
+        },
+        "tier_count": {
+          "min": 6.0,
+          "max": 11.0,
+          "default": 9.0,
+          "scale": "linear",
+          "description": "Number of open crown whorls"
+        },
+        "tier_step": {
+          "min": 0.54,
+          "max": 0.94,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Vertical gap between open bough whorls"
+        },
+        "bough_span": {
+          "min": 1.5,
+          "max": 2.8,
+          "default": 2.15,
+          "scale": "linear",
+          "description": "Horizontal reach of primary boughs"
+        },
+        "bough_pitch": {
+          "min": 74.0,
+          "max": 98.0,
+          "default": 88.0,
+          "scale": "linear",
+          "description": "Pitch angle of lower horizontal boughs"
+        },
+        "tuft_size": {
+          "min": 0.36,
+          "max": 0.68,
+          "default": 0.52,
+          "scale": "linear",
+          "description": "Length of long radiating needle tufts"
+        },
+        "droop": {
+          "min": 0.004,
+          "max": 0.032,
+          "default": 0.016,
+          "scale": "linear",
+          "description": "Gravity tropism elasticity"
+        }
+      }
+    },
+    {
+      "species_id": "conifer_port_orford_cedar",
+      "category": "conifers",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/conifer_port_orford_cedar.rp",
+      "sha256": "fdc2d247da64537e1e9869748d5c0367c4fde7f2928b1265eb07b93aa1307791",
+      "common_name": "Port Orford Cedar",
+      "botanical_name": "Chamaecyparis lawsoniana",
+      "description": "Tall narrow pyramidal conifer with drooping feathery flat foliage plumes and a gracefully nodding apex leader.",
+      "tags": [
+        "pyramidal",
+        "drooping",
+        "plumes",
+        "nodding-apex",
+        "evergreen"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "tier_num": {
+          "min": 10.0,
+          "max": 16.0,
+          "default": 14.0,
+          "scale": "linear",
+          "description": "Number of drooping plume tiers"
+        },
+        "step_h": {
+          "min": 0.42,
+          "max": 0.72,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Vertical spacing between plume tiers"
+        },
+        "trunk_w": {
+          "min": 0.26,
+          "max": 0.48,
+          "default": 0.36,
+          "scale": "linear",
+          "description": "Base trunk diameter"
+        },
+        "base_reach": {
+          "min": 1.15,
+          "max": 2.15,
+          "default": 1.62,
+          "scale": "linear",
+          "description": "Reach of lowest drooping boughs"
+        },
+        "bow_pitch": {
+          "min": 62.0,
+          "max": 86.0,
+          "default": 74.0,
+          "scale": "linear",
+          "description": "Pitch angle of lower boughs"
+        },
+        "nod_deg": {
+          "min": 22.0,
+          "max": 62.0,
+          "default": 42.0,
+          "scale": "linear",
+          "description": "Nodding bend angle of apex leader"
+        },
+        "plume_len": {
+          "min": 0.26,
+          "max": 0.5,
+          "default": 0.38,
+          "scale": "linear",
+          "description": "Length of drooping flat plumes"
+        },
+        "droop": {
+          "min": 0.012,
+          "max": 0.056,
+          "default": 0.032,
+          "scale": "linear",
+          "description": "Gravity tropism elasticity"
+        }
+      }
+    },
+    {
+      "species_id": "conifer_stone_pine",
+      "category": "conifers",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/conifer_stone_pine.rp",
+      "sha256": "efbd4407b4945a3c8cbdabc4e522bea4d454c2d064e8f2e38976baacb98d55cf",
+      "common_name": "Mediterranean Stone Pine",
+      "botanical_name": "Pinus pinea",
+      "description": "Tall bare slightly curved trunk opening high into a broad umbrella-shaped flat-domed crown of dense needle tufts.",
+      "tags": [
+        "umbrella",
+        "flat-dome",
+        "mediterranean",
+        "high-crown",
+        "evergreen"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "bare_h": {
+          "min": 4.6,
+          "max": 8.2,
+          "default": 6.4,
+          "scale": "linear",
+          "description": "Height of clear curved trunk below umbrella fork"
+        },
+        "trunk_w": {
+          "min": 0.4,
+          "max": 0.74,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Base trunk diameter"
+        },
+        "trunk_lean": {
+          "min": 0.0,
+          "max": 16.0,
+          "default": 7.5,
+          "scale": "linear",
+          "description": "Subtle S-curve lean angle of trunk"
+        },
+        "dome_spread": {
+          "min": 1.9,
+          "max": 3.4,
+          "default": 2.65,
+          "scale": "linear",
+          "description": "Length of primary ascending umbrella limbs"
+        },
+        "fork_deg": {
+          "min": 24.0,
+          "max": 44.0,
+          "default": 34.0,
+          "scale": "linear",
+          "description": "Divergence angle of ascending crown forks"
+        },
+        "tuft_len": {
+          "min": 0.3,
+          "max": 0.56,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Size of needle cushion tufts"
+        },
+        "droop": {
+          "min": 0.002,
+          "max": 0.026,
+          "default": 0.01,
+          "scale": "linear",
+          "description": "Gravity tropism elasticity"
+        }
+      }
+    },
+    {
+      "species_id": "conifer_umbrella_pine",
+      "category": "conifers",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/conifer_umbrella_pine.rp",
+      "sha256": "9c4ca48b3dbd676ea6a0a98ce1b3966e6364d5e9b2dc32a6405a9201fc1e5565",
+      "common_name": "Japanese Umbrella Pine",
+      "botanical_name": "Sciadopitys verticillata",
+      "description": "Dense narrow conical conifer whose shoot tips carry distinctive radiating umbrella-spoke whorls of long thick needles.",
+      "tags": [
+        "narrow-conical",
+        "umbrella-whorl",
+        "radial-needles",
+        "dense",
+        "evergreen"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "tier_num": {
+          "min": 10.0,
+          "max": 15.0,
+          "default": 13.0,
+          "scale": "linear",
+          "description": "Number of conical branch whorls"
+        },
+        "step_h": {
+          "min": 0.36,
+          "max": 0.62,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Vertical spacing between whorls"
+        },
+        "trunk_w": {
+          "min": 0.24,
+          "max": 0.46,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Base trunk diameter"
+        },
+        "base_span": {
+          "min": 1.12,
+          "max": 2.04,
+          "default": 1.56,
+          "scale": "linear",
+          "description": "Reach of lowest branch whorl"
+        },
+        "spoke_len": {
+          "min": 0.22,
+          "max": 0.46,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Length of radiating umbrella-spoke needles"
+        },
+        "spoke_count": {
+          "min": 10.0,
+          "max": 16.0,
+          "default": 14.0,
+          "scale": "linear",
+          "description": "Number of needles per umbrella whorl"
+        },
+        "droop": {
+          "min": 0.002,
+          "max": 0.026,
+          "default": 0.012,
+          "scale": "linear",
+          "description": "Gravity tropism elasticity"
+        }
+      }
+    },
+    {
+      "species_id": "broadleaf_american_elm",
+      "category": "broadleaf",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/broadleaf_american_elm.rp",
+      "sha256": "f927e840dedf4f3bbcd3e2083aad2df9cc65a3d93f759cec962cdd7095a1511a",
+      "common_name": "American Elm",
+      "botanical_name": "Ulmus americana",
+      "description": "Iconic cathedral-vase tree dividing into tall overarching fountain limbs with gracefully weeping outer leafy twigs.",
+      "tags": [
+        "broadleaf",
+        "deciduous",
+        "vase-crown",
+        "weeping"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "bole_h": {
+          "min": 2.2,
+          "max": 3.8,
+          "default": 2.95,
+          "scale": "linear",
+          "description": "Clear lower trunk height before crown branching."
+        },
+        "trunk_w": {
+          "min": 0.4,
+          "max": 0.72,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Base trunk radius/width profile scale."
+        },
+        "vase_deg": {
+          "min": 20.0,
+          "max": 38.0,
+          "default": 29.0,
+          "scale": "linear",
+          "description": "Initial pitch angle of overarching vase limbs in degrees."
+        },
+        "limb_len": {
+          "min": 1.65,
+          "max": 2.65,
+          "default": 2.15,
+          "scale": "linear",
+          "description": "Primary scaffold limb length."
+        },
+        "arch_rate": {
+          "min": 10.0,
+          "max": 24.0,
+          "default": 16.0,
+          "scale": "linear",
+          "description": "Progressive outward arching angle per limb stage in degrees."
+        },
+        "weeping_n": {
+          "min": 2.0,
+          "max": 4.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Number of segments in outer weeping elm sprays."
+        },
+        "droop_deg": {
+          "min": 16.0,
+          "max": 36.0,
+          "default": 24.0,
+          "scale": "linear",
+          "description": "Downward droop angle per weeping twig segment in degrees."
+        },
+        "leaf_s": {
+          "min": 0.24,
+          "max": 0.46,
+          "default": 0.44,
+          "scale": "linear",
+          "description": "Scale factor for individual polygon leaves."
+        }
+      }
+    },
+    {
+      "species_id": "broadleaf_banyan_fig",
+      "category": "broadleaf",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/broadleaf_banyan_fig.rp",
+      "sha256": "ad1adf58886d102f583ccbe080e38378035390ac92270a8651e80be9cb493202",
+      "common_name": "Indian Banyan Fig",
+      "botanical_name": "Ficus benghalensis",
+      "description": "Monumental broad-canopied fig whose sprawling horizontal limbs drop vertical aerial prop pillars to y = 0 via ?P.",
+      "tags": [
+        "broadleaf",
+        "tropical",
+        "prop-roots",
+        "wide-crown"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_h": {
+          "min": 2.0,
+          "max": 3.45,
+          "default": 2.65,
+          "scale": "linear",
+          "description": "Main trunk height before primary scaffold forks."
+        },
+        "trunk_w": {
+          "min": 0.52,
+          "max": 0.92,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Base trunk radius/width profile scale."
+        },
+        "limb_pitch": {
+          "min": 56.0,
+          "max": 78.0,
+          "default": 68.0,
+          "scale": "linear",
+          "description": "Branch pitch angle from vertical in degrees."
+        },
+        "bough_l": {
+          "min": 1.58,
+          "max": 2.55,
+          "default": 2.05,
+          "scale": "linear",
+          "description": "Primary bough segment length."
+        },
+        "prop_step": {
+          "min": 0.4,
+          "max": 0.78,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Vertical segment step for aerial prop pillars."
+        },
+        "prop_w": {
+          "min": 0.1,
+          "max": 0.2,
+          "default": 0.14,
+          "scale": "linear",
+          "description": "Starting width of descending aerial prop pillars."
+        },
+        "fig_leaf_s": {
+          "min": 0.36,
+          "max": 0.87,
+          "default": 0.68,
+          "scale": "linear",
+          "description": "Scale factor for broad oval fig leaves."
+        }
+      }
+    },
+    {
+      "species_id": "broadleaf_black_walnut",
+      "category": "broadleaf",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/broadleaf_black_walnut.rp",
+      "sha256": "aae3d8cc0e258caa7160dd06e26ba0e56d487870d02fbef139ad2d10cdad4988",
+      "common_name": "Eastern Black Walnut",
+      "botanical_name": "Juglans nigra",
+      "description": "Stately open-crowned deciduous tree with stout dark ascending limbs and long pinnately compound leaf fans.",
+      "tags": [
+        "broadleaf",
+        "deciduous",
+        "pinnate",
+        "open-crown"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_h": {
+          "min": 2.1,
+          "max": 3.6,
+          "default": 2.8,
+          "scale": "linear",
+          "description": "Main trunk height before primary scaffold forks."
+        },
+        "trunk_w": {
+          "min": 0.38,
+          "max": 0.7,
+          "default": 0.54,
+          "scale": "linear",
+          "description": "Base trunk radius/width profile scale."
+        },
+        "crown_deg": {
+          "min": 28.0,
+          "max": 52.0,
+          "default": 40.0,
+          "scale": "linear",
+          "description": "Primary crown limb pitch angle in degrees."
+        },
+        "limb_l": {
+          "min": 1.42,
+          "max": 2.3,
+          "default": 1.86,
+          "scale": "linear",
+          "description": "Primary scaffold limb length."
+        },
+        "frond_len": {
+          "min": 0.65,
+          "max": 1.15,
+          "default": 1.04,
+          "scale": "linear",
+          "description": "Total length of pinnately compound leaf rachis."
+        },
+        "leaflet_s": {
+          "min": 0.18,
+          "max": 0.49,
+          "default": 0.38,
+          "scale": "linear",
+          "description": "Scale factor for compound leaf leaflets."
+        },
+        "kink_deg": {
+          "min": 6.0,
+          "max": 22.0,
+          "default": 13.0,
+          "scale": "linear",
+          "description": "Stochastic branch bend magnitude in degrees."
+        }
+      }
+    },
+    {
+      "species_id": "broadleaf_horse_chestnut",
+      "category": "broadleaf",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/broadleaf_horse_chestnut.rp",
+      "sha256": "d2540cc221a07129b8241a21ab29d1c6662d53dfc18f3d9f0069e304439738f5",
+      "common_name": "Horse Chestnut",
+      "botanical_name": "Aesculus hippocastanum",
+      "description": "Broad domed shade tree with sweeping lower boughs, bold 7-leaflet palmate fans, and upright floral candles.",
+      "tags": [
+        "broadleaf",
+        "deciduous",
+        "palmate",
+        "flowering"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_h": {
+          "min": 1.6,
+          "max": 2.85,
+          "default": 2.15,
+          "scale": "linear",
+          "description": "Main trunk height before primary scaffold forks."
+        },
+        "trunk_w": {
+          "min": 0.42,
+          "max": 0.74,
+          "default": 0.58,
+          "scale": "linear",
+          "description": "Base trunk radius/width profile scale."
+        },
+        "sweep_deg": {
+          "min": 42.0,
+          "max": 66.0,
+          "default": 54.0,
+          "scale": "linear",
+          "description": "Lower bough sweep pitch angle in degrees."
+        },
+        "bough_l": {
+          "min": 1.36,
+          "max": 2.18,
+          "default": 1.76,
+          "scale": "linear",
+          "description": "Primary bough segment length."
+        },
+        "fan_s": {
+          "min": 0.32,
+          "max": 0.58,
+          "default": 0.5,
+          "scale": "linear",
+          "description": "Scale factor for 7-leaflet palmate leaf fans."
+        },
+        "candle_h": {
+          "min": 0.36,
+          "max": 1.0,
+          "default": 0.78,
+          "scale": "linear",
+          "description": "Height of upright floral candles."
+        },
+        "upturn_deg": {
+          "min": 14.0,
+          "max": 34.0,
+          "default": 24.0,
+          "scale": "linear",
+          "description": "Upward curve angle at outer chestnut bough tips in degrees."
+        }
+      }
+    },
+    {
+      "species_id": "broadleaf_jacaranda_bloom",
+      "category": "broadleaf",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/broadleaf_jacaranda_bloom.rp",
+      "sha256": "2fa2b73cb5a75568459f5968f3e8f3db7fa2b2ced0738653c75652ff7f9a187b",
+      "common_name": "Blue Jacaranda",
+      "botanical_name": "Jacaranda mimosifolia",
+      "description": "Open spreading umbrella-crowned tropical tree draped in airy fern-like twigs and vivid violet-purple blossom clusters.",
+      "tags": [
+        "broadleaf",
+        "tropical",
+        "flowering",
+        "violet"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_h": {
+          "min": 2.0,
+          "max": 3.45,
+          "default": 2.65,
+          "scale": "linear",
+          "description": "Main trunk height before primary scaffold forks."
+        },
+        "trunk_w": {
+          "min": 0.35,
+          "max": 0.62,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Base trunk radius/width profile scale."
+        },
+        "fork_deg": {
+          "min": 34.0,
+          "max": 58.0,
+          "default": 46.0,
+          "scale": "linear",
+          "description": "Primary scaffold fork pitch angle in degrees."
+        },
+        "limb_l": {
+          "min": 1.44,
+          "max": 2.34,
+          "default": 1.88,
+          "scale": "linear",
+          "description": "Primary scaffold limb length."
+        },
+        "sprig_s": {
+          "min": 0.12,
+          "max": 0.31,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "Scale factor for airy bipinnate leaf sprigs."
+        },
+        "bloom_s": {
+          "min": 0.16,
+          "max": 0.41,
+          "default": 0.32,
+          "scale": "linear",
+          "description": "Scale factor for floral blossoms or panicles."
+        },
+        "kink_deg": {
+          "min": 8.0,
+          "max": 24.0,
+          "default": 16.0,
+          "scale": "linear",
+          "description": "Stochastic branch bend magnitude in degrees."
+        }
+      }
+    },
+    {
+      "species_id": "broadleaf_lombardy_poplar",
+      "category": "broadleaf",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/broadleaf_lombardy_poplar.rp",
+      "sha256": "2e91780c5431e05b72c7ca8cb98da80cd62fc7f4dd5f6a6d72166cf188c8a6f4",
+      "common_name": "Lombardy Poplar",
+      "botanical_name": "Populus nigra Italica",
+      "description": "Dramatic tall fastigiate deciduous column with steep nearly-vertical branches hugging the straight trunk.",
+      "tags": [
+        "broadleaf",
+        "deciduous",
+        "columnar",
+        "fastigiate"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "low_clear": {
+          "min": 0.6,
+          "max": 1.35,
+          "default": 0.92,
+          "scale": "linear",
+          "description": "Short bare trunk base below the lowest branches."
+        },
+        "node_step": {
+          "min": 0.65,
+          "max": 1.05,
+          "default": 0.84,
+          "scale": "linear",
+          "description": "Vertical spacing between ascending branch nodes."
+        },
+        "trunk_w": {
+          "min": 0.24,
+          "max": 0.46,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Base trunk radius/width profile scale."
+        },
+        "spire_reach": {
+          "min": 0.8,
+          "max": 2.07,
+          "default": 1.62,
+          "scale": "linear",
+          "description": "Base reach of fastigiate ascending limbs."
+        },
+        "hug_pitch": {
+          "min": 12.0,
+          "max": 26.0,
+          "default": 26.0,
+          "scale": "linear",
+          "description": "Steep upward pitch angle of column branches in degrees."
+        },
+        "taper_exp": {
+          "min": 0.62,
+          "max": 1.08,
+          "default": 0.82,
+          "scale": "linear",
+          "description": "Trunk taper exponent from base to apex."
+        },
+        "blade_s": {
+          "min": 0.24,
+          "max": 0.59,
+          "default": 0.46,
+          "scale": "linear",
+          "description": "Scale factor for individual leaf blades."
+        }
+      }
+    },
+    {
+      "species_id": "broadleaf_london_plane",
+      "category": "broadleaf",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/broadleaf_london_plane.rp",
+      "sha256": "d524472d5504c70ed63cdf13c527c03b999ebb695b56c26dc97117fde559d1bb",
+      "common_name": "London Plane Tree",
+      "botanical_name": "Platanus acerifolia",
+      "description": "Massive spreading shade tree with bold open crooked limbs, broad lobed leaves, and dangling spherical GC seed balls.",
+      "tags": [
+        "broadleaf",
+        "deciduous",
+        "shade-tree",
+        "seed-balls"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_h": {
+          "min": 1.9,
+          "max": 3.3,
+          "default": 2.55,
+          "scale": "linear",
+          "description": "Main trunk height before primary scaffold forks."
+        },
+        "trunk_w": {
+          "min": 0.44,
+          "max": 0.8,
+          "default": 0.62,
+          "scale": "linear",
+          "description": "Base trunk radius/width profile scale."
+        },
+        "fork_deg": {
+          "min": 36.0,
+          "max": 60.0,
+          "default": 48.0,
+          "scale": "linear",
+          "description": "Primary scaffold fork pitch angle in degrees."
+        },
+        "bough_l": {
+          "min": 1.4,
+          "max": 2.28,
+          "default": 1.82,
+          "scale": "linear",
+          "description": "Primary bough segment length."
+        },
+        "kink_deg": {
+          "min": 8.0,
+          "max": 26.0,
+          "default": 17.0,
+          "scale": "linear",
+          "description": "Stochastic branch bend magnitude in degrees."
+        },
+        "ball_r": {
+          "min": 0.07,
+          "max": 0.16,
+          "default": 0.14,
+          "scale": "linear",
+          "description": "Radius of dangling spherical seed balls."
+        },
+        "leaf_s": {
+          "min": 0.42,
+          "max": 0.72,
+          "default": 0.66,
+          "scale": "linear",
+          "description": "Scale factor for individual polygon leaves."
+        }
+      }
+    },
+    {
+      "species_id": "broadleaf_paper_mulberry",
+      "category": "broadleaf",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/broadleaf_paper_mulberry.rp",
+      "sha256": "66ab96bbe4f8b1c388fcd47ade4596036132ab786e768a013a3066514e0d6ee7",
+      "common_name": "Paper Mulberry",
+      "botanical_name": "Broussonetia papyrifera",
+      "description": "Fast-growing spreading rounded tree with crooked smooth boughs, broad lobed leaves, and orange-red globe fruits.",
+      "tags": [
+        "broadleaf",
+        "deciduous",
+        "lobed-leaf",
+        "fruiting"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_h": {
+          "min": 1.55,
+          "max": 2.75,
+          "default": 2.1,
+          "scale": "linear",
+          "description": "Main trunk height before primary scaffold forks."
+        },
+        "trunk_w": {
+          "min": 0.35,
+          "max": 0.62,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Base trunk radius/width profile scale."
+        },
+        "fork_deg": {
+          "min": 34.0,
+          "max": 58.0,
+          "default": 46.0,
+          "scale": "linear",
+          "description": "Primary scaffold fork pitch angle in degrees."
+        },
+        "limb_l": {
+          "min": 1.2,
+          "max": 1.98,
+          "default": 1.56,
+          "scale": "linear",
+          "description": "Primary scaffold limb length."
+        },
+        "kink_deg": {
+          "min": 8.0,
+          "max": 24.0,
+          "default": 16.0,
+          "scale": "linear",
+          "description": "Stochastic branch bend magnitude in degrees."
+        },
+        "leaf_s": {
+          "min": 0.36,
+          "max": 0.66,
+          "default": 0.62,
+          "scale": "linear",
+          "description": "Scale factor for individual polygon leaves."
+        },
+        "fruit_r": {
+          "min": 0.08,
+          "max": 0.23,
+          "default": 0.18,
+          "scale": "linear",
+          "description": "Radius of aggregate globe fruits."
+        }
+      }
+    },
+    {
+      "species_id": "broadleaf_quaking_aspen",
+      "category": "broadleaf",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/broadleaf_quaking_aspen.rp",
+      "sha256": "d22791e08f96b4c012abe787fa4cd6b57fba3fa058308d51c26db180cc519753",
+      "common_name": "Quaking Aspen",
+      "botanical_name": "Populus tremula",
+      "description": "Slender pale-barked tall tree with high delicate ascending branches and airy fluttering rounded leaf clusters.",
+      "tags": [
+        "broadleaf",
+        "deciduous",
+        "slender",
+        "autumn"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "bole_h": {
+          "min": 2.4,
+          "max": 4.6,
+          "default": 3.4,
+          "scale": "linear",
+          "description": "Clear lower trunk height before crown branching."
+        },
+        "trunk_w": {
+          "min": 0.2,
+          "max": 0.42,
+          "default": 0.3,
+          "scale": "linear",
+          "description": "Base trunk radius/width profile scale."
+        },
+        "tier_gap": {
+          "min": 0.55,
+          "max": 0.92,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Vertical spacing between branch whorls along the trunk."
+        },
+        "bough_reach": {
+          "min": 1.1,
+          "max": 1.9,
+          "default": 1.48,
+          "scale": "linear",
+          "description": "Base reach of lateral crown branches."
+        },
+        "rise_deg": {
+          "min": 34.0,
+          "max": 58.0,
+          "default": 46.0,
+          "scale": "linear",
+          "description": "Ascending pitch angle of lateral branches in degrees."
+        },
+        "flutter_deg": {
+          "min": 10.0,
+          "max": 36.0,
+          "default": 22.0,
+          "scale": "linear",
+          "description": "Leaf petiole roll flutter angle in degrees."
+        },
+        "blade_s": {
+          "min": 0.2,
+          "max": 0.38,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "Scale factor for individual leaf blades."
+        }
+      }
+    },
+    {
+      "species_id": "broadleaf_rainbow_eucalyptus",
+      "category": "broadleaf",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/broadleaf_rainbow_eucalyptus.rp",
+      "sha256": "00257a37ecebc3d751f8af72444c7734c2bc8bc8d85fa757e21253813766b663",
+      "common_name": "Rainbow Eucalyptus",
+      "botanical_name": "Eucalyptus deglupta",
+      "description": "Tall slender ascending trunk with high airy open limbs and clusters of narrow drooping lance-shaped leaves.",
+      "tags": [
+        "broadleaf",
+        "tropical",
+        "striped-bark",
+        "tall"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "contour-v",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "bole_h": {
+          "min": 2.9,
+          "max": 5.0,
+          "default": 3.9,
+          "scale": "linear",
+          "description": "Clear lower trunk height before crown branching."
+        },
+        "trunk_w": {
+          "min": 0.32,
+          "max": 0.58,
+          "default": 0.44,
+          "scale": "linear",
+          "description": "Base trunk radius/width profile scale."
+        },
+        "seg_h": {
+          "min": 0.62,
+          "max": 1.06,
+          "default": 0.82,
+          "scale": "linear",
+          "description": "Vertical length of upper crown trunk segments."
+        },
+        "limb_l": {
+          "min": 1.26,
+          "max": 2.75,
+          "default": 2.15,
+          "scale": "linear",
+          "description": "Primary scaffold limb length."
+        },
+        "fork_deg": {
+          "min": 30.0,
+          "max": 54.0,
+          "default": 48.0,
+          "scale": "linear",
+          "description": "Primary scaffold fork pitch angle in degrees."
+        },
+        "blade_l": {
+          "min": 0.4,
+          "max": 1.0,
+          "default": 0.78,
+          "scale": "linear",
+          "description": "Length of drooping lance-shaped eucalyptus leaves."
+        },
+        "blade_w": {
+          "min": 0.06,
+          "max": 0.17,
+          "default": 0.13,
+          "scale": "linear",
+          "description": "Width scale of lance-shaped eucalyptus leaves."
+        }
+      }
+    },
+    {
+      "species_id": "broadleaf_royal_poinciana",
+      "category": "broadleaf",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/broadleaf_royal_poinciana.rp",
+      "sha256": "19b2f0a64bd0d02ad52157a721631de622711e4941530d7246cfc14011eb87ae",
+      "common_name": "Royal Poinciana",
+      "botanical_name": "Delonix regia",
+      "description": "Wide low-forking umbrella shade tree blazing with flat-topped scarlet-orange flower clusters and feathery foliage.",
+      "tags": [
+        "broadleaf",
+        "tropical",
+        "umbrella",
+        "flowering"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_h": {
+          "min": 1.35,
+          "max": 2.45,
+          "default": 1.85,
+          "scale": "linear",
+          "description": "Main trunk height before primary scaffold forks."
+        },
+        "trunk_w": {
+          "min": 0.42,
+          "max": 0.74,
+          "default": 0.58,
+          "scale": "linear",
+          "description": "Base trunk radius/width profile scale."
+        },
+        "spread_deg": {
+          "min": 50.0,
+          "max": 72.0,
+          "default": 62.0,
+          "scale": "linear",
+          "description": "Umbrella scaffold spreading pitch angle in degrees."
+        },
+        "bough_l": {
+          "min": 1.68,
+          "max": 2.68,
+          "default": 2.15,
+          "scale": "linear",
+          "description": "Primary bough segment length."
+        },
+        "tier_flat": {
+          "min": 0.04,
+          "max": 0.32,
+          "default": 0.14,
+          "scale": "linear",
+          "description": "Crown flattening factor for wide umbrella boughs."
+        },
+        "petal_s": {
+          "min": 0.2,
+          "max": 0.61,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Scale factor for scarlet-orange blossom petals."
+        },
+        "fern_s": {
+          "min": 0.13,
+          "max": 0.44,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Scale factor for feathery tropical leaf rows."
+        }
+      }
+    },
+    {
+      "species_id": "broadleaf_southern_magnolia",
+      "category": "broadleaf",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/broadleaf_southern_magnolia.rp",
+      "sha256": "e7fc3a23af686a801bf4fdf5b51caf9ddb0a59ace548801754bac908d5fac34f",
+      "common_name": "Southern Magnolia",
+      "botanical_name": "Magnolia grandiflora",
+      "description": "Broad pyramidal evergreen tree with glossy leathery cupped leaves and large creamy multi-petal cup blossoms.",
+      "tags": [
+        "broadleaf",
+        "evergreen",
+        "flowering",
+        "cupped-leaf"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_w": {
+          "min": 0.34,
+          "max": 0.6,
+          "default": 0.46,
+          "scale": "linear",
+          "description": "Base trunk radius/width profile scale."
+        },
+        "tier_step": {
+          "min": 0.56,
+          "max": 0.92,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Vertical spacing between branch tiers."
+        },
+        "base_reach": {
+          "min": 1.48,
+          "max": 2.38,
+          "default": 1.92,
+          "scale": "linear",
+          "description": "Lower tier evergreen bough reach."
+        },
+        "bough_pitch": {
+          "min": 54.0,
+          "max": 78.0,
+          "default": 68.0,
+          "scale": "linear",
+          "description": "Tiered bough pitch angle from vertical in degrees."
+        },
+        "leaf_l": {
+          "min": 0.36,
+          "max": 0.66,
+          "default": 0.5,
+          "scale": "linear",
+          "description": "Length of cupped evergreen leaves."
+        },
+        "leaf_w": {
+          "min": 0.13,
+          "max": 0.24,
+          "default": 0.18,
+          "scale": "linear",
+          "description": "Width scale of cupped evergreen leaves."
+        },
+        "bloom_s": {
+          "min": 0.24,
+          "max": 0.72,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Scale factor for floral blossoms or panicles."
+        }
+      }
+    },
+    {
+      "species_id": "broadleaf_sweetgum_star",
+      "category": "broadleaf",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/broadleaf_sweetgum_star.rp",
+      "sha256": "fea47971e2c2ebb5b2fc76e43cc87a383ddb3ba01ec3120c1c982488dcd67356",
+      "common_name": "American Sweetgum",
+      "botanical_name": "Liquidambar styraciflua",
+      "description": "Pyramidal-to-oval tree with straight leader, horizontal tiered limbs, star-shaped autumn foliage, and hanging seed spheres.",
+      "tags": [
+        "broadleaf",
+        "deciduous",
+        "autumn",
+        "star-leaf"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "bole_h": {
+          "min": 1.6,
+          "max": 2.85,
+          "default": 2.15,
+          "scale": "linear",
+          "description": "Clear lower trunk height before crown branching."
+        },
+        "tier_step": {
+          "min": 0.62,
+          "max": 1.02,
+          "default": 0.8,
+          "scale": "linear",
+          "description": "Vertical spacing between branch tiers."
+        },
+        "trunk_w": {
+          "min": 0.32,
+          "max": 0.58,
+          "default": 0.44,
+          "scale": "linear",
+          "description": "Base trunk radius/width profile scale."
+        },
+        "limb_r": {
+          "min": 1.44,
+          "max": 2.32,
+          "default": 1.88,
+          "scale": "linear",
+          "description": "Maximum lateral tier branch reach."
+        },
+        "tier_pitch": {
+          "min": 48.0,
+          "max": 74.0,
+          "default": 62.0,
+          "scale": "linear",
+          "description": "Horizontal-to-ascending tier pitch angle in degrees."
+        },
+        "star_s": {
+          "min": 0.34,
+          "max": 0.6,
+          "default": 0.46,
+          "scale": "linear",
+          "description": "Scale factor for 5-pointed star leaves."
+        },
+        "burr_r": {
+          "min": 0.07,
+          "max": 0.14,
+          "default": 0.1,
+          "scale": "linear",
+          "description": "Radius of hanging spherical seed burrs."
+        }
+      }
+    },
+    {
+      "species_id": "broadleaf_white_ash",
+      "category": "broadleaf",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/broadleaf_white_ash.rp",
+      "sha256": "a245c53368379367333fbb96ff9eff71965805c077de09010a94c8e96edbe55e",
+      "common_name": "White Ash",
+      "botanical_name": "Fraxinus americana",
+      "description": "Symmetrical oval-crowned tree characterized by opposite-paired stout boughs and airy pinnate foliage.",
+      "tags": [
+        "broadleaf",
+        "deciduous",
+        "opposite",
+        "pinnate"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_h": {
+          "min": 2.0,
+          "max": 3.4,
+          "default": 2.65,
+          "scale": "linear",
+          "description": "Main trunk height before primary scaffold forks."
+        },
+        "trunk_w": {
+          "min": 0.36,
+          "max": 0.66,
+          "default": 0.5,
+          "scale": "linear",
+          "description": "Base trunk radius/width profile scale."
+        },
+        "pair_pitch": {
+          "min": 34.0,
+          "max": 58.0,
+          "default": 52.0,
+          "scale": "linear",
+          "description": "Opposite-pair branch pitch angle in degrees."
+        },
+        "pair_gap": {
+          "min": 0.72,
+          "max": 1.15,
+          "default": 0.9,
+          "scale": "linear",
+          "description": "Vertical spacing between opposite branch pairs."
+        },
+        "bough_l": {
+          "min": 1.26,
+          "max": 2.02,
+          "default": 1.8,
+          "scale": "linear",
+          "description": "Primary bough segment length."
+        },
+        "rachis_l": {
+          "min": 0.54,
+          "max": 0.94,
+          "default": 0.86,
+          "scale": "linear",
+          "description": "Total length of opposite pinnate leaf rachis."
+        },
+        "leaflet_s": {
+          "min": 0.19,
+          "max": 0.51,
+          "default": 0.4,
+          "scale": "linear",
+          "description": "Scale factor for compound leaf leaflets."
+        }
+      }
+    },
+    {
+      "species_id": "broadleaf_yellow_poplar",
+      "category": "broadleaf",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/broadleaf_yellow_poplar.rp",
+      "sha256": "ffaa39444a0c277f075807df3d92cc929a0df8c29c9f9a81d95926ebd084b2dd",
+      "common_name": "Yellow Poplar",
+      "botanical_name": "Liriodendron tulipifera",
+      "description": "Tall straight columnar trunk rising into a high oblong crown dotted with cupped yellow-green chalice blooms.",
+      "tags": [
+        "broadleaf",
+        "deciduous",
+        "tall",
+        "flowering"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "bole_h": {
+          "min": 2.9,
+          "max": 4.9,
+          "default": 3.85,
+          "scale": "linear",
+          "description": "Clear lower trunk height before crown branching."
+        },
+        "trunk_w": {
+          "min": 0.36,
+          "max": 0.62,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Base trunk radius/width profile scale."
+        },
+        "tier_step": {
+          "min": 0.64,
+          "max": 1.06,
+          "default": 0.84,
+          "scale": "linear",
+          "description": "Vertical spacing between branch tiers."
+        },
+        "limb_len": {
+          "min": 1.1,
+          "max": 2.41,
+          "default": 1.88,
+          "scale": "linear",
+          "description": "Primary scaffold limb length."
+        },
+        "limb_pitch": {
+          "min": 38.0,
+          "max": 62.0,
+          "default": 56.0,
+          "scale": "linear",
+          "description": "Branch pitch angle from vertical in degrees."
+        },
+        "leaf_s": {
+          "min": 0.36,
+          "max": 0.62,
+          "default": 0.54,
+          "scale": "linear",
+          "description": "Scale factor for individual polygon leaves."
+        },
+        "cup_s": {
+          "min": 0.17,
+          "max": 0.54,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Scale factor for cupped tulip chalice blooms."
+        }
+      }
+    },
+    {
+      "species_id": "weeping_atlas_cedar",
+      "category": "weeping",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/weeping_atlas_cedar.rp",
+      "sha256": "106cc00ee2fea6cbc432f312affe8bf761073dea024bf329f50dc06d51422985",
+      "common_name": "Weeping Blue Atlas Cedar",
+      "botanical_name": "Cedrus atlantica Pendula",
+      "description": "Serpentine overarching conifer trunk spilling long vertical curtains of tufted needle-rosette shoots stopped near y = 0 via ?P.",
+      "tags": [
+        "weeping",
+        "conifer",
+        "serpentine",
+        "rosette",
+        "pendulous"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "arch_height": {
+          "min": 3.4,
+          "max": 5.8,
+          "default": 5.2,
+          "scale": "linear",
+          "description": "arch height (m)"
+        },
+        "bole_radius": {
+          "min": 0.24,
+          "max": 0.48,
+          "default": 0.36,
+          "scale": "linear",
+          "description": "bole radius (m)"
+        },
+        "arm_length": {
+          "min": 1.2,
+          "max": 2.5,
+          "default": 2.15,
+          "scale": "linear",
+          "description": "arm length (m)"
+        },
+        "drape_step": {
+          "min": 0.3,
+          "max": 0.56,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "drape step (m)"
+        },
+        "needle_len": {
+          "min": 0.16,
+          "max": 0.34,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "needle len (m)"
+        },
+        "stop_height": {
+          "min": 0.25,
+          "max": 0.85,
+          "default": 0.65,
+          "scale": "linear",
+          "description": "stop height (m)"
+        },
+        "sag_pull": {
+          "min": 0.2,
+          "max": 0.55,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "sag pull factor"
+        }
+      }
+    },
+    {
+      "species_id": "weeping_bottlebrush_tree",
+      "category": "weeping",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/weeping_bottlebrush_tree.rp",
+      "sha256": "50a3cf4f319a8bedfb9a809ec5f02f98fc33d0a291246e11f330bc34ab7087b1",
+      "common_name": "Weeping Bottlebrush",
+      "botanical_name": "Callistemon viminalis",
+      "description": "Slender multi-limbed tree whose pendulous leafy shoots terminate in vivid crimson cylindrical bottlebrush flower spikes.",
+      "tags": [
+        "weeping",
+        "flowering",
+        "bottlebrush",
+        "crimson",
+        "multi_stem"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stem_len": {
+          "min": 1.9,
+          "max": 4.0,
+          "default": 3.35,
+          "scale": "linear",
+          "description": "stem len (m)"
+        },
+        "stem_thick": {
+          "min": 0.12,
+          "max": 0.24,
+          "default": 0.17,
+          "scale": "linear",
+          "description": "stem thick (m)"
+        },
+        "limb_reach": {
+          "min": 1.1,
+          "max": 2.2,
+          "default": 1.65,
+          "scale": "linear",
+          "description": "limb reach (m)"
+        },
+        "trail_step": {
+          "min": 0.26,
+          "max": 0.48,
+          "default": 0.36,
+          "scale": "linear",
+          "description": "trail step (m)"
+        },
+        "brush_len": {
+          "min": 0.38,
+          "max": 0.78,
+          "default": 0.68,
+          "scale": "linear",
+          "description": "brush len (m)"
+        },
+        "leaf_size": {
+          "min": 0.2,
+          "max": 0.38,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "leaf size (m)"
+        },
+        "min_drop_y": {
+          "min": 0.25,
+          "max": 1.25,
+          "default": 0.9,
+          "scale": "linear",
+          "description": "min drop y (m)"
+        },
+        "drape_pull": {
+          "min": 0.22,
+          "max": 0.56,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "drape pull factor"
+        }
+      }
+    },
+    {
+      "species_id": "weeping_burros_tail",
+      "category": "weeping",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/weeping_burros_tail.rp",
+      "sha256": "fbc4b5f16870134d3af0a0dc93be717d4211a8a3c3b37b8c77b13b3aac2f4112",
+      "common_name": "Burro's Tail Succulent",
+      "botanical_name": "Sedum morganianum",
+      "description": "Elevated succulent cluster spilling braided pendulous stems densely shingled with plump pinched-GC teardrop leaves.",
+      "tags": [
+        "weeping",
+        "succulent",
+        "braided",
+        "teardrop",
+        "trailing"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "urn_height": {
+          "min": 2.0,
+          "max": 3.4,
+          "default": 2.6,
+          "scale": "linear",
+          "description": "urn height (m)"
+        },
+        "urn_radius": {
+          "min": 0.36,
+          "max": 0.68,
+          "default": 0.52,
+          "scale": "linear",
+          "description": "urn radius (m)"
+        },
+        "node_step": {
+          "min": 0.12,
+          "max": 0.22,
+          "default": 0.16,
+          "scale": "linear",
+          "description": "node step (m)"
+        },
+        "drop_len": {
+          "min": 0.16,
+          "max": 0.3,
+          "default": 0.25,
+          "scale": "linear",
+          "description": "drop len (m)"
+        },
+        "stop_y": {
+          "min": 0.14,
+          "max": 0.5,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "stop y (m)"
+        }
+      }
+    },
+    {
+      "species_id": "weeping_camperdown_elm",
+      "category": "weeping",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/weeping_camperdown_elm.rp",
+      "sha256": "1bf868751abc8cf8b30ae4547923a2abc005cbc6f52490ff01359ee02469d7e1",
+      "common_name": "Camperdown Weeping Elm",
+      "botanical_name": "Ulmus glabra Camperdownii",
+      "description": "Gnarled flat-topped arbor-like umbrella tree with heavy contorted weeping boughs and dense broad leafy curtains.",
+      "tags": [
+        "weeping",
+        "arbor",
+        "elm",
+        "gnarled",
+        "umbrella"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "bole_height": {
+          "min": 1.5,
+          "max": 2.8,
+          "default": 2.05,
+          "scale": "linear",
+          "description": "bole height (m)"
+        },
+        "bole_thick": {
+          "min": 0.3,
+          "max": 0.58,
+          "default": 0.44,
+          "scale": "linear",
+          "description": "bole thick (m)"
+        },
+        "roof_span": {
+          "min": 1.6,
+          "max": 2.9,
+          "default": 2.25,
+          "scale": "linear",
+          "description": "roof span (m)"
+        },
+        "curtain_step": {
+          "min": 0.26,
+          "max": 0.48,
+          "default": 0.36,
+          "scale": "linear",
+          "description": "curtain step (m)"
+        },
+        "elm_leaf_len": {
+          "min": 0.22,
+          "max": 0.44,
+          "default": 0.38,
+          "scale": "linear",
+          "description": "elm leaf len (m)"
+        },
+        "floor_clear": {
+          "min": 0.22,
+          "max": 0.75,
+          "default": 0.62,
+          "scale": "linear",
+          "description": "floor clear (m)"
+        }
+      }
+    },
+    {
+      "species_id": "weeping_clematis_trellis",
+      "category": "weeping",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/weeping_clematis_trellis.rp",
+      "sha256": "a8dc5d519af6450708fbb7a759378cf8f2001e1f4521cea4e1262f3390e53f2f",
+      "common_name": "Mountain Clematis Cascade",
+      "botanical_name": "Clematis montana",
+      "description": "Vigorous climbing woody vine scaling a vertical frame and spilling flowering curtains of 4-petal star blooms.",
+      "tags": [
+        "weeping",
+        "vine",
+        "clematis",
+        "arch",
+        "star_bloom"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "query-position",
+        "polygon-leaf",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "arch_post_h": {
+          "min": 1.8,
+          "max": 2.9,
+          "default": 2.3,
+          "scale": "linear",
+          "description": "arch post h (m)"
+        },
+        "arch_span_w": {
+          "min": 1.6,
+          "max": 2.9,
+          "default": 2.2,
+          "scale": "linear",
+          "description": "arch span w (m)"
+        },
+        "post_radius": {
+          "min": 0.07,
+          "max": 0.13,
+          "default": 0.095,
+          "scale": "linear",
+          "description": "post radius (m)"
+        },
+        "drape_step": {
+          "min": 0.2,
+          "max": 0.38,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "drape step (m)"
+        },
+        "star_size": {
+          "min": 0.16,
+          "max": 0.32,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "star size (m)"
+        },
+        "leaf_scale": {
+          "min": 0.16,
+          "max": 0.3,
+          "default": 0.22,
+          "scale": "linear",
+          "description": "leaf scale (m)"
+        },
+        "stop_floor": {
+          "min": 0.16,
+          "max": 0.55,
+          "default": 0.3,
+          "scale": "linear",
+          "description": "stop floor (m)"
+        }
+      }
+    },
+    {
+      "species_id": "weeping_fuchsia_basket",
+      "category": "weeping",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/weeping_fuchsia_basket.rp",
+      "sha256": "102233ebd10367c63edff9cde44d267389d238f426fc63151585de8e21e48a1e",
+      "common_name": "Trailing Lantern Fuchsia",
+      "botanical_name": "Fuchsia magellanica",
+      "description": "Arching pendulous woody vine curtains hung with dangling two-tone cupped lantern blossoms.",
+      "tags": [
+        "weeping",
+        "vine",
+        "fuchsia",
+        "lantern",
+        "basket"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "query-position",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "hook_height": {
+          "min": 2.4,
+          "max": 3.8,
+          "default": 3.05,
+          "scale": "linear",
+          "description": "hook height (m)"
+        },
+        "arm_offset": {
+          "min": 0.4,
+          "max": 0.9,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "arm offset (m)"
+        },
+        "basket_y": {
+          "min": 1.8,
+          "max": 2.9,
+          "default": 2.38,
+          "scale": "linear",
+          "description": "basket y (m)"
+        },
+        "basket_rad": {
+          "min": 0.34,
+          "max": 0.62,
+          "default": 0.46,
+          "scale": "linear",
+          "description": "basket rad (m)"
+        },
+        "cane_step": {
+          "min": 0.2,
+          "max": 0.38,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "cane step (m)"
+        },
+        "leaf_len": {
+          "min": 0.14,
+          "max": 0.28,
+          "default": 0.2,
+          "scale": "linear",
+          "description": "leaf len (m)"
+        },
+        "lantern_size": {
+          "min": 0.15,
+          "max": 0.3,
+          "default": 0.22,
+          "scale": "linear",
+          "description": "lantern size (m)"
+        },
+        "floor_stop": {
+          "min": 0.16,
+          "max": 0.8,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "floor stop (m)"
+        }
+      }
+    },
+    {
+      "species_id": "weeping_golden_laburnum",
+      "category": "weeping",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/weeping_golden_laburnum.rp",
+      "sha256": "8c919519f08b820b33a2cd423d921bc84713a4480b385e648505ca4aca2c41af",
+      "common_name": "Golden Chain Laburnum",
+      "botanical_name": "Laburnum anagyroides",
+      "description": "Graceful arching multi-stem tree draped in dozens of long hanging golden-yellow flower racemes.",
+      "tags": [
+        "weeping",
+        "flowering",
+        "laburnum",
+        "raceme",
+        "golden"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "vase_height": {
+          "min": 1.9,
+          "max": 3.9,
+          "default": 3.25,
+          "scale": "linear",
+          "description": "vase height (m)"
+        },
+        "trunk_radius": {
+          "min": 0.14,
+          "max": 0.3,
+          "default": 0.21,
+          "scale": "linear",
+          "description": "trunk radius (m)"
+        },
+        "branch_span": {
+          "min": 1.1,
+          "max": 2.1,
+          "default": 1.55,
+          "scale": "linear",
+          "description": "branch span (m)"
+        },
+        "chain_length": {
+          "min": 0.75,
+          "max": 1.55,
+          "default": 1.38,
+          "scale": "linear",
+          "description": "chain length (m)"
+        },
+        "floret_size": {
+          "min": 0.12,
+          "max": 0.24,
+          "default": 0.17,
+          "scale": "linear",
+          "description": "floret size (m)"
+        },
+        "leaf_scale": {
+          "min": 0.16,
+          "max": 0.3,
+          "default": 0.22,
+          "scale": "linear",
+          "description": "leaf scale (m)"
+        },
+        "sway_amount": {
+          "min": 0.16,
+          "max": 0.48,
+          "default": 0.2,
+          "scale": "linear",
+          "description": "sway amount factor"
+        }
+      }
+    },
+    {
+      "species_id": "weeping_katsura_mound",
+      "category": "weeping",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/weeping_katsura_mound.rp",
+      "sha256": "3f381bee89acf093141fa26c50a3e02b062f95f5befa2359f5801f41a0bb6328",
+      "common_name": "Weeping Katsura",
+      "botanical_name": "Cercidiphyllum japonicum Pendulum",
+      "description": "Sinuous sweeping trunk launching arching weeping tiers hung with neat pairs of heart-shaped leaves.",
+      "tags": [
+        "weeping",
+        "tiered",
+        "katsura",
+        "heart_leaf",
+        "opposite"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "pole_height": {
+          "min": 2.2,
+          "max": 4.0,
+          "default": 3.1,
+          "scale": "linear",
+          "description": "pole height (m)"
+        },
+        "pole_width": {
+          "min": 0.22,
+          "max": 0.44,
+          "default": 0.32,
+          "scale": "linear",
+          "description": "pole width (m)"
+        },
+        "tier_span": {
+          "min": 1.2,
+          "max": 2.4,
+          "default": 1.75,
+          "scale": "linear",
+          "description": "tier span (m)"
+        },
+        "cord_step": {
+          "min": 0.26,
+          "max": 0.5,
+          "default": 0.38,
+          "scale": "linear",
+          "description": "cord step (m)"
+        },
+        "heart_size": {
+          "min": 0.18,
+          "max": 0.36,
+          "default": 0.26,
+          "scale": "linear",
+          "description": "heart size (m)"
+        },
+        "ground_gap": {
+          "min": 0.22,
+          "max": 0.75,
+          "default": 0.38,
+          "scale": "linear",
+          "description": "ground gap (m)"
+        }
+      }
+    },
+    {
+      "species_id": "weeping_peashrub_standard",
+      "category": "weeping",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/weeping_peashrub_standard.rp",
+      "sha256": "68c16a53b4592bc7fca02bebed31435edaf87ea0ea54ad614e843ce1c7de0288",
+      "common_name": "Weeping Siberian Peashrub",
+      "botanical_name": "Caragana arborescens Pendula",
+      "description": "Slender erect trunk crowned by a tight weeping umbrella cascade of pinnate leaves and bright yellow pea blossoms.",
+      "tags": [
+        "weeping",
+        "standard",
+        "peashrub",
+        "pinnate",
+        "yellow_flower"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "standard_h": {
+          "min": 1.7,
+          "max": 3.1,
+          "default": 2.35,
+          "scale": "linear",
+          "description": "standard h (m)"
+        },
+        "standard_w": {
+          "min": 0.1,
+          "max": 0.2,
+          "default": 0.14,
+          "scale": "linear",
+          "description": "standard w (m)"
+        },
+        "rib_span": {
+          "min": 0.58,
+          "max": 1.15,
+          "default": 0.82,
+          "scale": "linear",
+          "description": "rib span (m)"
+        },
+        "cane_step": {
+          "min": 0.24,
+          "max": 0.46,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "cane step (m)"
+        },
+        "leaflet_len": {
+          "min": 0.11,
+          "max": 0.22,
+          "default": 0.16,
+          "scale": "linear",
+          "description": "leaflet len (m)"
+        },
+        "bloom_size": {
+          "min": 0.1,
+          "max": 0.22,
+          "default": 0.15,
+          "scale": "linear",
+          "description": "bloom size (m)"
+        },
+        "skirt_floor": {
+          "min": 0.3,
+          "max": 0.9,
+          "default": 0.6,
+          "scale": "linear",
+          "description": "skirt floor (m)"
+        }
+      }
+    },
+    {
+      "species_id": "weeping_pothos_cascade",
+      "category": "weeping",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/weeping_pothos_cascade.rp",
+      "sha256": "0c8c45052a4f20bc4d8822798f2a5602a0737200edc864dc0a416be0bce484b4",
+      "common_name": "Golden Pothos Cascade",
+      "botanical_name": "Epipremnum aureum",
+      "description": "Hanging tropical vine overflowing an elevated crown with cascading stems of broad heart-shaped cupped leaves.",
+      "tags": [
+        "weeping",
+        "vine",
+        "tropical",
+        "pothos",
+        "cupped_leaf"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "query-position",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stand_h": {
+          "min": 1.9,
+          "max": 3.3,
+          "default": 2.55,
+          "scale": "linear",
+          "description": "stand h (m)"
+        },
+        "pot_radius": {
+          "min": 0.34,
+          "max": 0.64,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "pot radius (m)"
+        },
+        "node_dist": {
+          "min": 0.2,
+          "max": 0.38,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "node dist (m)"
+        },
+        "cup_leaf_len": {
+          "min": 0.26,
+          "max": 0.52,
+          "default": 0.38,
+          "scale": "linear",
+          "description": "cup leaf len (m)"
+        },
+        "floor_margin": {
+          "min": 0.16,
+          "max": 0.55,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "floor margin (m)"
+        }
+      }
+    },
+    {
+      "species_id": "weeping_serbian_spruce",
+      "category": "weeping",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/weeping_serbian_spruce.rp",
+      "sha256": "900f87ddda55e06ebaa57f32c72d54269a7a6c64a2c9163254ac813bdde3c1b9",
+      "common_name": "Weeping Serbian Spruce",
+      "botanical_name": "Picea omorika Pendula",
+      "description": "Narrow sinuous columnar conifer draped in tightly hugging vertical skirts of pendulous needle shoots pruned above ground via ?P.",
+      "tags": [
+        "weeping",
+        "conifer",
+        "columnar",
+        "skirt",
+        "spruce"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "spire_h": {
+          "min": 5.4,
+          "max": 9.0,
+          "default": 7.2,
+          "scale": "linear",
+          "description": "spire h (m)"
+        },
+        "base_rad": {
+          "min": 0.18,
+          "max": 0.34,
+          "default": 0.25,
+          "scale": "linear",
+          "description": "base rad (m)"
+        },
+        "skirt_reach": {
+          "min": 0.42,
+          "max": 0.9,
+          "default": 0.62,
+          "scale": "linear",
+          "description": "skirt reach (m)"
+        },
+        "shoot_step": {
+          "min": 0.26,
+          "max": 0.48,
+          "default": 0.36,
+          "scale": "linear",
+          "description": "shoot step (m)"
+        },
+        "needle_size": {
+          "min": 0.12,
+          "max": 0.25,
+          "default": 0.18,
+          "scale": "linear",
+          "description": "needle size (m)"
+        },
+        "ground_margin": {
+          "min": 0.22,
+          "max": 0.8,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "ground margin (m)"
+        }
+      }
+    },
+    {
+      "species_id": "weeping_silver_pear",
+      "category": "weeping",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/weeping_silver_pear.rp",
+      "sha256": "fc2f529cc6bf3b5e6d4741bdb10a854316767b6d100551dea603e6789d95e97e",
+      "common_name": "Weeping Silver Pear",
+      "botanical_name": "Pyrus salicifolia Pendula",
+      "description": "Graceful mounding small tree with arching limbs and cascading curtains of narrow silvery willow-like foliage.",
+      "tags": [
+        "weeping",
+        "mounding",
+        "pear",
+        "lance_leaf",
+        "pendulous"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_rise": {
+          "min": 1.5,
+          "max": 2.8,
+          "default": 2.35,
+          "scale": "linear",
+          "description": "trunk rise (m)"
+        },
+        "trunk_rad": {
+          "min": 0.18,
+          "max": 0.36,
+          "default": 0.26,
+          "scale": "linear",
+          "description": "trunk rad (m)"
+        },
+        "arm_span": {
+          "min": 1.3,
+          "max": 2.5,
+          "default": 1.85,
+          "scale": "linear",
+          "description": "arm span (m)"
+        },
+        "fan_pitch": {
+          "min": 42.0,
+          "max": 72.0,
+          "default": 58.0,
+          "scale": "linear",
+          "description": "fan pitch (deg)"
+        },
+        "tassel_step": {
+          "min": 0.28,
+          "max": 0.52,
+          "default": 0.4,
+          "scale": "linear",
+          "description": "tassel step (m)"
+        },
+        "blade_len": {
+          "min": 0.22,
+          "max": 0.46,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "blade len (m)"
+        },
+        "clearance_y": {
+          "min": 0.25,
+          "max": 0.85,
+          "default": 0.78,
+          "scale": "linear",
+          "description": "clearance y (m)"
+        },
+        "fall_gravity": {
+          "min": 0.24,
+          "max": 0.58,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "fall gravity factor"
+        }
+      }
+    },
+    {
+      "species_id": "weeping_spanish_moss",
+      "category": "weeping",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/weeping_spanish_moss.rp",
+      "sha256": "cd2878fd9793435dcaecba01a263ba5b224e74b2c9fb2fa9f6ccd9e18eaa4df0",
+      "common_name": "Spanish Moss Festoon",
+      "botanical_name": "Tillandsia usneoides",
+      "description": "Horizontal woody host limb draped in long sinusoidal wavy silvery-green festooned epiphyte curtains.",
+      "tags": [
+        "weeping",
+        "epiphyte",
+        "moss",
+        "festoon",
+        "wavy"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "query-position",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "limb_height": {
+          "min": 2.4,
+          "max": 4.1,
+          "default": 3.25,
+          "scale": "linear",
+          "description": "limb height (m)"
+        },
+        "limb_span": {
+          "min": 2.8,
+          "max": 4.8,
+          "default": 3.8,
+          "scale": "linear",
+          "description": "limb span (m)"
+        },
+        "trunk_rad": {
+          "min": 0.16,
+          "max": 0.34,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "trunk rad (m)"
+        },
+        "wave_step": {
+          "min": 0.2,
+          "max": 0.38,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "wave step (m)"
+        },
+        "wave_amp": {
+          "min": 12.0,
+          "max": 32.0,
+          "default": 22.0,
+          "scale": "linear",
+          "description": "wave amp (deg)"
+        },
+        "scale_len": {
+          "min": 0.14,
+          "max": 0.28,
+          "default": 0.2,
+          "scale": "linear",
+          "description": "scale len (m)"
+        },
+        "floor_gap": {
+          "min": 0.18,
+          "max": 0.65,
+          "default": 0.32,
+          "scale": "linear",
+          "description": "floor gap (m)"
+        }
+      }
+    },
+    {
+      "species_id": "weeping_string_of_pearls",
+      "category": "weeping",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/weeping_string_of_pearls.rp",
+      "sha256": "52715ac377e392d4c60567e45ad718f8436d9a0d048c82132a9c3ad613ccdc62",
+      "common_name": "String of Pearls Succulent",
+      "botanical_name": "Curio rowleyanus",
+      "description": "Elevated hanging succulent spilling trailing thread-like stems strung with pinched-GC spherical green beads.",
+      "tags": [
+        "weeping",
+        "succulent",
+        "beaded",
+        "trailing",
+        "pedestal"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stand_height": {
+          "min": 2.0,
+          "max": 3.4,
+          "default": 2.65,
+          "scale": "linear",
+          "description": "stand height (m)"
+        },
+        "bowl_radius": {
+          "min": 0.36,
+          "max": 0.72,
+          "default": 0.54,
+          "scale": "linear",
+          "description": "bowl radius (m)"
+        },
+        "bead_spacing": {
+          "min": 0.15,
+          "max": 0.28,
+          "default": 0.21,
+          "scale": "linear",
+          "description": "bead spacing (m)"
+        },
+        "pearl_radius": {
+          "min": 0.06,
+          "max": 0.12,
+          "default": 0.095,
+          "scale": "linear",
+          "description": "pearl radius (m)"
+        },
+        "ground_clear": {
+          "min": 0.14,
+          "max": 0.5,
+          "default": 0.22,
+          "scale": "linear",
+          "description": "ground clear (m)"
+        }
+      }
+    },
+    {
+      "species_id": "weeping_white_mulberry",
+      "category": "weeping",
+      "split": "train",
+      "batch": "batch_1",
+      "path": "archetypes/weeping_white_mulberry.rp",
+      "sha256": "46b78ed68504c53785d9ab57ba349ab2ff3acc88418c5055858675bf69c4fa9b",
+      "common_name": "Weeping White Mulberry",
+      "botanical_name": "Morus alba Pendula",
+      "description": "Compact mushroom-dome umbrella tree whose straight trunk bursts into vertical curtains of lobed leaves stopping near ground via ?P.",
+      "tags": [
+        "weeping",
+        "umbrella",
+        "mulberry",
+        "lobed_leaf",
+        "dome"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stem_height": {
+          "min": 1.6,
+          "max": 2.8,
+          "default": 2.15,
+          "scale": "linear",
+          "description": "stem height (m)"
+        },
+        "stem_width": {
+          "min": 0.2,
+          "max": 0.42,
+          "default": 0.3,
+          "scale": "linear",
+          "description": "stem width (m)"
+        },
+        "dome_radius": {
+          "min": 0.85,
+          "max": 1.75,
+          "default": 1.25,
+          "scale": "linear",
+          "description": "dome radius (m)"
+        },
+        "vine_step": {
+          "min": 0.26,
+          "max": 0.48,
+          "default": 0.36,
+          "scale": "linear",
+          "description": "vine step (m)"
+        },
+        "leaf_scale": {
+          "min": 0.24,
+          "max": 0.46,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "leaf scale (m)"
+        },
+        "trim_height": {
+          "min": 0.2,
+          "max": 0.7,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "trim height (m)"
+        }
+      }
+    }
+  ]
 }

@@ -212,7 +212,16 @@ def _build_minimal_repo(tmp_path: Path) -> Path:
         fake / "benchmarks" / "v2",
         ignore=shutil.ignore_patterns("runs"),
     )
-    shutil.copytree(repo_root / "synth_corpus", fake / "synth_corpus")
+    (fake / "synth_corpus").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(
+        repo_root / "synth_corpus" / "species_plan.json",
+        fake / "synth_corpus" / "species_plan.json",
+    )
+    (fake / "synth_corpus" / "manifest.json").write_text(
+        '{"schema_version": 1, "species": []}\n',
+        encoding="utf-8",
+        newline="\n",
+    )
     return fake
 
 

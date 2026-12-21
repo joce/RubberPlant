@@ -1,0 +1,71 @@
+(* Japanese Umbrella Pine (Sciadopitys verticillata):
+   Dense narrow conical conifer whose shoot tips carry distinctive radiating
+   umbrella-spoke whorls of long thick needles. Deterministic grammar. *)
+
+let tier_num    = 13;
+let step_h      = 0.48;
+let trunk_w     = 0.34;
+let base_span   = 1.56;
+let spoke_len   = 0.34;
+let spoke_count = 14;
+let droop       = 0.012;
+
+settings { derivations = 42; width_scale = 1; tropism = (0, -1, 0); elasticity = droop; }
+
+fn umb_wob(i) = sin(i * 93.0 + 5.0);
+fn umb_reach(t) = base_span * lerp(1.04, 0.18, clamp(t, 0, 1) ^ 0.94);
+fn umb_pitch(t) = lerp(74.0, 38.0, smoothstep(0.0, 0.96, clamp(t, 0, 1)));
+
+axiom:
+  '(2) !(trunk_w * 1.18) ContourSides(10) StartGC
+    F(0.24) !(trunk_w * 1.04) F(0.36) !(trunk_w * 0.94) F(0.30)
+  EndGC
+  UmbAxis(0, round(tier_num));
+
+UmbAxis(k, n) :
+  when k < n ->
+    '(2) !(trunk_w * lerp(0.88, 0.14, k / max(1, n))) F(step_h * lerp(1.02, 0.78, k / max(1, n)))
+    UmbRing(0, 5, 137.5 * k + 18.0, umb_pitch(k / max(1, n)), umb_reach(k / max(1, n)), trunk_w * lerp(0.24, 0.08, k / max(1, n)), k / max(1, n))
+    UmbAxis(k + 1, n)
+  else ->
+    '(2) !(0.036) F(step_h * 0.54)
+    UmbRing(0, 4, 30.0, 34.0, base_span * 0.14, 0.020, 1.0)
+    !(0.024) F(step_h * 0.36)
+    UmbrellaWhorl(spoke_len * 0.58, round(spoke_count));
+
+UmbRing(i, m, a0, pitch, r, w, ht) :
+  when i < m ->
+    [ /(a0 + i * (360.0 / m) + umb_wob(i + a0) * 7.0) &(pitch + umb_wob(i * 3.0) * 3.0) $
+      UmbArm(r * (0.94 + umb_wob(i * 5.0) * 0.08), w, max(1, round(lerp(2.0, 1.0, ht))), 1 - 2 * (i % 2), ht) ]
+    UmbRing(i + 1, m, a0, pitch, r, w, ht)
+  else -> empty;
+
+UmbArm(l, w, rem, sgn, ht) :
+  when rem > 1 ->
+    '(2) !(w) F(l * 0.46) +(7 * sgn) ^(10.0)
+    [ +(44) ^(14) $ UmbShoot(l * 0.58, max(0.015, w * 0.60), ht) ]
+    [ -(44) ^(14) $ UmbShoot(l * 0.58, max(0.015, w * 0.60), ht) ]
+    UmbArm(l * 0.78, max(0.018, w * 0.72), rem - 1, -sgn, ht)
+  else ->
+    '(2) !(w) F(l * 0.42) ^(14)
+    [ +(36) ^(14) UmbrellaWhorl(spoke_len * lerp(0.98, 0.56, ht), round(spoke_count)) ]
+    [ -(36) ^(14) UmbrellaWhorl(spoke_len * lerp(0.98, 0.56, ht), round(spoke_count)) ]
+    UmbrellaWhorl(spoke_len * lerp(1.08, 0.62, ht), round(spoke_count));
+
+UmbShoot(l, w, ht) ->
+  '(2) !(w) F(l * 0.44) ^(16)
+  [ +(38) ^(12) UmbrellaWhorl(spoke_len * lerp(0.92, 0.54, ht), round(spoke_count)) ]
+  [ -(38) ^(12) UmbrellaWhorl(spoke_len * lerp(0.92, 0.54, ht), round(spoke_count)) ]
+  UmbrellaWhorl(spoke_len * lerp(1.02, 0.60, ht), round(spoke_count));
+
+(* Radiating umbrella-spoke whorl of thick Sciadopitys double needles *)
+UmbrellaWhorl(s, m) :
+  when m > 0 ->
+    [ /(m * (360.0 / max(1, spoke_count))) +(76) SpokeRib(s) ]
+    UmbrellaWhorl(s, m - 1)
+  else ->
+    '(1) !(0.022) F(s * 0.14)
+    [ +(34) F(s * 0.34) ] /(120) [ +(34) F(s * 0.34) ] /(120) [ +(34) F(s * 0.34) ];
+
+SpokeRib(s) as
+  '(1) !(0.024) F(s * 0.48) &(10) !(0.018) F(s * 0.42) &(10) !(0.012) F(s * 0.24);

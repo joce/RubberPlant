@@ -1,0 +1,90 @@
+(* Yellow Poplar / Tulip Tree (Liriodendron tulipifera):
+   Towering straight columnar trunk rising into a high oblong crown dotted with
+   4-lobed truncated tulip leaves and cupped yellow-orange chalice blooms. *)
+
+let bole_h     = 3.85;
+let trunk_w    = 0.48;
+let tier_step  = 0.84;
+let limb_len   = 1.88;
+let limb_pitch = 56.0;
+let leaf_s     = 0.54;
+let cup_s      = 0.42;
+
+settings { derivations = 16; width_scale = 1; }
+
+fn tlp_trunk_r(t) = trunk_w * (lerp(1.0, 0.16, clamp(t, 0, 1) ^ 0.86) + 0.28 * (1.0 - smoothstep(0.0, 0.24, clamp(t, 0, 1))) ^ 2.0);
+fn tlp_crown(t)   = limb_len * (0.48 + 0.64 * sin(clamp(t, 0, 1) * 165.0 + 14.0));
+
+axiom:
+  '(2) !(tlp_trunk_r(0.0)) ContourSides(12) StartGC
+    F(bole_h * 0.25) !(tlp_trunk_r(0.08)) F(bole_h * 0.25)
+    !(tlp_trunk_r(0.16)) F(bole_h * 0.25) !(tlp_trunk_r(0.24)) F(bole_h * 0.25)
+  EndGC
+  TlpTrunk(0, 7);
+
+TlpTrunk(idx, n) :
+  when idx < n ->
+    '(2) !(tlp_trunk_r(0.24 + 0.68 * idx / n)) ContourSides(lerp(10, 6, idx >= 4)) StartGC
+      F(tier_step * 0.50) !(tlp_trunk_r(0.24 + 0.68 * (idx + 1) / n)) F(tier_step * 0.50)
+    EndGC
+    TlpWhorl(idx, idx / n)
+    TlpTrunk(idx + 1, n)
+  else ->
+    '(2) !(0.032) ContourSides(6) StartGC F(tier_step * 0.62) !(0.014) F(tier_step * 0.52) EndGC
+    TlpTipBlooms(cup_s);
+
+TlpWhorl(idx, t) ->
+  TlpRing(0, 4, idx * 137.508 + 18.0, lerp(limb_pitch + 8.0, limb_pitch - 16.0, t), tlp_crown(t), max(0.022, tlp_trunk_r(0.24 + 0.68 * t) * 0.36), lerp(2, 1, t >= 0.68));
+
+TlpRing(j, m, a0, pitch, len, w, d) :
+  when j < m ->
+    [ /(a0 + j * (360.0 / m)) &(pitch)
+      TlpBranch(len * (0.94 + 0.10 * sin(j * 89.0 + a0)), w, d, 1 - 2 * (j % 2)) ]
+    TlpRing(j + 1, m, a0, pitch, len, w, d)
+  else -> empty;
+
+TlpBranch(len, w, depth, sgn) :
+  when depth >= 2 ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(len * 0.46) ^(8.0) !(max(0.016, w * 0.70)) F(len * 0.54)
+    EndGC
+    [ +(42.0 * sgn) ^(12.0) $ TlpBranch(len * 0.72, max(0.014, w * 0.62), 1, -sgn) ]
+    [ -(40.0 * sgn) ^(10.0) $ TlpTwig(len * 0.64, max(0.012, w * 0.58), sgn) ]
+    ^(10.0) TlpBranch(len * 0.76, max(0.014, w * 0.62), 1, sgn)
+  else ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(len * 0.50) ^(10.0) !(max(0.011, w * 0.66)) F(len * 0.50)
+    EndGC
+    [ +(44.0 * sgn) ^(12.0) TlpTwig(len * 0.66, max(0.010, w * 0.58), -sgn) ]
+    [ -(42.0 * sgn) ^(10.0) TlpTwig(len * 0.64, max(0.010, w * 0.56),  sgn) ]
+    TlpTipBlooms(cup_s);
+
+TlpTwig(len, w, sgn) ->
+  '(2) !(w) F(len * 0.44)
+  [ +(48.0 * sgn) &(8.0) TlpLeaf(leaf_s * 0.96) ]
+  [ -(48.0 * sgn) &(8.0) TlpLeaf(leaf_s * 0.92) ]
+  F(len * 0.42)
+  [ ^(20.0) $ TlpChalice(cup_s * 0.94) ]
+  TlpLeaf(leaf_s * 1.02);
+
+TlpTipBlooms(cs) ->
+  [ +(36.0) &(10.0) TlpLeaf(leaf_s * 0.96) ]
+  [ -(36.0) &(10.0) TlpLeaf(leaf_s * 0.96) ]
+  [ /(90.0) +(34.0) TlpLeaf(leaf_s * 0.92) ]
+  ^(14.0) $ TlpChalice(cs);
+
+(* Upright cupped yellow-orange chalice tulip bloom built with ContourCup petals *)
+TlpChalice(s) as
+  '(2) !(0.010) F(s * 0.32)
+  [ /(0)   &(34.0) '(7) ContourCup(0.65) ContourSides(6) StartGC !(s * 0.08) F(s * 0.14) '(3) !(s * 0.28) F(s * 0.44) !(s * 0.22) F(s * 0.36) !(s * 0.04) F(s * 0.10) EndGC ]
+  [ /(60)  &(34.0) '(7) ContourCup(0.65) ContourSides(6) StartGC !(s * 0.08) F(s * 0.14) '(3) !(s * 0.28) F(s * 0.44) !(s * 0.22) F(s * 0.36) !(s * 0.04) F(s * 0.10) EndGC ]
+  [ /(120) &(34.0) '(7) ContourCup(0.65) ContourSides(6) StartGC !(s * 0.08) F(s * 0.14) '(3) !(s * 0.28) F(s * 0.44) !(s * 0.22) F(s * 0.36) !(s * 0.04) F(s * 0.10) EndGC ]
+  [ /(180) &(34.0) '(7) ContourCup(0.65) ContourSides(6) StartGC !(s * 0.08) F(s * 0.14) '(3) !(s * 0.28) F(s * 0.44) !(s * 0.22) F(s * 0.36) !(s * 0.04) F(s * 0.10) EndGC ]
+  [ /(240) &(34.0) '(7) ContourCup(0.65) ContourSides(6) StartGC !(s * 0.08) F(s * 0.14) '(3) !(s * 0.28) F(s * 0.44) !(s * 0.22) F(s * 0.36) !(s * 0.04) F(s * 0.10) EndGC ]
+  [ /(300) &(34.0) '(7) ContourCup(0.65) ContourSides(6) StartGC !(s * 0.08) F(s * 0.14) '(3) !(s * 0.28) F(s * 0.44) !(s * 0.22) F(s * 0.36) !(s * 0.04) F(s * 0.10) EndGC ];
+
+(* Distinctive 4-lobed notched-top Liriodendron tulip leaf *)
+TlpLeaf(s) as
+  '(1) F(s * 0.20)
+  { . +(84.0) f(s * 0.30) -(104.0) f(s * 0.16) +(74.0) f(s * 0.32) -(112.0) f(s * 0.24)
+      +(62.0) f(s * 0.24) -(112.0) f(s * 0.32) +(74.0) f(s * 0.16) -(104.0) f(s * 0.30) };

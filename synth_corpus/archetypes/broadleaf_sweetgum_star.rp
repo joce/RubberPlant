@@ -1,0 +1,95 @@
+(* American Sweetgum (Liquidambar styraciflua):
+   Pyramidal-to-oval tree with straight central leader, horizontal tiered limbs,
+   brilliant 5-pointed star autumn leaves, and hanging ribbed seed spheres. *)
+
+let bole_h     = 2.15;
+let tier_step  = 0.80;
+let trunk_w    = 0.44;
+let limb_r     = 1.88;
+let tier_pitch = 62.0;
+let star_s     = 0.46;
+let burr_r     = 0.10;
+
+settings { derivations = 16; width_scale = 1; }
+
+fn swg_wob(k)     = sin(k * 103.0 + 9.0);
+fn swg_trunk(t)   = trunk_w * (lerp(1.0, 0.12, clamp(t, 0, 1) ^ 0.92) + 0.34 * (1.0 - smoothstep(0.0, 0.26, clamp(t, 0, 1))) ^ 2.0);
+fn swg_reach(t)   = limb_r * lerp(1.08, 0.24, clamp(t, 0, 1) ^ 1.08);
+
+axiom:
+  '(2) !(swg_trunk(0.0)) ContourSides(12) StartGC
+    F(bole_h * 0.34) !(swg_trunk(0.08)) F(bole_h * 0.34) !(swg_trunk(0.16)) F(bole_h * 0.32)
+  EndGC
+  SwgLeader(0, 9);
+
+SwgLeader(k, total) :
+  when k < total ->
+    '(2) !(swg_trunk(0.16 + 0.78 * k / total)) ContourSides(lerp(10, 6, k >= 5)) StartGC
+      F(tier_step * 0.50) +(swg_wob(k) * 1.1)
+      !(swg_trunk(0.16 + 0.78 * (k + 1) / total)) F(tier_step * 0.50)
+    EndGC
+    SwgTier(k, k / total)
+    SwgLeader(k + 1, total)
+  else ->
+    '(2) !(0.028) ContourSides(6) StartGC F(tier_step * 0.65) !(0.012) F(tier_step * 0.50) EndGC
+    SwgCluster(star_s * 0.95, 1);
+
+SwgTier(k, t) ->
+  SwgSpokes(0, lerp(5, 3, t >= 0.65), k * 137.508 + 21.0, lerp(tier_pitch, 34.0, t), swg_reach(t), max(0.022, swg_trunk(0.16 + 0.76 * t) * 0.38), lerp(2, 1, t >= 0.55), t);
+
+SwgSpokes(j, count, a0, pitch, r, w, d, t) :
+  when j < count ->
+    [ /(a0 + j * (360.0 / count) + swg_wob(j + a0) * 10.0)
+      &(pitch + swg_wob(j * 3.0 + a0) * 3.5)
+      SwgLimb(r * (0.92 + 0.12 * swg_wob(j * 5.0 + a0)), w, d, 1 - 2 * (j % 2)) ]
+    SwgSpokes(j + 1, count, a0, pitch, r, w, d, t)
+  else -> empty;
+
+SwgLimb(len, w, depth, sgn) :
+  when depth >= 2 ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(len * 0.48) SwgTwist(7.0 * sgn) ^(5.0) !(max(0.016, w * 0.68)) F(len * 0.52)
+    EndGC
+    [ +(44.0 * sgn) ^(8.0)  $ SwgLimb(len * 0.72, max(0.014, w * 0.62), 1, -sgn) ]
+    [ -(44.0 * sgn) ^(6.0)  $ SwgLimb(len * 0.68, max(0.014, w * 0.60), 1,  sgn) ]
+    [ $ &(158.0) SwgBurrDrop(burr_r) ]
+    ^(6.0) SwgLimb(len * 0.76, max(0.014, w * 0.62), 1, sgn)
+  else ->
+    '(2) !(w) ContourSides(6) StartGC
+      F(len * 0.52) SwgTwist(6.0 * sgn) ^(6.0) !(max(0.010, w * 0.64)) F(len * 0.48)
+    EndGC
+    [ +(46.0 * sgn) ^(10.0) SwgCluster(star_s * 0.94, -sgn) ]
+    [ -(44.0 * sgn) ^(8.0)  SwgCluster(star_s * 0.92,  sgn) ]
+    SwgCluster(star_s * 1.02, sgn);
+
+SwgTwist(a) : weight 0.52 -> +(a) weight 0.48 -> -(a);
+
+SwgCluster(s, sgn) ->
+  '(2) !(0.008) F(s * 0.30)
+  [ +(52.0 * sgn) &(14.0) SwgAutumn SwgStarLeaf(s * 0.98) ]
+  [ -(50.0 * sgn) &(12.0) SwgAutumn SwgStarLeaf(s * 0.94) ]
+  [ /(74.0 * sgn) ^(18.0) SwgAutumn SwgStarLeaf(s * 1.04) ]
+  SwgAutumn SwgStarLeaf(s * 0.96);
+
+SwgAutumn :
+  weight 0.36 -> '(4)
+  weight 0.28 -> '(7)
+  weight 0.22 -> '(3)
+  weight 0.14 -> '(6);
+
+(* Hanging spherical sweetgum burr seed fruit *)
+SwgBurrDrop(r) as
+  '(2) !(0.007) F(r * 3.4)
+  '(0) ContourCircle ContourSides(8) StartGC
+    !(0) F(0.001)
+    !(r * 0.85) F(r * 0.36)
+    !(r * 1.05) F(r * 0.48)
+    !(r * 0.80) F(r * 0.36)
+    !(0) F(0.001)
+  EndGC;
+
+(* Crisp 5-pointed star-shaped Liquidambar leaf *)
+SwgStarLeaf(s) as
+  F(s * 0.18)
+  { . +(96.0) f(s * 0.30) -(134.0) f(s * 0.18) +(102.0) f(s * 0.36) -(140.0) f(s * 0.22) +(102.0) f(s * 0.40)
+      -(136.0) f(s * 0.40) +(102.0) f(s * 0.22) -(140.0) f(s * 0.36) +(102.0) f(s * 0.18) -(134.0) f(s * 0.30) };

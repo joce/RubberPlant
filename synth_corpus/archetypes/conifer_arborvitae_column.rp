@@ -1,0 +1,66 @@
+(* Eastern Arborvitae (Thuja occidentalis):
+   Compact columnar evergreen spire clothed to the base in dense upright
+   vertical fan-like scale-foliage sprays. Deterministic grammar. *)
+
+let tier_num    = 17;
+let step_h      = 0.34;
+let trunk_w     = 0.26;
+let max_radius  = 0.92;
+let fan_len     = 0.38;
+let fan_pitch   = 38.0;
+let droop       = 0.008;
+
+settings { derivations = 26; width_scale = 1; tropism = (0, -1, 0); elasticity = droop; }
+
+fn thuja_wob(i) = sin(i * 67.0 + 15.0);
+fn thuja_env(t) =
+  max_radius * lerp(0.76, 1.06, smoothstep(0.0, 0.24, clamp(t, 0, 1)))
+             * lerp(1.0, 0.14, smoothstep(0.26, 0.98, clamp(t, 0, 1)) ^ 1.15);
+fn thuja_ang(t) = lerp(fan_pitch + 14.0, 20.0, smoothstep(0.0, 0.98, clamp(t, 0, 1)));
+
+axiom:
+  '(2) !(trunk_w * 1.14) ContourSides(8) StartGC
+    F(0.16) !(trunk_w) F(0.18)
+  EndGC
+  ColumnTier(0, 6, 12.0, 56.0, max_radius * 0.72, trunk_w * 0.22, 0.0)
+  ColumnAxis(0, round(tier_num));
+
+ColumnAxis(k, n) :
+  when k < n ->
+    '(2) !(trunk_w * lerp(0.92, 0.10, k / max(1, n))) F(step_h * lerp(0.98, 0.78, k / max(1, n)))
+    ColumnTier(0, 6, 137.5 * k + 11.0, thuja_ang(k / max(1, n)), thuja_env(k / max(1, n)), trunk_w * lerp(0.20, 0.06, k / max(1, n)), k / max(1, n))
+    ColumnAxis(k + 1, n)
+  else ->
+    '(2) !(0.028) F(step_h * 0.56)
+    ColumnTier(0, 4, 42.0, 22.0, max_radius * 0.16, 0.018, 1.0)
+    !(0.018) F(step_h * 0.36)
+    VerticalFan(fan_len * 0.92);
+
+ColumnTier(i, m, a0, pitch, r, w, ht) :
+  when i < m ->
+    [ /(a0 + i * (360.0 / m) + thuja_wob(i + a0) * 7.0) &(pitch + thuja_wob(i * 3.0) * 3.0)
+      ColumnSprig(r * (0.94 + thuja_wob(i * 5.0) * 0.08), w, ht) ]
+    ColumnTier(i + 1, m, a0, pitch, r, w, ht)
+  else -> empty;
+
+ColumnSprig(l, w, ht) ->
+  '(2) !(w) F(l * 0.42)
+  [ +(30) ^(14) /(90) VerticalFan(fan_len * lerp(1.04, 0.68, ht)) ]
+  [ -(30) ^(14) /(90) VerticalFan(fan_len * lerp(1.04, 0.68, ht)) ]
+  ^(12) !(max(0.012, w * 0.68)) F(l * 0.34)
+  [ +(24) ^(16) /(90) VerticalFan(fan_len * lerp(0.96, 0.64, ht)) ]
+  [ -(24) ^(16) /(90) VerticalFan(fan_len * lerp(0.96, 0.64, ht)) ]
+  ^(14) VerticalFan(fan_len * lerp(1.02, 0.68, ht));
+
+(* Upright palmate flat fan of arborvitae scale foliage *)
+VerticalFan(s) as
+  '(1) !(0.017) F(s * 0.18)
+  [ +(46) { . +(10) F(s * 0.24) -(20) F(s * 0.24) -(160) F(s * 0.24) -(20) F(s * 0.24) } ]
+  [ -(46) { . +(10) F(s * 0.24) -(20) F(s * 0.24) -(160) F(s * 0.24) -(20) F(s * 0.24) } ]
+  F(s * 0.18)
+  [ +(32) { . +(10) F(s * 0.26) -(20) F(s * 0.26) -(160) F(s * 0.26) -(20) F(s * 0.26) } ]
+  [ -(32) { . +(10) F(s * 0.26) -(20) F(s * 0.26) -(160) F(s * 0.26) -(20) F(s * 0.26) } ]
+  F(s * 0.16)
+  [ +(18) { . +(10) F(s * 0.22) -(20) F(s * 0.22) -(160) F(s * 0.22) -(20) F(s * 0.22) } ]
+  [ -(18) { . +(10) F(s * 0.22) -(20) F(s * 0.22) -(160) F(s * 0.22) -(20) F(s * 0.22) } ]
+  { . +(12) F(s * 0.28) -(24) F(s * 0.28) -(156) F(s * 0.28) -(24) F(s * 0.28) };

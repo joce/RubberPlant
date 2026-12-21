@@ -1,0 +1,86 @@
+(* Great Basin Bristlecone Pine (Pinus longaeva):
+   Ancient twisted subalpine survivor combining bleached sculpted deadwood snags
+   with winding living bark limbs crowned in dense bottlebrush needle foxtails. *)
+
+let trunk_h     = 4.8;
+let trunk_w     = 0.62;
+let twist_deg   = 18.0;
+let snag_len    = 2.15;
+let live_reach  = 2.25;
+let foxtail_len = 0.72;
+let droop       = 0.010;
+
+settings { derivations = 20; width_scale = 1; tropism = (0, -1, 0); elasticity = droop; }
+
+fn gnarl(i) = sin(i * 67.0 + 5.0);
+
+axiom:
+  '(2) !(trunk_w * 1.32) ContourSides(10) StartGC
+    F(trunk_h * 0.14) +(twist_deg * 0.6) /(24)
+    !(trunk_w * 1.08) F(trunk_h * 0.16) -(twist_deg * 0.8) /(32)
+    !(trunk_w * 0.90) F(trunk_h * 0.16) +(twist_deg * 1.1) /(28)
+    !(trunk_w * 0.72) F(trunk_h * 0.16) -(twist_deg * 0.5) /(22)
+    !(trunk_w * 0.50) F(trunk_h * 0.14)
+    !(trunk_w * 0.34) F(trunk_h * 0.06)
+  EndGC
+  [ /(40) &(46) DeadSnag(snag_len * 0.92, trunk_w * 0.34, 3) ]
+  [ /(210) &(62) DeadSnag(snag_len * 0.74, trunk_w * 0.28, 2) ]
+  [ /(310) &(28) DeadSnag(snag_len * 0.82, trunk_w * 0.26, 2) ]
+  AncientCrown(0, 5);
+
+AncientCrown(k, n) :
+  when k < n ->
+    [ /(k * 92.0 + gnarl(k) * 24.0) &(lerp(36.0, 68.0, k / max(1, n)))
+      LiveRibbon(live_reach * (0.86 + gnarl(k * 3.0) * 0.18), trunk_w * lerp(0.36, 0.22, k / max(1, n)), 3 - (k == 3)) ]
+    AncientCrown(k + 1, n)
+  else ->
+    [ &(18) DeadSnag(snag_len * 0.64, trunk_w * 0.18, 2) ]
+    [ /(165) &(26) LiveRibbon(live_reach * 0.62, trunk_w * 0.22, 2) ];
+
+(* Bleached weathered deadwood snags in pale yellow-tan *)
+DeadSnag(l, w, rem) :
+  when rem > 1 ->
+    '(3) !(w) ContourSides(7) StartGC
+      F(l * 0.42) +(twist_deg * 0.8) /(22)
+      !(max(0.025, w * 0.70)) F(l * 0.34) -(twist_deg * 0.6)
+      !(max(0.015, w * 0.42)) F(l * 0.24)
+    EndGC
+    [ +(48) &(18) DeadSnag(l * 0.56, max(0.020, w * 0.56), rem - 1) ]
+    [ -(38) ^(16) DeadSnag(l * 0.46, max(0.018, w * 0.48), rem - 1) ]
+  else ->
+    '(3) !(w) ContourSides(5) StartGC
+      F(l * 0.48) +(twist_deg * 0.6) !(max(0.012, w * 0.45)) F(l * 0.38) !(0.0) F(l * 0.18)
+    EndGC;
+
+(* Living gnarled limb carrying dense foxtail bottlebrush shoots *)
+LiveRibbon(l, w, rem) :
+  when rem > 1 ->
+    '(2) !(w) ContourSides(7) StartGC
+      F(l * 0.38) GnarlBend(twist_deg * 0.7) /(26)
+      !(max(0.032, w * 0.74)) F(l * 0.34)
+    EndGC
+    [ +(42) ^(18) LiveRibbon(l * 0.66, max(0.028, w * 0.64), rem - 1) ]
+    [ -(36) ^(24) LiveRibbon(l * 0.62, max(0.026, w * 0.60), rem - 1) ]
+    [ /(140) &(32) DeadSnag(l * 0.48, max(0.022, w * 0.46), 1) ]
+  else ->
+    '(2) !(w) F(l * 0.30) +(14) ^(24)
+    [ +(36) ^(22) FoxtailBrush(foxtail_len * 0.94) ]
+    [ -(34) ^(20) FoxtailBrush(foxtail_len * 0.90) ]
+    [ /(90) +(28) ^(26) FoxtailBrush(foxtail_len * 0.86) ]
+    ^(20) FoxtailBrush(foxtail_len * 1.08);
+
+GnarlBend(a) :
+  weight 0.55 -> +(a)
+  weight 0.45 -> -(a);
+
+(* Dense dark-green bristlecone foxtail bottlebrush shoot *)
+FoxtailBrush(s) as
+  '(2) !(0.028) F(s * 0.12)
+  '(1) !(0.024)
+  [ +(62) F(s * 0.34) ] /(72) [ +(62) F(s * 0.34) ] /(72) [ +(62) F(s * 0.34) ] /(72) [ +(62) F(s * 0.34) ] /(72) [ +(62) F(s * 0.34) ] F(s * 0.11) /(30)
+  [ +(58) F(s * 0.36) ] /(72) [ +(58) F(s * 0.36) ] /(72) [ +(58) F(s * 0.36) ] /(72) [ +(58) F(s * 0.36) ] /(72) [ +(58) F(s * 0.36) ] F(s * 0.11) /(30)
+  [ +(54) F(s * 0.38) ] /(72) [ +(54) F(s * 0.38) ] /(72) [ +(54) F(s * 0.38) ] /(72) [ +(54) F(s * 0.38) ] /(72) [ +(54) F(s * 0.38) ] F(s * 0.11) /(30)
+  [ +(50) F(s * 0.36) ] /(72) [ +(50) F(s * 0.36) ] /(72) [ +(50) F(s * 0.36) ] /(72) [ +(50) F(s * 0.36) ] /(72) [ +(50) F(s * 0.36) ] F(s * 0.11) /(30)
+  [ +(46) F(s * 0.34) ] /(72) [ +(46) F(s * 0.34) ] /(72) [ +(46) F(s * 0.34) ] /(72) [ +(46) F(s * 0.34) ] /(72) [ +(46) F(s * 0.34) ] F(s * 0.11) /(30)
+  [ +(40) F(s * 0.30) ] /(72) [ +(40) F(s * 0.30) ] /(72) [ +(40) F(s * 0.30) ] /(72) [ +(40) F(s * 0.30) ] /(72) [ +(40) F(s * 0.30) ] F(s * 0.10) /(30)
+  [ +(30) F(s * 0.24) ] /(72) [ +(30) F(s * 0.24) ] /(72) [ +(30) F(s * 0.24) ] /(72) [ +(30) F(s * 0.24) ] /(72) [ +(30) F(s * 0.24) ] F(s * 0.16);

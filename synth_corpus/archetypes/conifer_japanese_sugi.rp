@@ -1,0 +1,76 @@
+(* Japanese Sugi (Cryptomeria japonica):
+   Towering narrow conical spire with fibrous strongly tapered trunk and
+   crowded whorls of tufted drooping cord-like evergreen shoots. *)
+
+let tier_count  = 16;
+let step_len    = 0.54;
+let trunk_w     = 0.48;
+let base_reach  = 1.38;
+let cord_len    = 0.44;
+let droop       = 0.028;
+
+settings { derivations = 26; width_scale = 1; tropism = (0, -1, 0); elasticity = droop; }
+
+fn sugi_wob(i) = sin(i * 101.0 + 7.0);
+fn sugi_r(t) = base_reach * lerp(1.02, 0.14, clamp(t, 0, 1) ^ 0.90);
+fn sugi_pitch(t) = lerp(74.0, 32.0, smoothstep(0.0, 0.98, clamp(t, 0, 1)));
+
+axiom:
+  '(2) !(trunk_w * 1.28) ContourSides(12) StartGC
+    F(0.32) !(trunk_w * 1.08) F(0.56) !(trunk_w * 0.96) F(0.68) !(trunk_w * 0.88) F(0.62)
+  EndGC
+  SugiSpine(0, round(tier_count));
+
+SugiSpine(k, n) :
+  when k < n ->
+    '(2) !(trunk_w * lerp(0.84, 0.10, k / max(1, n))) F(step_len * lerp(1.06, 0.72, k / max(1, n)))
+    SugiTier(k, k / max(1, n))
+    SugiSpine(k + 1, n)
+  else ->
+    '(2) !(0.048) F(step_len * 0.56)
+    SugiRing(0, 4, 24.0, 26.0, base_reach * 0.20, 0.022, 1.0)
+    !(0.026) F(step_len * 0.42)
+    CordTassel(cord_len * 0.88);
+
+SugiTier(k, ht) :
+  weight 0.58 -> SugiRing(0, 5, 137.5 * k + 12.0, sugi_pitch(ht), sugi_r(ht), trunk_w * lerp(0.24, 0.08, ht), ht)
+  weight 0.42 -> SugiRing(0, 6, 137.5 * k + 34.0, sugi_pitch(ht) - 2.0, sugi_r(ht) * 0.94, trunk_w * lerp(0.22, 0.08, ht), ht);
+
+SugiRing(i, m, a0, pitch, r, w, ht) :
+  when i < m ->
+    [ /(a0 + i * (360.0 / m) + sugi_wob(i + a0) * 10.0) &(pitch + sugi_wob(i * 3.0) * 4.0) $
+      SugiBranch(r * (0.94 + sugi_wob(i * 5.0) * 0.10), w, max(1, round(lerp(2.0, 1.0, ht))), 1 - 2 * (i % 2)) ]
+    SugiRing(i + 1, m, a0, pitch, r, w, ht)
+  else -> empty;
+
+SugiBranch(l, w, rem, sgn) :
+  when rem > 1 ->
+    '(2) !(w) $ F(l * 0.46) SugiTurn(8.0 * sgn)
+    [ +(44) &(20) CordDrop(l * 0.58, max(0.014, w * 0.60)) ]
+    [ -(44) &(20) CordDrop(l * 0.58, max(0.014, w * 0.60)) ]
+    [ &(36) CordTassel(cord_len * 0.86) ]
+    SugiBranch(l * 0.78, max(0.016, w * 0.72), rem - 1, -sgn)
+  else ->
+    '(2) !(w) $ &(12) F(l * 0.42)
+    [ +(36) &(26) CordTassel(cord_len * 0.92) ]
+    [ -(36) &(26) CordTassel(cord_len * 0.92) ]
+    &(28) CordTassel(cord_len * 1.04);
+
+SugiTurn(a) :
+  weight 0.52 -> +(a)
+  weight 0.48 -> -(a);
+
+CordDrop(l, w) ->
+  '(2) !(w) $ &(18) F(l * 0.46)
+  [ +(36) &(24) CordTassel(cord_len * 0.84) ]
+  [ -(36) &(24) CordTassel(cord_len * 0.84) ]
+  &(28) CordTassel(cord_len * 0.92);
+
+(* Drooping cord-like rope tassel of Cryptomeria scale needles *)
+CordTassel(s) as
+  '(1) !(0.018) F(s * 0.14)
+  [ +(34) F(s * 0.24) ] /(90) [ +(34) F(s * 0.24) ] /(90) [ +(34) F(s * 0.24) ] /(90) [ +(34) F(s * 0.24) ] &(10) F(s * 0.16)
+  /(45) [ +(32) F(s * 0.24) ] /(90) [ +(32) F(s * 0.24) ] /(90) [ +(32) F(s * 0.24) ] /(90) [ +(32) F(s * 0.24) ] &(12) F(s * 0.16)
+  /(45) [ +(30) F(s * 0.22) ] /(90) [ +(30) F(s * 0.22) ] /(90) [ +(30) F(s * 0.22) ] /(90) [ +(30) F(s * 0.22) ] &(14) F(s * 0.16)
+  /(45) [ +(26) F(s * 0.20) ] /(120) [ +(26) F(s * 0.20) ] /(120) [ +(26) F(s * 0.20) ] &(14) F(s * 0.16)
+  /(45) [ +(20) F(s * 0.18) ] /(120) [ +(20) F(s * 0.18) ] /(120) [ +(20) F(s * 0.18) ] F(s * 0.16);
