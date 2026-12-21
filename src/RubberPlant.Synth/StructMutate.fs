@@ -449,8 +449,16 @@ let mutateAddWeight (seed: int64) (file: File) : MutationOutcome =
     match checkBaseline file with
     | None -> NotApplicable "input does not compile and run cleanly within budget"
     | Some(baseModel, baseWarns, baseStats) ->
+        let alreadyWeighted =
+            file
+            |> List.exists (function
+                | RuleItem(Production(_, ProdWeighted _, _)) -> true
+                | _ -> false)
+
         if Model.isTimed baseModel then
             NotApplicable "weighted productions are not allowed in timed models"
+        elif alreadyWeighted then
+            NotApplicable "input already contains weighted (`weight`) productions"
         else
             let firedSet =
                 baseStats.Derivation.RuleFirings
@@ -551,7 +559,13 @@ let mutateAddWeight (seed: int64) (file: File) : MutationOutcome =
                                     [ s0.Geometry; s1.Geometry; s2.Geometry; s3.Geometry ]
                                     |> List.distinct
 
-                                if distinctGeoms.Length >= 2 && totalPrimitives s0.Geometry > 0 then
+                                let allNonEmpty =
+                                    totalPrimitives s0.Geometry > 0
+                                    && totalPrimitives s1.Geometry > 0
+                                    && totalPrimitives s2.Geometry > 0
+                                    && totalPrimitives s3.Geometry > 0
+
+                                if distinctGeoms.Length >= 2 && allNonEmpty then
                                     found <- Some(candidateFile, head.Pred.Name, kind, weights)
                             | _ -> ()
 
@@ -575,7 +589,35 @@ let mutateAddWeight (seed: int64) (file: File) : MutationOutcome =
 
 // 3. StructInlineFn (reverse_ablation) ----------------------------------------
 
-let private inlineFnInExpr (decl: FnDecl) (expr: Expr) : Expr * int * bool =
+/// Analytically computes the post-substitution AST node count of `substExpr env body`
+/// without allocating any substituted AST, bailing out early once `cap + 1` is exceeded.
+let private estimateSubstNodeCount (argSizes: Map<string, int>) (cap: int) (body: Expr) : int =
+    let rec go (acc: int) (e: Expr) : int =
+        if acc > cap then
+            acc
+        else
+            match e with
+            | Num _ -> acc + 1
+            | Ident(n, _) ->
+                match argSizes.TryFind n with
+                | Some sz -> acc + sz
+                | None -> acc + 1
+            | Neg x
+            | Not x -> go (acc + 1) x
+            | Binary(_, a, b) ->
+                let acc1 = go (acc + 1) a
+                go acc1 b
+            | Call(_, args, _) ->
+                let mutable cur = acc + 1
+
+                for a in args do
+                    cur <- go cur a
+
+                cur
+
+    go 0 body
+
+let private inlineFnInExpr (decl: FnDecl) (expr: Expr) : Expr * int * int * bool =
     let paramNames = decl.Params |> List.map fst
     let arity = paramNames.Length
     let beforeSize = exprNodeCount expr
@@ -583,39 +625,65 @@ let private inlineFnInExpr (decl: FnDecl) (expr: Expr) : Expr * int * bool =
     let mutable callCount = 0
     let mutable overflow = false
 
-    let rec go (e: Expr) : Expr =
+    let rec go (e: Expr) : Expr * int =
         if overflow then
-            e
+            e, maxAllowed + 1
         else
             match e with
             | Call(n, args, _) when n = decl.Name && args.Length = arity ->
-                let inlinedArgs = args |> List.map go
+                let inlinedPairs = args |> List.map go
 
                 if overflow then
-                    e
+                    e, maxAllowed + 1
                 else
                     callCount <- callCount + 1
-                    let env = List.zip paramNames inlinedArgs |> Map.ofList
-                    let beta = substExpr env decl.Body
 
-                    if exprNodeCount beta > maxAllowed then
+                    let argSizes =
+                        List.zip paramNames (inlinedPairs |> List.map snd)
+                        |> Map.ofList
+
+                    let estNodes = estimateSubstNodeCount argSizes maxAllowed decl.Body
+
+                    if estNodes > maxAllowed then
                         overflow <- true
-                        e
+                        e, estNodes
                     else
-                        beta
-            | Call(n, args, p) -> Call(n, args |> List.map go, p)
-            | Neg x -> Neg(go x)
-            | Not x -> Not(go x)
-            | Binary(op, a, b) -> Binary(op, go a, go b)
+                        let env =
+                            List.zip paramNames (inlinedPairs |> List.map fst)
+                            |> Map.ofList
+
+                        let beta = substExpr env decl.Body
+                        beta, estNodes
+            | Call(n, args, p) ->
+                let pairs = args |> List.map go
+                let total = 1 + (pairs |> List.sumBy snd)
+                if total > maxAllowed then overflow <- true
+                Call(n, pairs |> List.map fst, p), total
+            | Neg x ->
+                let x', sz = go x
+                let total = 1 + sz
+                if total > maxAllowed then overflow <- true
+                Neg x', total
+            | Not x ->
+                let x', sz = go x
+                let total = 1 + sz
+                if total > maxAllowed then overflow <- true
+                Not x', total
+            | Binary(op, a, b) ->
+                let a', sa = go a
+                let b', sb = go b
+                let total = 1 + sa + sb
+                if total > maxAllowed then overflow <- true
+                Binary(op, a', b'), total
             | Num _
-            | Ident _ -> e
+            | Ident _ -> e, 1
 
-    let result = go expr
+    let result, finalSize = go expr
 
-    if not overflow && exprNodeCount result > maxAllowed then
+    if not overflow && finalSize > maxAllowed then
         overflow <- true
 
-    result, callCount, overflow
+    result, finalSize, callCount, overflow
 
 let mutateInlineFn (seed: int64) (file: File) : MutationOutcome =
     match checkBaseline file with
@@ -642,15 +710,20 @@ let mutateInlineFn (seed: int64) (file: File) : MutationOutcome =
             while found.IsNone && i < shuffled.Length do
                 let fnIdx, decl = shuffled[i]
                 let mutable totalCalls = 0
+                let mutable runningFileNodes = 0
                 let mutable overflow = false
 
                 let inlineExpr (e: Expr) =
                     if overflow then
                         e
                     else
-                        let res, cnt, ov = inlineFnInExpr decl e
+                        let res, sz, cnt, ov = inlineFnInExpr decl e
                         totalCalls <- totalCalls + cnt
-                        if ov then overflow <- true
+                        runningFileNodes <- runningFileNodes + sz
+
+                        if ov || runningFileNodes > maxFileNodes then
+                            overflow <- true
+
                         res
 
                 let withoutDecl =
@@ -661,7 +734,7 @@ let mutateInlineFn (seed: int64) (file: File) : MutationOutcome =
 
                 let candidate = mapFileExprs inlineExpr withoutDecl
 
-                if not overflow && totalCalls > 0 && fileExprNodeCount candidate <= maxFileNodes then
+                if not overflow && totalCalls > 0 && runningFileNodes <= maxFileNodes then
                     match verifyModel baseWarns 0L candidate with
                     | Some(_, _, candStats) when
                         candStats.Geometry = baseStats.Geometry
@@ -700,6 +773,73 @@ let private collectHeadContextNames (acc: HashSet<string>) (h: Head) =
 
     collectRightModNames acc h.Right
 
+/// Analytically checks post-inlining element and expression node counts before
+/// allocating any expanded `ActualString` for `StructInlineAs`.
+let private estimateInlineAsExpansion
+    (targetName: string)
+    (paramsList: Pattern list)
+    (body: ActualString)
+    (origElems: int)
+    (origExprs: int)
+    (maxElems: int)
+    (maxAddedElems: int)
+    (maxExprs: int)
+    (file: File)
+    : bool =
+    let bodyElemCount = actualElemCount body
+    let bodyMods = collectActualModules body
+    let bodyExprCount = actualStringExprNodeCount body
+    let mutable curElems = origElems - bodyElemCount
+    let mutable curExprs = origExprs - bodyExprCount
+    let mutable ok = true
+
+    let rec scan (elems: ActualString) =
+        for e in elems do
+            if ok then
+                match e with
+                | Module m when m.Name = targetName && m.Args.Length = paramsList.Length ->
+                    curElems <- curElems + (bodyElemCount - 1)
+
+                    if curElems > maxElems || (curElems - origElems) > maxAddedElems then
+                        ok <- false
+                    else
+                        let callArgExprs = m.Args |> List.sumBy exprNodeCount
+                        let mutable argSizeMap = Map.empty<string, int>
+
+                        for pat, arg in List.zip paramsList m.Args do
+                            match pat with
+                            | PVar(pn, _) -> argSizeMap <- argSizeMap.Add(pn, exprNodeCount arg)
+                            | PWild
+                            | PNum _ -> ()
+
+                        let exprCap = max 1 (maxExprs - curExprs + callArgExprs)
+                        let mutable expandedExprs = 0
+
+                        for bm in bodyMods do
+                            for ba in bm.Args do
+                                if expandedExprs <= exprCap then
+                                    expandedExprs <- expandedExprs + estimateSubstNodeCount argSizeMap (exprCap - expandedExprs) ba
+
+                        curExprs <- curExprs - callArgExprs + expandedExprs
+
+                        if curExprs > maxExprs then
+                            ok <- false
+                | Branch b -> scan b
+                | Module _
+                | Cut -> ()
+
+    for item in file do
+        if ok then
+            match item with
+            | Axiom(a, _) -> scan a
+            | RuleItem(Production _ as r) ->
+                for s in ruleSuccessors r do
+                    scan s
+            | TimedRuleItem tr -> scan tr.Successor
+            | _ -> ()
+
+    ok && curElems <= maxElems && (curElems - origElems) <= maxAddedElems && curExprs <= maxExprs
+
 let private inlineAsInString
     (targetName: string)
     (paramsList: Pattern list)
@@ -733,6 +873,7 @@ let mutateInlineAs (seed: int64) (file: File) : MutationOutcome =
     | None -> NotApplicable "input does not compile and run cleanly within budget"
     | Some(_, baseWarns, baseStats) ->
         let prodPreds = HashSet<string>(StringComparer.Ordinal)
+        let includeNames = HashSet<string>(StringComparer.Ordinal)
         let contextNames = HashSet<string>(StringComparer.Ordinal)
         let filterNames = HashSet<string>(StringComparer.Ordinal)
         let interpCounts = Dictionary<string, int>(StringComparer.Ordinal)
@@ -740,6 +881,7 @@ let mutateInlineAs (seed: int64) (file: File) : MutationOutcome =
 
         for item in file do
             match item with
+            | Include(name, _, _, _) -> includeNames.Add name |> ignore
             | Ignore(names, _)
             | Consider(names, _) ->
                 for n, _ in names do
@@ -764,6 +906,7 @@ let mutateInlineAs (seed: int64) (file: File) : MutationOutcome =
             | _ -> ()
 
         let allInterpPreds = Set.ofSeq interpCounts.Keys
+        let allProdPreds = Set.ofSeq prodPreds
 
         let eligible =
             file
@@ -782,16 +925,19 @@ let mutateInlineAs (seed: int64) (file: File) : MutationOutcome =
 
                     let bodyModNames = collectActualModules body |> List.map _.Name |> Set.ofList
 
-                    // Single-pass `as` semantics: body must not reference ANY `as` predecessor,
+                    // Single-pass `as` semantics: body must not reference ANY `as` predecessor
+                    // OR any production predecessor (which wouldn't fire during `as` expansion),
                     // and `name` must not appear inside another `as` rule body.
                     let singlePassSafe =
                         Set.isEmpty (Set.intersect bodyModNames allInterpPreds)
+                        && Set.isEmpty (Set.intersect bodyModNames allProdPreds)
                         && not (interpBodyUses.Contains name)
 
                     let contextFree = head.Left.IsEmpty && head.Right.IsEmpty
                     let uniqueInterp = interpCounts[name] = 1
                     let notProdOrCtx =
                         not (prodPreds.Contains name)
+                        && not (includeNames.Contains name)
                         && not (contextNames.Contains name)
                         && not (filterNames.Contains name)
                         && not (List.contains name Checker.turtleNames)
@@ -823,6 +969,9 @@ let mutateInlineAs (seed: int64) (file: File) : MutationOutcome =
         else
             let origElems = fileActualElemCount file
             let origExprs = fileExprNodeCount file
+            let maxElems = max 100 (4 * origElems)
+            let maxAddedElems = 350
+            let maxExprs = max 100 (4 * origExprs) + 500
             let mutable rng = Rng.create seed
             let shuffled = rngShuffle &rng (Array.ofList eligible)
             let mutable found: (File * FormalModule * int) option = None
@@ -830,36 +979,45 @@ let mutateInlineAs (seed: int64) (file: File) : MutationOutcome =
 
             while found.IsNone && i < shuffled.Length do
                 let ruleIdx, pred, body = shuffled[i]
-                let mutable calls = 0
 
-                let inlineStr (s: ActualString) =
-                    let res, c = inlineAsInString pred.Name pred.Params body s
-                    calls <- calls + c
-                    res
+                let withinPreCheck =
+                    estimateInlineAsExpansion
+                        pred.Name
+                        pred.Params
+                        body
+                        origElems
+                        origExprs
+                        maxElems
+                        maxAddedElems
+                        maxExprs
+                        file
 
-                let candidate =
-                    file
-                    |> List.indexed
-                    |> List.choose (fun (k, item) ->
-                        if k = ruleIdx then
-                            None
-                        else
-                            match item with
-                            | Axiom(a, p) -> Some(Axiom(inlineStr a, p))
-                            | RuleItem(Production _ as r) -> Some(RuleItem(mapRuleSuccessors inlineStr r))
-                            | TimedRuleItem tr -> Some(TimedRuleItem { tr with Successor = inlineStr tr.Successor })
-                            | other -> Some other)
+                if withinPreCheck then
+                    let mutable calls = 0
 
-                let newElems = fileActualElemCount candidate
-                let newExprs = fileExprNodeCount candidate
-                let withinElems = newElems <= max 100 (4 * origElems) && (newElems - origElems) <= 350
-                let withinExprs = newExprs <= max 100 (4 * origExprs) + 500
+                    let inlineStr (s: ActualString) =
+                        let res, c = inlineAsInString pred.Name pred.Params body s
+                        calls <- calls + c
+                        res
 
-                if calls > 0 && withinElems && withinExprs then
-                    match verifyModel baseWarns 0L candidate with
-                    | Some(_, _, candStats) when candStats.Geometry = baseStats.Geometry ->
-                        found <- Some(candidate, pred, calls)
-                    | _ -> ()
+                    let candidate =
+                        file
+                        |> List.indexed
+                        |> List.choose (fun (k, item) ->
+                            if k = ruleIdx then
+                                None
+                            else
+                                match item with
+                                | Axiom(a, p) -> Some(Axiom(inlineStr a, p))
+                                | RuleItem(Production _ as r) -> Some(RuleItem(mapRuleSuccessors inlineStr r))
+                                | TimedRuleItem tr -> Some(TimedRuleItem { tr with Successor = inlineStr tr.Successor })
+                                | other -> Some other)
+
+                    if calls > 0 then
+                        match verifyModel baseWarns 0L candidate with
+                        | Some(_, _, candStats) when candStats.Geometry = baseStats.Geometry ->
+                            found <- Some(candidate, pred, calls)
+                        | _ -> ()
 
                 i <- i + 1
 
@@ -1122,6 +1280,17 @@ let mutateStripQueryP (_seed: int64) (file: File) : MutationOutcome =
                 if ruleSuccessors r |> List.exists (collectActualModules >> List.exists (fun m -> m.Name = "?P")) then
                     reject "`?P` appears in an `as` successor"
             | RuleItem(Production(h, body, _)) ->
+                if h.Pred.Name = "?P" then
+                    let isPureCleanup =
+                        h.Left.IsEmpty
+                        && h.Right.IsEmpty
+                        && match body with
+                           | ProdSimple [] -> true
+                           | _ -> false
+
+                    if not isPureCleanup then
+                        reject "`?P` predecessor production is not a pure context-free `-> empty;` cleanup rule"
+
                 if rightHasQueryP h.Right then
                     reject "`?P` appears in a production right context"
 
@@ -1504,7 +1673,7 @@ let private tryDecrementRecursiveDepth (targetName: string) (paramIdx: int) (fil
         |> List.map (function
             | Module m when m.Name = targetName && paramIdx < m.Args.Length ->
                 match tryNumericLiteral m.Args[paramIdx] with
-                | Some v when Math.Floor v = v && v >= 2.0 ->
+                | Some v when Math.Floor v = v && v >= 2.0 && (v - 1.0) < v ->
                     changed <- true
                     let arr = Array.ofList m.Args
                     arr[paramIdx] <- Num(v - 1.0)
@@ -1626,11 +1795,17 @@ let mutateTruncateOrder (seed: int64) (file: File) : MutationOutcome =
                 NotApplicable "no multi-order branching production found to truncate"
             else
                 let mutable rng = Rng.create seed
+                let shuffled = rngShuffle &rng (candidates.ToArray())
 
-                // Evaluate valid candidates, preferring exact -1 order drop and highest structural retention.
-                let valid = ResizeArray<int * string * string * File * int>()
+                // Evaluate shuffled candidates, short-circuiting immediately on the first
+                // exact -1 branch-order drop (keeping a shallower fallback if none hit -1).
+                let mutable exactMatch: (string * string * File * int) option = None
+                let mutable fallbackMatch: (string * string * File * int) option = None
+                let mutable idx = 0
 
-                for strat, ruleName, candFile in candidates do
+                while exactMatch.IsNone && idx < shuffled.Length do
+                    let strat, ruleName, candFile = shuffled[idx]
+
                     match verifyModel baseWarns 0L candFile with
                     | Some(_, _, candStats) ->
                         let beforeOrder = maxBranchOrder candStats.Geometry
@@ -1642,22 +1817,17 @@ let mutateTruncateOrder (seed: int64) (file: File) : MutationOutcome =
                             | _ -> true
 
                         if beforeOrder <= afterOrder - 1 && beforeOrder >= 1 && beforePrims > 0 && heightOk then
-                            let exactDropScore = if beforeOrder = afterOrder - 1 then 0 else 1
-                            valid.Add(exactDropScore, strat, ruleName, candFile, beforeOrder)
+                            if beforeOrder = afterOrder - 1 then
+                                exactMatch <- Some(strat, ruleName, candFile, beforeOrder)
+                            elif fallbackMatch.IsNone then
+                                fallbackMatch <- Some(strat, ruleName, candFile, beforeOrder)
                     | None -> ()
 
-                if valid.Count = 0 then
-                    NotApplicable "no branch-order truncation preserved a valid shallower skeleton"
-                else
-                    let bestScore = valid |> Seq.map (fun (s, _, _, _, _) -> s) |> Seq.min
+                    idx <- idx + 1
 
-                    let bestPool =
-                        valid
-                        |> Seq.filter (fun (s, _, _, _, _) -> s = bestScore)
-                        |> Array.ofSeq
-
-                    let _, strat, ruleName, beforeFile, beforeOrder = bestPool[rngInt &rng bestPool.Length]
-
+                match Option.orElse fallbackMatch exactMatch with
+                | None -> NotApplicable "no branch-order truncation preserved a valid shallower skeleton"
+                | Some(strat, ruleName, beforeFile, beforeOrder) ->
                     let meta =
                         writeJsonObject (fun w ->
                             w.WriteString("strategy", strat)
@@ -1724,24 +1894,59 @@ let private isNonDrawingHelper (name: string) =
     | "ContourSides" -> true
     | _ -> false
 
-let rec private removeTargetModuleClean (targets: Set<string>) (elems: ActualString) : ActualString =
-    elems
-    |> List.collect (function
-        | Module m when targets.Contains m.Name -> []
-        | Branch b ->
-            let b' = removeTargetModuleClean targets b
-            let hadTarget = collectActualModules b |> List.exists (fun m -> targets.Contains m.Name)
+/// Single-pass O(N) removal of `targets` from `elems`, returning
+/// `(cleanedElems, hadAnyTarget, hasAnySubstantiveRemaining)`.
+let rec private removeTargetModuleCleanCore
+    (targets: Set<string>)
+    (elems: ActualString)
+    : ActualString * bool * bool =
+    let acc = ResizeArray<ActualElem>()
+    let mutable anyTarget = false
+    let mutable anySubstantive = false
 
-            if hadTarget then
-                let remainingMods = collectActualModules b'
-                let hasAnySubstantive = remainingMods |> List.exists (fun m -> not (isNonDrawingHelper m.Name))
-                if hasAnySubstantive then [ Branch b' ] else []
+    for e in elems do
+        match e with
+        | Module m when targets.Contains m.Name -> anyTarget <- true
+        | Module m ->
+            acc.Add(Module m)
+
+            if not (isNonDrawingHelper m.Name) then
+                anySubstantive <- true
+        | Branch b ->
+            let b', bHadTarget, bHasSub = removeTargetModuleCleanCore targets b
+
+            if bHadTarget then
+                anyTarget <- true
+
+            if bHadTarget && not bHasSub then
+                // Branch existed solely to position/style stripped organ(s): drop cleanly.
+                ()
             else
-                [ Branch b' ]
-        | other -> [ other ])
+                acc.Add(Branch b')
+
+                if bHasSub then
+                    anySubstantive <- true
+        | Cut ->
+            acc.Add Cut
+            anySubstantive <- true
+
+    List.ofSeq acc, anyTarget, anySubstantive
+
+let private removeTargetModuleClean (targets: Set<string>) (elems: ActualString) : ActualString =
+    let res, _, _ = removeTargetModuleCleanCore targets elems
+    res
 
 let private isRuleAllEmpty (r: Rule) : bool =
     ruleSuccessors r |> List.forall List.isEmpty
+
+let private groupRulesByPred (file: File) : Map<string, Rule list> =
+    file
+    |> List.choose (function
+        | RuleItem r -> Some((Rule.head r).Pred.Name, r)
+        | _ -> None)
+    |> List.groupBy fst
+    |> List.map (fun (name, grp) -> name, grp |> List.map snd)
+    |> Map.ofList
 
 let mutateStripGcOrgans (seed: int64) (file: File) : MutationOutcome =
     match checkBaseline file with
@@ -1750,6 +1955,13 @@ let mutateStripGcOrgans (seed: int64) (file: File) : MutationOutcome =
         if baseStats.Geometry.GcCount = 0 then
             NotApplicable "model emits no generalized cylinders"
         else
+            let timedNames =
+                file
+                |> List.choose (function
+                    | TimedRuleItem tr -> Some tr.Name
+                    | _ -> None)
+                |> Set.ofList
+
             let prodPredNames =
                 file
                 |> List.choose (function
@@ -1768,38 +1980,37 @@ let mutateStripGcOrgans (seed: int64) (file: File) : MutationOutcome =
                 |> List.map _.Name
                 |> Set.ofList
 
-            // Identify terminal organ modules emitting pinched closed ContourCircle GCs.
+            let rulesByName = groupRulesByPred file
+
+            // Group rules by `Pred.Name` and require EVERY rule for `name` (and zero
+            // `TimedRuleItem`s) to satisfy the terminal pinched-GC organ condition.
             let organCandidates =
-                file
-                |> List.choose (function
-                    | RuleItem(Interpretation(h, _, _) as r) ->
-                        let name = h.Pred.Name
-                        let bodyHasOrgan = ruleSuccessors r |> List.exists hasPinchedCircleGc
+                rulesByName
+                |> Map.toList
+                |> List.choose (fun (name, rules) ->
+                    if timedNames.Contains name || not (allInvocations.Contains name) then
+                        None
+                    else
+                        let allTerminalAndPinched =
+                            rules
+                            |> List.forall (fun r ->
+                                let succs = ruleSuccessors r
 
-                        let callsProd =
-                            ruleSuccessors r
-                            |> List.collect collectActualModules
-                            |> List.exists (fun m -> prodPredNames.Contains m.Name)
+                                let callsProd =
+                                    succs
+                                    |> List.collect collectActualModules
+                                    |> List.exists (fun m -> prodPredNames.Contains m.Name)
 
-                        if bodyHasOrgan && not callsProd && allInvocations.Contains name then
-                            Some name
-                        else
-                            None
-                    | RuleItem(Production(h, _, _) as r) ->
-                        let name = h.Pred.Name
-                        let bodyHasOrgan = ruleSuccessors r |> List.exists hasPinchedCircleGc
+                                let nonEmptySuccs = succs |> List.filter (fun s -> not s.IsEmpty)
 
-                        let callsAnyProd =
-                            ruleSuccessors r
-                            |> List.collect collectActualModules
-                            |> List.exists (fun m -> prodPredNames.Contains m.Name)
+                                not callsProd
+                                && nonEmptySuccs |> List.forall hasPinchedCircleGc)
 
-                        if bodyHasOrgan && not callsAnyProd && allInvocations.Contains name then
-                            Some name
-                        else
-                            None
-                    | _ -> None)
-                |> List.distinct
+                        let anyHasOrgan =
+                            rules
+                            |> List.exists (fun r -> ruleSuccessors r |> List.exists hasPinchedCircleGc)
+
+                        if allTerminalAndPinched && anyHasOrgan then Some name else None)
 
             if organCandidates.IsEmpty then
                 NotApplicable "no terminal pinched `ContourCircle` GC organ modules found"
@@ -1816,10 +2027,10 @@ let mutateStripGcOrgans (seed: int64) (file: File) : MutationOutcome =
                           yield [ o ] ]
 
                 let initiallyEmpty =
-                    file
-                    |> List.choose (function
-                        | RuleItem(Production(h, _, _) as r) when isRuleAllEmpty r -> Some h.Pred.Name
-                        | _ -> None)
+                    rulesByName
+                    |> Map.toList
+                    |> List.choose (fun (name, rules) ->
+                        if rules |> List.forall isRuleAllEmpty then Some name else None)
                     |> Set.ofList
 
                 let mutable found: (File * string list * string list * int * int) option = None
@@ -1847,20 +2058,31 @@ let mutateStripGcOrgans (seed: int64) (file: File) : MutationOutcome =
                                         Some(TimedRuleItem { tr with Successor = removeTargetModuleClean toRemove tr.Successor })
                                     | other -> Some other)
 
-                            // Check if any wrapper production (e.g. `FirConeSlot`) became newly empty.
+                            // Group all remaining rules by `Pred.Name` and only prune a wrapper
+                            // module when ALL of its rules are context-free, newly-empty productions
+                            // (and it has no `TimedRuleItem`).
+                            let strippedByName = groupRulesByPred stripped
+
                             let newlyEmpty =
-                                stripped
-                                |> List.choose (function
-                                    | RuleItem(Production(h, _, _) as r) when
-                                        not (toRemove.Contains h.Pred.Name)
-                                        && not (initiallyEmpty.Contains h.Pred.Name)
-                                        && not (queryModuleNames.Contains h.Pred.Name)
-                                        && h.Left.IsEmpty
-                                        && h.Right.IsEmpty
-                                        && isRuleAllEmpty r
-                                        ->
-                                        Some h.Pred.Name
-                                    | _ -> None)
+                                strippedByName
+                                |> Map.toList
+                                |> List.choose (fun (name, rules) ->
+                                    if
+                                        toRemove.Contains name
+                                        || initiallyEmpty.Contains name
+                                        || queryModuleNames.Contains name
+                                        || timedNames.Contains name
+                                    then
+                                        None
+                                    else
+                                        let allEmptyContextFreeProds =
+                                            rules
+                                            |> List.forall (function
+                                                | Production(h, _, _) as r ->
+                                                    h.Left.IsEmpty && h.Right.IsEmpty && isRuleAllEmpty r
+                                                | Interpretation _ -> false)
+
+                                        if allEmptyContextFreeProds then Some name else None)
                                 |> Set.ofList
 
                             currentFile <- stripped
@@ -2055,6 +2277,33 @@ let private isGcBladeSetupMod (name: string) =
     || name = "ScaleContour"
     || name = "ContourSides"
 
+let private isGcTrailingStyleToken (name: string) =
+    isGcBladeSetupMod name || name = "ContourCircle" || name = "!" || name = "'"
+
+/// Collects only the contiguous trailing run of style/contour tokens immediately
+/// preceding `StartGC` (since `acc` is reversed), never crossing into earlier GCs.
+let private trailingGcSetupMods (revAcc: ActualElem list) : ActualModule list =
+    let rec go acc =
+        function
+        | Module x :: rest when isGcTrailingStyleToken x.Name -> go (x :: acc) rest
+        | _ -> acc
+
+    go [] revAcc
+
+/// Drops `isGcBladeSetupMod` only within the contiguous trailing style run
+/// immediately preceding the swapped `StartGC`, preserving earlier GCs' setup.
+let private stripTrailingGcBladeSetup (revAcc: ActualElem list) : ActualElem list =
+    let rec go prefix =
+        function
+        | Module x :: rest when isGcTrailingStyleToken x.Name ->
+            if isGcBladeSetupMod x.Name then
+                go prefix rest
+            else
+                go (Module x :: prefix) rest
+        | remainder -> (List.rev prefix) @ remainder
+
+    go [] revAcc
+
 let rec private replaceGcSpanWithPoly
     (fileHasBladeContour: bool)
     (paramNames: Set<string>)
@@ -2079,20 +2328,15 @@ let rec private replaceGcSpanWithPoly
                 | [] -> ()
 
             if closed then
-                let accMods =
-                    acc
-                    |> List.choose (function
-                        | Module x -> Some x
-                        | _ -> None)
-
+                let setupMods = trailingGcSetupMods acc
                 let innerMods = collectActualModules (List.ofSeq inner)
 
                 let hasCupOrV =
-                    (accMods @ innerMods)
+                    (setupMods @ innerMods)
                     |> List.exists (fun x -> x.Name = "ContourCup" || x.Name = "ContourV")
 
                 let hasCircle =
-                    (accMods @ innerMods)
+                    (setupMods @ innerMods)
                     |> List.exists (fun x -> x.Name = "ContourCircle")
 
                 let hasPinch =
@@ -2107,13 +2351,7 @@ let rec private replaceGcSpanWithPoly
                 if hasCupOrV || (fileHasBladeContour && not hasCircle && hasPinch) then
                     let lenExpr = estimateBladeLength (set [ "F" ]) paramNames innerMods
                     let polyElems = makePolyLeafElems lenExpr
-                    // Drop immediately preceding contour-setup modules in `acc`.
-                    let cleanedAcc =
-                        acc
-                        |> List.filter (function
-                            | Module x -> not (isGcBladeSetupMod x.Name)
-                            | _ -> true)
-
+                    let cleanedAcc = stripTrailingGcBladeSetup acc
                     scan (List.rev polyElems @ cleanedAcc) cur true
                 else
                     scan (Module m :: acc) tail swapped

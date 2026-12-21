@@ -184,6 +184,7 @@ let parseBoundsJson (raw: string) : Result<ParamBound list, string> =
                 Error "bounds JSON must be a JSON array"
             else
                 let out = ResizeArray<ParamBound>()
+                let seenNames = HashSet<string>(StringComparer.Ordinal)
                 let mutable err: string option = None
                 let mutable idx = 0
 
@@ -261,7 +262,9 @@ let parseBoundsJson (raw: string) : Result<ParamBound list, string> =
                                 | _, _, _, None, _ -> fail "missing required property 'default'"
                                 | _, _, _, _, None -> fail "missing required property 'scale'"
                                 | Some n, Some lo, Some hi, Some defv, Some sc ->
-                                    if lo >= hi then
+                                    if not (seenNames.Add n) then
+                                        fail $"duplicate bound name '%s{n}'"
+                                    elif lo >= hi then
                                         fail "must have 'min' < 'max'"
                                     elif sc = "log" && lo <= 0.0 then
                                         fail "log-scale bound requires 'min' > 0"
@@ -510,8 +513,10 @@ let fileActualElemCount (file: File) : int =
 
 let tryNumericLiteral (e: Expr) : float option =
     match e with
-    | Num v when Double.IsFinite v -> Some v
-    | Neg(Num v) when Double.IsFinite v -> Some -v
+    | Num v when Double.IsFinite v -> Some(if v = 0.0 then 0.0 else v)
+    | Neg(Num v) when Double.IsFinite v ->
+        let nv = -v
+        Some(if nv = 0.0 then 0.0 else nv)
     | _ -> None
 
 let makeNumericExpr (v: float) : Expr =

@@ -158,6 +158,7 @@ type Args =
       MaxPrimitives: int option option
       MutationOp: MutationOp option
       BoundsJson: string option
+      ParsedBounds: ParamBound list option
       BoundsFile: string option }
 
 exception UsageError of string
@@ -212,6 +213,7 @@ let private parseArgsCore (inputSupplied: InputSource option) (argv: string list
           MaxPrimitives = None
           MutationOp = None
           BoundsJson = None
+          ParsedBounds = None
           BoundsFile = None }
 
     let rec go args acc =
@@ -389,33 +391,36 @@ let private parseArgsCore (inputSupplied: InputSource option) (argv: string list
         | Some(opt, _) -> raise (UsageError $"%s{opt} doesn't apply to fmt")
         | None -> ()
 
-    if args.Command = Mutate then
-        let forbiddenForMutate =
-            [ "--derivations", args.Derivations.IsSome
-              "--time", args.Time.IsSome
-              "--angle", args.Angle.IsSome
-              "--step", args.Step.IsSome
-              "--width", args.Width.IsSome
-              "--taper", args.Taper.IsSome
-              "--tropism", args.Tropism.IsSome
-              "--elasticity", args.Elasticity.IsSome ]
+    let args =
+        if args.Command = Mutate then
+            let forbiddenForMutate =
+                [ "--derivations", args.Derivations.IsSome
+                  "--time", args.Time.IsSome
+                  "--angle", args.Angle.IsSome
+                  "--step", args.Step.IsSome
+                  "--width", args.Width.IsSome
+                  "--taper", args.Taper.IsSome
+                  "--tropism", args.Tropism.IsSome
+                  "--elasticity", args.Elasticity.IsSome ]
 
-        match forbiddenForMutate |> List.tryFind snd with
-        | Some(opt, _) -> raise (UsageError $"%s{opt} doesn't apply to mutate")
-        | None -> ()
+            match forbiddenForMutate |> List.tryFind snd with
+            | Some(opt, _) -> raise (UsageError $"%s{opt} doesn't apply to mutate")
+            | None -> ()
 
-        if args.MutationOp.IsNone then
-            raise (UsageError "mutate requires --op <op>")
+            if args.MutationOp.IsNone then
+                raise (UsageError "mutate requires --op <op>")
 
-        if args.BoundsJson.IsSome && args.BoundsFile.IsSome then
-            raise (UsageError "--bounds-json and --bounds-file cannot be used together")
+            if args.BoundsJson.IsSome && args.BoundsFile.IsSome then
+                raise (UsageError "--bounds-json and --bounds-file cannot be used together")
 
-        match args.BoundsJson with
-        | Some raw ->
-            match parseBoundsJson raw with
-            | Error msg -> raise (UsageError msg)
-            | Ok _ -> ()
-        | None -> ()
+            match args.BoundsJson with
+            | Some raw ->
+                match parseBoundsJson raw with
+                | Error msg -> raise (UsageError msg)
+                | Ok parsed -> { args with ParsedBounds = Some parsed }
+            | None -> args
+        else
+            args
 
     if args.Derivations.IsSome && args.Time.IsSome then
         raise (UsageError "--derivations and --time cannot be used together")
@@ -519,8 +524,8 @@ let private run (args: Args) (stdout: TextWriter) (stderr: TextWriter) : int =
                 0
     | Ok source when args.Command = Mutate ->
         let boundsResult =
-            match args.BoundsJson, args.BoundsFile with
-            | Some raw, None -> parseBoundsJson raw |> Result.mapError (fun m -> 2, m)
+            match args.ParsedBounds, args.BoundsFile with
+            | Some parsed, None -> Ok parsed
             | None, Some path ->
                 try
                     let content = File.ReadAllText path

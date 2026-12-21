@@ -652,10 +652,10 @@ let private isBudgetOrDomainCode (code: string) =
     || code = Codes.EvalLimitExceeded
 
 let mutateBudgetOrDomain (seed: int64) (file: File) : MutationOutcome =
-    match Checker.check file, PrettyPrint.formatFile file with
-    | Error _, _ -> NotApplicable "input does not compile cleanly"
+    match compileAndAnalyze verifyLimits 0L file, PrettyPrint.formatFile file with
+    | Error _, _ -> NotApplicable "input does not compile and run cleanly within budget"
     | _, Error err -> Failed $"pretty-printing clean AST failed: %s{err}"
-    | Ok(model, _), Ok cleanSrc ->
+    | Ok(model, _, _, _), Ok cleanSrc ->
         let mutable rng = Rng.create seed
         let candidates = rngShuffle &rng (Array.ofList (budgetOrDomainCandidates file (Model.isTimed model)))
         let mutable found: (string * string * string list) option = None

@@ -728,3 +728,65 @@ def test_cli_worker_mutate_protocol_bounds_and_pool(tmp_path: Path) -> None:
         res = fut.result(timeout=5.0)
         assert res.ok and res.op == "alpha_rename"
         assert res.metadata["echo_req"]["args"] == ["--op", "alpha_rename", "--seed", "11"]
+
+
+def test_cli_worker_mutate_rejects_malformed_bounds_and_response_fields(tmp_path: Path) -> None:
+    cmd = _write_mock_script(
+        tmp_path,
+        """
+        import json, sys
+        for raw in sys.stdin.buffer:
+            req = json.loads(raw.decode("utf-8"))
+            if req["cmd"] == "quit":
+                sys.stdout.buffer.write(b'{"exit":0,"stdout":"","stderr":""}\\n')
+                sys.stdout.buffer.flush()
+                break
+            args = req.get("args", [])
+            op = args[args.index("--op") + 1] if "--op" in args else ""
+            if op == "missing_before":
+                out = json.dumps(
+                    {"ok": True, "op": op, "direction": "forward", "after": "x", "metadata": {}}
+                )
+            elif op == "non_str_after":
+                out = json.dumps(
+                    {
+                        "ok": True,
+                        "op": op,
+                        "direction": "forward",
+                        "before": "x",
+                        "after": None,
+                        "metadata": {},
+                    }
+                )
+            elif op == "non_str_reason":
+                out = json.dumps({"ok": False, "reason": 123, "detail": "bad"})
+            else:
+                out = json.dumps({"ok": "not_a_bool"})
+            resp = {"exit": 0, "stdout": out + "\\n", "stderr": ""}
+            sys.stdout.buffer.write((json.dumps(resp) + "\\n").encode("utf-8"))
+            sys.stdout.buffer.flush()
+        """,
+    )
+
+    with CliWorker(cmd, append_batch_args=False) as worker:
+        # Reject str/bytes bounds and non-finite float bounds
+        with pytest.raises(ValueError, match="str/bytes"):
+            worker.mutate("axiom: F;\n", "param_let_single", bounds="not-a-list")  # type: ignore[arg-type]
+        with pytest.raises(ValueError, match="str/bytes"):
+            worker.mutate("axiom: F;\n", "param_let_single", bounds=b"[]")  # type: ignore[arg-type]
+        nan_b = {"name": "a", "min": float("nan"), "max": 2.0, "default": 1.0, "scale": "linear"}
+        inf_b = {"name": "a", "min": 0.0, "max": float("inf"), "default": 1.0, "scale": "linear"}
+        with pytest.raises(ValueError):
+            worker.mutate("axiom: F;\n", "param_let_single", bounds=[nan_b])
+        with pytest.raises(ValueError):
+            worker.mutate("axiom: F;\n", "param_let_single", bounds=[inf_b])
+
+        # Malformed ok:true / ok:false payloads raise ProtocolError
+        with pytest.raises(ProtocolError, match="before"):
+            worker.mutate("axiom: F;\n", "missing_before")
+        with pytest.raises(ProtocolError, match="after"):
+            worker.mutate("axiom: F;\n", "non_str_after")
+        with pytest.raises(ProtocolError, match="reason"):
+            worker.mutate("axiom: F;\n", "non_str_reason")
+        with pytest.raises(ProtocolError, match="unexpected mutate"):
+            worker.mutate("axiom: F;\n", "bad_ok")

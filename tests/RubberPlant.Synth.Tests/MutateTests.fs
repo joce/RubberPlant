@@ -140,10 +140,17 @@ let wireAndBoundsTests =
                     """[{"name":"","min":1,"max":2,"default":1.5,"scale":"linear"}]"""
                     """[{"name":"x","min":1,"max":2,"scale":"linear"}]"""
                     """[{"name":"x","min":1,"max":2,"default":1.5,"scale":"linear","extra":1}]"""
-                    """[{"name":"x","name":"y","min":1,"max":2,"default":1.5,"scale":"linear"}]""" ] do
+                    """[{"name":"x","name":"y","min":1,"max":2,"default":1.5,"scale":"linear"}]"""
+                    """[{"name":"x","min":1,"max":2,"default":1.5,"scale":"linear"},{"name":"x","min":3,"max":4,"default":3.5,"scale":"linear"}]""" ] do
                   match parseBoundsJson bad with
                   | Ok _ -> failtestf "expected error for: %s" bad
                   | Error _ -> ()
+          }
+
+          test "tryNumericLiteral normalizes -0.0 to +0.0" {
+              match tryNumericLiteral (Neg(Num 0.0)) with
+              | Some v -> Expect.equal (BitConverter.DoubleToInt64Bits v) (BitConverter.DoubleToInt64Bits 0.0) "+0.0 bits"
+              | None -> failtest "expected Some 0.0"
           } ]
 
 [<Tests>]
@@ -381,8 +388,78 @@ F -> F [ + F ] [ - F ];
               // File with no fn -> NotApplicable
               expectNotApplicable "no fn" (Mutate.mutate ParamFnConst 0L [] "axiom: F;\n")
               // File where fn only has protected clamp(x, 0, 1) and smoothstep(0, 1, x) -> NotApplicable
-              let onlyGuarded = "fn f(x) = smoothstep(0, 1, clamp(x, 0, 1));\naxiom: F(f(0.5));\n"
+              let onlyGuarded = "fn shape(x) = smoothstep(0, 1, clamp(x, 0, 1));\naxiom: F(shape(0.5));\n"
+              let _, _, _, _ = mustRun 0L onlyGuarded
               expectNotApplicable "only protected domain constants" (Mutate.mutate ParamFnConst 0L [] onlyGuarded)
+
+              // P0-1 regression: smoothstep/clamp with compound non-literal edge must keep literal_index synchronized
+              for label, src, expectedKept in
+                  [ "smoothstep(0, t+1, t) + 2.5",
+                    "fn shape(t) = smoothstep(0.0, t + 1.0, t) + 2.5;\naxiom: F(shape(0.5));\n",
+                    "smoothstep(0, t + 1, t)"
+                    "clamp(t, 0, t+1) + 2.5",
+                    "fn shape(t) = clamp(t, 0.0, t + 1.0) + 2.5;\naxiom: F(shape(0.5));\n",
+                    "clamp(t, 0, t + 1)"
+                    "smoothstep(t-1, 1, t) + 2.5",
+                    "fn shape(t) = smoothstep(t - 1.0, 1.0, t) + 2.5;\naxiom: F(shape(0.5));\n",
+                    "smoothstep(t - 1, 1, t)" ] do
+                  let rf = expectApplied label (Mutate.mutate ParamFnConst 0L [] src)
+                  Expect.stringContains rf.AfterSource expectedKept $"kept compound domain call intact: %s{label}"
+                  use doc = parseJson rf.MetadataJson
+                  Expect.floatClose Accuracy.veryHigh (doc.RootElement.GetProperty("old").GetDouble()) 2.5 $"old == 2.5 (%s{label})"
+                  Expect.equal (doc.RootElement.GetProperty("literal_index").GetInt32()) 2 $"literal_index == 2 (%s{label})"
+                  Expect.notEqual (doc.RootElement.GetProperty("new").GetDouble()) 2.5 $"mutated 2.5 (%s{label})"
+                  let _, cw, out, _ = mustRun 0L rf.AfterSource
+                  Expect.isEmpty (cw @ out.Warnings) $"0 warnings (%s{label})"
+          }
+
+          test "ParamLetSingle handles adversarial large integer bounds and +/-1e308 wide bounds without overflow or OOM" {
+              // P0-2a: large integers exceeding Int32.MaxValue (1e10 .. 1e12)
+              let srcBig = "let big_n = 500000000000;\naxiom: F(1 + 0 * big_n);\n"
+              let boundsBig = [ { Name = "big_n"; Min = 1e10; Max = 1e12; Default = 5e11; Scale = "linear" } ]
+
+              for seed in 0L .. 4L do
+                  let r = expectApplied $"big_n seed %d{seed}" (Mutate.mutate ParamLetSingle seed boundsBig srcBig)
+                  use doc = parseJson r.MetadataJson
+                  let ch = doc.RootElement.GetProperty "changes"
+                  let newV = ch[0].GetProperty("new").GetDouble()
+                  Expect.isTrue (Double.IsFinite newV) "finite"
+                  Expect.isGreaterThanOrEqual newV 1e10 "new >= 1e10"
+                  Expect.isLessThanOrEqual newV 1e12 "new <= 1e12"
+                  Expect.equal (Math.Floor newV) newV "integer"
+                  Expect.notEqual newV 5e11 "shifted"
+
+              // P0-2b: huge span [0, 1_000_000_000] must be O(1) without allocating a 1B-element array
+              let srcHuge = "let huge_n = 500000000;\naxiom: F(1 + 0 * huge_n);\n"
+              let boundsHuge = [ { Name = "huge_n"; Min = 0.0; Max = 1_000_000_000.0; Default = 500_000_000.0; Scale = "linear" } ]
+              let sw = Diagnostics.Stopwatch.StartNew()
+
+              for seed in 0L .. 4L do
+                  let r = expectApplied $"huge_n seed %d{seed}" (Mutate.mutate ParamLetSingle seed boundsHuge srcHuge)
+                  use doc = parseJson r.MetadataJson
+                  let ch = doc.RootElement.GetProperty "changes"
+                  let newV = ch[0].GetProperty("new").GetDouble()
+                  Expect.isGreaterThanOrEqual newV 0.0 "new >= 0"
+                  Expect.isLessThanOrEqual newV 1_000_000_000.0 "new <= 1e9"
+                  Expect.equal (Math.Floor newV) newV "integer"
+                  Expect.notEqual newV 500_000_000.0 "shifted"
+
+              sw.Stop()
+              Expect.isLessThan sw.ElapsedMilliseconds 2000L "O(1) fast sampling for 1e9 integer range"
+
+              // P1-3: wide float bounds [-1e308, 1e308] where (hi - lo) overflows double
+              let srcWide = "let wide_x = 0.0;\naxiom: F(1 + 0 * wide_x);\n"
+              let boundsWide = [ { Name = "wide_x"; Min = -1e308; Max = 1e308; Default = 0.0; Scale = "linear" } ]
+
+              for seed in 0L .. 4L do
+                  let r = expectApplied $"wide_x seed %d{seed}" (Mutate.mutate ParamLetSingle seed boundsWide srcWide)
+                  use doc = parseJson r.MetadataJson
+                  let ch = doc.RootElement.GetProperty "changes"
+                  let newV = ch[0].GetProperty("new").GetDouble()
+                  Expect.isTrue (Double.IsFinite newV) "finite wide sample"
+                  Expect.isGreaterThanOrEqual newV -1e308 "new >= -1e308"
+                  Expect.isLessThanOrEqual newV 1e308 "new <= 1e308"
+                  Expect.notEqual newV 0.0 "shifted away from 0"
           }
 
           test "ParamMutate + AlphaRename composition preserves exact geometries and remaps metadata names" {
@@ -463,9 +540,16 @@ A(k) :
                   let geoms = [ for s in 0L .. 3L -> let _, _, _, st = mustRun s r.AfterSource in st.Geometry ]
                   Expect.isGreaterThanOrEqual (List.distinct geoms).Length 2 "multi-seed geometric variation"
                   Expect.isGreaterThan (totalPrimitives s0.Geometry) 0 "non-empty geometry"
+
+              // P1-4 regression: already-stochastic file must return NotApplicable
+              let alreadyStoch = loadArchetype "corpus/archetypes/conifer_layered_cedar.rp"
+              expectNotApplicable "already stochastic corpus" (Mutate.mutate StructAddWeight 0L [] alreadyStoch)
+
+              let unitStoch = "settings { derivations = 2; }\naxiom: A;\nA : weight 0.5 -> F(1) A weight 0.5 -> F(2) A;\nB -> F(1);\n"
+              expectNotApplicable "already stochastic unit" (Mutate.mutate StructAddWeight 0L [] unitStoch)
           }
 
-          test "StructInlineFn preserves bit-identical geometry and blocks exponential blowup" {
+          test "StructInlineFn preserves bit-identical geometry and blocks exponential blowup without OOM" {
               for path in [ "corpus/archetypes/conifer_layered_cedar.rp"; "synth_corpus/archetypes/broadleaf_southern_magnolia.rp" ] do
                   let src = loadArchetype path
                   let r = expectApplied $"inline_fn %s{path}" (Mutate.mutate StructInlineFn 1L [] src)
@@ -476,13 +560,20 @@ A(k) :
                   Expect.equal sB.Geometry sA.Geometry "bit-identical Stats.Geometry"
                   Expect.equal sB.Derivation.TotalRuleFirings sA.Derivation.TotalRuleFirings "identical firing count"
 
-              // Exponential nested fn(fn(fn(fn(x)))) blowup must be blocked by <= 4x cap
-              let blowup =
-                  """fn dup(x) = x + x + x + x + x;
-axiom: F(dup(dup(dup(dup(1)))));
-"""
+              // P1-5 regression: 30-level nested quadrupling fn (4^30 ~= 1e18 AST nodes if materialized)
+              // must reject cleanly in O(depth) time without OOM.
+              let nested30 =
+                  let mutable call = "1"
 
-              expectNotApplicable "exponential fn blowup blocked" (Mutate.mutate StructInlineFn 0L [] blowup)
+                  for _ = 1 to 30 do
+                      call <- $"dup(%s{call})"
+
+                  $"fn dup(x) = x + x + x + x;\naxiom: F(min(1, %s{call}));\n"
+
+              let sw = Diagnostics.Stopwatch.StartNew()
+              expectNotApplicable "30-level exponential fn blowup blocked fast" (Mutate.mutate StructInlineFn 0L [] nested30)
+              sw.Stop()
+              Expect.isLessThan sw.ElapsedMilliseconds 2000L "pre-check bailed out without allocating"
               expectNotApplicable "no fn" (Mutate.mutate StructInlineFn 0L [] "axiom: F;\n")
           }
 
@@ -524,8 +615,15 @@ axiom: F(dup(dup(dup(dup(1)))));
 
               // 6. Chained single-pass `as` (`A as B; B as F;`) must NOT break single-pass semantics
               let chained = "axiom: A;\nA as B;\nB as F;\n"
-              // Note: `A` references `B` (an `as` pred) so A is ineligible, and `B` is used in `A`'s as body (not in axiom/prod) so B has 0 prod call sites!
               expectNotApplicable "single-pass chained as" (Mutate.mutate StructInlineAs 0L [] chained)
+
+              // 7. P1-7 regression: `as` body references a production predecessor (`A as B; B -> F(2);`)
+              let activatesProd = "settings { derivations = 2; }\naxiom: A;\nB -> F(2);\nA as B;\n"
+              expectNotApplicable "as body mentions prod pred" (Mutate.mutate StructInlineAs 0L [] activatesProd)
+
+              // 8. P1-7 regression: `include` surface alias must not be inlined/removed
+              let includeAs = "include Surf = \"surfaces/leaf.s\";\naxiom: ~Surf;\nSurf as F;\n"
+              expectNotApplicable "include alias as" (Mutate.mutate StructInlineAs 0L [] includeAs)
           }
 
           test "StructStripQueryP disables ?P boundary pruning cleanly and rejects non-prune ?P uses" {
@@ -578,6 +676,16 @@ axiom: F ?P(0, 0, 0) A(2);
 """
 
               expectNotApplicable "?P sole ignore" (Mutate.mutate StructStripQueryP 0L [] soleIgnoreP)
+
+              // 5. P2-11 regression: non-cleanup ?P predecessor production must be rejected
+              let nonCleanupP =
+                  """settings { derivations = 2; }
+axiom: F ?P(0, 0, 0) A(2);
+?P(_, y, _) < A(n) : when y <= 2 -> empty when n > 0 -> F ?P(0, 0, 0) A(n - 1) else -> empty;
+?P(_, _, _) -> F(0.5);
+"""
+
+              expectNotApplicable "non-cleanup ?P prod" (Mutate.mutate StructStripQueryP 0L [] nonCleanupP)
           }
 
           test "StructTruncateOrder strictly reduces max_branch_order while keeping valid skeleton" {
@@ -622,6 +730,35 @@ axiom: F ?P(0, 0, 0) A(2);
               // No pinched ContourCircle organs -> NotApplicable
               let cedar = loadArchetype "corpus/archetypes/conifer_layered_cedar.rp"
               expectNotApplicable "cedar no pinched organs" (Mutate.mutate StructStripGcOrgans 0L [] cedar)
+
+              // P1-6a regression: multi-rule Twig(0) -> Apple; Twig(n) -> F(1) Twig(n - 1);
+              // Stripping Apple must NOT prune Twig's recursive skeleton rule!
+              let multiRuleWrapper =
+                  """settings { derivations = 4; }
+axiom: Twig(3);
+Twig(0) -> Apple;
+Twig(n) -> F(1) Twig(n - 1);
+Apple as ContourCircle StartGC !(0) F(0.1) !(0.1) F(0.1) !(0) F(0.1) EndGC;
+"""
+
+              let rTwig = expectApplied "multi-rule Twig keeps skeleton" (Mutate.mutate StructStripGcOrgans 0L [] multiRuleWrapper)
+              Expect.stringContains rTwig.BeforeSource "Twig(n)" "Twig skeleton rule preserved"
+              Expect.isFalse (rTwig.BeforeSource.Contains "Apple") "Apple removed"
+              let _, cwT, outT, sT = mustRun 0L rTwig.BeforeSource
+              Expect.isEmpty (cwT @ outT.Warnings) "0 warnings"
+              Expect.equal sT.Geometry.SegmentCount 3 "all 3 Twig skeleton segments preserved"
+              Expect.equal sT.Geometry.GcCount 0 "Apple GC removed"
+
+              // P1-6b regression: multi-rule Shoot(0) -> pinched GC; Shoot(n) -> F(1) Shoot(n - 1);
+              // Shoot carries primary branch recursion in rule 2 so it must NOT be treated as a terminal organ!
+              let multiRuleSelf =
+                  """settings { derivations = 4; }
+axiom: Shoot(3);
+Shoot(0) -> ContourCircle StartGC !(0) F(0.1) !(0.1) F(0.1) !(0) F(0.1) EndGC;
+Shoot(n) -> F(1) Shoot(n - 1);
+"""
+
+              expectNotApplicable "multi-rule recursive Shoot not stripped" (Mutate.mutate StructStripGcOrgans 0L [] multiRuleSelf)
           }
 
           test "StructPolyGcSwap swaps polygon leaves <-> ContourCup/ContourV blades both ways" {
@@ -646,6 +783,20 @@ axiom: F ?P(0, 0, 0) A(2);
                   Expect.isEmpty (cwA @ outA.Warnings) $"0 warnings on %s{path}"
                   Expect.isGreaterThan sA.Geometry.PolygonCount sB.Geometry.PolygonCount "more polygons"
                   Expect.isLessThan sA.Geometry.GcCount sB.Geometry.GcCount "fewer GCs"
+
+              // P2-12 regression: gc_to_poly must NOT strip ContourSides/ScaleContour of an earlier GC in the same rule
+              let twoGcs =
+                  """axiom: Organ(0.4);
+Organ(s) as ContourSides(8) ContourCircle !(0.05) StartGC F(s) EndGC ContourSides(6) ContourCup(0.3) ScaleContour(1, 0.3) !(0.08) StartGC F(s * 0.5) !(0) F(s * 0.5) EndGC;
+"""
+
+              let rTwo = expectApplied "two GCs preserve earlier setup" (Mutate.mutate StructPolyGcSwap 0L [] twoGcs)
+              Expect.stringContains rTwo.AfterSource "ContourSides(8) ContourCircle" "earlier GC setup preserved"
+              Expect.isFalse (rTwo.AfterSource.Contains "ContourCup") "swapped blade ContourCup stripped"
+              let _, cw2, out2, s2 = mustRun 0L rTwo.AfterSource
+              Expect.isEmpty (cw2 @ out2.Warnings) "0 warnings"
+              Expect.equal s2.Geometry.GcCount 1 "earlier circular GC kept"
+              Expect.equal s2.Geometry.PolygonCount 1 "blade swapped to polygon"
 
               // Incompatible nested-StartGC fern must be safely rejected
               let fern = loadArchetype "corpus/archetypes/fern_arching_sword.rp"
@@ -734,6 +885,13 @@ let faultInjectTests =
                       kindsSeen <- kindsSeen.Add(doc.RootElement.GetProperty("fault_kind").GetString())
 
               Expect.isGreaterThanOrEqual kindsSeen.Count 3 $"diverse budget/domain fault kinds: %A{kindsSeen}"
+
+              // P1-8 regression: already-failing runtime input must return NotApplicable (never emit broken AfterSource)
+              let alreadyRunaway = "settings { derivations = 40; }\naxiom: F;\nF -> F F;\n"
+              expectNotApplicable "already-runaway input" (Mutate.mutate FaultBudgetOrDomain 0L [] alreadyRunaway)
+
+              let alreadyDivZero = "settings { derivations = 1; }\naxiom: A;\nA -> F(1 / 0);\n"
+              expectNotApplicable "already-div-zero input" (Mutate.mutate FaultBudgetOrDomain 0L [] alreadyDivZero)
           }
 
           test "FaultWarningOrBlank triggers RP03xx warning or 0-primitive blank geometry on Before" {

@@ -17,15 +17,23 @@ type ParamChange =
       NewValue: float
       Scale: string }
 
+[<Literal>]
+let private MaxExactIntFloat = 9_007_199_254_740_991.0 // 2^53 - 1
+
 let private isWholeNumber (x: float) =
     Double.IsFinite x && Math.Floor x = x
 
+let private isExactInteger (x: float) =
+    isWholeNumber x && abs x <= MaxExactIntFloat
+
 let private isIntegerBound (b: ParamBound) (cur: float) =
-    isWholeNumber b.Min
-    && isWholeNumber b.Max
-    && isWholeNumber b.Default
-    && isWholeNumber cur
+    isExactInteger b.Min
+    && isExactInteger b.Max
+    && isExactInteger b.Default
+    && isExactInteger cur
+    && Double.IsFinite(b.Max - b.Min)
     && (b.Max - b.Min) >= 1.0
+    && (b.Max - b.Min) <= MaxExactIntFloat
 
 let private looksLikeCountName (name: string) =
     let lower = name.ToLowerInvariant()
@@ -41,25 +49,31 @@ let private looksLikeCountName (name: string) =
     || lower.Contains "rings"
 
 /// Samples a value in `[lo, hi]` strictly shifted away from `cur` by at least
-/// `minFrac * (hi - lo)` when possible. Pure and deterministic via `Rng`.
-let private sampleLinearAway (rng: byref<Rng.Rng>) (lo: float) (hi: float) (cur: float) (minFrac: float) : float =
+/// `minFrac * (hi - lo)` when possible. Handles wide bounds where `hi - lo`
+/// overflows double by scaling by `0.5` before sampling. Pure and deterministic via `Rng`.
+let rec private sampleLinearAway (rng: byref<Rng.Rng>) (lo: float) (hi: float) (cur: float) (minFrac: float) : float =
     let span = hi - lo
-    let gap = minFrac * span
-    let leftHi = min hi (cur - gap)
-    let rightLo = max lo (cur + gap)
-    let leftLen = max 0.0 (leftHi - lo)
-    let rightLen = max 0.0 (hi - rightLo)
-    let totalLen = leftLen + rightLen
 
-    if totalLen > 0.0 then
-        let u = rngFloat &rng * totalLen
-
-        if u <= leftLen then
-            lo + u
-        else
-            rightLo + (u - leftLen)
+    if not (Double.IsFinite span) then
+        let sampled = sampleLinearAway &rng (lo * 0.5) (hi * 0.5) (cur * 0.5) minFrac
+        sampled * 2.0
     else
-        lo + rngFloat &rng * span
+        let gap = minFrac * span
+        let leftHi = min hi (cur - gap)
+        let rightLo = max lo (cur + gap)
+        let leftLen = max 0.0 (leftHi - lo)
+        let rightLen = max 0.0 (hi - rightLo)
+        let totalLen = leftLen + rightLen
+
+        if totalLen > 0.0 then
+            let u = rngFloat &rng * totalLen
+
+            if u <= leftLen then
+                lo + u
+            else
+                rightLo + (u - leftLen)
+        else
+            lo + rngFloat &rng * span
 
 /// Samples a new value for `bound` shifted meaningfully away from `cur`.
 let private sampleFromBound (rng: byref<Rng.Rng>) (bound: ParamBound) (cur: float) : float option =
@@ -84,17 +98,22 @@ let private sampleFromBound (rng: byref<Rng.Rng>) (bound: ParamBound) (cur: floa
 
         let finalVal =
             if isIntegerBound bound cur then
-                let rounded = Math.Round(clamped, MidpointRounding.AwayFromZero)
-                let loI = int (Math.Ceiling bound.Min)
-                let hiI = int (Math.Floor bound.Max)
-                let curI = int (Math.Round(cur, MidpointRounding.AwayFromZero))
-                let candI = max loI (min hiI (int rounded))
+                let loI = int64 (Math.Ceiling bound.Min)
+                let hiI = int64 (Math.Floor bound.Max)
+                let curI = int64 (Math.Round(cur, MidpointRounding.AwayFromZero))
+                let rounded = int64 (Math.Round(clamped, MidpointRounding.AwayFromZero))
+                let candI = max loI (min hiI rounded)
 
                 if candI <> curI then
                     float candI
                 elif hiI > loI then
-                    let pool = [| for v in loI..hiI do if v <> curI then yield v |]
-                    float pool[rngInt &rng pool.Length]
+                    let span = hiI - loI
+                    let curInRange = curI >= loI && curI <= hiI
+                    let count = if curInRange then span else span + 1L
+                    let k = int64 (Math.Floor(rngFloat &rng * float count))
+                    let kClamped = max 0L (min (count - 1L) k)
+                    let picked = loI + kClamped
+                    float (if curInRange && picked >= curI then picked + 1L else picked)
                 else
                     float candI
             else
@@ -116,8 +135,9 @@ let private heuristicBound (name: string) (cur: float) : ParamBound =
           Default = 0.0
           Scale = "linear" }
     elif isWholeNumber cur && cur >= 2.0 && cur <= 40.0 && looksLikeCountName name then
-        let lo = max 2.0 (cur - max 1.0 (Math.Round(cur * 0.30)))
-        let hi = cur + max 1.0 (Math.Round(cur * 0.30))
+        let step = max 1.0 (Math.Round(cur * 0.30, MidpointRounding.AwayFromZero))
+        let lo = max 2.0 (cur - step)
+        let hi = cur + step
 
         { Name = name
           Min = lo
@@ -556,10 +576,26 @@ let private collectFnLiteralSites (fnItemIndex: int) (decl: FnDecl) : FnLitSite 
 
     let skipLiteral () = counter <- counter + 1
 
+    let rec skipExpr (e: Expr) =
+        match e with
+        | Num _
+        | Neg(Num _) -> counter <- counter + 1
+        | Neg inner
+        | Not inner -> skipExpr inner
+        | Ident _ -> ()
+        | Binary(_, a, b) ->
+            skipExpr a
+            skipExpr b
+        | Call(_, args, _) ->
+            for a in args do
+                skipExpr a
+
     let rec walk (lo: float option) (hi: float option) (e: Expr) =
         match e with
-        | Num v -> addSite v lo hi
-        | Neg(Num v) -> addSite -v lo hi
+        | Num v -> addSite (if v = 0.0 then 0.0 else v) lo hi
+        | Neg(Num v) ->
+            let nv = -v
+            addSite (if nv = 0.0 then 0.0 else nv) lo hi
         | Neg inner -> walk None None inner
         | Not inner -> walk None None inner
         | Ident _ -> ()
@@ -575,7 +611,8 @@ let private collectFnLiteralSites (fnItemIndex: int) (decl: FnDecl) : FnLitSite 
             walk None None a
             walk None None b
         | Call("smoothstep", [ e0; e1; x ], _) ->
-            // Guard smoothstep edges so e0 < e1 strictly holds.
+            // Guard smoothstep edges so e0 < e1 strictly holds, keeping `counter`
+            // strictly synchronized with `replaceNthLiteral`.
             match tryNumericLiteral e0, tryNumericLiteral e1 with
             | Some v0, Some v1 ->
                 if v0 = 0.0 || v1 - v0 < 0.12 then
@@ -587,19 +624,22 @@ let private collectFnLiteralSites (fnItemIndex: int) (decl: FnDecl) : FnLitSite 
                     skipLiteral ()
                 else
                     addSite v1 (Some(v0 + 0.05)) None
-            | Some _, None -> skipLiteral ()
+            | Some _, None ->
+                skipLiteral ()
+                skipExpr e1
             | None, Some _ ->
-                walk None None e0
+                skipExpr e0
                 skipLiteral ()
             | None, None ->
-                walk None None e0
-                walk None None e1
+                skipExpr e0
+                skipExpr e1
 
             walk None None x
         | Call("clamp", [ x; loExpr; hiExpr ], _) ->
             walk None None x
 
-            // Protect normalized clamp(x, 0, 1) domain bounds.
+            // Protect normalized clamp(x, 0, 1) and dynamic bounds while keeping
+            // `counter` strictly synchronized with `replaceNthLiteral`.
             match tryNumericLiteral loExpr, tryNumericLiteral hiExpr with
             | Some v0, Some v1 ->
                 if (v0 = 0.0 && v1 = 1.0) || v1 - v0 < 0.12 then
@@ -608,13 +648,15 @@ let private collectFnLiteralSites (fnItemIndex: int) (decl: FnDecl) : FnLitSite 
                 else
                     addSite v0 None (Some(v1 - 0.05))
                     addSite v1 (Some(v0 + 0.05)) None
-            | Some _, None -> skipLiteral ()
+            | Some _, None ->
+                skipLiteral ()
+                skipExpr hiExpr
             | None, Some _ ->
-                walk None None loExpr
+                skipExpr loExpr
                 skipLiteral ()
             | None, None ->
-                walk None None loExpr
-                walk None None hiExpr
+                skipExpr loExpr
+                skipExpr hiExpr
         | Call(("sqrt" | "log"), [ arg ], _) ->
             match tryNumericLiteral arg with
             | Some v when v > 0.0 -> addSite v (Some 0.05) None

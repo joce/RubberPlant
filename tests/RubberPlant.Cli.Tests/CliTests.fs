@@ -266,6 +266,7 @@ let tests =
                   Expect.equal (run [ "mutate"; input ]) 2 "mutate requires --op"
                   Expect.equal (run [ "mutate"; input; "--op"; "not_a_real_op" ]) 2 "mutate rejects unknown --op"
                   Expect.equal (run [ "mutate"; input; "--op"; "param_let_single"; "--bounds-json"; "not-json" ]) 2 "mutate rejects bad --bounds-json"
+                  Expect.equal (run [ "mutate"; input; "--op"; "param_let_single"; "--bounds-json"; """[{"name":"a","min":1,"max":2,"default":1.5,"scale":"linear"},{"name":"a","min":3,"max":4,"default":3.5,"scale":"linear"}]""" ]) 2 "mutate rejects duplicate bound names"
                   Expect.equal (run [ "mutate"; input; "--op"; "param_let_single"; "--bounds-json"; "[]"; "--bounds-file"; "b.json" ]) 2 "mutate rejects both --bounds-json and --bounds-file")
           }
 
