@@ -71,9 +71,11 @@ _CATEGORY_ORDER = {cat: idx for idx, cat in enumerate(CATEGORIES)}
 _SILHOUETTE_CAMERAS = ("35,25,fit", "0,0,fit", "0,90,fit")
 
 # Additional non-gen_unseen held-out subject tokens covering `corpus/` val families,
-# `shrub_flowering_azalea` (test #11), `tasks.json` unseen grapevine, and dev hero fixtures.
+# `shrub_flowering_azalea` (test #11), `benchmarks/v2/starters/` hero fixtures, and
+# all `tasks.json` (15) + `smoke.json` (3) generation subjects (BP.5 §4.2).
 HELD_OUT_BANNED_TOKENS: frozenset[str] = frozenset(
     {
+        # corpus/ val families & test #11 & hero fixtures
         "alder",
         "alnus",
         "larch",
@@ -109,6 +111,42 @@ HELD_OUT_BANNED_TOKENS: frozenset[str] = frozenset(
         "sylvestris",
         "viburnum",
         "asplenium",
+        # tasks.json & smoke.json generation subjects
+        "acacia",
+        "vachellia",
+        "sword_fern",
+        "nephrolepis",
+        "cascade_bonsai",
+        "kengai",
+        "sabal",
+        "palmetto",
+        "fan_palm_crown",
+        "bamboo",
+        "phyllostachys",
+        "bambusa",
+        "saguaro",
+        "carnegiea",
+        "tulip",
+        "tulips",
+        "tulipa",
+        "taproot_system",
+        "deep_taproot",
+        "topiary",
+        "clipped_dome",
+        "orchid",
+        "orchids",
+        "phalaenopsis",
+        "windswept_pine",
+        "coastal_pine",
+        "birch",
+        "birches",
+        "betula",
+        "mediterranean_cypress",
+        "cupressus",
+        "tussock_grass",
+        "bellflower",
+        "bell_flower",
+        "campanula",
     }
 )
 

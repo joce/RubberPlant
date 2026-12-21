@@ -550,7 +550,8 @@ def test_validate_synth_corpus_gates_offline(
 
     # 8. Banned token in species_plan fails both synth-corpus-validate and bench-validate
     plan_file = fake / "synth_corpus" / "species_plan.json"
-    plan_data = json.loads(plan_file.read_text(encoding="utf-8"))
+    orig_plan_text = plan_file.read_text(encoding="utf-8")
+    plan_data = json.loads(orig_plan_text)
     plan_data["species"][0]["common_name"] = "Balsam Fir Mimic"
     plan_file.write_text(json.dumps(plan_data, indent=2) + "\n", encoding="utf-8", newline="\n")
     rep_ban_synth = validate_synth_corpus(repo_root=fake)
@@ -565,6 +566,15 @@ def test_validate_synth_corpus_gates_offline(
     )
     assert not rep_ban_bench.ok
     assert any("banned_tokens" in e for e in rep_ban_bench.errors)
+
+    # 8b. Existing tasks.json/smoke.json generation subjects (e.g. saguaro) are also blocked
+    plan_data2 = json.loads(orig_plan_text)
+    plan_data2["species"][0]["common_name"] = "Giant Saguaro"
+    plan_data2["species"][0]["botanical_name"] = "Carnegiea gigantea"
+    plan_file.write_text(json.dumps(plan_data2, indent=2) + "\n", encoding="utf-8", newline="\n")
+    rep_gen_ban = validate_synth_corpus(repo_root=fake)
+    assert not rep_gen_ban.ok
+    assert any("saguaro" in e or "carnegiea" in e for e in rep_gen_ban.global_errors)
 
 
 def test_merge_synth_fragments_ordering_append_and_replace(tmp_path: Path) -> None:
