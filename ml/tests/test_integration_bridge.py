@@ -96,11 +96,47 @@ def test_live_cli_worker_inline_base_dir_budget_and_pool(tmp_path: Path) -> None
         fmt_usage = cli.fmt(source="axiom: F;\n", args=["--angle", "30"])
         assert fmt_usage.exit_code == 2
 
+        # 9. mutate inline source (alpha_rename, param_let_single, not_applicable, errors)
+        mut_src = (
+            "settings { derivations = 2; }\n"
+            "let stem_h = 2.0;\n"
+            "axiom: Stem(stem_h);\n"
+            "Stem(l) -> F(l) [ +(25) F(l * 0.6) ] Stem(l * 0.8);\n"
+        )
+        m_ren = cli.mutate(mut_src, "alpha_rename", seed=4)
+        assert m_ren.exit_code == 0 and m_ren.ok
+        assert m_ren.op == "alpha_rename" and m_ren.direction == "invariant"
+        assert m_ren.before is not None and m_ren.after is not None
+        assert "rename_map" in m_ren.metadata
+        assert cli.stats(source=m_ren.after).json_stdout()["geometry"] == (
+            cli.stats(source=m_ren.before).json_stdout()["geometry"]
+        )
+
+        m_param = cli.mutate(
+            mut_src,
+            "param_let_single",
+            seed=2,
+            bounds={"stem_h": {"min": 1.0, "max": 4.0, "default": 2.0, "scale": "log"}},
+        )
+        assert m_param.exit_code == 0 and m_param.ok
+        assert m_param.metadata["changes"][0]["name"] == "stem_h"
+        assert 1.0 <= m_param.metadata["changes"][0]["new"] <= 4.0
+
+        m_na = cli.mutate(mut_src, "struct_strip_weight", seed=0)
+        assert m_na.exit_code == 0 and not m_na.ok and m_na.reason == "not_applicable"
+
+        m_parse_err = cli.mutate("axiom: ???;\n", "alpha_rename", seed=0)
+        assert m_parse_err.exit_code == 1 and not m_parse_err.ok
+        assert "<inline>" in m_parse_err.stderr
+
+        m_bad_op = cli.mutate(mut_src, "not_an_op", seed=0)
+        assert m_bad_op.exit_code == 2 and not m_bad_op.ok
+
         # Healthy immediately afterward
         assert cli.stats(source="axiom: F;\n").ok
         assert cli.pid == pid
 
-    # Pool concurrent stats and fmt
+    # Pool concurrent stats, fmt, and mutate
     with CliWorkerPool(max_workers=2, repo_root=repo_root) as pool:
         results = pool.map(
             lambda w, n: w.stats(
@@ -114,6 +150,17 @@ def test_live_cli_worker_inline_base_dir_budget_and_pool(tmp_path: Path) -> None
         fmt_pool_resp = fmt_fut.result(timeout=5.0)
         assert fmt_pool_resp.ok
         assert fmt_pool_resp.stdout == "axiom: F - F;\n"
+
+        mut_futs = [
+            pool.mutate(
+                "let h = 2.0;\naxiom: Stem(h);\nStem(l) -> F(l);\n",
+                "alpha_rename",
+                seed=s,
+            )
+            for s in (0, 1, 2)
+        ]
+        mut_res = [f.result(timeout=5.0) for f in mut_futs]
+        assert all(r.ok and r.op == "alpha_rename" for r in mut_res)
 
 
 def test_live_viewer_worker_inline_png_recovery_and_pool(tmp_path: Path) -> None:

@@ -9,6 +9,12 @@
 
   <ItemGroup>
     <Compile Include="PrettyPrint.fs" />
+    <Compile Include="Types.fs" />
+    <Compile Include="Rename.fs" />
+    <Compile Include="ParamMutate.fs" />
+    <Compile Include="StructMutate.fs" />
+    <Compile Include="FaultInject.fs" />
+    <Compile Include="Mutate.fs" />
   </ItemGroup>
 
   <ItemGroup>
