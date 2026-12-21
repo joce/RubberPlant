@@ -63,10 +63,10 @@ CurtainSeed(ds, rem, tot, dir) ->
 (* Stochastic hanging cord of tufted cedar spurs halted above y = 0 *)
 ?P(_, py, _) < CedarCord(ds, rem, tot, dir) :
   when py <= stop_height weight 1.0 -> empty
-  when py <= stop_height + 0.48 weight 1.0 ->
+  when py > stop_height && py <= stop_height + 0.48 weight 1.0 ->
     '(2) !(0.010) F(ds * 0.55) NeedleBurst(needle_len * 0.78)
-  when rem > 1 weight 0.58 -> CedarCordStep(ds, rem, tot, dir, 1.0)
-  when rem > 1 weight 0.42 -> CedarCordStep(ds * 0.94, rem, tot, -dir, 0.72)
+  when py > stop_height + 0.48 && rem > 1 weight 0.58 -> CedarCordStep(ds, rem, tot, dir, 1.0)
+  when py > stop_height + 0.48 && rem > 1 weight 0.42 -> CedarCordStep(ds * 0.94, rem, tot, -dir, 0.72)
   else -> '(2) !(0.010) F(ds * 0.65) NeedleBurst(needle_len * 0.85);
 
 CedarCordStep(ds, rem, tot, dir, swing) ->

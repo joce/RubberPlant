@@ -54,15 +54,15 @@ ArchSpray(reach, rad, rem, dir) :
 (* Stochastic pendulous leafy shoot culminating in a vivid crimson bottlebrush *)
 ?P(_, by, _) < ShootDrop(ds, rem, tot, dir) :
   when by <= min_drop_y weight 1.0 -> empty
-  when by <= min_drop_y + 0.42 || rem <= 1 weight 1.0 ->
+  when by > min_drop_y && (by <= min_drop_y + 0.42 || rem <= 1) weight 1.0 ->
     '(2) !(0.010) F(ds * 0.50) CrimsonBrush(brush_scale(tot - rem, tot))
-  when rem > 1 weight 0.55 ->
+  when by > min_drop_y + 0.42 && rem > 1 weight 0.55 ->
     '(2) !(lerp(0.009, 0.014, rem / max(1.0, tot))) +(4.2 * dir) F(ds * 0.50)
     [ +(44 * dir) &(24) RibbonLeaf(leaf_size) ]
     F(ds * 0.50) /(137.508)
     [ -(42 * dir) &(22) RibbonLeaf(leaf_size * 0.94) ]
     ?P(0, 0, 0) ShootDrop(ds * 0.98, rem - 1, tot, -dir)
-  when rem > 1 weight 0.45 ->
+  when by > min_drop_y + 0.42 && rem > 1 weight 0.45 ->
     '(2) !(lerp(0.009, 0.014, rem / max(1.0, tot))) -(4.0 * dir) F(ds * 0.48)
     [ -(46 * dir) &(22) RibbonLeaf(leaf_size * 0.96) ]
     F(ds * 0.48) /(122.0)

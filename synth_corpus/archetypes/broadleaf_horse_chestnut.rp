@@ -10,7 +10,7 @@ let fan_s      = 0.50;
 let candle_h   = 0.78;
 let upturn_deg = 24.0;
 
-settings { derivations = 12; width_scale = 1; }
+settings { derivations = 18; width_scale = 1; }
 
 fn chs_trunk_r(t) = trunk_w * (lerp(1.0, 0.72, clamp(t, 0, 1)) + 0.46 * (1.0 - smoothstep(0.0, 0.36, clamp(t, 0, 1))) ^ 2.0);
 fn chs_fan_ang(i) = -84.0 + i * 28.0;

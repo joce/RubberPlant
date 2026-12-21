@@ -70,15 +70,15 @@ ClematisCrownSpray(ls) ->
 (* Stochastic hanging clematis curtain studded with 4-petal star blooms *)
 ?P(_, cy, _) < ClematisDrape(ds, rem, tot, dir) :
   when cy <= stop_floor weight 1.0 -> empty
-  when cy <= stop_floor + 0.28 || rem <= 1 weight 1.0 ->
+  when cy > stop_floor && (cy <= stop_floor + 0.28 || rem <= 1) weight 1.0 ->
     '(1) !(0.010) F(ds * 0.62) StarBloom(star_size * 0.88)
-  when rem > 1 weight 0.54 ->
+  when cy > stop_floor + 0.28 && rem > 1 weight 0.54 ->
     '(1) !(lerp(0.010, 0.016, rem / max(1.0, tot))) +(7.5 * dir) F(ds * 0.50)
     [ +(52 * dir) &(22) ClematisTrifoliate(leaf_scale) ]
     [ -(48 * dir) &(34) StarBloom(star_size) ]
     -(7.5 * dir) F(ds * 0.50) /(64.0 * dir)
     ?P(0, 0, 0) ClematisDrape(ds * 0.98, rem - 1, tot, -dir)
-  when rem > 1 weight 0.46 ->
+  when cy > stop_floor + 0.28 && rem > 1 weight 0.46 ->
     '(1) !(lerp(0.010, 0.016, rem / max(1.0, tot))) -(6.8 * dir) F(ds * 0.50)
     [ +(48 * dir) &(32) StarBloom(star_size * 0.96) ]
     [ -(52 * dir) &(22) ClematisTrifoliate(leaf_scale * 0.94) ]

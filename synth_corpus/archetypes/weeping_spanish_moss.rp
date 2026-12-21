@@ -46,9 +46,9 @@ MossPlume(ds, rem, tot, dir, seed_k) ->
 (* Sinusoidal wavy festoon strand with stochastic side-tassels halted near y = 0 *)
 ?P(_, my, _) < MossWave(ds, rem, tot, dir, phase) :
   when my <= floor_gap weight 1.0 -> empty
-  when my <= floor_gap + 0.30 || rem <= 1 weight 1.0 ->
+  when my > floor_gap && (my <= floor_gap + 0.30 || rem <= 1) weight 1.0 ->
     '(1) !(0.014) F(ds * 0.65) CurlCluster(scale_len * 0.72, dir)
-  when rem > 1 weight 0.60 ->
+  when my > floor_gap + 0.30 && rem > 1 weight 0.60 ->
     '(1) !(lerp(0.015, 0.028, rem / max(1.0, tot)))
     +(wave_amp * dir) F(ds * 0.52)
     [ +(36 * dir) CurlCluster(scale_len, dir) ]
@@ -56,7 +56,7 @@ MossPlume(ds, rem, tot, dir, seed_k) ->
     [ -(34 * dir) CurlCluster(scale_len * 0.94, -dir) ]
     +(wave_amp * 0.9 * dir) /(38.0 * dir)
     ?P(0, 0, 0) MossWave(ds * 0.98, rem - 1, tot, -dir, phase + 1)
-  when rem > 1 weight 0.40 ->
+  when my > floor_gap + 0.30 && rem > 1 weight 0.40 ->
     '(1) !(lerp(0.014, 0.026, rem / max(1.0, tot)))
     -(wave_amp * 0.85 * dir) F(ds * 0.48)
     [ +(44 * dir) &(18) CurlCluster(scale_len * 0.90, dir) ]

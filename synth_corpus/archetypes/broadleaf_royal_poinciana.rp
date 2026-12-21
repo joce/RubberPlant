@@ -11,7 +11,7 @@ let tier_flat  = 0.14;
 let petal_s    = 0.48;
 let fern_s     = 0.34;
 
-settings { derivations = 13; width_scale = 1; }
+settings { derivations = 18; width_scale = 1; }
 
 fn pnc_flare(t) = trunk_w * (lerp(1.0, 0.72, clamp(t, 0, 1)) + 0.58 * (1.0 - smoothstep(0.0, 0.42, clamp(t, 0, 1))) ^ 2.3);
 fn pnc_yaw(i)   = i * 72.0 + sin(i * 61.0) * 10.0;
