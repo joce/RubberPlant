@@ -1,0 +1,322 @@
+{
+  "schema_version": 1,
+  "judged_at_utc": "2026-12-21T08:37:20.093590+00:00",
+  "suite": "custom",
+  "model": "gemini-4-hydrogen",
+  "provider": "gemini",
+  "git_sha": "7276ad34e0dd81a854230b4a18d46b400e6306af",
+  "prompt_pack_sha256": "d6f9078a6d831ac0d2797efea0f9ecb6792e292f64688fa15ab3bead59dd0fa4",
+  "benchmark_sha256": "02f7c1bd5fe67037d1ace97a4dbbba083c4c9f36987d2d805581059983e7a1a3",
+  "candidate_config_sha256": "41d931f0be68cc52a90bb96f20020f127a7250ea9ee6ab7399e3a0654288fee9",
+  "judge_model": "gemini-4-hydrogen",
+  "judge_provider": "gemini",
+  "judge_thinking_level": "medium",
+  "judge_temperature": 0.0,
+  "judge_max_tokens": 4096,
+  "judge_prompt_sha256": "7d530034d0c5dcf78b092c557b8e9cd2679a496519c5a719c42817610c82525e",
+  "visual_anchors_sha256": "3f22b2b93c0d78956a098726fa88556c57261dc63172f15c359d11bbae4702d0",
+  "summary": {
+    "overall": {
+      "judged_count": 15,
+      "rendered_count": 15,
+      "skipped_failed_count": 0,
+      "botanical_plausibility": 3.7333,
+      "instruction_fidelity": 3.9333,
+      "fullness_and_organs": 3.6667,
+      "composite": 3.7778,
+      "rendered_composite": 3.7778,
+      "total_input_tokens": 57351,
+      "total_output_tokens": 11498,
+      "total_cached_tokens": 0,
+      "estimated_usd": 0.17226
+    },
+    "by_category": {
+      "generation": {
+        "judged_count": 15,
+        "rendered_count": 15,
+        "skipped_failed_count": 0,
+        "botanical_plausibility": 3.7333,
+        "instruction_fidelity": 3.9333,
+        "fullness_and_organs": 3.6667,
+        "composite": 3.7778,
+        "rendered_composite": 3.7778,
+        "total_input_tokens": 57351,
+        "total_output_tokens": 11498,
+        "total_cached_tokens": 0,
+        "estimated_usd": 0.17226
+      }
+    }
+  },
+  "scores": {
+    "unseen_gen_pyramidal_fir": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "composite": 4.0,
+      "rationale": "Tall conical fir with tiered whorls, dense needle foliage, upright cones, and balanced 3D crown volume.",
+      "specimen_sha256": "dd2fb23d7d109eee958b79a41a6d09ee7111d292947d5aa71fa4ec1f93bcb670",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3822,
+        "output_tokens": 709,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.01105,
+      "latency_ms": 10844.0
+    },
+    "unseen_gen_orchard_apple": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "composite": 4.0,
+      "rationale": "Vase-shaped apple tree with stout trunk, multi-order branching, full 3D foliage, and hanging red apples matching all constraints.",
+      "specimen_sha256": "b430336f27af67673b277d0fd94e2d65c8464067782bf8a6d08543d2683ad894",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3843,
+        "output_tokens": 979,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.013107,
+      "latency_ms": 10828.0
+    },
+    "unseen_gen_pergola_wisteria": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3,
+      "composite": 3.6667,
+      "rationale": "Climbing wisteria vines and pendulous purple racemes integrate well with the pergola across all views, though foliage coverage is somewhat sparse.",
+      "specimen_sha256": "dfde884848fa44d5fec68ae95bb329db264f756dd9e8c6af4e67a2ee8a120913",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3824,
+        "output_tokens": 760,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.011436,
+      "latency_ms": 10203.0
+    },
+    "unseen_gen_banana_clump": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "composite": 4.0,
+      "rationale": "Multi-stem clump with thick upright pseudostems and broad arching paddle leaves meets all dimensional and structural constraints across all views.",
+      "specimen_sha256": "f64223cc155da1dc6e763dc5cddec498716bf5cc171bcfd1f5b9c40508225619",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3814,
+        "output_tokens": 528,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.009681,
+      "latency_ms": 9079.0
+    },
+    "unseen_gen_hartstongue_fern": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "composite": 4.0,
+      "rationale": "Grounded fountain rosette with natural arching strap fronds, meeting all geometric constraints.",
+      "specimen_sha256": "7190221e2cf74b4d90088a2594bf0d9ecffebf0c52d0c49004132dfec7e16d55",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3818,
+        "output_tokens": 590,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.010152,
+      "latency_ms": 8062.0
+    },
+    "unseen_gen_compound_umbel": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "composite": 4.0,
+      "rationale": "Tall herbaceous compound umbel with natural branching, flat-topped yellow floret clusters, and balanced 3D volume across all views.",
+      "specimen_sha256": "b0e2c6975c4b1c4ba404445fb574a6637550676d3c1189100a51194632007c86",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3828,
+        "output_tokens": 747,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.011345,
+      "latency_ms": 8406.0
+    },
+    "unseen_gen_trailing_gourd": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 2,
+      "composite": 2.6667,
+      "rationale": "Sprawling vine and plump 3D gourds meet dimensional targets, but radial symmetry and thin stick-like segments instead of broad leaves limit realism.",
+      "specimen_sha256": "7e9c614a653ee20619be91b2104f1bc07ff9e679b3642df03b0a667da091ed4e",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3844,
+        "output_tokens": 1010,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.013341,
+      "latency_ms": 8703.0
+    },
+    "unseen_gen_papyrus_clump": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "composite": 4.0,
+      "rationale": "Natural marsh papyrus clump with varied upright stems, well-formed radial umbels, and full 3D volume meeting all prompt constraints.",
+      "specimen_sha256": "686e83198de41443e853c804330ebe864794e1edc76829e100190321b2ac1e6a",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3804,
+        "output_tokens": 853,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.012103,
+      "latency_ms": 10062.0
+    },
+    "unseen_gen_mangrove_props": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "composite": 4.0,
+      "rationale": "Well-proportioned mangrove with arched prop roots, dense submerged root branching below y=0, and a full 3D leafy crown.",
+      "specimen_sha256": "bfc534fb1519e71f494a45744884b58c3601c4fb1598a3ee6bcf2e301d2de37d",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3829,
+        "output_tokens": 764,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.011473,
+      "latency_ms": 9188.0
+    },
+    "unseen_gen_gnarled_olive": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "composite": 4.0,
+      "rationale": "Stout, slightly gnarled trunk and crooked spreading limbs form a balanced 3D crown with lance leaves and small olives.",
+      "specimen_sha256": "ba2fad4aa1ddd727461206f4db3994ba0eedc884175217bf4bc9423e44224d8d",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3814,
+        "output_tokens": 737,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.011248,
+      "latency_ms": 7484.0
+    },
+    "unseen_gen_hydrangea_shrub": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "composite": 4.0,
+      "rationale": "Well-proportioned multi-stem shrub meeting all dimensional constraints with natural branching, broad leaves, and 3D blue-purple corymb clusters.",
+      "specimen_sha256": "97f0c3b5f65457c9d85029edfca36056491c393dffc19dfb827fd263ef2c7033",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3826,
+        "output_tokens": 658,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.010674,
+      "latency_ms": 8172.0
+    },
+    "unseen_gen_ginkgo_tree": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "composite": 4.0,
+      "rationale": "Well-proportioned ginkgo with straight trunk, ascending branches, and dense golden fan-leaf clusters.",
+      "specimen_sha256": "b412e0b562c3377d49f712d86acb49a65002dccafe3bb3ab6a00a7984bb3f4f2",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3810,
+        "output_tokens": 601,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.010223,
+      "latency_ms": 7688.0
+    },
+    "unseen_gen_giant_sequoia": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "composite": 3.6667,
+      "rationale": "Meets all size and structural requirements with a flared trunk, high crown boughs, and dense 3D foliage, though the trunk posture is slightly rigid.",
+      "specimen_sha256": "00ddb70ab1006ab3972745c23c72fc0b21bda83283dc75f10e855fc7337759a7",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3831,
+        "output_tokens": 885,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.012384,
+      "latency_ms": 14359.0
+    },
+    "unseen_gen_monstera_clump": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3,
+      "composite": 3.3333,
+      "rationale": "Meets size and structural requirements with arching petioles, aerial roots, and well-distributed 3D cupped leaves, though leaf margins appear jagged.",
+      "specimen_sha256": "7ac5aed78437a4c95829d75ff88c434ee893d6e029b46455b5ed52948f5ad440",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3830,
+        "output_tokens": 706,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.01104,
+      "latency_ms": 7562.0
+    },
+    "unseen_gen_joshua_tree": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3,
+      "composite": 3.3333,
+      "rationale": "Meets height, branching, and starburst tuft requirements with good 3D spread, though the main trunk fork shows an abrupt taper step.",
+      "specimen_sha256": "7cab29d9da171562f7229659a45b66c33cfd3ac2d7984c9e2f89320d5edc4d34",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3814,
+        "output_tokens": 971,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.013003,
+      "latency_ms": 16969.0
+    }
+  }
+}
