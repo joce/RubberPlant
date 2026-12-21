@@ -538,7 +538,7 @@ A(k) :
                   expFns
                   + "\nsettings { derivations = 1; }\naxiom: F(1);\nUnused : weight f30(1) -> F(1) weight 1 -> F(2);\n"
 
-              let sw = Stopwatch.StartNew()
+              let sw = System.Diagnostics.Stopwatch.StartNew()
               let _ = expectApplied "bounded weight eval" (Mutate.mutate StructStripWeight 0L [] expSrc)
               sw.Stop()
               Expect.isLessThan sw.ElapsedMilliseconds 2000L "exponential weight DAG must not hang"
