@@ -1,0 +1,112 @@
+(* Formal Upright Bonsai (Chokkan): classical straight symmetrically tapered
+   smooth-GC conifer trunk, radial nebari buttress flare, and 7 graduated
+   alternating horizontal shelf pads built from layered juniper-scale fans. *)
+
+let trunk_height    = 5.6;
+let base_width      = 0.72;
+let nebari_len      = 1.25;
+let tier_count      = 7.0;
+let first_bough_len = 2.75;
+let pad_radius      = 1.26;
+let bough_droop     = 6.0;
+
+fn chokkan_w(t) =
+  base_width * lerp(1.0, 0.14, smoothstep(0.0, 1.0, clamp(t, 0.0, 1.0))) *
+  (1.0 + 0.34 * (1.0 - smoothstep(0.0, 0.16, clamp(t, 0.0, 1.0))));
+fn tier_t(i, n) = lerp(0.28, 0.90, i / max(1.0, n - 1.0));
+fn tier_len(i, n) = first_bough_len * lerp(1.0, 0.24, (i / max(1.0, n - 1.0)) ^ 0.92);
+fn tier_az(i) =
+  (i % 3 == 0) * (-90.0 + 14.0 * sin(i * 47.0)) +
+  (i % 3 == 1) * (90.0 - 12.0 * cos(i * 53.0)) +
+  (i % 3 == 2) * (176.0 + 18.0 * sin(i * 71.0));
+fn pad_drop(i) = bough_droop * lerp(1.15, 0.45, clamp(i / 6.0, 0.0, 1.0));
+fn root_az(k) = k * 51.4 + 14.0 * sin(k * 97.0);
+
+settings {
+  derivations = 22;
+  angle = 25;
+  width_scale = 1;
+}
+
+axiom:
+  '(2) ChokkanRoots(0, 7)
+  [ ContourSides(14) ContourCircle !(chokkan_w(0.0)) StartGC ChokkanTrunk(0, 14) EndGC ]
+  [ ChokkanBoughs(0, round(tier_count), 0.0) ]
+  [ f(trunk_height * 0.94) ChokkanApexCap(pad_radius * 0.72) ];
+
+(* Symmetric buttress nebari gripping y = 0 *)
+ChokkanRoots(k, m) :
+  when k < m ->
+    [ /(root_az(k)) &(84.0 + 2.5 * sin(k * 63.0))
+      ChokkanRootArm(base_width * (0.36 + 0.06 * sin(k * 111.0)), nebari_len * (0.86 + 0.24 * cos(k * 83.0)), 1 - 2 * (k % 2)) ]
+    ChokkanRoots(k + 1, m)
+  else -> empty;
+
+ChokkanRootArm(w, len, sgn) ->
+  '(2) ContourSides(8) ContourCircle !(w) StartGC
+    !(w * 0.72) +(10 * sgn) &(3) F(len * 0.34)
+    !(w * 0.46) -(14 * sgn) &(2) F(len * 0.36)
+    !(w * 0.18) +(9 * sgn) F(len * 0.20)
+    !(0.01) F(len * 0.10) EndGC;
+
+(* Ramrod-straight tapering conifer trunk with subtle organic micro-relief *)
+ChokkanTrunk(i, n) :
+  when i < n ->
+    !(chokkan_w((i + 1.0) / n))
+    /(18.0) +(0.8 * sin(i * 42.0)) -(0.8 * sin(i * 42.0))
+    F(trunk_height / n)
+    ChokkanTrunk(i + 1, n)
+  else -> !(0.02) F(trunk_height * 0.05);
+
+(* Alternating graduated horizontal shelf tiers forming a classical triangle *)
+ChokkanBoughs(i, n, prev_h) :
+  when i < n ->
+    f(trunk_height * tier_t(i, n) - prev_h)
+    [ /(tier_az(i)) &(90.0 + pad_drop(i))
+      ChokkanLimb(tier_len(i, n), max(0.055, chokkan_w(tier_t(i, n)) * 0.44), i, n) ]
+    [ /(tier_az(i) + 128.0 + 18.0 * sin(i * 39.0)) &(90.0 + pad_drop(i) * 0.85)
+      ChokkanSubLimb(tier_len(i, n) * 0.62, max(0.042, chokkan_w(tier_t(i, n)) * 0.30)) ]
+    ChokkanBoughs(i + 1, n, trunk_height * tier_t(i, n))
+  else -> empty;
+
+ChokkanLimb(len, w, i, n) ->
+  '(2) ContourSides(8) ContourCircle !(w) StartGC
+    !(w * 0.78) F(len * 0.34)
+    +(14 * (1 - 2 * (i % 2))) ^(3) !(w * 0.56) F(len * 0.32)
+    -(16 * (1 - 2 * (i % 2))) ^(3) !(w * 0.30) F(len * 0.24)
+    !(0.03) F(len * 0.10) EndGC
+  [ f(-len * 0.34) -(46) ^(8) '(2) !(w * 0.38) F(len * 0.34) ChokkanPad(pad_radius * lerp(0.92, 0.48, i / max(1.0, n - 1.0))) ]
+  [ f(-len * 0.30) +(48) ^(8) '(2) !(w * 0.36) F(len * 0.30) ChokkanPad(pad_radius * lerp(0.88, 0.46, i / max(1.0, n - 1.0))) ]
+  ChokkanPad(pad_radius * lerp(1.08, 0.54, i / max(1.0, n - 1.0)));
+
+ChokkanSubLimb(len, w) ->
+  '(2) ContourSides(7) ContourCircle !(w) StartGC
+    !(w * 0.68) F(len * 0.55)
+    !(w * 0.30) ^(5) F(len * 0.45) EndGC
+  ChokkanPad(pad_radius * 0.66 * (len / max(0.4, first_bough_len * 0.62)));
+
+ChokkanApexCap(sc) ->
+  [ /(0)   &(62) '(2) !(0.05) F(0.24 * sc) ChokkanPad(sc * 0.88) ]
+  [ /(120) &(62) '(2) !(0.05) F(0.22 * sc) ChokkanPad(sc * 0.84) ]
+  [ /(240) &(62) '(2) !(0.05) F(0.22 * sc) ChokkanPad(sc * 0.82) ]
+  ^(4) '(2) !(0.05) F(0.20 * sc) ChokkanPad(sc * 0.72);
+
+(* Crisp horizontal juniper-scale cloud pads via single-pass as fans *)
+ChokkanPad(sc) ->
+  $ ^(10) ScaleFan(0, 7, sc);
+
+ScaleFan(j, m, sc) :
+  when j < m ->
+    [ +((j - (m - 1) * 0.5) * 26.0)
+      ^(6.0 - 1.2 * (j - 3.0) * (j - 3.0))
+      ScaleSprig(sc * (1.06 - 0.055 * (j - 3.0) * (j - 3.0))) ]
+    ScaleFan(j + 1, m, sc)
+  else -> empty;
+
+ScaleSprig(s) as
+  '(2) !(0.026 * s) F(0.28 * s)
+  [ -(40) ^(10) '(1) ContourSides(5) ContourCup(0.20) ScaleContour(1.0, 0.38) !(0.12 * s) StartGC !(0.28 * s) F(0.28 * s) !(0.03 * s) F(0.26 * s) EndGC ScaleContour(1, 1) ContourCircle ]
+  [ +(40) ^(10) '(1) ContourSides(5) ContourCup(0.20) ScaleContour(1.0, 0.38) !(0.12 * s) StartGC !(0.28 * s) F(0.28 * s) !(0.03 * s) F(0.26 * s) EndGC ScaleContour(1, 1) ContourCircle ]
+  [ -(18) ^(22) '(1) ContourSides(5) ContourCup(0.22) ScaleContour(1.0, 0.36) !(0.13 * s) StartGC !(0.30 * s) F(0.32 * s) !(0.03 * s) F(0.28 * s) EndGC ScaleContour(1, 1) ContourCircle ]
+  [ +(18) ^(22) '(1) ContourSides(5) ContourCup(0.22) ScaleContour(1.0, 0.36) !(0.13 * s) StartGC !(0.30 * s) F(0.32 * s) !(0.03 * s) F(0.28 * s) EndGC ScaleContour(1, 1) ContourCircle ]
+  '(1) ContourSides(5) ContourCup(0.18) ScaleContour(1.0, 0.36) !(0.14 * s) StartGC !(0.34 * s) F(0.36 * s) !(0.03 * s) F(0.32 * s) EndGC ScaleContour(1, 1) ContourCircle;

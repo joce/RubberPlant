@@ -1,0 +1,93 @@
+(* Madagascar Palm Caudex (Pachypodium lamerei): thick swollen silvery-brown
+   bottle-shaped succulent caudex sculpted via smooth fn curve, wrapped in spiral
+   triplet spines, crowned by a lush fountain rosette of V-creased lance leaves. *)
+
+let caudex_height = 4.6;
+let belly_radius  = 0.86;
+let neck_taper    = 0.38;
+let spine_rows    = 14.0;
+let spine_len     = 0.22;
+let leaf_count    = 26.0;
+let leaf_len      = 2.15;
+
+fn bottle_d(t) =
+  belly_radius * 2.0 *
+  lerp(0.66, 1.04, smoothstep(0.0, 0.28, clamp(t, 0.0, 1.0))) *
+  lerp(1.0, neck_taper, smoothstep(0.32, 0.94, clamp(t, 0.0, 1.0))) *
+  lerp(1.0, 0.68, smoothstep(0.92, 1.0, clamp(t, 0.0, 1.0)));
+fn leaf_tilt(i, m) = lerp(14.0, 74.0, i / max(1.0, m - 1.0));
+fn leaf_scale(i, m) = lerp(0.56, 1.12, sin(lerp(20.0, 130.0, i / max(1.0, m - 1.0))));
+
+settings {
+  derivations = 32;
+  angle = 25;
+  width_scale = 1;
+}
+
+axiom:
+  [ '(2) ContourSides(16) ContourCircle !(bottle_d(0.0)) StartGC BottleGC(0, 14) EndGC ]
+  [ SpiralSpines(0, round(spine_rows)) ]
+  f(caudex_height * 0.96)
+  CrownRosette(0, round(leaf_count))
+  ApicalBlooms(0, 5);
+
+(* Thick swollen bottle-shaped caudex *)
+BottleGC(i, n) :
+  when i < n ->
+    !(bottle_d((i + 1.0) / n))
+    F(caudex_height / n)
+    BottleGC(i + 1, n)
+  else -> !(0.04) F(0.14);
+
+(* Phyllotactic spiral triplets of stout silvery-pale conical spines *)
+SpiralSpines(j, mj) :
+  when j < mj ->
+    f(caudex_height * ((j == 0) * 0.12 + (j > 0) * 0.062))
+    SpineTrioRing(0, 5, bottle_d(lerp(0.12, 0.92, j / max(1.0, mj - 1.0))) * 0.50, j * 31.0)
+    SpiralSpines(j + 1, mj)
+  else -> empty;
+
+SpineTrioRing(k, mk, r, az0) :
+  when k < mk ->
+    [ /(az0 + k * 360.0 / mk) &(90) f(r * 0.94) SpineTriplet(spine_len * (0.85 + 0.25 * (r / max(0.2, belly_radius)))) ]
+    SpineTrioRing(k + 1, mk, r, az0)
+  else -> empty;
+
+SpineTriplet(len) as
+  '(2) !(0.030) F(0.03)
+  '(3) !(0.016)
+  [ +(28) F(len * 0.88) ]
+  [ -(28) F(len * 0.88) ]
+  [ ^(10) F(len * 1.12) ];
+
+(* Dramatic fountain rosette of glossy V-creased narrow lance leaves *)
+CrownRosette(i, m) :
+  when i < m ->
+    [ /(i * 137.508) &(leaf_tilt(i, m))
+      LanceLeaf(leaf_len * leaf_scale(i, m), 0.19 * leaf_scale(i, m), 24.0 + 18.0 * (i / max(1.0, m - 1.0))) ]
+    CrownRosette(i + 1, m)
+  else -> empty;
+
+LanceLeaf(len, w, arch) as
+  '(1) ContourSides(6) ContourV(0.32) ScaleContour(1.0, 0.36) !(w * 0.26) StartGC
+    &(arch * 0.12) !(w * 0.68) F(len * 0.20)
+    &(arch * 0.20) !(w * 1.00) F(len * 0.24)
+    &(arch * 0.28) !(w * 0.88) F(len * 0.22)
+    &(arch * 0.32) !(w * 0.48) F(len * 0.18)
+    &(arch * 0.22) !(0.012) F(len * 0.16) EndGC ScaleContour(1, 1) ContourCircle;
+
+(* Compact cluster of pale-gold star blossoms nestled in the rosette heart *)
+ApicalBlooms(i, m) :
+  when i < m ->
+    [ /(i * 72.0 + 14.0) &(22) '(1) !(0.025) F(0.36) PachypodiumStar(0.26) ]
+    ApicalBlooms(i + 1, m)
+  else -> empty;
+
+PachypodiumStar(s) as
+  '(3)
+  [ /(0)   &(68) { . +(22) f(s * 0.44) -(44) f(s * 0.44) -(136) f(s * 0.44) -(44) f(s * 0.44) } ]
+  [ /(72)  &(68) { . +(22) f(s * 0.44) -(44) f(s * 0.44) -(136) f(s * 0.44) -(44) f(s * 0.44) } ]
+  [ /(144) &(68) { . +(22) f(s * 0.44) -(44) f(s * 0.44) -(136) f(s * 0.44) -(44) f(s * 0.44) } ]
+  [ /(216) &(68) { . +(22) f(s * 0.44) -(44) f(s * 0.44) -(136) f(s * 0.44) -(44) f(s * 0.44) } ]
+  [ /(288) &(68) { . +(22) f(s * 0.44) -(44) f(s * 0.44) -(136) f(s * 0.44) -(44) f(s * 0.44) } ]
+  '(7) !(0.04) F(0.03);

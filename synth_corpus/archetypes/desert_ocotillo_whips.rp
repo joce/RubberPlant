@@ -1,0 +1,98 @@
+(* Desert Ocotillo (Fouquieria splendens): dramatic vase burst of 24 slender
+   unbranched arching spiny canes dotted with tiny bright green leaflets and
+   tipped with blazing scarlet-red flame panicle flower clusters. *)
+
+let cane_count   = 24.0;
+let cane_len     = 5.8;
+let cane_caliper = 0.16;
+let vase_spread  = 40.0;
+let arch_curve   = 3.8;
+let leaf_size    = 0.17;
+let flame_len    = 1.24;
+
+fn cane_az(i, m) = i * (360.0 / m) + 9.0 * sin(i * 137.508);
+fn cane_tilt(i) = vase_spread * lerp(0.42, 1.24, (i % 3) * 0.42 + 0.16 * (i % 2));
+fn cane_h(i) = cane_len * lerp(0.84, 1.12, (sin(i * 79.0) + 1.0) * 0.5);
+fn cane_w(t) = max(0.024, cane_caliper * lerp(1.0, 0.24, smoothstep(0.0, 1.0, clamp(t, 0.0, 1.0))));
+
+settings {
+  derivations = 46;
+  angle = 25;
+  width_scale = 1;
+}
+
+axiom:
+  '(2) ContourSides(10) ContourCircle !(cane_caliper * 3.4) StartGC !(cane_caliper * 2.4) F(0.28) EndGC
+  CaneBurst(0, round(cane_count));
+
+(* Vase-shaped burst of 24 unbranched arching canes emerging from a shared woody crown *)
+CaneBurst(i, m) :
+  when i < m ->
+    [ /(cane_az(i, m)) &(cane_tilt(i))
+      CanePick(i, cane_h(i)) ]
+    CaneBurst(i + 1, m)
+  else -> empty;
+
+CanePick(i, len) :
+  weight 0.62 ->
+    [ '(2) ContourSides(6) ContourCircle !(cane_w(0.0)) StartGC CaneGC(0, 10, len, i) EndGC ]
+    CaneNodes(0, 10, len, i)
+  weight 0.38 ->
+    [ '(2) ContourSides(6) ContourCircle !(cane_w(0.0) * 0.90) StartGC CaneGC(0, 10, len * 0.90, i + 5) EndGC ]
+    CaneNodes(0, 10, len * 0.90, i + 5);
+
+CaneGC(k, n, len, idx) :
+  when k < n ->
+    &(arch_curve * (0.65 + 0.45 * (k / n)))
+    +(4.2 * sin(k * 72.0 + idx * 41.0))
+    !(cane_w((k + 1.0) / n))
+    F(len / n)
+    CaneGC(k + 1, n, len, idx)
+  else -> !(0.015) F(0.14);
+
+CaneNodes(k, n, len, idx) :
+  when k < n ->
+    &(arch_curve * (0.65 + 0.45 * (k / n)))
+    +(4.2 * sin(k * 72.0 + idx * 41.0))
+    f(len / n)
+    CaneTrim(k, idx)
+    CaneNodes(k + 1, n, len, idx)
+  else ->
+    ScarletFlame(flame_len * (0.85 + 0.25 * ((idx % 3) == 0)));
+
+(* Tiny clustered green leaflets & sharp pale spines along upper cane nodes *)
+CaneTrim(k, idx) :
+  when k >= 2 ->
+    [ /(k * 137.5 + idx * 33.0) &(52) OcotilloSpine(0.16) ]
+    [ /(k * 137.5 + idx * 33.0 + 180.0) &(54) OcotilloLeafCluster(leaf_size) ]
+    [ /(k * 137.5 + idx * 33.0 + 90.0) &(48) OcotilloLeafCluster(leaf_size * 0.88) ]
+  else ->
+    [ /(k * 120.0 + idx * 29.0) &(58) OcotilloSpine(0.15) ];
+
+OcotilloSpine(s) as
+  '(3) !(0.011) F(s);
+
+OcotilloLeafCluster(s) as
+  '(1)
+  [ -(28) { . +(28) f(s * 0.45) -(56) f(s * 0.45) -(124) f(s * 0.45) -(56) f(s * 0.45) } ]
+  [ +(28) { . +(28) f(s * 0.45) -(56) f(s * 0.45) -(124) f(s * 0.45) -(56) f(s * 0.45) } ]
+  { . +(26) f(s * 0.56) -(52) f(s * 0.56) -(128) f(s * 0.56) -(52) f(s * 0.56) };
+
+(* Vivid scarlet flame panicle tipping every arching cane *)
+ScarletFlame(len) ->
+  '(4) ContourSides(6) ContourCircle !(0.068) StartGC
+    FlameSegs(0, 6, len)
+    !(0.015) F(len * 0.14) EndGC;
+
+FlameSegs(j, mj, len) :
+  when j < mj ->
+    [ /(j * 137.5) &(44 - j * 4.5) FlameFloret(0.28 * lerp(1.12, 0.58, j / mj)) ]
+    [ /(j * 137.5 + 120.0) &(48 - j * 4.5) FlameFloret(0.24 * lerp(1.06, 0.54, j / mj)) ]
+    [ /(j * 137.5 + 240.0) &(48 - j * 4.5) FlameFloret(0.24 * lerp(1.04, 0.52, j / mj)) ]
+    !(lerp(0.068, 0.028, j / mj))
+    F(len / mj)
+    FlameSegs(j + 1, mj, len)
+  else -> empty;
+
+FlameFloret(s) as
+  '(4) !(0.044 * (s / 0.28)) F(s * 0.88) '(7) !(0.032 * (s / 0.28)) F(s * 0.36);

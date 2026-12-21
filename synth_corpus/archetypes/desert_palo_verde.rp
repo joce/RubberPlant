@@ -1,0 +1,80 @@
+(* Blue Palo Verde (Parkinsonia florida): sculptural multi-stemmed green-barked
+   desert tree with airy zigzag angular twigs enveloped in golden-yellow blossom
+   clouds while letting its smooth emerald-olive skeleton glow through. *)
+
+let stem_count    = 4.0;
+let trunk_len     = 1.65;
+let stem_width    = 0.34;
+let zigzag_angle  = 34.0;
+let twig_orders   = 4.0;
+let blossom_scale = 0.28;
+let canopy_spread = 32.0;
+
+fn pv_w(ord) = max(0.020, stem_width * (0.64 ^ ord));
+fn pv_len(ord) = trunk_len * (0.76 ^ ord);
+
+settings {
+  derivations = 18;
+  angle = 25;
+  width_scale = 1;
+}
+
+axiom:
+  '(1) ContourSides(10) ContourCircle !(stem_width * 1.45) StartGC !(stem_width * 1.18) F(0.32) EndGC
+  f(0.24)
+  StemCrown(0, round(stem_count));
+
+(* Multi-stemmed low-forking emerald-barked desert umbrella crown *)
+StemCrown(i, m) :
+  when i < m ->
+    [ /(i * 360.0 / m + 22.0 * sin(i * 77.0))
+      &(canopy_spread * (0.78 + 0.36 * (i % 2)))
+      PaloStem(0, pv_len(0), pv_w(0), 1 - 2 * (i % 2)) ]
+    StemCrown(i + 1, m)
+  else -> empty;
+
+(* Zigzag desert limbs forking irregularly into drooping airy golden twigs *)
+PaloStem(ord, len, w, sgn) :
+  when ord < round(twig_orders) weight 0.62 ->
+    '(1) ContourSides(max(5, 8 - ord)) ContourCircle !(w) StartGC
+      +(zigzag_angle * 0.45 * sgn) !(w * 0.86) F(len * 0.50)
+      -(zigzag_angle * 0.62 * sgn) ^(4) !(w * 0.72) F(len * 0.50) EndGC
+    [ +(zigzag_angle * 0.82 * sgn) /(68 * sgn) PaloStem(ord + 1, len * 0.76, max(0.018, w * 0.65), -sgn) ]
+    [ -(zigzag_angle * 0.76 * sgn) /(-54 * sgn) PaloStem(ord + 1, len * 0.72, max(0.018, w * 0.62), sgn) ]
+    [ +(14 * sgn) /(122 * sgn) &(16) PaloTwigBlossom(blossom_scale * 0.88) ]
+  when ord < round(twig_orders) weight 0.38 ->
+    '(1) ContourSides(max(5, 8 - ord)) ContourCircle !(w) StartGC
+      -(zigzag_angle * 0.48 * sgn) !(w * 0.84) F(len * 0.52)
+      +(zigzag_angle * 0.64 * sgn) ^(5) !(w * 0.70) F(len * 0.48) EndGC
+    [ -(zigzag_angle * 0.84 * sgn) /(-62 * sgn) PaloStem(ord + 1, len * 0.78, max(0.018, w * 0.64), -sgn) ]
+    [ +(zigzag_angle * 0.70 * sgn) /(78 * sgn) PaloStem(ord + 1, len * 0.70, max(0.018, w * 0.60), sgn) ]
+    [ /(148 * sgn) &(12) PaloStem(ord + 1, len * 0.66, max(0.016, w * 0.56), -sgn) ]
+  else ->
+    '(1) !(0.016) F(len * 0.52) +(18 * sgn) &(18) F(len * 0.40)
+    PaloTwigBlossom(blossom_scale);
+
+(* Airy bright golden-yellow blossom clouds & tiny feathery emerald leaflets *)
+PaloTwigBlossom(s) ->
+  [ -(44) &(16) PaloBloom(s * 0.96) ]
+  [ +(44) &(16) PaloBloom(s * 0.94) ]
+  [ /(92) &(24) PaloBloom(s * 0.88) ]
+  [ /(-92) &(24) PaloBloom(s * 0.88) ]
+  [ f(-0.18) -(52) &(22) PaloBloom(s * 0.82) ]
+  [ f(-0.18) +(52) &(22) PaloBloom(s * 0.82) ]
+  [ f(-0.12) /(140) &(30) PaloMicroLeaf(s * 0.78) ]
+  ^(6) PaloBloom(s * 1.08);
+
+PaloBloom(s) as
+  '(3)
+  [ /(0)   &(64) { . +(28) f(s * 0.34) -(56) f(s * 0.34) -(124) f(s * 0.34) -(56) f(s * 0.34) } ]
+  [ /(72)  &(64) { . +(28) f(s * 0.34) -(56) f(s * 0.34) -(124) f(s * 0.34) -(56) f(s * 0.34) } ]
+  [ /(144) &(64) { . +(28) f(s * 0.34) -(56) f(s * 0.34) -(124) f(s * 0.34) -(56) f(s * 0.34) } ]
+  [ /(216) &(64) { . +(28) f(s * 0.34) -(56) f(s * 0.34) -(124) f(s * 0.34) -(56) f(s * 0.34) } ]
+  [ /(288) &(64) { . +(28) f(s * 0.34) -(56) f(s * 0.34) -(124) f(s * 0.34) -(56) f(s * 0.34) } ]
+  '(7) !(0.045 * (s / 0.28)) F(0.03 * (s / 0.28));
+
+PaloMicroLeaf(s) as
+  '(1) !(0.012)
+  [ -(40) F(s * 0.72) ] [ +(40) F(s * 0.72) ]
+  [ -(22) f(s * 0.3) F(s * 0.62) ] [ +(22) f(s * 0.3) F(s * 0.62) ]
+  F(s * 0.84);

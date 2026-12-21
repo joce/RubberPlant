@@ -1,0 +1,111 @@
+(* Curtain Fig Pillar Roots: Ficus microcarpa
+   Short sturdy trunk expanding into elevated horizontal woody limbs that drop
+   vertical aerial pillar roots; each pillar flares and branches underground
+   below y = 0 via ?P/?H. *)
+
+let trunk_tall = 2.6;
+let trunk_rad = 0.44;
+let limb_count = 5;
+let limb_reach = 2.85;
+let pillar_rad = 0.115;
+let drop_seg = 0.48;
+let soil_depth = 1.65;
+
+fn bole_d(t) =
+  2.0 * trunk_rad * (0.90 + 0.52 * exp(-3.2 * clamp(t, 0, 1)) - 0.12 * clamp(t, 0, 1));
+fn fig_alt(i) = 1.0 - 2.0 * (i % 2);
+
+settings {
+  derivations = 26;
+  width_scale = 1;
+  tropism = (0, -0.05, 0);
+  elasticity = 0.015;
+}
+
+axiom:
+  [ '(2) ContourSides(14) ContourCircle !(bole_d(0.0)) StartGC MainBole(0, 8) EndGC ]
+  [ | f(0.10) BasalClaw(0, 5) ]
+  f(trunk_tall) LimbWheel(0, round(limb_count));
+
+MainBole(k, n) :
+  when k < n ->
+    +(1.4 * sin(k * 58)) !(bole_d((k + 1) / n)) F(trunk_tall / n)
+    MainBole(k + 1, n)
+  else ->
+    !(bole_d(1.0) * 0.72) F(0.22);
+
+BasalClaw(i, n) :
+  when i < n ->
+    [ /(i * 72 + 16) &(48) ?P(0, 0, 0) SubPillar(0, 0.46, trunk_rad * 0.38, fig_alt(i)) ]
+    BasalClaw(i + 1, n)
+  else -> empty;
+
+LimbWheel(i, n) :
+  when i < n ->
+    [ /(i * 360 / max(1, n) + 18 * sin(i * 63)) &(84 - 6 * sin(i * 89)) $
+      CanopyLimb(0, 5, limb_reach / 5, trunk_rad * 0.58, fig_alt(i)) ]
+    LimbWheel(i + 1, n)
+  else -> empty;
+
+CanopyLimb(k, n, ds, w, dir) :
+  when k < n ->
+    +(6 * dir * sin(k * 70 + 18)) ^(3.0 * (k < 2))
+    LimbSeg(ds, w, w * 0.80)
+    ?H(0, 0, 0) DropTrigger(k, w, dir)
+    $ CanopyLimb(k + 1, n, ds * 0.94, w * 0.80, -dir)
+  else ->
+    [ +(24 * dir) ^(14) LeafPlume(1.25) ]
+    [ -(22 * dir) ^(10) LeafPlume(1.12) ]
+    [ ^(24) LeafPlume(1.30) ];
+
+?H(_, hy, _) < DropTrigger(k, w, dir) :
+  when k == 1 || k == 3 || k == 4 ->
+    [ $ &(90 + asin(clamp(hy, -0.99, 0.99))) ?P(0, 0, 0) ?H(0, 0, 0)
+      AerialPillar(0, drop_seg, pillar_rad * lerp(1.18, 0.78, k / 4.5), dir) ]
+    [ +(36 * dir) ^(24) LeafPlume(1.05) ]
+    [ -(34 * dir) ^(20) LeafPlume(0.96) ]
+  else ->
+    [ +(28 * dir) ^(26) LeafPlume(0.88) ];
+
+?P(_, y, _) ?H(_, hy, _) < AerialPillar(k, ds, r, dir) :
+  when y <= -0.18 ->
+    CollarFlare(r * 2.2, dir)
+    [ /(28) &(52) ?P(0, 0, 0) SubPillar(0, 0.42, r * 1.15, dir) ]
+    [ /(152) &(46) ?P(0, 0, 0) SubPillar(0, 0.38, r * 1.02, -dir) ]
+    [ /(278) &(56) ?P(0, 0, 0) SubPillar(0, 0.36, r * 0.94, dir) ]
+  when k >= 12 ->
+    '(2) !(r * 1.6) F(ds * 0.65)
+  else ->
+    PillarSeg(ds, r * 2.0, r * 1.94, dir)
+    ?P(0, 0, 0) ?H(0, 0, 0)
+    AerialPillar(k + 1, ds, r * 0.98, -dir);
+
+?P(_, y, _) < SubPillar(j, l, w, dir) :
+  when j >= 4 || y <= -soil_depth || w < 0.010 ->
+    '(2) !(w * 0.45) F(l * 0.50)
+  else ->
+    '(2) +(15 * dir) &(10) !(w) F(l * 0.52) -(11 * dir) &(8) !(w * 0.78) F(l * 0.48)
+    [ +(34 * dir) /(62) ?P(0, 0, 0) SubPillar(j + 2, l * 0.64, w * 0.56, -dir) ]
+    /(44) ?P(0, 0, 0) SubPillar(j + 1, l * 0.78, w * 0.72, -dir);
+
+LimbSeg(ds, w0, w1) as
+  '(2) ContourSides(10) ContourCircle !(w0) StartGC
+  !(lerp(w0, w1, 0.5)) F(ds * 0.50) !(w1) F(ds * 0.50) EndGC;
+
+PillarSeg(ds, w0, w1, dir) as
+  '(2) ContourSides(8) ContourCircle !(w0) StartGC
+  +(1.2 * dir) !(lerp(w0, w1, 0.5)) F(ds * 0.50)
+  -(1.2 * dir) !(w1) F(ds * 0.50) EndGC;
+
+CollarFlare(w, dir) as
+  '(2) ContourSides(10) ContourCircle !(w * 0.88) StartGC
+  +(4 * dir) !(w * 1.18) F(0.24) !(w * 0.68) F(0.22) EndGC;
+
+LeafPlume(s) as
+  '(1) !(0.032 * s) F(0.22 * s)
+  [ +(28) { . +(16) f(0.22 * s) -(30) f(0.20 * s) -(120) f(0.20 * s) -(30) f(0.22 * s) } ]
+  [ -(28) { . +(16) f(0.22 * s) -(30) f(0.20 * s) -(120) f(0.20 * s) -(30) f(0.22 * s) } ]
+  { . +(18) f(0.26 * s) -(34) f(0.22 * s) -(116) f(0.22 * s) -(34) f(0.26 * s) };
+
+?P(_, _, _) -> empty;
+?H(_, _, _) -> empty;

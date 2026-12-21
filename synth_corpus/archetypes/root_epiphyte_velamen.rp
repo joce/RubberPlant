@@ -1,0 +1,69 @@
+(* Vanda Aerial Root Curtain: Vanda coerulea
+   Distichous strap-leaved epiphyte crown perched on a short aerial stem,
+   suspending a tangled sinuous waterfall of thick pale velamen roots via ?P. *)
+
+let crown_leaves = 10;
+let strap_len = 2.05;
+let strap_spread = 76;
+let root_count = 16;
+let velamen_rad = 0.068;
+let curtain_drop = 4.6;
+let curl_amp = 18;
+
+fn strap_w(t) =
+  0.28 * (0.76 + 0.34 * sin(180 * clamp(t, 0, 1))) * lerp(1.0, 0.24, smoothstep(0.75, 1.0, clamp(t, 0, 1)));
+fn v_alt(i) = 1.0 - 2.0 * (i % 2);
+
+settings {
+  derivations = 32;
+  width_scale = 1;
+  tropism = (0, -0.82, 0);
+  elasticity = 0.085;
+}
+
+axiom:
+  [ '(2) ContourSides(10) ContourCircle !(0.20) StartGC !(0.18) F(0.24) '(1) !(0.14) F(0.18) EndGC ]
+  [ f(0.18) DistichousStem(0, round(crown_leaves)) ]
+  | f(0.02) AerialCurtain(0, round(root_count));
+
+DistichousStem(i, n) :
+  when i < n ->
+    '(1) ContourSides(8) ContourCircle !(0.13) StartGC !(0.12) F(0.13) EndGC
+    [ /(180 * (i % 2) + 8 * sin(i * 41)) &(strap_spread - i * 3.0)
+      StrapLeaf(0, 6, strap_len * lerp(0.84, 1.12, (i / max(1, n))) / 6, v_alt(i)) ]
+    DistichousStem(i + 1, n)
+  else -> empty;
+
+StrapLeaf(k, n, ds, bend) :
+  when k < n ->
+    &(4.5 + k * 2.2) +(2.0 * bend)
+    '(1) ContourSides(6) ContourV(0.28) ScaleContour(1.0, 0.34) !(strap_w(k / n)) StartGC
+    !(strap_w((k + 0.5) / n)) F(ds * 0.52)
+    !(strap_w((k + 1) / n)) F(ds * 0.48) EndGC
+    StrapLeaf(k + 1, n, ds, bend)
+  else -> empty;
+
+AerialCurtain(i, n) :
+  when i < n ->
+    [ /(i * 137.508 + 15) &(lerp(18, 46, (i % 4) / 3.0))
+      ?P(0, 0, 0) VelamenRoot(0, 0.48 * lerp(0.86, 1.14, (i % 3) / 2.0), velamen_rad * lerp(0.82, 1.18, (i % 3) / 2.0), v_alt(i)) ]
+    AerialCurtain(i + 1, n)
+  else -> empty;
+
+?P(_, y, _) < VelamenRoot(k, l, r, dir) :
+  when k < 11 && y > -curtain_drop && r >= 0.016 weight 3 ->
+    '(3) ContourSides(8) ContourCircle !(r * 2.0) StartGC
+    +(curl_amp * dir) &(lerp(8, 4, k / 11)) !(r * 1.94) F(l * 0.52)
+    -(curl_amp * 0.65 * dir) &(3) !(r * 1.88) F(l * 0.48) EndGC
+    /(32 * dir) ?P(0, 0, 0) VelamenRoot(k + 1, l * 0.96, r * 0.93, -dir)
+  when k < 11 && y > -curtain_drop && r >= 0.016 weight 2 ->
+    '(3) ContourSides(8) ContourCircle !(r * 2.0) StartGC
+    -(curl_amp * 0.85 * dir) &(6) !(r * 1.92) F(l * 0.54)
+    +(curl_amp * 0.72 * dir) &(4) !(r * 1.84) F(l * 0.46) EndGC
+    [ +(38 * dir) /(74) ?P(0, 0, 0) VelamenRoot(k + 3, l * 0.84, r * 0.74, -dir) ]
+    /(48 * -dir) ?P(0, 0, 0) VelamenRoot(k + 1, l * 0.94, r * 0.90, dir)
+  else ->
+    '(1) ContourSides(8) ContourCircle !(r * 2.0) StartGC
+    +(8 * dir) !(r * 1.45) F(l * 0.55) !(0.010) F(l * 0.30) EndGC;
+
+?P(_, _, _) -> empty;

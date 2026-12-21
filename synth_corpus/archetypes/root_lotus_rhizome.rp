@@ -1,0 +1,110 @@
+(* Water-Lily Aquatic Rhizome: Nymphaea odorata
+   Segmented sausage-linked horizontal submerged mud rhizome below y = 0
+   sprouting nodal root tufts downward via ?P and rising petioles with
+   cupped floating pads and blossoms above y = 0 via ContourCup. *)
+
+let link_len = 0.88;
+let link_rad = 0.25;
+let chain_links = 5;
+let mud_depth = 0.72;
+let root_drop = 1.95;
+let stem_rise = 1.85;
+let pad_rad = 0.72;
+
+fn sausage_d(t) =
+  2.0 * link_rad * (0.28 + 0.84 * sin(180 * clamp(t, 0, 1)));
+fn cup_pad_w(t) =
+  2.0 * pad_rad * sin(180 * clamp(t, 0, 1));
+fn lt_alt(i) = 1.0 - 2.0 * (i % 2);
+
+settings {
+  derivations = 20;
+  width_scale = 1;
+  tropism = (0, -0.14, 0);
+  elasticity = 0.02;
+}
+
+axiom:
+  | f(mud_depth)
+  [ &(90) $ MudChain(0, round(chain_links), 1.08, 1) ]
+  [ /(152) &(90) $ MudChain(1, round(chain_links) - 1, 0.94, -1) ];
+
+MudChain(k, n, s, dir) :
+  when k < n ->
+    +(14 * dir * sin(k * 78 + 20))
+    SausageLink(link_len * s, link_rad * s)
+    [ $ &(84) AquaticTuft(0, 6, s) ]
+    [ $ ^(86) StemRise(stem_rise * lerp(0.88, 1.12, (k % 2)), s, k, dir) ]
+    SideChain(k, n, s, dir)
+    $ MudChain(k + 1, n, s * 0.96, -dir)
+  else ->
+    SausageEnd(link_len * 0.68 * s, link_rad * 0.86 * s)
+    [ $ &(82) AquaticTuft(0, 4, s * 0.85) ];
+
+SideChain(k, n, s, dir) :
+  when k == 1 ->
+    [ +(48 * dir) $ MudChain(k + 2, n, s * 0.84, -dir) ]
+  else -> empty;
+
+AquaticTuft(i, n, s) :
+  when i < n ->
+    [ /(i * 60 + 18) &(18 + 14 * (i % 2))
+      ?P(0, 0, 0) MudRoot(0, 0.36 * s, 0.024 * s, lt_alt(i)) ]
+    AquaticTuft(i + 1, n, s)
+  else -> empty;
+
+?P(_, y, _) < MudRoot(j, l, w, dir) :
+  when j >= 4 || y <= -(mud_depth + root_drop) || w < 0.006 ->
+    '(2) !(w * 0.45) F(l * 0.55)
+  else ->
+    '(2) +(13 * dir) &(7) !(w) F(l * 0.54) -(9 * dir) &(5) !(w * 0.84) F(l * 0.46)
+    [ +(32 * dir) /(58) ?P(0, 0, 0) MudRoot(j + 2, l * 0.62, w * 0.56, -dir) ]
+    /(42) ?P(0, 0, 0) MudRoot(j + 1, l * 0.78, w * 0.72, -dir);
+
+StemRise(ht, s, k, dir) :
+  when k % 2 == 0 ->
+    '(1) ContourSides(8) ContourCircle !(0.068 * s) StartGC
+    +(8 * dir) &(4) !(0.056 * s) F(ht * 0.42)
+    -(6 * dir) &(6) !(0.048 * s) F(ht * 0.38)
+    ^(8) !(0.042 * s) F(ht * 0.24) EndGC
+    LotusPad(s)
+  else ->
+    '(1) ContourSides(8) ContourCircle !(0.064 * s) StartGC
+    -(7 * dir) &(5) !(0.052 * s) F(ht * 0.44)
+    +(6 * dir) &(3) !(0.044 * s) F(ht * 0.42)
+    ^(6) !(0.040 * s) F(ht * 0.28) EndGC
+    LotusBloom(0, 6, s * 0.65);
+
+LotusBloom(i, n, s) :
+  when i < n ->
+    [ /(i * 360 / max(1, n)) &(52) CupPetal(s) ]
+    [ /(i * 360 / max(1, n) + 30) &(28) CupPetal(s * 0.76) ]
+    LotusBloom(i + 1, n, s)
+  else ->
+    '(3) ContourSides(10) ContourCircle !(0.18 * s) StartGC !(0.14 * s) F(0.12 * s) !(0.02) F(0.06 * s) EndGC;
+
+SausageLink(ds, r) as
+  '(3) ContourSides(12) ContourCircle ScaleContour(1.06, 0.88) !(sausage_d(0.04) * (r / link_rad)) StartGC
+  !(sausage_d(0.24) * (r / link_rad)) F(ds * 0.20)
+  !(sausage_d(0.50) * (r / link_rad)) F(ds * 0.28)
+  !(sausage_d(0.76) * (r / link_rad)) F(ds * 0.28)
+  '(2) !(sausage_d(0.95) * (r / link_rad)) F(ds * 0.24) EndGC;
+
+SausageEnd(ds, r) as
+  '(3) ContourSides(12) ContourCircle ScaleContour(1.04, 0.88) !(sausage_d(0.08) * (r / link_rad)) StartGC
+  !(sausage_d(0.45) * (r / link_rad)) F(ds * 0.42)
+  !(sausage_d(0.82) * (r / link_rad)) F(ds * 0.38)
+  !(0.025) F(ds * 0.20) EndGC;
+
+LotusPad(s) as
+  '(1) ContourSides(12) ContourCup(0.18) !(0.18 * s) StartGC
+  &(86) !(cup_pad_w(0.28) * s) F(pad_rad * 0.40 * s)
+  !(cup_pad_w(0.58) * s) F(pad_rad * 0.44 * s)
+  !(cup_pad_w(0.86) * s) F(pad_rad * 0.36 * s)
+  !(0.08 * s) F(pad_rad * 0.14 * s) EndGC;
+
+CupPetal(s) as
+  '(4) ContourSides(8) ContourCup(0.32) !(0.06 * s) StartGC
+  !(0.26 * s) F(0.22 * s) !(0.30 * s) F(0.26 * s) !(0.04 * s) F(0.18 * s) EndGC;
+
+?P(_, _, _) -> empty;

@@ -1,0 +1,128 @@
+(* Twin-Trunk Bonsai (Sokan): massive shared flared nebari splitting cleanly
+   into a tall dominant parent trunk and curved shorter companion sharing one
+   triangular autumn-crimson Japanese maple canopy of 5-lobed polygon leaves. *)
+
+let main_height   = 5.1;
+let twin_height   = 3.4;
+let main_width    = 0.68;
+let split_spread  = 34.0;
+let lean_curve    = 22.0;
+let maple_leaf_sz = 0.28;
+let limb_reach    = 1.65;
+
+fn sokan_w(base, t) = max(0.04, base * lerp(1.0, 0.16, smoothstep(0.0, 1.0, clamp(t, 0.0, 1.0))));
+fn main_yaw(k) = (k == 0) * (-14) + (k == 1) * 18 + (k == 2) * (-14) + (k == 3) * 10 + (k == 4) * (-6);
+fn twin_yaw(k) = (k == 0) * (split_spread) + (k == 1) * (-lean_curve * 0.7) + (k == 2) * (-lean_curve * 0.45) + (k == 3) * 8;
+fn flat_pitch(hy) = 8.0 - asin(clamp(hy, -0.995, 0.995));
+
+settings {
+  derivations = 22;
+  angle = 25;
+  width_scale = 1;
+}
+
+axiom:
+  '(2) SokanNebari(0, 8)
+  [ ContourSides(14) ContourCircle !(main_width * 1.32) StartGC !(main_width * 1.02) F(0.36) EndGC ]
+  f(0.32)
+  [ +(10) ContourSides(12) ContourCircle !(main_width * 0.92) StartGC ParentGC(0, 5) EndGC ]
+  [ +(10) ParentNodes(0, 5) ]
+  [ -(split_spread) ContourSides(10) ContourCircle !(main_width * 0.64) StartGC TwinGC(0, 4) EndGC ]
+  [ -(split_spread) TwinNodes(0, 4) ];
+
+(* Shared massive nebari roots anchoring both trunks cleanly on y = 0 *)
+SokanNebari(i, m) :
+  when i < m ->
+    [ /(i * 45.0 + 16.0 * sin(i * 68.0)) &(85.0)
+      '(2) ContourSides(8) ContourCircle !(main_width * (0.36 + 0.08 * cos(i * 92.0))) StartGC
+        !(main_width * 0.24) +(12 * (1 - 2 * (i % 2))) F(0.62)
+        !(0.01) -(14 * (1 - 2 * (i % 2))) F(0.56) EndGC ]
+    SokanNebari(i + 1, m)
+  else -> empty;
+
+(* Dominant parent trunk rising gently left-right *)
+ParentGC(k, n) :
+  when k < n ->
+    +(main_yaw(k)) !(sokan_w(main_width * 0.92, (k + 1.0) / n)) F((main_height - 0.32) / n)
+    ParentGC(k + 1, n)
+  else -> !(0.025) F(0.24);
+
+ParentNodes(k, n) :
+  when k < n ->
+    +(main_yaw(k)) f((main_height - 0.32) / n) ?H(0, 0, 0) ParentTier(k) ParentNodes(k + 1, n)
+  else -> ?H(0, 0, 0) ParentCrown;
+
+(* Curved shorter companion trunk reaching outward then cradling inward *)
+TwinGC(k, n) :
+  when k < n ->
+    +(twin_yaw(k)) !(sokan_w(main_width * 0.64, (k + 1.0) / n)) F((twin_height - 0.32) / n)
+    TwinGC(k + 1, n)
+  else -> !(0.022) F(0.22);
+
+TwinNodes(k, n) :
+  when k < n ->
+    +(twin_yaw(k)) f((twin_height - 0.32) / n) ?H(0, 0, 0) TwinTier(k) TwinNodes(k + 1, n)
+  else -> ?H(0, 0, 0) TwinCrown;
+
+?H(_, hy, _) < ParentTier(k) :
+  when k == 1 ->
+    [ $ ^(flat_pitch(hy) - 2) +(18) MapleLimb(limb_reach * 1.15, sokan_w(main_width * 0.44, 0.25), 1, 4) ]
+  when k == 2 ->
+    [ $ ^(flat_pitch(hy) + 2) /(110) MapleLimb(limb_reach * 0.96, sokan_w(main_width * 0.40, 0.45), -1, 7) ]
+    [ $ ^(flat_pitch(hy) + 1) -(30) MapleLimb(limb_reach * 0.88, sokan_w(main_width * 0.36, 0.45), -1, 4) ]
+  when k == 3 ->
+    [ $ ^(flat_pitch(hy) + 4) +(24) MapleLimb(limb_reach * 0.82, sokan_w(main_width * 0.32, 0.65), 1, 7) ]
+  when k == 4 ->
+    [ $ ^(flat_pitch(hy) + 6) -(22) MapleLimb(limb_reach * 0.58, sokan_w(main_width * 0.26, 0.82), -1, 4) ]
+  else -> empty;
+
+?H(_, hy, _) < TwinTier(k) :
+  when k == 1 ->
+    [ $ ^(flat_pitch(hy) - 2) -(18) MapleLimb(limb_reach * 0.94, sokan_w(main_width * 0.32, 0.3), -1, 4) ]
+  when k == 2 ->
+    [ $ ^(flat_pitch(hy) + 3) /(-110) MapleLimb(limb_reach * 0.72, sokan_w(main_width * 0.26, 0.55), 1, 7) ]
+  else -> empty;
+
+?H(_, hy, _) < ParentCrown ->
+  [ $ ^(flat_pitch(hy) + 8) +(28) MapleLimb(0.76, 0.08, 1, 4) ]
+  [ $ ^(flat_pitch(hy) + 8) -(28) MapleLimb(0.74, 0.08, -1, 7) ]
+  $ ^(flat_pitch(hy) + 14) MapleCluster(maple_leaf_sz * 1.15, 4);
+
+?H(_, hy, _) < TwinCrown ->
+  [ $ ^(flat_pitch(hy) + 8) -(24) MapleLimb(0.68, 0.07, -1, 7) ]
+  $ ^(flat_pitch(hy) + 14) MapleCluster(maple_leaf_sz * 1.05, 4);
+?H(_, _, _) -> empty;
+
+MapleLimb(len, w, sgn, col) ->
+  '(2) ContourSides(7) ContourCircle !(w) StartGC
+    !(w * 0.72) +(12 * sgn) F(len * 0.44)
+    !(w * 0.42) -(16 * sgn) ^(6) F(len * 0.34)
+    !(0.02) ^(6) F(len * 0.22) EndGC
+  [ f(-len * 0.40) -(38 * sgn) ^(10) '(2) !(w * 0.36) F(len * 0.42) MapleCluster(maple_leaf_sz, col) ]
+  [ f(-len * 0.24) +(38 * sgn) ^(10) '(2) !(w * 0.32) F(len * 0.34) MapleCluster(maple_leaf_sz * 0.92, (col == 4) * 7 + (col == 7) * 4) ]
+  MapleCluster(maple_leaf_sz * 1.06, col);
+
+MapleCluster(s, col) -> $ ^(10) MapleSpray(0, 6, s, col);
+
+MapleSpray(i, m, s, col) :
+  when i < m ->
+    [ +((i - 2.5) * 30.0) ^(8.0 - 1.8 * (i - 2.5) * (i - 2.5))
+      '(2) !(0.016) F(0.26 * s / 0.28)
+      MapleLeafPair(s, (i % 3 == 0) * 7 + (i % 3 != 0) * col) ]
+    MapleSpray(i + 1, m, s, col)
+  else -> empty;
+
+MapleLeafPair(s, col) ->
+  [ -(40) &(14) PalmateMaple(s * 0.92, col) ]
+  [ +(40) &(14) PalmateMaple(s * 0.92, col) ]
+  [ /(40) &(22) PalmateMaple(s * 0.84, col) ]
+  PalmateMaple(s * 1.04, col);
+
+(* Crisp 5-lobed palmate Japanese maple polygon leaf *)
+PalmateMaple(s, col) as
+  '(col)
+  [ +(68) { . +(24) f(s * 0.26) -(16) f(s * 0.34) -(64) f(s * 0.22) -(82) f(s * 0.22) -(64) f(s * 0.34) -(16) f(s * 0.26) } ]
+  [ -(68) { . +(24) f(s * 0.26) -(16) f(s * 0.34) -(64) f(s * 0.22) -(82) f(s * 0.22) -(64) f(s * 0.34) -(16) f(s * 0.26) } ]
+  [ +(34) { . +(22) f(s * 0.34) -(14) f(s * 0.44) -(68) f(s * 0.26) -(82) f(s * 0.26) -(68) f(s * 0.44) -(14) f(s * 0.34) } ]
+  [ -(34) { . +(22) f(s * 0.34) -(14) f(s * 0.44) -(68) f(s * 0.26) -(82) f(s * 0.26) -(68) f(s * 0.44) -(14) f(s * 0.34) } ]
+  { . +(20) f(s * 0.40) -(14) f(s * 0.50) -(70) f(s * 0.28) -(84) f(s * 0.28) -(70) f(s * 0.50) -(14) f(s * 0.40) };

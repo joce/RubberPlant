@@ -1,0 +1,90 @@
+(* Pond Cypress Root Knees: Taxodium ascendens
+   Fluted flared swamp stump over spreading horizontal subterranean roots
+   below y = 0 that send conical vertical breathing knees above y = 0 via ?P/?H. *)
+
+let stump_rad = 0.62;
+let stump_height = 2.15;
+let radial_roots = 7;
+let root_reach = 3.2;
+let knee_height = 1.05;
+let subsoil_depth = 1.25;
+
+fn stump_d(t) =
+  2.0 * stump_rad * (0.86 + 0.85 * exp(-3.4 * clamp(t, 0, 1)) - 0.16 * clamp(t, 0, 1));
+fn knee_d(t) =
+  0.34 * lerp(1.18, 0.24, smoothstep(0.0, 0.86, clamp(t, 0, 1))) * (1.0 - 0.35 * smoothstep(0.86, 1.0, clamp(t, 0, 1)));
+fn flat_steer(y, hy) =
+  (y > -0.22 && hy > -0.06) * 16.0 - (y < -0.58 && hy < 0.08) * 16.0;
+fn cyp_alt(i) = 1.0 - 2.0 * (i % 2);
+
+settings {
+  derivations = 22;
+  width_scale = 1;
+  tropism = (0, -0.02, 0);
+  elasticity = 0.015;
+}
+
+axiom:
+  [ '(2) ContourSides(14) ContourCircle !(stump_d(0.0)) StartGC FlutedStump(0, 9) EndGC ]
+  | f(0.28)
+  [ ?P(0, 0, 0) SinkAnchor(0, 0.38, stump_rad * 0.44, 1) ]
+  SwampSpokes(0, round(radial_roots));
+
+FlutedStump(k, n) :
+  when k < n ->
+    +(1.1 * sin(k * 63)) !(stump_d((k + 1) / n)) F(stump_height / n)
+    FlutedStump(k + 1, n)
+  else ->
+    !(stump_d(1.0) * 0.65) F(0.18) !(0.04) F(0.08);
+
+SwampSpokes(i, n) :
+  when i < n ->
+    [ /(i * 360 / max(1, n) + 14 * sin(i * 77)) &(88) $
+      ?P(0, 0, 0) ?H(0, 0, 0)
+      SwampRunner(0, root_reach / 6, stump_rad * lerp(0.32, 0.42, (i % 3) / 2.0), cyp_alt(i), i) ]
+    SwampSpokes(i + 1, n)
+  else -> empty;
+
+?P(_, y, _) ?H(_, hy, _) < SwampRunner(k, ds, w, dir, id) :
+  when k >= 6 || w < 0.028 ->
+    RunnerTip(ds, w, dir)
+  else ->
+    &(flat_steer(y, hy)) +(16 * dir * (0.72 + 0.35 * sin(id * 59 + k * 41)))
+    RunnerSeg(ds, w, w * 0.84)
+    KneeTrigger(k, y, w, dir, id)
+    $ ?P(0, 0, 0) ?H(0, 0, 0) SwampRunner(k + 1, ds * 0.94, w * 0.84, -dir, id);
+
+KneeTrigger(k, y, w, dir, id) :
+  when k == 1 || k == 3 || k == 5 ->
+    [ $ ^(88) Pneumatophore(knee_height * lerp(1.16, 0.64, k / 5.5) + max(0, -y), lerp(1.08, 0.72, k / 5.5)) ]
+    [ +(34 * dir) $ &(28) ?P(0, 0, 0) SinkAnchor(1, 0.34, w * 0.56, -dir) ]
+  when k == 2 || k == 4 ->
+    [ -(38 * dir) $ &(46) ?P(0, 0, 0) SinkAnchor(1, 0.32, w * 0.48, dir) ]
+  else -> empty;
+
+?P(_, y, _) < SinkAnchor(j, l, w, dir) :
+  when j >= 4 || y <= -subsoil_depth || w < 0.010 ->
+    '(2) !(w * 0.45) F(l * 0.55)
+  else ->
+    '(2) +(15 * dir) &(10) !(w) F(l * 0.52) -(11 * dir) &(8) !(w * 0.80) F(l * 0.48)
+    [ +(34 * dir) /(58) ?P(0, 0, 0) SinkAnchor(j + 2, l * 0.66, w * 0.58, -dir) ]
+    /(46) ?P(0, 0, 0) SinkAnchor(j + 1, l * 0.80, w * 0.74, -dir);
+
+RunnerSeg(ds, w0, w1) as
+  '(2) ContourSides(10) ContourCircle ScaleContour(0.92, 1.18) !(w0) StartGC
+  !(lerp(w0, w1, 0.5)) F(ds * 0.52) !(w1) F(ds * 0.48) EndGC;
+
+RunnerTip(ds, w, dir) as
+  '(2) ContourSides(8) ContourCircle !(w) StartGC
+  +(12 * dir) &(18) !(w * 0.48) F(ds * 0.60) !(0.012) F(ds * 0.40) EndGC;
+
+Pneumatophore(ht, rs) as
+  '(2) ContourSides(10) ContourCircle !(knee_d(0.02) * rs) StartGC
+  !(knee_d(0.22) * rs) F(ht * 0.24)
+  !(knee_d(0.46) * rs) F(ht * 0.26)
+  !(knee_d(0.70) * rs) F(ht * 0.24)
+  !(knee_d(0.88) * rs) F(ht * 0.16)
+  !(0.024 * rs) F(ht * 0.10) EndGC;
+
+?P(_, _, _) -> empty;
+?H(_, _, _) -> empty;

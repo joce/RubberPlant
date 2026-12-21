@@ -1,0 +1,103 @@
+(* Purple-Top Turnip Root: Brassica rapa
+   Plump globular fn-profiled storage root with purple upper shoulder fading to
+   golden-yellow lower bulb below y = 0, deep slender taproot, and upright
+   cupped leafy green rosette via ContourCup. *)
+
+let bulb_radius = 0.72;
+let bulb_height = 1.28;
+let tap_depth = 3.2;
+let tap_steps = 8;
+let feeder_len = 0.56;
+let rosette_count = 9;
+let leaf_len = 1.85;
+let leaf_spread = 36;
+
+fn pow_shape(t) = sqrt(clamp(t, 0, 1)) * 0.76 + clamp(t, 0, 1) * 0.24;
+fn turnip_d(t) =
+  2.0 * bulb_radius * (0.34 + 0.92 * sin(180 * pow_shape(t))) * lerp(1.06, 0.22, smoothstep(0.68, 1.0, clamp(t, 0, 1)));
+fn rib_mod(t) = 1.0 + 0.04 * sin(720 * clamp(t, 0, 1));
+fn cup_w(t) = 0.42 * sin(180 * sqrt(clamp(t, 0, 1))) * lerp(0.55, 1.15, smoothstep(0.25, 0.78, clamp(t, 0, 1)));
+fn sgn_turn(i) = 1.0 - 2.0 * (i % 2);
+
+settings {
+  derivations = 22;
+  width_scale = 1;
+  tropism = (0, -0.35, 0);
+  elasticity = 0.02;
+}
+
+axiom:
+  [ '(2) ContourSides(12) ContourCircle !(bulb_radius * 0.62) StartGC
+    !(bulb_radius * 0.74) F(0.10) '(6) !(bulb_radius * 0.64) F(0.14) '(1) !(bulb_radius * 0.36) F(0.12) !(0.06) F(0.06) EndGC ]
+  [ f(0.14) TurnipGreens(0, round(rosette_count)) ]
+  | f(0.02) BulbSlices(0, 12, bulb_height / 12);
+
+BulbSlices(i, n, ds) :
+  when i < n ->
+    BulbRing(i / n, (i + 1) / n, ds, i < 5)
+    BulbSideHair(i, n, turnip_d((i + 1) / n))
+    BulbSlices(i + 1, n, ds)
+  else ->
+    ?P(0, 0, 0) TurnipTail(0, tap_depth / tap_steps, bulb_radius * 0.26, 1);
+
+BulbSideHair(i, n, w) :
+  when i >= 6 && i < n - 1 ->
+    [ /(i * 137.508 + 25) &(78 - i * 4) ?P(0, 0, 0) RootFilament(0, feeder_len * 0.85, max(0.018, w * 0.065), sgn_turn(i)) ]
+    [ /(i * 137.508 + 205) &(74 - i * 3) ?P(0, 0, 0) RootFilament(1, feeder_len * 0.72, max(0.014, w * 0.055), -sgn_turn(i)) ]
+  else -> empty;
+
+?P(_, y, _) < TurnipTail(k, seg, w, dir) :
+  when k >= tap_steps || y <= -tap_depth || w < 0.010 ->
+    TailEnd(seg, w, dir)
+  else ->
+    TailSeg(seg, w, w * 0.76, dir)
+    [ /(k * 137.508 + 18) &(lerp(68, 42, k / tap_steps)) ?P(0, 0, 0)
+      RootFilament(0, feeder_len * lerp(1.05, 0.52, k / tap_steps), max(0.014, w * 0.34), dir) ]
+    [ /(k * 137.508 + 195) &(lerp(62, 38, k / tap_steps)) ?P(0, 0, 0)
+      RootFilament(1, feeder_len * lerp(0.86, 0.45, k / tap_steps), max(0.012, w * 0.28), -dir) ]
+    /(41) ?P(0, 0, 0) TurnipTail(k + 1, seg * 0.94, w * 0.76, -dir);
+
+?P(_, y, _) < RootFilament(j, l, w, dir) :
+  when j >= 4 || y <= -(tap_depth + 0.6) || w < 0.006 ->
+    '(2) !(w * 0.45) F(l * 0.55)
+  else ->
+    '(2) +(15 * dir) &(7) !(w) F(l * 0.54) -(11 * dir) &(6) !(w * 0.84) F(l * 0.46)
+    [ +(36 * dir) /(58) ?P(0, 0, 0) RootFilament(j + 2, l * 0.62, w * 0.58, -dir) ]
+    /(52) ?P(0, 0, 0) RootFilament(j + 1, l * 0.76, w * 0.70, -dir);
+
+TurnipGreens(i, n) :
+  when i < n ->
+    [ /(i * 137.508 + 14) &(leaf_spread + lerp(-12, 16, i / max(1, n)))
+      TurnipBlade(leaf_len * lerp(0.72, 1.12, (n - i) / max(1, n)), sgn_turn(i)) ]
+    TurnipGreens(i + 1, n)
+  else -> empty;
+
+BulbRing(t0, t1, ds, upper) :
+  when upper == 1 as
+    '(6) ContourSides(16) ContourCircle !(turnip_d(t0) * rib_mod(t0)) StartGC
+    !(turnip_d(lerp(t0, t1, 0.5)) * rib_mod(lerp(t0, t1, 0.5))) F(ds * 0.50)
+    !(turnip_d(t1) * rib_mod(t1)) F(ds * 0.50) EndGC
+  else as
+    '(3) ContourSides(16) ContourCircle !(turnip_d(t0) * rib_mod(t0)) StartGC
+    !(turnip_d(lerp(t0, t1, 0.5)) * rib_mod(lerp(t0, t1, 0.5))) F(ds * 0.50)
+    !(turnip_d(t1) * rib_mod(t1)) F(ds * 0.50) EndGC;
+
+TailSeg(l, w0, w1, dir) as
+  '(3) ContourSides(10) ContourCircle !(w0) StartGC
+  +(5 * dir) &(3) !(lerp(w0, w1, 0.5)) F(l * 0.52)
+  '(2) -(4 * dir) &(4) !(w1) F(l * 0.48) EndGC;
+
+TailEnd(l, w, dir) as
+  '(2) ContourSides(8) ContourCircle !(w) StartGC
+  +(8 * dir) !(w * 0.42) F(l * 0.60) !(0.006) F(l * 0.40) EndGC;
+
+TurnipBlade(ls, bend) as
+  '(1) ContourSides(6) ContourCircle !(0.068) StartGC
+  &(3) !(0.056) F(ls * 0.28) &(5) !(0.044) F(ls * 0.22) EndGC
+  ContourSides(8) ContourCup(0.28) !(cup_w(0.10)) StartGC
+  +(4 * bend) &(7) !(cup_w(0.32)) F(ls * 0.18)
+  +(5 * bend) &(8) !(cup_w(0.58)) F(ls * 0.20)
+  +(6 * bend) &(9) !(cup_w(0.80)) F(ls * 0.18)
+  +(4 * bend) &(8) !(0.025) F(ls * 0.12) EndGC;
+
+?P(_, _, _) -> empty;

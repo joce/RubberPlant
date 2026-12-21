@@ -1,0 +1,100 @@
+(* Jumping Cholla Cactus (Cylindropuntia fulgida): gnarled dark woody basal
+   trunk branching irregularly into lively 3D chains of plump cylindrical spiny
+   segmented joints bristling with glowing pale-yellow needle halos. *)
+
+let trunk_rise  = 1.48;
+let trunk_w     = 0.36;
+let joint_len   = 0.88;
+let joint_rad   = 0.24;
+let joint_angle = 44.0;
+let spine_len   = 0.18;
+let chain_depth = 4.0;
+
+fn cholla_profile(t) =
+  max(0.05, joint_rad * 2.0 * (0.28 + 0.72 * sin(clamp(t, 0.0, 1.0) * 180.0) ^ 0.72));
+fn limb_w(ord) = max(0.12, trunk_w * (0.72 ^ ord));
+
+settings {
+  derivations = 24;
+  angle = 25;
+  width_scale = 1;
+}
+
+axiom:
+  [ '(2) ContourSides(10) ContourCircle !(trunk_w * 1.24) StartGC
+    +(8) !(trunk_w * 1.02) F(trunk_rise * 0.36)
+    -(14) !(trunk_w * 0.92) F(trunk_rise * 0.34)
+    +(10) !(trunk_w * 0.84) F(trunk_rise * 0.30) EndGC ]
+  f(trunk_rise * 0.96)
+  ChollaScaffold(0, 4);
+
+(* Irregular woody desert scaffold limbs supporting segmented chains *)
+ChollaScaffold(i, m) :
+  when i < m ->
+    [ /(i * 92.0 + 18.0 * sin(i * 63.0)) &(34.0 + 12.0 * (i % 2))
+      '(2) ContourSides(8) ContourCircle !(limb_w(1)) StartGC
+        +(10 * (1 - 2 * (i % 2))) !(limb_w(1) * 0.84) F(0.68)
+        -(14 * (1 - 2 * (i % 2))) !(limb_w(2)) F(0.56) EndGC
+      ChollaJoint(0, 1.04, 1 - 2 * (i % 2)) ]
+    ChollaScaffold(i + 1, m)
+  else ->
+    [ &(10) ChollaJoint(0, 1.06, 1) ];
+
+(* Plump cylindrical sausage-like segmented joint wrapped in dense spine halos *)
+ChollaJoint(ord, sc, sgn) ->
+  [ '(1) ContourSides(10) ContourCircle !(cholla_profile(0.05) * sc) StartGC
+    JointGC(0, 6, joint_len * sc) EndGC ]
+  [ JointSpines(0, 4, joint_len * sc, sc) ]
+  f(joint_len * sc * 0.94)
+  JointBranch(ord, sc, sgn);
+
+JointGC(k, n, len) :
+  when k < n ->
+    !(cholla_profile((k + 1.0) / n) * (len / max(0.2, joint_len)))
+    F(len / n)
+    JointGC(k + 1, n, len)
+  else -> !(0.02) F(0.05);
+
+JointSpines(j, m, len, sc) :
+  when j < m ->
+    f(len * ((j == 0) * 0.18 + (j > 0) * 0.21))
+    SpineRing(0, 6, cholla_profile(0.18 + j * 0.21) * sc * 0.50, j * 30.0)
+    JointSpines(j + 1, m, len, sc)
+  else -> empty;
+
+SpineRing(k, mk, r, offset) :
+  when k < mk ->
+    [ /(offset + k * 360.0 / mk) &(90) f(r * 0.92) ChollaSpineCluster(spine_len) ]
+    SpineRing(k + 1, mk, r, offset)
+  else -> empty;
+
+ChollaSpineCluster(len) as
+  '(3) !(0.011)
+  [ +(36) &(26) F(len) ] [ -(36) &(26) F(len) ]
+  [ +(36) ^(26) F(len * 0.94) ] [ -(36) ^(26) F(len * 0.94) ]
+  [ ^(12) F(len * 1.15) ];
+
+(* Lively 3D stochastic joint chaining and drooping chain fruits *)
+JointBranch(ord, sc, sgn) :
+  when ord < round(chain_depth) - 1 weight 0.48 ->
+    [ /(42 * sgn) +(joint_angle * 0.85 * sgn) &(14) ChollaJoint(ord + 1, sc * 0.92, -sgn) ]
+    [ /(-118 * sgn) -(joint_angle * 0.92 * sgn) &(20) ChollaJoint(ord + 1, sc * 0.86, sgn) ]
+  when ord < round(chain_depth) - 1 weight 0.34 ->
+    [ /(28 * sgn) +(joint_angle * 0.72 * sgn) &(10) ChollaJoint(ord + 1, sc * 0.94, -sgn) ]
+    [ /(152 * sgn) -(joint_angle * 0.96 * sgn) &(26) ChollaJoint(ord + 1, sc * 0.84, sgn) ]
+    [ /(-62 * sgn) +(joint_angle * 1.02 * sgn) &(32) ChollaJoint(ord + 1, sc * 0.78, -sgn) ]
+  when ord < round(chain_depth) - 1 weight 0.18 ->
+    [ /(22 * sgn) +(joint_angle * 0.52 * sgn) &(16) ChollaJoint(ord + 1, sc * 0.90, -sgn) ]
+  else ->
+    [ &(118) DroopFruitChain(0, 3) ]
+    [ /(165) &(34) ChollaFlowerTip(0.22) ];
+
+DroopFruitChain(d, md) :
+  when d < md ->
+    '(7) ContourSides(8) ContourCircle !(0.10) StartGC !(0.16) F(0.14) !(0.15) F(0.12) !(0.03) F(0.08) EndGC
+    +(12 * (1 - 2 * (d % 2))) DroopFruitChain(d + 1, md)
+  else -> empty;
+
+ChollaFlowerTip(s) as
+  '(6) ContourCup(0.22) ContourSides(6) !(0.06 * s) StartGC
+    !(0.22 * s) F(0.24 * s) !(0.26 * s) F(0.18 * s) !(0.03 * s) F(0.06 * s) EndGC ContourCircle;

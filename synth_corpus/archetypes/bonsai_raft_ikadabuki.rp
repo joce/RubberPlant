@@ -1,0 +1,108 @@
+(* Raft Style Bonsai (Ikadabuki): sinuous horizontal fallen conifer trunk
+   resting cleanly along y = 0 sprouting a balanced row of 6 graduated upright
+   mini-trees creating an iconic miniature woodland ridge. *)
+
+let raft_len     = 6.4;
+let raft_width   = 0.44;
+let raft_curve   = 18.0;
+let tallest_tree = 3.85;
+let tree_spread  = 0.92;
+let pad_width    = 0.96;
+let root_reach   = 0.78;
+
+fn raft_h_scale(idx) =
+  (idx == 0) * 0.58 +
+  (idx == 1) * 0.84 +
+  (idx == 2) * 1.00 +
+  (idx == 3) * 0.88 +
+  (idx == 4) * 0.68 +
+  (idx == 5) * 0.48;
+fn raft_bend(idx) = raft_curve * sin(idx * 74.0 + 18.0);
+fn raft_w(idx) = max(0.14, raft_width * lerp(1.12, 0.52, idx / 5.0));
+fn mini_w(idx) = max(0.14, raft_width * 0.56 * raft_h_scale(idx));
+
+settings {
+  derivations = 26;
+  angle = 25;
+  width_scale = 1;
+}
+
+axiom:
+  f(raft_width * 0.24) +(90) $
+  [ ContourSides(12) ContourCircle !(raft_w(0)) StartGC RaftLogGC(0, 6) EndGC ]
+  RaftSpine(0, 6);
+
+(* Horizontal sinuous fallen trunk resting flush on y = 0 with gripping side roots *)
+RaftLogGC(i, n) :
+  when i < n ->
+    +(raft_bend(i) * 0.5) !(raft_w(i) * 0.95) F((raft_len / n) * 0.52)
+    +(raft_bend(i) * 0.5) !(raft_w(i + 0.8)) F((raft_len / n) * 0.48)
+    RaftLogGC(i + 1, n)
+  else -> !(0.04) F(0.24);
+
+RaftSpine(i, n) :
+  when i < n ->
+    +(raft_bend(i) * 0.5) f((raft_len / n) * 0.52)
+    ?H(0, 0, 0) RaftTreeNode(i)
+    +(raft_bend(i) * 0.5) f((raft_len / n) * 0.48)
+    RaftSpine(i + 1, n)
+  else -> empty;
+
+?H(_, _, _) < RaftTreeNode(i) ->
+  [ $ +(90) &(6) RaftRoot(root_reach * lerp(1.0, 0.6, i / 5.0), raft_w(i) * 0.34, 1) ]
+  [ $ -(90) &(6) RaftRoot(root_reach * lerp(0.9, 0.55, i / 5.0), raft_w(i) * 0.32, -1) ]
+  [ $ ^(90) +(3.5 * sin(i * 95.0))
+    MiniTree(tallest_tree * raft_h_scale(i), mini_w(i), i) ];
+?H(_, _, _) -> empty;
+
+RaftRoot(len, w, sgn) ->
+  '(2) ContourSides(7) ContourCircle !(w) StartGC
+    !(w * 0.64) +(12 * sgn) F(len * 0.52)
+    !(0.01) -(14 * sgn) F(len * 0.48) EndGC;
+
+(* 6 graduated upright mini-trees curving subtly upward into one unified grove silhouette *)
+MiniTree(h, w, idx) ->
+  [ '(2) ContourSides(9) ContourCircle !(w) StartGC MiniStemGC(0, 5, h, w, idx) EndGC ]
+  MiniTiers(0, 4, h, w, idx);
+
+MiniStemGC(k, m, h, w, idx) :
+  when k < m ->
+    +(5.0 * sin(k * 90.0 + idx * 55.0))
+    !(lerp(w, 0.045, (k + 1.0) / m))
+    F(h / m)
+    MiniStemGC(k + 1, m, h, w, idx)
+  else -> !(0.018) F(0.14);
+
+MiniTiers(k, m, h, w, idx) :
+  when k < m ->
+    f(h * ((k == 0) * 0.30 + (k > 0) * 0.19))
+    [ /(idx * 55.0 + k * 128.0) &(86)
+      MiniBough(tree_spread * lerp(0.95, 0.44, k / 3.0) * (0.68 + 0.32 * raft_h_scale(idx)), max(0.032, w * lerp(0.46, 0.24, k / 3.0)), pad_width * lerp(0.94, 0.56, k / 3.0)) ]
+    [ /(idx * 55.0 + k * 128.0 + 165.0) &(84)
+      MiniBough(tree_spread * lerp(0.72, 0.36, k / 3.0) * (0.68 + 0.32 * raft_h_scale(idx)), max(0.026, w * lerp(0.36, 0.20, k / 3.0)), pad_width * lerp(0.78, 0.48, k / 3.0)) ]
+    MiniTiers(k + 1, m, h, w, idx)
+  else ->
+    f(h * 0.12)
+    MiniPad(pad_width * 0.72 * (0.7 + 0.3 * raft_h_scale(idx)));
+
+MiniBough(len, w, ps) ->
+  '(2) ContourSides(6) ContourCircle !(w) StartGC
+    !(w * 0.56) F(len * 0.56)
+    !(0.02) ^(6) F(len * 0.44) EndGC
+  MiniPad(ps);
+
+MiniPad(sc) -> $ ^(10) RaftFan(0, 5, sc);
+
+RaftFan(j, m, sc) :
+  when j < m ->
+    [ +((j - 2.0) * 28.0) ^(5.0 - 1.5 * (j - 2.0) * (j - 2.0))
+      RaftNeedleTuft(sc * (1.06 - 0.06 * (j - 2.0) * (j - 2.0))) ]
+    RaftFan(j + 1, m, sc)
+  else -> empty;
+
+RaftNeedleTuft(s) as
+  '(2) !(0.022) F(0.22 * s)
+  '(1) !(0.024)
+  [ -(40) ^(10) F(0.30 * s) ] [ +(40) ^(10) F(0.30 * s) ]
+  [ -(20) ^(22) F(0.32 * s) ] [ +(20) ^(22) F(0.32 * s) ]
+  [ ^(32) F(0.28 * s) ] [ F(0.28 * s) ];

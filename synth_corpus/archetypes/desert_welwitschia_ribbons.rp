@@ -1,0 +1,100 @@
+(* Welwitschia Desert Plant (Welwitschia mirabilis): squat furrowed woody
+   crater crown resting flush on y = 0, rim cone clusters, and two giant
+   twisting undulating split strap ribbons guided safely above y = 0 via ?P. *)
+
+let crown_width  = 1.65;
+let crown_height = 0.68;
+let ribbon_len   = 5.2;
+let ribbon_width = 0.92;
+let wave_amp     = 20.0;
+let twist_rate   = 14.0;
+let cone_count   = 10.0;
+
+fn strap_w(t, base_w) =
+  max(0.06, base_w * lerp(1.0, 0.28, smoothstep(0.18, 1.0, clamp(t, 0.0, 1.0))));
+fn floor_lift(y) =
+  clamp((0.46 - y) * 95.0, -14.0, 42.0);
+fn ribbon_wave(i, sgn) = wave_amp * sin(i * 46.0 + sgn * 24.0);
+fn ribbon_yaw(i, sgn) = 13.0 * sin(i * 34.0) * sgn;
+
+settings {
+  derivations = 50;
+  angle = 25;
+  width_scale = 1;
+}
+
+axiom:
+  [ '(2) ContourSides(16) ContourCircle !(crown_width * 0.92) StartGC
+    !(crown_width * 1.02) F(crown_height * 0.44)
+    !(crown_width * 1.10) F(crown_height * 0.34)
+    !(crown_width * 0.78) F(crown_height * 0.22)
+    !(0.04) F(0.06) EndGC ]
+  CrownBark(0, 14)
+  [ f(crown_height * 0.78) ConeCluster(0, round(cone_count)) ]
+  [ f(crown_height * 0.72) +(90) $ f(crown_width * 0.34) ^(16) GiantRibbon(1) ]
+  [ f(crown_height * 0.72) -(90) $ f(crown_width * 0.34) ^(16) GiantRibbon(-1) ];
+
+(* Furrowed corky outer bark scales wrapping the woody squat crater crown *)
+CrownBark(i, m) :
+  when i < m ->
+    [ /(i * 360.0 / m + 9.0 * sin(i * 57.0))
+      &(90) f(crown_width * 0.50) ^(92)
+      '(2) !(0.10) F(crown_height * 0.44) !(0.08) F(crown_height * 0.38)
+      [ &(32) '(2) !(0.06) F(0.18) ] ]
+    CrownBark(i + 1, m)
+  else -> empty;
+
+(* Crimson-brown woody seed cones on stalks clustered inside the rim groove *)
+ConeCluster(i, m) :
+  when i < m ->
+    [ /(i * 360.0 / m + 16.0 * sin(i * 69.0)) &(64) f(crown_width * 0.28)
+      ^(36) '(2) !(0.036) F(0.24)
+      [ +(28) '(4) !(0.055) F(0.16) !(0.025) F(0.08) ]
+      [ -(28) '(4) !(0.055) F(0.16) !(0.025) F(0.08) ]
+      '(4) ContourSides(6) ContourCircle !(0.06) StartGC !(0.11) F(0.15) !(0.09) F(0.14) !(0.01) F(0.06) EndGC ]
+    ConeCluster(i + 1, m)
+  else -> empty;
+
+(* Opposite giant splitting leathery green ribbons undulating above y = 0 *)
+GiantRibbon(sgn) ->
+  [ '(1) ContourSides(8) ContourCup(0.22) ScaleContour(1.0, 0.22)
+    !(strap_w(0.0, ribbon_width)) StartGC
+    StrapStep(0, 14, ribbon_len / 14.0, ribbon_width, sgn)
+    EndGC ScaleContour(1, 1) ContourCircle ]
+  [ +(18 * sgn) /(18 * sgn)
+    '(1) ContourSides(8) ContourCup(0.18) ScaleContour(1.0, 0.20)
+    !(strap_w(0.0, ribbon_width * 0.62)) StartGC
+    StrapStep(0, 12, ribbon_len * 0.86 / 12.0, ribbon_width * 0.62, -sgn)
+    EndGC ScaleContour(1, 1) ContourCircle ]
+  [ -(20 * sgn) /(-20 * sgn)
+    '(1) ContourSides(8) ContourCup(0.16) ScaleContour(1.0, 0.18)
+    !(strap_w(0.0, ribbon_width * 0.48)) StartGC
+    StrapStep(0, 11, ribbon_len * 0.74 / 11.0, ribbon_width * 0.48, sgn)
+    EndGC ScaleContour(1, 1) ContourCircle ]
+  [ +(32 * sgn) /(28 * sgn)
+    '(1) ContourSides(6) ContourCup(0.12) ScaleContour(1.0, 0.16)
+    !(strap_w(0.0, ribbon_width * 0.32)) StartGC
+    StrapStep(0, 9, ribbon_len * 0.62 / 9.0, ribbon_width * 0.32, -sgn)
+    EndGC ScaleContour(1, 1) ContourCircle ];
+
+(* ?P height guard keeps undulating ribbons hovering cleanly above y = 0 *)
+StrapStep(i, n, seg, bw, sgn) :
+  when i < n -> ?P(0, 0, 0) StrapSteer(i, n, seg, bw, sgn)
+  else -> RibbonFray(bw * 0.26, sgn);
+
+?P(_, y, _) < StrapSteer(i, n, seg, bw, sgn) ->
+  ^(floor_lift(y) + ribbon_wave(i, sgn) * 0.22)
+  +(ribbon_yaw(i, sgn))
+  /(twist_rate * sin(i * 38.0 + sgn * 18.0))
+  !(strap_w((i + 1.0) / n, bw))
+  F(seg)
+  StrapStep(i + 1, n, seg, bw, sgn);
+
+(* Weathered curling dry brown-orange tatters fraying each giant ribbon tip *)
+RibbonFray(w, sgn) as
+  '(2) !(max(0.025, w * 0.62))
+  [ +(22 * sgn) ^(12) F(0.46) '(7) !(max(0.015, w * 0.36)) +(16 * sgn) F(0.32) ]
+  [ -(22 * sgn) ^(8)  F(0.42) '(7) !(max(0.015, w * 0.34)) -(18 * sgn) F(0.28) ]
+  [ ^(16) F(0.52) '(7) !(max(0.015, w * 0.32)) F(0.26) ];
+
+?P(_, _, _) -> empty;

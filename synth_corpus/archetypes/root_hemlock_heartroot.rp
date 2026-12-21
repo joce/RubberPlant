@@ -1,0 +1,76 @@
+(* Mountain Hemlock Heartroot: Tsuga mertensiana
+   Flared conifer stump emitting bold obliquely descending diagonal primary
+   woody roots radiating in 3D beneath y = 0 with stochastic forks via ?P/?H. *)
+
+let stump_rad = 0.56;
+let stump_tall = 1.65;
+let primary_roots = 8;
+let diag_pitch = 44;
+let root_step = 0.56;
+let max_root_depth = 3.4;
+let heart_taper = 0.78;
+
+fn bole_profile(t) =
+  2.0 * stump_rad * (0.84 + 0.62 * exp(-3.0 * clamp(t, 0, 1)) - 0.14 * clamp(t, 0, 1));
+fn hm_alt(i) = 1.0 - 2.0 * (i % 2);
+
+settings {
+  derivations = 20;
+  width_scale = 1;
+  tropism = (0, -0.22, 0);
+  elasticity = 0.02;
+}
+
+axiom:
+  [ '(2) ContourSides(14) ContourCircle !(bole_profile(0.0)) StartGC HemlockStump(0, 7) EndGC ]
+  | f(0.18)
+  [ ?P(0, 0, 0) ?H(0, 0, 0) DiagWood(0, root_step * 0.92, stump_rad * 0.58, 1, 0) ]
+  HeartWheel(0, round(primary_roots));
+
+HemlockStump(k, n) :
+  when k < n ->
+    +(1.2 * sin(k * 71)) !(bole_profile((k + 1) / n)) F(stump_tall / n)
+    HemlockStump(k + 1, n)
+  else ->
+    !(bole_profile(1.0) * 0.68) F(0.18) !(0.05) F(0.08);
+
+HeartWheel(i, n) :
+  when i < n ->
+    [ /(i * 360 / max(1, n) + 16 * sin(i * 83))
+      &(90 - diag_pitch + 12 * sin(i * 57))
+      ?P(0, 0, 0) ?H(0, 0, 0)
+      DiagWood(0, root_step * lerp(0.88, 1.16, (i % 3) / 2.0), stump_rad * lerp(0.46, 0.64, (i % 2)), hm_alt(i), 1) ]
+    HeartWheel(i + 1, n)
+  else -> empty;
+
+?P(_, y, _) ?H(_, hy, _) < DiagWood(k, ds, w, dir, order) :
+  when k < 7 && y > -max_root_depth && w >= 0.016 weight 3 ->
+    '(2) ContourSides(10) ContourCircle !(w) StartGC
+    +(11 * dir) &(lerp(6, 12, hy > -0.25)) !(w * 0.89) F(ds * 0.52)
+    -(8 * dir) &(4) !(w * heart_taper) F(ds * 0.48) EndGC
+    [ +(36 * dir) /(58) &(18) ?P(0, 0, 0) ?H(0, 0, 0) DiagWood(k + 2, ds * 0.78, w * 0.58, -dir, order + 1) ]
+    /(42) ?P(0, 0, 0) ?H(0, 0, 0) DiagWood(k + 1, ds * 0.92, w * heart_taper, -dir, order)
+  when k < 7 && y > -max_root_depth && w >= 0.016 weight 2 ->
+    '(2) ContourSides(10) ContourCircle !(w) StartGC
+    -(13 * dir) &(lerp(8, 14, hy > -0.2)) !(w * 0.88) F(ds * 0.50)
+    +(9 * dir) &(5) !(w * heart_taper) F(ds * 0.50) EndGC
+    [ -(34 * dir) /(124) &(22) ?P(0, 0, 0) ?H(0, 0, 0) DiagWood(k + 2, ds * 0.76, w * 0.54, dir, order + 1) ]
+    [ +(28 * dir) /(44) &(8) ?P(0, 0, 0) FeederThread(0, ds * 0.62, w * 0.36, -dir) ]
+    /(56) ?P(0, 0, 0) ?H(0, 0, 0) DiagWood(k + 1, ds * 0.90, w * heart_taper, dir, order)
+  else ->
+    '(2) ContourSides(8) ContourCircle !(w) StartGC
+    +(12 * dir) &(8) !(w * 0.45) F(ds * 0.55) !(0.008) F(ds * 0.35) EndGC;
+
+?P(_, y, _) < FeederThread(j, l, w, dir) :
+  when j < 4 && y > -(max_root_depth + 0.5) && w >= 0.006 weight 2 ->
+    '(2) +(16 * dir) &(9) !(w) F(l)
+    /(48) ?P(0, 0, 0) FeederThread(j + 1, l * 0.78, w * 0.72, -dir)
+  when j < 4 && y > -(max_root_depth + 0.5) && w >= 0.006 weight 1 ->
+    '(2) -(18 * dir) &(10) !(w) F(l)
+    [ +(36 * dir) /(74) ?P(0, 0, 0) FeederThread(j + 2, l * 0.66, w * 0.56, -dir) ]
+    /(44) ?P(0, 0, 0) FeederThread(j + 1, l * 0.76, w * 0.68, dir)
+  else ->
+    '(2) !(w * 0.45) F(l * 0.55);
+
+?P(_, _, _) -> empty;
+?H(_, _, _) -> empty;
