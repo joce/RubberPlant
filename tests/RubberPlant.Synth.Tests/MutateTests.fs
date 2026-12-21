@@ -243,12 +243,12 @@ Seg(age) as F(rate * age);
               expectNotApplicable "no user idents" (Mutate.mutate AlphaRename 0L [] "axiom: F + F;\nF -> F - F;\n")
           }
 
-          test "preserves bit-identical geometry and mapped rule_firings across all 67 corpus + 45 synth_corpus archetypes" {
+          test "preserves bit-identical geometry and mapped rule_firings across all 67 corpus + landed synth_corpus archetypes" {
               let corpusEntries = loadManifestFiles "corpus/manifest.json" "corpus"
               let synthEntries = loadManifestFiles "synth_corpus/manifest.json" "synth_corpus"
               let allEntries = corpusEntries @ synthEntries
               Expect.equal corpusEntries.Length 67 "67 corpus families"
-              Expect.equal synthEntries.Length 45 "45 landed synth_corpus species"
+              Expect.isGreaterThanOrEqual synthEntries.Length 45 "at least 45 landed synth_corpus species"
 
               for idx, (fid, src, _) in List.indexed allEntries do
                   let seed = int64 (idx + 1)
@@ -526,6 +526,22 @@ A(k) :
               // Deterministic file -> NotApplicable
               let det = loadArchetype "corpus/archetypes/conifer_pyramidal_fir.rp"
               expectNotApplicable "deterministic file" (Mutate.mutate StructStripWeight 0L [] det)
+
+              // Codex P2 regression: exponential fn DAG in unused weighted branch must abort promptly
+              let expFns =
+                  [ yield "fn f0(x) = x;"
+                    for i in 1..30 do
+                        yield $"fn f%d{i}(x) = f%d{i - 1}(x) + f%d{i - 1}(x);" ]
+                  |> String.concat "\n"
+
+              let expSrc =
+                  expFns
+                  + "\nsettings { derivations = 1; }\naxiom: F(1);\nUnused : weight f30(1) -> F(1) weight 1 -> F(2);\n"
+
+              let sw = Stopwatch.StartNew()
+              let _ = expectApplied "bounded weight eval" (Mutate.mutate StructStripWeight 0L [] expSrc)
+              sw.Stop()
+              Expect.isLessThan sw.ElapsedMilliseconds 2000L "exponential weight DAG must not hang"
           }
 
           test "StructAddWeight adds RP0009-safe multi-seed stochasticity to deterministic files" {

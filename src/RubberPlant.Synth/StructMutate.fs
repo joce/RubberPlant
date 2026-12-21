@@ -63,14 +63,17 @@ let private derivationEqualModuloLine (a: Stats.DerivationStats) (b: Stats.Deriv
     && normFirings a.RuleFirings = normFirings b.RuleFirings
 
 /// Pure prelude expression evaluator for constant weights (returns `None` if
-/// any rule parameter or runtime error is encountered).
+/// any rule parameter, work-budget overflow, or runtime error is encountered).
 let private tryEvalPreludeExpr
     (lets: Map<string, float>)
     (fns: Map<string, FnDecl>)
     (expr: Expr)
     : float option =
+    let mutable fnCalls = 0
+    let maxFnCalls = 10_000
+
     let rec eval (env: Map<string, float>) (depth: int) (e: Expr) : float option =
-        if depth > 32 then
+        if depth > 32 || fnCalls > maxFnCalls then
             None
         else
             match e with
@@ -120,13 +123,21 @@ let private tryEvalPreludeExpr
                     | _ -> None
                 | _ -> None
             | Call(name, args, _) ->
-                let evaluated = args |> List.map (eval env depth)
+                let vals = Array.zeroCreate<float> args.Length
+                let mutable i = 0
+                let mutable ok = true
 
-                if evaluated |> List.exists Option.isNone then
+                for arg in args do
+                    if ok then
+                        match eval env depth arg with
+                        | Some v ->
+                            vals[i] <- v
+                            i <- i + 1
+                        | None -> ok <- false
+
+                if not ok then
                     None
                 else
-                    let vals = evaluated |> List.map Option.get |> Array.ofList
-
                     match Builtins.byName.TryFind name with
                     | Some(b, arity) when arity = vals.Length ->
                         try
@@ -137,12 +148,17 @@ let private tryEvalPreludeExpr
                     | _ ->
                         match fns.TryFind name with
                         | Some decl when decl.Params.Length = vals.Length ->
-                            let mutable fnEnv = lets
+                            fnCalls <- fnCalls + 1
 
-                            for i = 0 to decl.Params.Length - 1 do
-                                fnEnv <- fnEnv.Add(fst decl.Params[i], vals[i])
+                            if fnCalls > maxFnCalls then
+                                None
+                            else
+                                let mutable fnEnv = lets
 
-                            eval fnEnv (depth + 1) decl.Body
+                                for j = 0 to decl.Params.Length - 1 do
+                                    fnEnv <- fnEnv.Add(fst decl.Params[j], vals[j])
+
+                                eval fnEnv (depth + 1) decl.Body
                         | _ -> None
 
     eval lets 0 expr
