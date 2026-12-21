@@ -1316,9 +1316,14 @@ def verify_grpo_prompt_lengths(
 
 
 class SftRecordDataset:
-    """Lightweight map-style dataset for TRL `SFTTrainer` without redundant dict round-trips."""
+    """Lightweight map-style dataset for TRL `SFTTrainer` without redundant dict round-trips.
 
-    column_names: list[str] = ["id", "messages"]
+    Returns mapping-shaped entries (`{"id": ..., "record": SftRecord}`) so TRL's
+    constructor-level `is_conversational(sample)` inspection (`sample.keys()`) succeeds
+    without triggering dict re-validation in `PerMessageTrainCollator`.
+    """
+
+    column_names: list[str] = ["id", "record"]
 
     def __init__(self, records: Sequence[SftRecord]) -> None:
         self._records: tuple[SftRecord, ...] = tuple(records)
@@ -1326,8 +1331,9 @@ class SftRecordDataset:
     def __len__(self) -> int:
         return len(self._records)
 
-    def __getitem__(self, index: int) -> SftRecord:
-        return self._records[index]
+    def __getitem__(self, index: int) -> dict[str, Any]:
+        rec = self._records[index]
+        return {"id": rec.id, "record": rec}
 
 
 def _normalize_vision_value_to_tensors(
@@ -1377,6 +1383,9 @@ class PerMessageTrainCollator:
     def _coerce_record(self, item: SftRecord | Mapping[str, Any]) -> SftRecord:
         if isinstance(item, SftRecord):
             return item
+        wrapped = item.get("record")
+        if isinstance(wrapped, SftRecord):
+            return wrapped
         return SftRecord.model_validate(item)
 
     def __call__(self, features: Sequence[SftRecord | Mapping[str, Any]]) -> dict[str, Any]:

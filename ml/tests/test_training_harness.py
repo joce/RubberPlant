@@ -1750,9 +1750,19 @@ def test_sft_dataset_wrapper_stratified_sanity_and_lora_guards() -> None:
         ),
     ]
     ds = SftRecordDataset(recs)
-    assert ds.column_names == ["id", "messages"]
+    assert ds.column_names == ["id", "record"]
     assert len(ds) == 22
-    assert isinstance(ds[0], SftRecord)
+    sample0 = ds[0]
+    assert isinstance(sample0, dict)
+    assert set(sample0.keys()) == {"id", "record"}
+    assert sample0["id"] == recs[0].id
+    assert isinstance(sample0["record"], SftRecord)
+    # Verify collator accepts mapping-wrapped SftRecordDataset items directly without re-validating
+    collator = PerMessageTrainCollator(
+        processor=DeterministicMockProcessor(), return_tensors="list"
+    )
+    batch = collator([sample0])
+    assert len(batch["input_ids"]) == 1
 
     strat = select_stratified_sanity_sample(recs, max_per_kind=4)
     assert len(strat) == 12
