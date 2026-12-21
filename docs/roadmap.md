@@ -10,7 +10,7 @@ Version numbers below 1.0 are notional. What matters is the milestones and their
 | 0.2 | 3D output (OBJ, glTF); ABOP Chapters 2–3 | ✅ released |
 | 0.3 | ABOP Chapters 4–6 & Ch 8 L-system closeout; budgets/`stats`; 3D GPU viewer; `BP.3.5`; `batch --json` (**ABOP L-system coverage complete**) | ✅ released |
 | `BP.4` | Zero-training AI harness, 67-family botanical corpus, frozen `benchmarks/v2/`, calibrated VLM judge & `4C` CMA-ES baselines | ✅ complete ([`bp4-v2-baseline-report.md`](bp4-v2-baseline-report.md)) |
-| `BP.5` | Synthetic dataset generation (`RubberPlant.Synth`) & Model v1 fine-tuning | next ([`battle-plan.md`](battle-plan.md)) |
+| `BP.5` | Synthetic dataset generation (`RubberPlant.Synth`), `synth_corpus/` & Model v1 fine-tuning | spec drafted ([`bp5-model-v1.md`](bp5-model-v1.md)) |
 | 1.0 | L-Py / lpfg-level capability, including scripting (post-Model v1) | planned |
 
 ## 0.1: Chapter 1 ✅

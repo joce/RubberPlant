@@ -105,30 +105,29 @@ flowchart LR
 
 ## Phase 5 (`BP.5`): Synthetic Dataset & Model Fine-Tuning (Model v1)
 
-**Goal:** Train a compact model (e.g., Qwen3.5-4B or 7B–8B VLM/code model) that genuinely understands `.rp` L-systems and beats unfine-tuned baselines on **unseen grammar families**.
+**Status:** Spec drafted ([`bp5-model-v1.md`](bp5-model-v1.md)).
+**Goal:** Train a compact native VLM (**`Qwen/Qwen3.5-4B`**, bf16 LoRA; `Qwen/Qwen3.5-9B` zero-shot capacity check) that genuinely understands `.rp` L-systems, runs locally on an RTX 4070 Laptop (`8 GB` VRAM, `< 10 min / 45 tasks`, \$0 inference cost), and decisively beats unfine-tuned baselines on **unseen grammar families** (`benchmarks/v2/tasks.json` edits + `benchmarks/v2/gen_unseen.json`).
 
-### 5A. F# AST Pretty-Printer & Controlled Mutator (`RubberPlant.Synth`)
-- Pure round-tripping pretty-printer for [`Ast.fs`](../src/RubberPlant.Core/Ast.fs) (verified against all examples).
-- Type-safe synthetic generators:
-  - **Parameter variations:** Systematic sampling of `let` constants, angles, contraction ratios, tropism, `fn` parameters, and seeds.
-  - **Structural variations:** Controlled grammar mutations (adding/pruning branching tiers, toggling stochastic `weight` branches, swapping monopodial/sympodial patterns) filtered immediately by `check` + budgets + `stats` plausibility.
-- **Strict train/val/test split by grammar family**—never split by rendered image or parameter tweak.
+### 5A. `train`-Only Archetype Expansion (`synth_corpus/`), `gen_unseen.json` & Zero-Shot Baseline *(Up Front)*
+- Lock frozen 15-task `benchmarks/v2/gen_unseen.json` + `gen_unseen_subjects.json` (resolving the `12/15` `train`-subject overlap in `tasks.json` generation prompts without mutating `tasks.json`) and add the `rp-ai synth-corpus-validate` CI gate.
+- **`synth_corpus/` expansion (`~150–200` new `train`-only species, prioritized first in 3–4 clean batches):** Expand training topology diversity from `45` → `~200–250` distinct visually-verified plant species via Antigravity `Gemini Helium` subagents (\$0 external API spend), keeping the 67-family `corpus/` frozen.
+- Fix local `openai_compat.py` symmetric `chat_template_kwargs.enable_thinking` and run \$0 local zero-shot baselines (`Qwen3.5-4B` / `9B`) before training.
 
-### 5B. Geometry-Grounded Training Datasets (Generated Locally on RTX 4070)
-1. **Edit dataset (start here):** Mutate a seed `.rp` → run both before & after through `stats` + `RubberPlant.Viewer` → discard broken/trivial/exploded pairs → generate natural-language edit instructions grounded in the *actual measured geometric delta* (optionally enriched by a VLM viewing before/after contact sheets).
-2. **Generation dataset:** 5,000–20,000 diverse, plausibility-filtered plants sourced exclusively from the `45` locked `train` families in `corpus/splits.v2.lock.json` → 2×2 contact sheets + single-view shaded renders + `stats`-grounded captions.
+### 5B. `RubberPlant.Synth` & Leakage-Proof Multi-Turn Datasets
+- Pure F# `src/RubberPlant.Synth` (`IsAotCompatible`, `--reflectionfree`):
+  - Round-tripping AST pretty-printer (`PrettyPrint.fs`, verified for AST & semantic `stats` invariance across all `examples/`, `corpus/`, `synth_corpus/`, and `benchmarks/v2/starters/`).
+  - Deterministic seeded mutators (`Rename.fs` α-renaming, `ParamMutate.fs`, `StructMutate.fs` **Reverse AST Ablation** + forward mutations, `FaultInject.fs`) exposed via `rubberplant fmt` / `mutate` (`batch --json`).
+  - Ubuntu 22.04-compatible `linux-x64` Native AOT CLI build for ~5–15 ms/rollout Colab verification.
+- **Curated multi-turn SFT dataset (`~5,500–6,800` examples, Prompt Pack `v2`-aligned):** Balanced across `param_edit` (fwd+rev), Reverse-Ablation `struct_edit`, capped-per-family `generation`, synthetic/real `Repair`, and `Critique` (`<ACCEPT/>` + visual/stats refinement, with per-message `train` loss masking) with concise `<= 3,500`-token outputs (`enable_thinking=False` + 2–4 grounded reasoning lines), enforced by a strict two-level leakage gate (`rp-ai synth-validate`).
 
-### 5C. Training Pipeline (Smoke-Test Local → Train in Colab / Cloud)
-1. **Local sanity check (RTX 4070, 8 GB):** Verify tokenization, formatting, loss decrease, and checkpointing on a tiny model/subset so zero compute units are wasted debugging.
-2. **Stage 1 — Supervised Fine-Tuning (Colab L4 24 GB / A100 40–80 GB):** Upload local dataset to Google Drive / private HF repo (copying to `/content/` SSD at session start; checkpointing regularly to Drive). Run bf16 LoRA directly on `.rp` text for both editing (`(source, instruction) → edited_source`) and generation (`(description [, image]) → source`).
-3. **Stage 2 — Verifiable-Reward RL (GRPO / RLVR, optional high-upside pass):** Drop a self-contained Native AOT `linux-x64` `rubberplant` binary straight into Colab (zero .NET SDK install) and use `rubberplant batch` (~10 ms/rollout) as the reward function:
-   - Compiles with 0 errors/warnings?
-   - Within module/primitive budget?
-   - Matches target `stats` deltas / silhouette IoU?
-4. **Evaluation:** Score on the Phase 4 benchmark and held-out grammar families against both the unfine-tuned base model and your frontier baseline.
+### 5C. Training Pipeline (Smoke-Test Local → Colab bf16 LoRA SFT → Gated GRPO)
+1. **Stage 0 — Local sanity check (RTX 4070, 8 GB):** 20-step `Qwen3.5-0.8B` bf16 LoRA smoke test verifying per-message `train` loss masking, zero truncation, vision collation, loss decrease, and GGUF/`llama-server` round-trip.
+2. **Stage 1 — Supervised Fine-Tuning (Colab L4 24 GB / A100):** Language-only bf16 LoRA (`load_in_4bit=False` per Qwen3.5 GDN precision guidance, frozen vision encoder & projector for exact base `mmproj` parity, `12K` context) comparing `45`-only (`v1a`) vs. `200+`-species (`v1b`).
+3. **Stage 2 — Verifiable-Reward RL (GRPO / RLVR, gated on Stage 1):** Single-turn `Draft` GRPO over the Ubuntu 22.04 `linux-x64` Native AOT `rubberplant batch --json` pool (~5–15 ms/rollout, no OpenGL inside loop) with hierarchical compile/0-warn/budget/role-separated assertion rewards, anti-reward-hacking & no-op guards, and concise-output shaping.
+4. **Evaluation:** Iterate strictly on `benchmarks/v2/smoke.json`; evaluate milestones on frozen `tasks.json` (with `12 seen / 3 unseen` generation breakdown + memorization audit), `gen_unseen.json`, `rp-ai bench-judge`, and blind human `gallery.html`.
 
 ### Exit Criteria
-- Fine-tuned 4B–8B model runs locally on your RTX 4070 (quantized) and outperforms the unfine-tuned base model on unseen grammar families for compile rate, edit fidelity, and visual match.
+- Fine-tuned `Qwen3.5-4B` (GGUF + base `mmproj`) runs locally on RTX 4070 (`< 10 min / 45 tasks`, \$0 inference) and hits `>= 98%` `compile@3`, `>= 95%` `0-warn`, `>= 90%` `constraint_pass_all` on unseen edits + `gen_unseen.json`, and `>= 3.8` calibrated VLM composite, decisively outperforming the unfine-tuned base model.
 
 ---
 
