@@ -51,7 +51,7 @@ let private declKeywords = set [ "settings"; "let"; "fn"; "include"; "ignore"; "
 let private Empty = "empty"
 
 /// Keywords end a module string or an expression (§2.2, §2.5).
-let private keywords = ruleKeywords + declKeywords + set [ Empty ]
+let keywords: Set<string> = ruleKeywords + declKeywords + set [ Empty ]
 
 let private settingNames = SettingKey.all |> List.map SettingKey.name |> set
 

@@ -14,21 +14,7 @@ open RubberPlant
 
 // Lexical validation matching `Parser.fs` / `docs/language.md` Appendix A.1 ---
 
-let private keywords =
-    set
-        [ "as"
-          "when"
-          "else"
-          "weight"
-          "at"
-          "settings"
-          "let"
-          "fn"
-          "include"
-          "ignore"
-          "consider"
-          "axiom"
-          "empty" ]
+let private keywords = Parser.keywords
 
 let private reservedNames =
     SettingKey.all

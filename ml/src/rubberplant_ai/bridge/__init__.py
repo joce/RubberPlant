@@ -19,7 +19,7 @@ from .errors import (
     WorkerTimeoutError,
 )
 from .pool import CliWorkerPool, ViewerWorkerPool, default_cli_workers
-from .worker import BatchResponse, CliWorker, ViewerWorker
+from .worker import BatchResponse, CliWorker, MutateResult, ViewerWorker
 
 __all__ = [
     "BatchResponse",
@@ -32,6 +32,7 @@ __all__ = [
     "CliWorkerPool",
     "DEFAULT_BUDGET",
     "ExecutionBudget",
+    "MutateResult",
     "ProtocolError",
     "ViewerWorker",
     "ViewerWorkerPool",
