@@ -1,0 +1,1539 @@
+"""Deterministic `stats`- & `MetadataJson`-grounded instructions, turns, and GRPO assertions.
+
+Generates:
+- Diverse natural botanical + quantitative user instructions for all 5 BP.5 §5.2 slices
+  (`param_edit`, `struct_edit`, `generation`, `repair`, `critique`).
+- Concise `train=true` assistant turns matching BP.5 §5.3: 2–4 crisp sentences (~80–150 tokens)
+  referencing exact `let`/setting/`fn` symbols and `stats` telemetry, followed by ONE fenced
+  ```` ```rp ```` block — or standalone `<ACCEPT/>` on the final line for Critique accept turns.
+- Strictly CLI-only GRPO assertion lists (`AssertionRole`: `"target"` vs `"preservation"`,
+  ZERO viewer-only `silhouette_*` assertions).
+- Optional `--captions-json` override loading (e.g. from a `$0` Gemini Helium paraphrase pass).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import random
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from ..bench.assertions import resolve_metric
+from ..corpus.similarity import find_banned_token_hits
+from .sources import SourceArchetype
+from .tokens import detect_rp_features
+
+# Strictly held-out unseen subject tokens (val + test + unseen tasks.json/smoke.json subjects
+# that NEVER overlap corpus_train). Combined with `benchmarks/v2/gen_unseen_subjects.json`.
+UNSEEN_BENCH_BANNED_TOKENS: frozenset[str] = frozenset(
+    {
+        # corpus/ val families
+        "alder",
+        "alnus",
+        "larch",
+        "larix",
+        "baobab",
+        "adansonia",
+        "maidenhair",
+        "adiantum",
+        "lupine",
+        "lupinus",
+        "currant",
+        "ribes",
+        "sedge",
+        "carex",
+        "dragon_tree",
+        "dracaena",
+        "dahlia",
+        "prostrate_juniper",
+        "juniper",
+        "juniperus",
+        "jasmine",
+        "trachelospermum",
+        "jasminum",
+        # test #11 & unseen tasks.json / smoke.json generation subjects & hero fixtures
+        "azalea",
+        "rhododendron",
+        "grape",
+        "grapevine",
+        "vitis",
+        "parthenocissus",
+        "tussock_grass",
+        "beech",
+        "fagus",
+        "viburnum",
+        "scots",
+        "sylvestris",
+        # Unambiguous singular-only species plurals (do NOT add "umbels" — used in train cherry)
+        "azaleas",
+        "baobabs",
+        "wisterias",
+        "larches",
+        "alders",
+        "lupines",
+        "currants",
+        "sedges",
+        "dahlias",
+        "junipers",
+        "beeches",
+        "grapes",
+        "grapevines",
+        "viburnums",
+    }
+)
+
+# Sanitization table for corpus_train descriptions that incidentally mention a held-out genus
+# (e.g. `fruit_berry_bush` mentions `(Ribes uva-crispa)` while `fruit_currant_herb` is in val).
+_DESCRIPTION_SANITIZE_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\(\s*Ribes\s+[^)]+\)", re.IGNORECASE), ""),
+    (re.compile(r"\bRibes\b", re.IGNORECASE), "gooseberry"),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class CaptionOverride:
+    """Optional external paraphrase override for one record or caption key."""
+
+    instruction: str | None = None
+    assistant_rationale: str | None = None
+    critique_rationale: str | None = None
+
+
+def load_caption_overrides(path: Path | None) -> dict[str, CaptionOverride]:
+    """Load an optional `--captions-json` override map (`key -> {instruction, ...}`)."""
+    if path is None:
+        return {}
+    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ValueError(f"captions override JSON must be an object, got {type(raw).__name__}")
+    out: dict[str, CaptionOverride] = {}
+    for key, val in raw.items():
+        if not isinstance(key, str) or not key.strip():
+            raise ValueError("captions override keys must be non-empty strings")
+        if isinstance(val, str):
+            out[key] = CaptionOverride(instruction=val.strip() or None)
+        elif isinstance(val, dict):
+            instr = val.get("instruction")
+            asst = val.get("assistant_rationale")
+            crit = val.get("critique_rationale")
+            for fname, fval in (
+                ("instruction", instr),
+                ("assistant_rationale", asst),
+                ("critique_rationale", crit),
+            ):
+                if fval is not None and not isinstance(fval, str):
+                    raise ValueError(
+                        f"captions[{key!r}].{fname} must be a string or null, "
+                        f"got {type(fval).__name__}"
+                    )
+            out[key] = CaptionOverride(
+                instruction=instr.strip() if isinstance(instr, str) and instr.strip() else None,
+                assistant_rationale=(
+                    asst.strip() if isinstance(asst, str) and asst.strip() else None
+                ),
+                critique_rationale=crit.strip() if isinstance(crit, str) and crit.strip() else None,
+            )
+        else:
+            raise ValueError(
+                f"captions[{key!r}] must be a string or object, got {type(val).__name__}"
+            )
+    return out
+
+
+def _clean_description(desc: str) -> str:
+    cleaned = desc.strip()
+    for pat, repl in _DESCRIPTION_SANITIZE_PATTERNS:
+        cleaned = pat.sub(repl, cleaned)
+    cleaned = re.sub(r"\s{2,}", " ", cleaned).replace(" ,", ",").strip()
+    return cleaned
+
+
+def extract_geom_metrics(stats: Mapping[str, Any]) -> dict[str, float]:
+    """Extract key scalar morphology metrics from a `rubberplant stats` JSON dict."""
+    geom = stats.get("geometry") if isinstance(stats.get("geometry"), Mapping) else {}
+    bbox = geom.get("bbox") if isinstance(geom.get("bbox"), Mapping) else {}
+    bmin = bbox.get("min") if isinstance(bbox.get("min"), list) else [0.0, 0.0, 0.0]
+    bmax = bbox.get("max") if isinstance(bbox.get("max"), list) else [0.0, 0.0, 0.0]
+
+    def _f(val: Any, default: float = 0.0) -> float:
+        if isinstance(val, bool) or not isinstance(val, (int, float)):
+            return default
+        fv = float(val)
+        return fv if math.isfinite(fv) else default
+
+    bos = geom.get("branch_order") if isinstance(geom.get("branch_order"), list) else []
+    max_order = 0
+    for entry in bos:
+        if isinstance(entry, Mapping):
+            o = entry.get("order")
+            if isinstance(o, int) and not isinstance(o, bool) and o > max_order:
+                max_order = o
+
+    height = _f(geom.get("height"))
+    cw = _f(geom.get("crown_width"))
+    aspect = _f(geom.get("aspect_ratio"))
+    segs = _f(geom.get("segment_count"))
+    polys = _f(geom.get("polygon_count"))
+    gcs = _f(geom.get("gc_count"))
+    surfs = _f(geom.get("surface_count"))
+    axial = resolve_metric(stats, "geometry.axial_segment_count")
+    lean_mag = resolve_metric(stats, "geometry.lean_magnitude")
+    total_len = _f(geom.get("total_segment_length"))
+    wmax = _f(geom.get("width_max"))
+    min_y = _f(bmin[1]) if len(bmin) == 3 else 0.0
+    max_y = _f(bmax[1]) if len(bmax) == 3 else 0.0
+
+    return {
+        "height": height,
+        "crown_width": cw,
+        "aspect_ratio": aspect,
+        "segment_count": segs,
+        "axial_segment_count": axial if axial is not None else segs,
+        "polygon_count": polys,
+        "gc_count": gcs,
+        "surface_count": surfs,
+        "total_primitives": segs + polys + gcs + surfs,
+        "foliage_primitives": polys + gcs + surfs,
+        "total_segment_length": total_len,
+        "width_max": wmax,
+        "min_y": min_y,
+        "max_y": max_y,
+        "max_branch_order": float(max_order),
+        "lean_magnitude": lean_mag if lean_mag is not None else 0.0,
+    }
+
+
+def _fmt_num(val: float, digits: int = 3) -> str:
+    if abs(val) < 1e-12:
+        return "0"
+    return f"{val:.{digits}g}"
+
+
+def _pct_int(ratio: float) -> int:
+    return max(5, int(round(abs(ratio - 1.0) * 100.0)))
+
+
+def _conservative_target_ratio(ratio: float) -> tuple[str, float]:
+    """Return `(direction, target_ratio)` with comfortable margin between 1.0 and `ratio`."""
+    if ratio > 1.0:
+        # Target ~55% of the observed increase, minimum +8%
+        margin_ratio = round(1.0 + max(0.08, (ratio - 1.0) * 0.55), 2)
+        margin_ratio = min(margin_ratio, round(ratio - 0.01, 2))
+        if margin_ratio <= 1.02:
+            margin_ratio = round(1.0 + (ratio - 1.0) * 0.5, 3)
+        return "increase", margin_ratio
+    margin_ratio = round(1.0 - max(0.08, (1.0 - ratio) * 0.55), 2)
+    margin_ratio = max(margin_ratio, round(ratio + 0.01, 2))
+    if margin_ratio >= 0.98:
+        margin_ratio = round(1.0 - (1.0 - ratio) * 0.5, 3)
+    return "decrease", margin_ratio
+
+
+# Metric descriptors for natural botanical + quantitative phrasing
+_AXIS_PHRASES: dict[str, tuple[str, str, str]] = {
+    # metric_key -> (stats_path, increase_phrase, decrease_phrase)
+    "height": (
+        "geometry.height",
+        "make the plant taller",
+        "make the plant shorter and more compact",
+    ),
+    "crown_width": (
+        "geometry.crown_width",
+        "widen the horizontal canopy spread",
+        "narrow the canopy width into a tighter silhouette",
+    ),
+    "width_max": (
+        "geometry.width_max",
+        "thicken the main stem/trunk diameter",
+        "make the trunk and primary stems more slender",
+    ),
+    "total_segment_length": (
+        "geometry.total_segment_length",
+        "increase overall branch length and reach",
+        "shorten total branch length for a tighter frame",
+    ),
+    "axial_segment_count": (
+        "geometry.axial_segment_count",
+        "increase axial branching segment density",
+        "reduce axial segment count for a sparser frame",
+    ),
+    "gc_count": (
+        "geometry.gc_count",
+        "increase the number of swept generalized-cylinder organs/foliage",
+        "reduce the generalized-cylinder organ density",
+    ),
+    "polygon_count": (
+        "geometry.polygon_count",
+        "increase polygon foliage density",
+        "thin out the polygon leaf count",
+    ),
+    "aspect_ratio": (
+        "geometry.aspect_ratio",
+        "give the silhouette a taller, more upright aspect ratio",
+        "give the silhouette a broader, lower aspect ratio",
+    ),
+}
+
+
+@dataclass(frozen=True, slots=True)
+class ParamDeltaAnalysis:
+    """Measured morphological changes between `before_stats` and `after_stats`."""
+
+    primary_axes: tuple[tuple[str, float, float, float], ...]  # (key, before, after, ratio)
+    preserved_axes: tuple[tuple[str, float], ...]  # (key, ratio)
+    lean_delta: float
+    meaningful: bool
+
+
+def analyze_param_deltas(
+    before_stats: Mapping[str, Any],
+    after_stats: Mapping[str, Any],
+    *,
+    min_rel_delta: float = 0.10,
+) -> ParamDeltaAnalysis:
+    """Identify meaningfully shifted primary axes (`>= 10%`) and preserved axes."""
+    bm = extract_geom_metrics(before_stats)
+    am = extract_geom_metrics(after_stats)
+
+    shifted: list[tuple[str, float, float, float]] = []
+    preserved: list[tuple[str, float]] = []
+
+    check_keys = (
+        "height",
+        "crown_width",
+        "width_max",
+        "total_segment_length",
+        "axial_segment_count",
+        "gc_count",
+        "polygon_count",
+        "aspect_ratio",
+    )
+    for key in check_keys:
+        bv, av = bm[key], am[key]
+        if bv > 1e-6 and av > 1e-6:
+            ratio = av / bv
+            rel = abs(ratio - 1.0)
+            if rel >= min_rel_delta:
+                shifted.append((key, bv, av, ratio))
+            elif rel <= 0.12 and key in ("height", "crown_width", "width_max"):
+                preserved.append((key, ratio))
+
+    # Prefer primary shape axes (height, crown_width, width_max, total_segment_length) first
+    priority = {
+        "height": 0,
+        "crown_width": 0,
+        "width_max": 1,
+        "total_segment_length": 2,
+        "gc_count": 2,
+        "polygon_count": 2,
+        "axial_segment_count": 3,
+        "aspect_ratio": 4,
+    }
+    shifted.sort(key=lambda item: (priority.get(item[0], 5), -abs(item[3] - 1.0)))
+
+    lean_delta = am["lean_magnitude"] - bm["lean_magnitude"]
+    meaningful = bool(shifted) or abs(lean_delta) >= 0.12
+    return ParamDeltaAnalysis(
+        primary_axes=tuple(shifted[:2]),
+        preserved_axes=tuple(preserved[:2]),
+        lean_delta=lean_delta,
+        meaningful=meaningful,
+    )
+
+
+def build_param_edit_instruction(
+    source: SourceArchetype,
+    op: str,
+    metadata: Mapping[str, Any],
+    before_stats: Mapping[str, Any],
+    after_stats: Mapping[str, Any],
+    rng: random.Random,
+    *,
+    override: CaptionOverride | None = None,
+) -> tuple[str, list[dict[str, Any]]]:
+    """Generate a grounded `param_edit` user instruction + verified CLI-only GRPO assertions."""
+    delta = analyze_param_deltas(before_stats, after_stats)
+    bm = extract_geom_metrics(before_stats)
+    am = extract_geom_metrics(after_stats)
+    assertions: list[dict[str, Any]] = []
+    clauses: list[str] = []
+
+    if delta.primary_axes:
+        for key, _bv, _av, ratio in delta.primary_axes:
+            stats_path, inc_phrase, dec_phrase = _AXIS_PHRASES[key]
+            direction, target_ratio = _conservative_target_ratio(ratio)
+            pct = _pct_int(target_ratio)
+            if direction == "increase":
+                phrase = rng.choice(
+                    [
+                        f"{inc_phrase} (`{key}` +{pct}%, >= {target_ratio:.2f}x starter)",
+                        f"{inc_phrase}, raising `{key}` to >= {target_ratio:.2f}x starter",
+                        f"increase `{key}` by at least {pct}% to {inc_phrase}",
+                    ]
+                )
+                assertions.append(
+                    {
+                        "kind": "stats_ratio_vs_starter",
+                        "metric": stats_path,
+                        "min_ratio": target_ratio,
+                        "role": "target",
+                    }
+                )
+            else:
+                phrase = rng.choice(
+                    [
+                        f"{dec_phrase} (`{key}` -{pct}%, <= {target_ratio:.2f}x starter)",
+                        f"{dec_phrase}, bringing `{key}` to <= {target_ratio:.2f}x starter",
+                        f"reduce `{key}` by at least {pct}% to {dec_phrase}",
+                    ]
+                )
+                assertions.append(
+                    {
+                        "kind": "stats_ratio_vs_starter",
+                        "metric": stats_path,
+                        "max_ratio": target_ratio,
+                        "role": "target",
+                    }
+                )
+            clauses.append(phrase)
+    elif abs(delta.lean_delta) >= 0.12:
+        if delta.lean_delta > 0:
+            target_lean = round(bm["lean_magnitude"] + delta.lean_delta * 0.55, 3)
+            clauses.append(
+                "increase the plant's lateral wind lean via `tropism` "
+                f"(`lean_magnitude >= {target_lean:.2f}`)"
+            )
+            assertions.append(
+                {
+                    "kind": "stats_range",
+                    "metric": "geometry.lean_magnitude",
+                    "min": target_lean,
+                    "role": "target",
+                }
+            )
+        else:
+            target_lean = round(bm["lean_magnitude"] + delta.lean_delta * 0.55, 3)
+            clauses.append(
+                "straighten the plant's lateral lean "
+                f"(`lean_magnitude <= {max(0.02, target_lean):.2f}`)"
+            )
+            assertions.append(
+                {
+                    "kind": "stats_range",
+                    "metric": "geometry.lean_magnitude",
+                    "max": max(0.02, target_lean),
+                    "role": "target",
+                }
+            )
+
+    # Preservation clause + EditPreservationAssertion
+    pres_spec: dict[str, Any] = {
+        "kind": "edit_preservation",
+        "role": "preservation",
+        "anchor_xz_origin": True,
+    }
+    pres_clauses: list[str] = []
+    primary_keys = {k for k, _, _, _ in delta.primary_axes}
+
+    for axis_key, ratio_field in (
+        ("height", "height_ratio"),
+        ("crown_width", "crown_width_ratio"),
+        ("width_max", "width_max_ratio"),
+    ):
+        if axis_key in primary_keys:
+            continue
+        bv, av = bm[axis_key], am[axis_key]
+        if bv > 1e-6 and av > 1e-6:
+            r = av / bv
+            if 0.85 <= r <= 1.15:
+                lo = round(min(0.80, r - 0.15), 2)
+                hi = round(max(1.22, r + 0.15), 2)
+                pres_spec[ratio_field] = [max(0.10, lo), hi]
+                if len(pres_clauses) < 2:
+                    pres_clauses.append(f"keeping `{axis_key}` within ~20% of the starter")
+
+    min_y_dy = am["min_y"] - bm["min_y"]
+    if abs(min_y_dy) <= 0.30:
+        span = max(0.35, round(abs(min_y_dy) + 0.25, 2))
+        pres_spec["min_y_delta"] = [-span, span]
+
+    # Always bound total primitives generously so replacement hacks fail
+    if bm["total_primitives"] > 0 and am["total_primitives"] > 0:
+        pr = am["total_primitives"] / bm["total_primitives"]
+        lo_p = round(max(0.05, min(0.60, pr * 0.70)), 2)
+        hi_p = round(max(1.80, pr * 1.50, pr + 0.20), 2)
+        if lo_p >= pr:
+            lo_p = round(max(0.01, pr * 0.5), 3)
+        pres_spec["total_primitives_ratio"] = [lo_p, hi_p]
+    assertions.append(pres_spec)
+
+    if op == "param_settings" and metadata.get("setting") == "tropism":
+        setting_hint = " by tuning the `settings` tropism vector"
+    elif op == "param_settings":
+        setting_hint = " by tuning numeric `settings` values"
+    elif op == "param_fn_const":
+        setting_hint = " by adjusting the shaping constants inside the prelude `fn` helper"
+    else:
+        setting_hint = (
+            " by tuning the existing prelude `let` parameters without rewriting the branching rules"
+        )
+
+    target_text = " and ".join(clauses) if clauses else f"re-proportion the {source.title}"
+    pres_text = (
+        f", while {' and '.join(pres_clauses)}"
+        if pres_clauses
+        else ", while preserving the plant's core branching structure and origin anchoring"
+    )
+
+    templates = [
+        f"Edit this {source.title} to {target_text}{setting_hint}{pres_text}.",
+        f"Adjust the {source.title} starter{setting_hint} so that you {target_text}{pres_text}.",
+        (
+            f"Modify the {source.title} morphology to {target_text}{pres_text}. "
+            "Keep the existing L-system rule topology intact."
+        ),
+        f"Tune this {source.title}{setting_hint}: {target_text}{pres_text}.",
+    ]
+    instruction = (
+        override.instruction if (override and override.instruction) else rng.choice(templates)
+    )
+    return instruction, assertions
+
+
+def build_param_edit_assistant_turn(
+    op: str,
+    metadata: Mapping[str, Any],
+    before_stats: Mapping[str, Any],
+    after_stats: Mapping[str, Any],
+    after_source: str,
+    *,
+    override: CaptionOverride | None = None,
+) -> str:
+    """Generate a concise 2–3 sentence grounded assistant response + fenced ```rp block."""
+    bm = extract_geom_metrics(before_stats)
+    am = extract_geom_metrics(after_stats)
+
+    if override and override.assistant_rationale:
+        rationale = override.assistant_rationale
+    elif op in ("param_let_single", "param_let_multi"):
+        changes = metadata.get("changes") or []
+        change_strs = [
+            f"`{c['name']}` ({_fmt_num(float(c['old']))} -> {_fmt_num(float(c['new']))})"
+            for c in changes
+            if isinstance(c, Mapping) and "name" in c
+        ]
+        joined = ", ".join(change_strs) if change_strs else "the prelude `let` constants"
+        rationale = (
+            f"I updated {joined} in the prelude while keeping the rule structure unchanged. "
+            f"This shifts `height` from {_fmt_num(bm['height'])} to {_fmt_num(am['height'])}, "
+            f"`crown_width` from {_fmt_num(bm['crown_width'])} to {_fmt_num(am['crown_width'])}, "
+            f"and `width_max` from {_fmt_num(bm['width_max'])} to {_fmt_num(am['width_max'])}."
+        )
+    elif op == "param_settings":
+        setting = str(metadata.get("setting", "settings"))
+        old_v = metadata.get("old")
+        new_v = metadata.get("new")
+        rationale = (
+            f"I adjusted `{setting}` in the `settings` block from `{old_v}` to `{new_v}` while "
+            f"leaving the branching productions intact. The updated geometry moves `height` from "
+            f"{_fmt_num(bm['height'])} to {_fmt_num(am['height'])} and `crown_width` from "
+            f"{_fmt_num(bm['crown_width'])} to {_fmt_num(am['crown_width'])}."
+        )
+    elif op == "param_fn_const":
+        fn_name = str(metadata.get("fn", "helper"))
+        old_v = _fmt_num(float(metadata.get("old", 0.0)))
+        new_v = _fmt_num(float(metadata.get("new", 0.0)))
+        rationale = (
+            f"I tuned the shaping constant in `fn {fn_name}` from `{old_v}` to `{new_v}` without "
+            f"altering the production topology. That brings `height` to {_fmt_num(am['height'])} "
+            f"(from {_fmt_num(bm['height'])}) and `crown_width` to {_fmt_num(am['crown_width'])} "
+            f"(from {_fmt_num(bm['crown_width'])})."
+        )
+    else:
+        rationale = (
+            f"I updated the parameters to achieve `height={_fmt_num(am['height'])}` and "
+            f"`crown_width={_fmt_num(am['crown_width'])}` while preserving the branching rules."
+        )
+
+    return f"{rationale}\n\n```rp\n{after_source.rstrip()}\n```"
+
+
+def build_struct_edit_instruction_and_assertions(
+    source: SourceArchetype,
+    op: str,
+    metadata: Mapping[str, Any],
+    before_stats: Mapping[str, Any],
+    after_stats: Mapping[str, Any],
+    rng: random.Random,
+    *,
+    override: CaptionOverride | None = None,
+    query_mode_override: str | None = None,
+) -> tuple[str, list[dict[str, Any]]]:
+    """Generate grounded `struct_edit` instruction + strictly CLI-only GRPO assertions."""
+    bm = extract_geom_metrics(before_stats)
+    am = extract_geom_metrics(after_stats)
+    assertions: list[dict[str, Any]] = []
+
+    def _ratio_window(bv: float, av: float, *, pad: float = 0.25) -> list[float] | None:
+        if bv <= 1e-6 or av <= 1e-6:
+            return None
+        r = av / bv
+        lo = round(max(0.05, min(r * (1.0 - pad), r - 0.15)), 2)
+        if lo >= r:
+            lo = round(max(0.01, r * 0.5), 3)
+        hi = round(max(r * (1.0 + pad), r + 0.15), 2)
+        return [lo, hi]
+
+    pres: dict[str, Any] = {
+        "kind": "edit_preservation",
+        "role": "preservation",
+        "anchor_xz_origin": True,
+    }
+    if (hr := _ratio_window(bm["height"], am["height"])) is not None:
+        pres["height_ratio"] = hr
+    if (cwr := _ratio_window(bm["crown_width"], am["crown_width"])) is not None:
+        pres["crown_width_ratio"] = cwr
+
+    if op in ("struct_strip_weight", "struct_add_weight"):
+        rule_hint = ""
+        if op == "struct_add_weight" and metadata.get("target_rule"):
+            rule_hint = f" (for example on `{metadata['target_rule']}`)"
+        templates = [
+            (
+                f"Convert this deterministic {source.title} into a stochastic L-system using "
+                f"`weight` alternatives{rule_hint} so different RNG seeds produce distinct organic "
+                "branching silhouettes while preserving overall height and canopy proportions."
+            ),
+            (
+                f"Add stochastic variation with `weight` production branches{rule_hint} to this "
+                f"{source.title}, ensuring multiple seeds yield visibly different geometries while "
+                f"keeping the plant's scale and structure intact."
+            ),
+        ]
+        assertions.append(
+            {
+                "kind": "source_contains_token",
+                "token": "weight",
+                "require_used": True,
+                "role": "target",
+            }
+        )
+        assertions.append(
+            {
+                "kind": "multi_seed_distinct",
+                "seeds": [0, 1, 2, 3, 4, 5],
+                "min_distinct": 2,
+                "min_relative_delta": 0.015,
+                "min_silhouette_diff": 0.05,
+                "role": "target",
+            }
+        )
+        assertions.append(pres)
+    elif op == "struct_inline_fn":
+        fn_name = str(metadata.get("inlined_fn", "shape_fn"))
+        templates = [
+            (
+                f"Refactor the repeated inline math expressions in this {source.title} into a "
+                f"reusable prelude `fn` helper function (e.g., `fn {fn_name}`) while preserving "
+                "identical 3D plant geometry and primitive counts."
+            ),
+            (
+                f"Extract the duplicated shaping calculation in this {source.title} into a "
+                "top-level `fn` helper called from the rules, keeping the resulting geometry "
+                "and proportions unchanged."
+            ),
+        ]
+        assertions.append(
+            {
+                "kind": "source_contains_token",
+                "token": "fn",
+                "require_used": True,
+                "role": "target",
+            }
+        )
+        pres["height_ratio"] = [0.92, 1.08]
+        pres["crown_width_ratio"] = [0.92, 1.08]
+        if bm["total_primitives"] > 0:
+            pres["total_primitives_ratio"] = [0.92, 1.08]
+        assertions.append(pres)
+    elif op == "struct_inline_as":
+        as_name = str(metadata.get("inlined_as", "Organ"))
+        templates = [
+            (
+                f"Refactor this {source.title} by introducing a dedicated `as` interpretation "
+                f"(homomorphism) rule (such as `{as_name}`) for the repeated drawing geometry so "
+                "the growth productions stay clean while emitting identical 3D geometry."
+            ),
+            (
+                f"Extract the repeated leaf/organ drawing commands in this {source.title} into a "
+                "reusable `as` homomorphism rule without changing the plant's geometry or scale."
+            ),
+        ]
+        assertions.append(
+            {
+                "kind": "source_contains_token",
+                "token": "as",
+                "require_used": True,
+                "role": "target",
+            }
+        )
+        pres["height_ratio"] = [0.92, 1.08]
+        pres["crown_width_ratio"] = [0.92, 1.08]
+        if bm["total_primitives"] > 0:
+            pres["total_primitives_ratio"] = [0.92, 1.08]
+        assertions.append(pres)
+    elif op == "struct_strip_query_p":
+        is_ground = (
+            query_mode_override == "ground_prune"
+            if query_mode_override is not None
+            else (bm["min_y"] < am["min_y"] - 0.08)
+        )
+        if is_ground:
+            min_y_lo = round(am["min_y"] - 0.35, 2)
+            min_y_hi = round(am["min_y"] + 0.35, 2)
+            templates = [
+                (
+                    f"Notice this {source.title} currently reaches `min_y={_fmt_num(bm['min_y'])}`."
+                    " Add environmental `?P(x, y, z)` position queries so branches stop near the "
+                    f"ground (`bbox.min[1]` in `[{min_y_lo}, {min_y_hi}]`) while preserving the "
+                    "upper canopy."
+                ),
+                (
+                    f"Add environmental `?P` position-query pruning to this {source.title} so "
+                    f"downward shoots halt near ground (`bbox.min[1]` in `[{min_y_lo}, {min_y_hi}]`"
+                    ") without stripping the rest of the crown."
+                ),
+            ]
+            assertions.append(
+                {
+                    "kind": "source_contains_token",
+                    "token": "?P",
+                    "require_used": True,
+                    "role": "target",
+                }
+            )
+            assertions.append(
+                {
+                    "kind": "stats_range",
+                    "metric": "geometry.bbox.min[1]",
+                    "min": min_y_lo,
+                    "max": min_y_hi,
+                    "role": "target",
+                }
+            )
+            assertions.append(
+                {
+                    "kind": "query_boundary_response",
+                    "mode": "ground_prune",
+                    "shift_down": 1.0,
+                    "shift_up": 2.0,
+                    "min_drop_frac": 0.05,
+                    "require_upward_growth": False,
+                    "role": "target",
+                }
+            )
+        else:
+            templates = [
+                (
+                    f"Add environmental `?P(x, y, z)` boundary pruning to this {source.title} so "
+                    f"shoots extending outside the target crown envelope are clipped cleanly while "
+                    f"keeping dense interior branching."
+                ),
+                (
+                    f"Use `?P` position queries in this {source.title} to enforce a spatial crown "
+                    f"boundary that prunes exterior shoots while preserving the inner structure."
+                ),
+            ]
+            assertions.append(
+                {
+                    "kind": "source_contains_token",
+                    "token": "?P",
+                    "require_used": True,
+                    "role": "target",
+                }
+            )
+            assertions.append(
+                {
+                    "kind": "query_boundary_response",
+                    "mode": "crown_prune",
+                    "min_drop_frac": 0.05,
+                    "role": "target",
+                }
+            )
+        assertions.append(pres)
+    elif op == "struct_truncate_order":
+        before_ord = int(metadata.get("before_max_order", int(bm["max_branch_order"])))
+        after_ord = int(metadata.get("after_max_order", int(am["max_branch_order"])))
+        added_ax = max(1, int(am["axial_segment_count"] - bm["axial_segment_count"]))
+        min_added = max(2, int(added_ax * 0.40))
+        templates = [
+            (
+                f"Expand this {source.title} by adding a finer hierarchical branching tier "
+                f"(growing `max_branch_order` from {before_ord} to at least {after_ord} with real "
+                "secondary twigs and foliage) while keeping the trunk and primary scaffold intact."
+            ),
+            (
+                f"Add an extra higher-order tier of lateral twigs to this {source.title} so "
+                f"`max_branch_order` reaches at least {after_ord} (adding >= {min_added} axial "
+                "segments), preserving the primary bough scaffold."
+            ),
+        ]
+        use_gc = am["gc_count"] > bm["gc_count"] or am["segment_count"] <= bm["segment_count"]
+        len_ratio = (
+            am["total_segment_length"] / bm["total_segment_length"]
+            if bm["total_segment_length"] > 1e-6
+            else 1.05
+        )
+        assertions.append(
+            {
+                "kind": "branch_order_growth",
+                "min_new_orders": 1,
+                "min_existing_order_length_ratio": 0.35,
+                "min_higher_segments": max(2, min(min_added, 12)),
+                "min_higher_length_frac": 0.02,
+                "min_added_segments": min(min_added, max(2, added_ax - 1)),
+                "min_total_length_ratio": round(max(1.01, min(1.05, (1.0 + len_ratio) * 0.5)), 2),
+                "min_crown_width_ratio": round(
+                    max(0.70, min(0.90, (am["crown_width"] / max(bm["crown_width"], 1e-6)) * 0.85)),
+                    2,
+                ),
+                "min_horiz_spread_ratio": 0.65,
+                "count_gc_spans": use_gc,
+                "role": "target",
+            }
+        )
+        assertions.append(pres)
+    elif op == "struct_strip_gc_organs":
+        gc_delta = max(1, int(metadata.get("gc_delta", am["gc_count"] - bm["gc_count"])))
+        min_gc_delta = max(1, int(math.floor(gc_delta * 0.55)))
+        organ_word = {
+            "conifers": "cones",
+            "flowers": "flower buds or capsules",
+            "fruiting_herbs": "fruits or berries",
+        }.get(source.category, "fruits, cones, or buds")
+        templates = [
+            (
+                f"Add 3D pinched generalized-cylinder {organ_word} (`StartGC` + `ContourCircle` "
+                f"with `!(0)` closed tips) distributed along the branches of this {source.title}, "
+                f"raising `gc_count` by at least {min_gc_delta} while preserving the woody frame."
+            ),
+            (
+                f"Populate this {source.title} with closed `StartGC` + `ContourCircle` "
+                f"{organ_word} (raising `gc_count` by at least {min_gc_delta}), leaving the trunk, "
+                "limbs, and overall crown proportions intact."
+            ),
+        ]
+        assertions.append(
+            {
+                "kind": "source_contains_token",
+                "token": "StartGC",
+                "require_used": True,
+                "role": "target",
+            }
+        )
+        assertions.append(
+            {
+                "kind": "source_contains_token",
+                "token": "ContourCircle",
+                "require_used": True,
+                "role": "target",
+            }
+        )
+        assertions.append(
+            {
+                "kind": "stats_delta_vs_starter",
+                "metric": "geometry.gc_count",
+                "min_delta": float(min_gc_delta),
+                "role": "target",
+            }
+        )
+        assertions.append(pres)
+    elif op == "struct_poly_gc_swap":
+        swap_dir = str(metadata.get("swap_direction", "poly_to_gc"))
+        contour = str(metadata.get("contour", "ContourCup"))
+        target_rule = str(metadata.get("target_rule", "leaf"))
+        if swap_dir == "poly_to_gc":
+            gc_gain = max(1, int((am["gc_count"] - bm["gc_count"]) * 0.55))
+            templates = [
+                (
+                    f"Upgrade the flat `{{ . }}` polygon leaves in `{target_rule}` of this "
+                    f"{source.title} to sculpted 3D generalized-cylinder blades using `StartGC` "
+                    f"and `{contour}` (`gc_count` increasing by at least {gc_gain}), preserving "
+                    "the woody skeleton."
+                ),
+                (
+                    f"Replace the polygon foliage in `{target_rule}` of this {source.title} with "
+                    f"swept `StartGC` + `{contour}` blades (adding at least {gc_gain} GCs) while "
+                    f"keeping overall height and canopy width consistent."
+                ),
+            ]
+            assertions.append(
+                {
+                    "kind": "source_contains_token",
+                    "token": "StartGC",
+                    "require_used": True,
+                    "role": "target",
+                }
+            )
+            assertions.append(
+                {
+                    "kind": "source_contains_token",
+                    "token": contour,
+                    "require_used": True,
+                    "role": "target",
+                }
+            )
+            assertions.append(
+                {
+                    "kind": "stats_delta_vs_starter",
+                    "metric": "geometry.gc_count",
+                    "min_delta": float(gc_gain),
+                    "role": "target",
+                }
+            )
+        else:
+            poly_gain = max(1, int((am["polygon_count"] - bm["polygon_count"]) * 0.55))
+            templates = [
+                (
+                    f"Convert the swept generalized-cylinder blades in `{target_rule}` of this "
+                    f"{source.title} into lightweight `{{ . }}` polygon leaves (`polygon_count` "
+                    f"increasing by at least {poly_gain} and `gc_count` decreasing), preserving "
+                    "the branching structure."
+                ),
+                (
+                    f"Simplify the generalized-cylinder foliage in `{target_rule}` of this "
+                    f"{source.title} to flat `{{ . }}` polygon leaves (adding at least {poly_gain} "
+                    f"polygons and lowering `gc_count`) while keeping canopy proportions intact."
+                ),
+            ]
+            assertions.append(
+                {
+                    "kind": "stats_delta_vs_starter",
+                    "metric": "geometry.polygon_count",
+                    "min_delta": float(poly_gain),
+                    "role": "target",
+                }
+            )
+            assertions.append(
+                {
+                    "kind": "stats_delta_vs_starter",
+                    "metric": "geometry.gc_count",
+                    "max_delta": -1.0,
+                    "role": "target",
+                }
+            )
+        assertions.append(pres)
+    else:
+        templates = [
+            (
+                f"Perform the requested structural refinement on this {source.title} "
+                "while preserving scale."
+            )
+        ]
+        assertions.append(
+            {
+                "kind": "stats_range",
+                "metric": "geometry.total_primitives",
+                "min": max(1.0, am["total_primitives"] * 0.5),
+                "role": "target",
+            }
+        )
+        assertions.append(pres)
+
+    instruction = (
+        override.instruction if (override and override.instruction) else rng.choice(templates)
+    )
+    return instruction, assertions
+
+
+def build_struct_edit_assistant_turn(
+    op: str,
+    metadata: Mapping[str, Any],
+    before_stats: Mapping[str, Any],
+    after_stats: Mapping[str, Any],
+    after_source: str,
+    *,
+    override: CaptionOverride | None = None,
+) -> str:
+    """Generate concise 2–3 sentence grounded assistant response for `struct_edit`."""
+    bm = extract_geom_metrics(before_stats)
+    am = extract_geom_metrics(after_stats)
+
+    if override and override.assistant_rationale:
+        rationale = override.assistant_rationale
+    elif op == "struct_strip_weight":
+        rules = [
+            str(r.get("rule"))
+            for r in (metadata.get("stripped_rules") or [])
+            if isinstance(r, Mapping) and r.get("rule")
+        ]
+        rtxt = ", ".join(f"`{r}`" for r in rules[:3]) or "the branching productions"
+        rationale = (
+            f"I introduced stochastic `weight` alternatives on {rtxt} so each RNG seed explores "
+            f"natural branching variations. The height ({_fmt_num(am['height'])}) and crown width "
+            f"({_fmt_num(am['crown_width'])}) stay aligned with the starter."
+        )
+    elif op == "struct_add_weight":
+        target_rule = str(metadata.get("target_rule", "branch"))
+        rationale = (
+            f"I split `{target_rule}` into `weight` alternatives (0.55 / 0.45) to add controlled "
+            f"multi-seed asymmetry without destabilizing the scaffold. Overall dimensions remain "
+            f"at `height={_fmt_num(am['height'])}` and `crown_width={_fmt_num(am['crown_width'])}`."
+        )
+    elif op == "struct_inline_fn":
+        fn_name = str(metadata.get("inlined_fn", "helper"))
+        sites = metadata.get("call_sites", 1)
+        rationale = (
+            f"I factored the repeated expression across {sites} call site(s) into prelude helper "
+            f"`fn {fn_name}`. The refactored L-system reproduces identical geometry (`height="
+            f"{_fmt_num(am['height'])}`, `total_primitives={int(am['total_primitives'])}`)."
+        )
+    elif op == "struct_inline_as":
+        as_name = str(metadata.get("inlined_as", "Organ"))
+        sites = metadata.get("call_sites", 1)
+        rationale = (
+            f"I extracted the repeated drawing body from {sites} site(s) into a dedicated "
+            f"`{as_name} as ...` homomorphism rule. All geometric outputs remain identical "
+            f"(`height={_fmt_num(am['height'])}`, `crown_width={_fmt_num(am['crown_width'])}`)."
+        )
+    elif op == "struct_strip_query_p":
+        rules = [str(r) for r in (metadata.get("stripped_rules") or [])][:3]
+        rtxt = ", ".join(f"`{r}`" for r in rules) or "the active growth rules"
+        rationale = (
+            f"I added `?P(0, 0, 0)` query emitters and left-context `?P` boundary guards on {rtxt} "
+            f"(with a `?P(_, _, _) -> empty;` cleanup rule). This clips out-of-bounds shoots, "
+            f"shifting `min_y` from {_fmt_num(bm['min_y'])} to {_fmt_num(am['min_y'])} and "
+            f"`total_segment_length` from {_fmt_num(bm['total_segment_length'])} to "
+            f"{_fmt_num(am['total_segment_length'])}."
+        )
+    elif op == "struct_truncate_order":
+        target_rule = str(metadata.get("target_rule", "twig"))
+        rationale = (
+            f"I extended `{target_rule}` with an additional branching tier so `max_branch_order` "
+            f"grows from {int(bm['max_branch_order'])} to {int(am['max_branch_order'])}. "
+            f"Axial segments rise from {int(bm['axial_segment_count'])} to "
+            f"{int(am['axial_segment_count'])} while preserving the trunk and main boughs."
+        )
+    elif op == "struct_strip_gc_organs":
+        organs = [str(o) for o in (metadata.get("stripped_organs") or [])][:3]
+        otxt = ", ".join(f"`{o}`" for o in organs) or "the terminal organ rules"
+        rationale = (
+            f"I added closed pinched `StartGC` + `ContourCircle` organ rules ({otxt}) onto the "
+            f"fruiting/terminal nodes. That raises `gc_count` from {int(bm['gc_count'])} to "
+            f"{int(am['gc_count'])} while keeping `height={_fmt_num(am['height'])}`."
+        )
+    elif op == "struct_poly_gc_swap":
+        target_rule = str(metadata.get("target_rule", "leaf"))
+        contour = str(metadata.get("contour", "ContourCup"))
+        if metadata.get("swap_direction") == "poly_to_gc":
+            rationale = (
+                f"I replaced the `{target_rule}` polygon leaves with swept `StartGC` + `{contour}` "
+                f"generalized-cylinder blades. `gc_count` rises from {int(bm['gc_count'])} to "
+                f"{int(am['gc_count'])} and `polygon_count` drops from {int(bm['polygon_count'])} "
+                f"to {int(am['polygon_count'])}."
+            )
+        else:
+            rationale = (
+                f"I simplified the swept GC blades in `{target_rule}` into lightweight `{{ . }}` "
+                f"polygon leaves. `polygon_count` rises from {int(bm['polygon_count'])} to "
+                f"{int(am['polygon_count'])} and `gc_count` drops from {int(bm['gc_count'])} to "
+                f"{int(am['gc_count'])}."
+            )
+    else:
+        rationale = (
+            f"I applied the structural edit, producing `height={_fmt_num(am['height'])}` and "
+            f"`crown_width={_fmt_num(am['crown_width'])}`."
+        )
+
+    return f"{rationale}\n\n```rp\n{after_source.rstrip()}\n```"
+
+
+def build_generation_instruction_and_assertions(
+    source: SourceArchetype,
+    stats: Mapping[str, Any],
+    source_text: str,
+    rng: random.Random,
+    *,
+    banned_tokens: frozenset[str] | set[str] = UNSEEN_BENCH_BANNED_TOKENS,
+    override: CaptionOverride | None = None,
+    required_feature_hint: str | None = None,
+) -> tuple[str, list[dict[str, Any]]]:
+    """Generate a botanical + quantitative `generation` instruction + CLI-only assertions."""
+    m = extract_geom_metrics(stats)
+    feats = detect_rp_features(source_text)
+    assertions: list[dict[str, Any]] = []
+
+    desc_clean = _clean_description(source.description)
+    # Strip any lingering banned token from subject text defensively
+    title_clean = source.title
+    if find_banned_token_hits(title_clean, banned_tokens):
+        title_clean = f"{source.category.replace('_', ' ')} specimen"
+    if find_banned_token_hits(desc_clean, banned_tokens):
+        desc_clean = f"a 3D {source.category.replace('_', ' ')} botanical specimen"
+
+    # Quantitative constraints bracketing the actual target stats — EVERY asserted bound
+    # is stated explicitly in `spec_bits` so GRPO rollouts never face hidden bounds!
+    spec_bits: list[str] = []
+    if m["height"] >= 0.4:
+        h_min = round(m["height"] * 0.65, 2)
+        h_max = round(m["height"] * 1.60, 2)
+        spec_bits.append(f"`height` in `[{h_min}, {h_max}]` (around {_fmt_num(m['height'])})")
+        assertions.append(
+            {
+                "kind": "stats_range",
+                "metric": "geometry.height",
+                "min": h_min,
+                "max": h_max,
+                "role": "target",
+            }
+        )
+
+    if m["crown_width"] >= 0.25:
+        cw_min = round(m["crown_width"] * 0.60, 2)
+        spec_bits.append(f"`crown_width >= {cw_min}`")
+        assertions.append(
+            {
+                "kind": "stats_range",
+                "metric": "geometry.crown_width",
+                "min": cw_min,
+                "role": "target",
+            }
+        )
+
+    if 0.15 <= m["aspect_ratio"] <= 8.0:
+        ar_lo = round(max(0.08, m["aspect_ratio"] * 0.55), 2)
+        ar_hi = round(m["aspect_ratio"] * 1.75, 2)
+        spec_bits.append(f"`aspect_ratio` in `[{ar_lo}, {ar_hi}]`")
+        assertions.append(
+            {
+                "kind": "stats_range",
+                "metric": "geometry.aspect_ratio",
+                "min": ar_lo,
+                "max": ar_hi,
+                "role": "target",
+            }
+        )
+
+    if m["total_primitives"] >= 20:
+        p_min = max(15, int(m["total_primitives"] * 0.50))
+        spec_bits.append(f"`total_primitives >= {p_min}`")
+        assertions.append(
+            {
+                "kind": "stats_range",
+                "metric": "geometry.total_primitives",
+                "min": float(p_min),
+                "role": "target",
+            }
+        )
+
+    # Grounding or subterranean roots/cascade check
+    if m["min_y"] < -0.5:
+        y_cap = round(m["min_y"] * 0.60, 2)
+        spec_bits.append(f"extending below ground (`bbox.min[1] <= {y_cap}`)")
+        assertions.append(
+            {
+                "kind": "stats_range",
+                "metric": "geometry.bbox.min[1]",
+                "max": y_cap,
+                "role": "target",
+            }
+        )
+    elif -0.35 <= m["min_y"] <= 0.35:
+        y_lo = round(min(-0.35, m["min_y"] - 0.25), 2)
+        y_hi = round(max(0.35, m["min_y"] + 0.25), 2)
+        spec_bits.append(f"grounded near `y = 0` (`bbox.min[1]` in `[{y_lo}, {y_hi}]`)")
+        assertions.append(
+            {
+                "kind": "stats_range",
+                "metric": "geometry.bbox.min[1]",
+                "min": y_lo,
+                "max": y_hi,
+                "role": "target",
+            }
+        )
+
+    # Pick genuine language feature requirements present in the target `.rp`.
+    # Every asserted token is also emitted in `feat_phrases`, and `required_feature_hint`
+    # guarantees Critique-refine Turn 1 prompts explicitly ask for the ablated feature!
+    feat_phrases: list[str] = []
+    added_tokens: set[str] = set()
+
+    def _add_token_assertion(tok: str) -> None:
+        if tok not in added_tokens:
+            added_tokens.add(tok)
+            assertions.append(
+                {
+                    "kind": "source_contains_token",
+                    "token": tok,
+                    "require_used": True,
+                    "role": "target",
+                }
+            )
+
+    if required_feature_hint == "multi_order" and m["max_branch_order"] >= 1:
+        ord_min = int(m["max_branch_order"])
+        spec_bits.append(f"multi-order branching (`max_branch_order >= {ord_min}`)")
+        assertions.append(
+            {
+                "kind": "stats_range",
+                "metric": "geometry.max_branch_order",
+                "min": float(ord_min),
+                "role": "target",
+            }
+        )
+
+    if "StartGC" in feats and m["gc_count"] >= 2:
+        gc_min = max(2, int(m["gc_count"] * 0.50))
+        if required_feature_hint == "StartGC_organs" and "ContourCircle" in feats:
+            contour_tok: str | None = "ContourCircle"
+        elif required_feature_hint == "sculpted_gc" and "ContourCup" in feats:
+            contour_tok = "ContourCup"
+        elif required_feature_hint == "sculpted_gc" and "ContourV" in feats:
+            contour_tok = "ContourV"
+        elif "ContourCup" in feats:
+            contour_tok = "ContourCup"
+        elif "ContourV" in feats:
+            contour_tok = "ContourV"
+        elif "ContourCircle" in feats:
+            contour_tok = "ContourCircle"
+        else:
+            contour_tok = None
+        if contour_tok:
+            if required_feature_hint == "StartGC_organs":
+                feat_phrases.append(
+                    f"pinched 3D `StartGC` + `{contour_tok}` organs (`gc_count >= {gc_min}`)"
+                )
+            elif required_feature_hint == "sculpted_gc":
+                feat_phrases.append(
+                    f"sculpted 3D `StartGC` + `{contour_tok}` foliage blades "
+                    f"(`gc_count >= {gc_min}`)"
+                )
+            else:
+                feat_phrases.append(
+                    f"generalized cylinders (`StartGC` + `{contour_tok}`, `gc_count >= {gc_min}`)"
+                )
+            _add_token_assertion("StartGC")
+            _add_token_assertion(contour_tok)
+        else:
+            feat_phrases.append(f"`StartGC` generalized cylinders (`gc_count >= {gc_min}`)")
+            _add_token_assertion("StartGC")
+        assertions.append(
+            {
+                "kind": "stats_range",
+                "metric": "geometry.gc_count",
+                "min": float(gc_min),
+                "role": "target",
+            }
+        )
+
+    # Emit `?P` explicitly whenever present (never masked by `weight`!)
+    if "?P" in feats and (required_feature_hint == "?P" or len(feat_phrases) < 2):
+        feat_phrases.append("environmental `?P` spatial boundary pruning")
+        _add_token_assertion("?P")
+
+    if "weight" in feats and (required_feature_hint == "weight" or len(feat_phrases) < 2):
+        feat_phrases.append("stochastic `weight` branching alternatives")
+        _add_token_assertion("weight")
+
+    if not feat_phrases or (len(feat_phrases) < 2 and required_feature_hint is None):
+        if "fn" in feats:
+            feat_phrases.append("at least one `fn` profile/shaping helper")
+            _add_token_assertion("fn")
+        elif "as" in feats:
+            feat_phrases.append("`as` homomorphism rules for organs or foliage")
+            _add_token_assertion("as")
+
+    if not assertions:
+        assertions.append(
+            {
+                "kind": "stats_range",
+                "metric": "geometry.total_primitives",
+                "min": 1.0,
+                "role": "target",
+            }
+        )
+
+    spec_summary = (
+        ", ".join(spec_bits) if spec_bits else f"height around {_fmt_num(m['height'])}"
+    )
+    feat_summary = f" using {' and '.join(feat_phrases)}" if feat_phrases else ""
+
+    templates = [
+        f"Create a 3D {title_clean} ({spec_summary}){feat_summary}. Botanical form: {desc_clean}",
+        (
+            f"Build a complete `.rp` model of a {title_clean}{feat_summary}, "
+            f"targeting {spec_summary}. {desc_clean}"
+        ),
+        f"Design a procedural 3D {title_clean} with {spec_summary}{feat_summary}: {desc_clean}",
+        (
+            f"Author an L-system for a {title_clean} ({desc_clean}) "
+            f"meeting {spec_summary}{feat_summary}."
+        ),
+    ]
+    instruction = (
+        override.instruction if (override and override.instruction) else rng.choice(templates)
+    )
+
+    # Final safety guard: never emit a banned token in a generation prompt
+    if find_banned_token_hits(instruction, banned_tokens):
+        instruction = (
+            f"Create a 3D {source.category.replace('_', ' ')} plant ({spec_summary}){feat_summary}."
+        )
+    return instruction, assertions
+
+
+def build_generation_assistant_turn(
+    source: SourceArchetype,
+    stats: Mapping[str, Any],
+    source_text: str,
+    *,
+    override: CaptionOverride | None = None,
+) -> str:
+    """Generate a concise 2–3 sentence grounded assistant response for `generation`."""
+    m = extract_geom_metrics(stats)
+    feats = sorted(detect_rp_features(source_text))
+    feat_list = ", ".join(f"`{f}`" for f in feats[:4])
+
+    if override and override.assistant_rationale:
+        rationale = override.assistant_rationale
+    else:
+        feat_clause = f" using {feat_list}" if feat_list else ""
+        rationale = (
+            f"I designed a complete 3D {source.title} L-system{feat_clause} with clean prelude "
+            f"parameters and balanced 3D branching across {int(m['max_branch_order']) + 1} "
+            f"order(s). It produces `height={_fmt_num(m['height'])}`, "
+            f"`crown_width={_fmt_num(m['crown_width'])}`, and {int(m['total_primitives'])} "
+            "primitives with zero warnings."
+        )
+    return f"{rationale}\n\n```rp\n{source_text.rstrip()}\n```"
+
+
+def build_repair_draft_turn(broken_source: str, rng: random.Random) -> str:
+    """Build masked (`train=False`) broken Turn 1 assistant draft for a `repair` conversation."""
+    lead = rng.choice(
+        [
+            "Here is my initial `.rp` implementation matching the requested geometry.",
+            "I drafted the updated `.rp` L-system below.",
+            "Below is the `.rp` draft implementing the requested plant structure.",
+        ]
+    )
+    return f"{lead}\n\n```rp\n{broken_source.rstrip()}\n```"
+
+
+def build_repair_fix_turn(
+    op: str,
+    metadata: Mapping[str, Any],
+    status: str,
+    diagnostics: Sequence[str],
+    clean_stats: Mapping[str, Any],
+    clean_source: str,
+    *,
+    override: CaptionOverride | None = None,
+) -> str:
+    """Build concise (`train=True`) Turn 2 repair explanation + fixed `.rp` block."""
+    m = extract_geom_metrics(clean_stats)
+    if override and override.assistant_rationale:
+        rationale = override.assistant_rationale
+    else:
+        fault_kind = str(metadata.get("fault_kind", status))
+        codes = list(metadata.get("error_codes") or metadata.get("warning_codes") or [])
+        code_str = ", ".join(f"`{c}`" for c in codes[:3]) if codes else f"`{status}`"
+        first_diag = diagnostics[0][:120] if diagnostics else fault_kind
+
+        fix_descriptions = {
+            "cpp_comment": "replaced the invalid `//` comment with valid `.rp` syntax",
+            "missing_semicolon": "restored the missing terminating `;`",
+            "assign_in_guard": "changed `=` to equality comparison `==` in the `when` guard",
+            "single_and_in_guard": "changed `&` to logical `&&` in the `when` guard",
+            "empty_successor": "replaced the empty `-> ;` successor with `-> empty;`",
+            "missing_brace": "closed the `settings { ... }` block with `}`",
+            "number_in_module_mode": "removed the invalid stray number token in module position",
+            "let_module_shadow": "removed the `let` binding that shadowed a module name",
+            "forward_ref_let": "moved the `let` declaration before its first prelude reference",
+            "declaration_after_rules": (
+                "moved the `let` declaration back into the prelude before the rules"
+            ),
+            "recursive_fn_ref": "removed the invalid self-recursive `fn` call",
+            "bad_query_p_arity": "removed the invalid 2-argument `?P(0, 0)` query module",
+            "query_p_in_as": "removed the forbidden `?P` query from the `as` interpretation rule",
+            "duplicate_let": "removed the duplicate `let` declaration",
+            "unknown_ident": "restored the declared `let` identifier name",
+            "inverted_smoothstep": (
+                "fixed the `smoothstep(edge0, edge1, x)` argument order so `edge0 < edge1`"
+            ),
+            "inverted_clamp": "fixed the `clamp(x, lo, hi)` bounds so `lo <= hi`",
+            "runaway_derivations": (
+                "restored bounded `derivations` and removed the runaway split to stay within "
+                "module/primitive budgets"
+            ),
+            "domain_inverted_smoothstep": (
+                "removed the invalid `smoothstep(1, 0, ...)` domain error expression"
+            ),
+            "domain_div_zero": "removed the division-by-zero expression",
+            "domain_sqrt_neg": "removed the negative `sqrt` domain error expression",
+            "unclosed_gc": "restored balanced `StartGC` ... `EndGC` markers (`RP0305`)",
+            "unclosed_polygon": "restored balanced `{` ... `}` polygon markers (`RP0303`)",
+            "shadowed_rule": (
+                "removed the catch-all rule that shadowed subsequent productions (`RP0301`)"
+            ),
+            "blank_geometry": (
+                "restored visible drawing commands (`F`, polygons, and GCs) so geometry is "
+                "non-empty"
+            ),
+            "vertex_outside_polygon": "removed the stray `.` vertex outside `{ ... }` (`RP0304`)",
+        }
+        fix_desc = fix_descriptions.get(
+            fault_kind, f"resolved the {code_str} issue reported by `{first_diag}`"
+        )
+        rationale = (
+            f"The previous attempt failed with {code_str} (`{fault_kind}`). "
+            f"I {fix_desc} so the `.rp` compiles cleanly with 0 warnings and produces "
+            f"`height={_fmt_num(m['height'])}`, `crown_width={_fmt_num(m['crown_width'])}`, "
+            f"and {int(m['total_primitives'])} primitives."
+        )
+    return f"{rationale}\n\n```rp\n{clean_source.rstrip()}\n```"
+
+
+def build_critique_accept_turn(
+    stats: Mapping[str, Any],
+    *,
+    starter_stats: Mapping[str, Any] | None = None,
+    has_image: bool = False,
+    rng: random.Random,
+    override: CaptionOverride | None = None,
+) -> str:
+    """Generate a concise grounded Critique `<ACCEPT/>` assistant turn (`train=True`)."""
+    m = extract_geom_metrics(stats)
+    if override and override.critique_rationale:
+        body = override.critique_rationale.rstrip()
+        non_empty = [ln.strip() for ln in body.splitlines() if ln.strip()]
+        if not non_empty or non_empty[-1] != "<ACCEPT/>":
+            body = f"{body}\n<ACCEPT/>"
+        return body
+
+    visual_note = (
+        "The 2x2 contact sheet shows balanced 3D silhouette spread from all four views "
+        "with clean proportions."
+        if has_image
+        else "The morphology telemetry confirms balanced 3D extent and clean proportions."
+    )
+    if starter_stats is not None:
+        sm = extract_geom_metrics(starter_stats)
+        delta_line = (
+            f"Compared to the starter, `height` moved from {_fmt_num(sm['height'])} to "
+            f"{_fmt_num(m['height'])} and `crown_width` moved from {_fmt_num(sm['crown_width'])} "
+            f"to {_fmt_num(m['crown_width'])}, with {int(m['total_primitives'])} primitives "
+            "and 0 warnings."
+        )
+    else:
+        delta_line = (
+            f"Telemetry confirms `height={_fmt_num(m['height'])}`, "
+            f"`crown_width={_fmt_num(m['crown_width'])}`, "
+            f"`aspect_ratio={_fmt_num(m['aspect_ratio'])}`, "
+            f"and {int(m['total_primitives'])} primitives with 0 warnings."
+        )
+
+    closing = rng.choice(
+        [
+            "All requested constraints and botanical proportions are satisfied.",
+            "Every geometric and structural requirement is met cleanly.",
+            "The model satisfies the instruction with no warnings or artifacts.",
+        ]
+    )
+    return f"{delta_line} {visual_note} {closing}\n<ACCEPT/>"
+
+
+def build_critique_refine_turn(
+    kind: str,
+    turn1_stats: Mapping[str, Any],
+    target_stats: Mapping[str, Any],
+    target_source: str,
+    *,
+    starter_stats: Mapping[str, Any] | None = None,
+    detail_hint: str = "",
+    has_image: bool = False,
+    override: CaptionOverride | None = None,
+) -> str:
+    """Generate a concise grounded Critique refinement turn (`train=True`) fixing Turn 1."""
+    m1 = extract_geom_metrics(turn1_stats)
+    mt = extract_geom_metrics(target_stats)
+
+    if override and override.critique_rationale:
+        rationale = override.critique_rationale
+    else:
+        obs_src = "contact sheet and stats telemetry" if has_image else "stats telemetry"
+        if kind == "param_undershoot":
+            rationale = (
+                f"Checking the {obs_src}, Turn 1 under-shot the target edit "
+                f"(`height={_fmt_num(m1['height'])}`, `crown_width={_fmt_num(m1['crown_width'])}`, "
+                f"`width_max={_fmt_num(m1['width_max'])}`). "
+                f"I pushed {detail_hint or 'the prelude parameters'} the rest of the way so the "
+                f"refined model reaches `height={_fmt_num(mt['height'])}`, "
+                f"`crown_width={_fmt_num(mt['crown_width'])}`, "
+                f"and `width_max={_fmt_num(mt['width_max'])}`."
+            )
+        elif kind == "struct_incomplete":
+            rationale = (
+                f"Reviewing the {obs_src}, Turn 1 did not yet complete the requested structural "
+                f"change ({detail_hint or 'missing target feature'}; "
+                f"`gc_count={int(m1['gc_count'])}`, "
+                f"`max_branch_order={int(m1['max_branch_order'])}`, "
+                f"`min_y={_fmt_num(m1['min_y'])}`). "
+                f"I updated the grammar to achieve `gc_count={int(mt['gc_count'])}`, "
+                f"`max_branch_order={int(mt['max_branch_order'])}`, "
+                f"and `min_y={_fmt_num(mt['min_y'])}`."
+            )
+        elif kind == "gen_query_p_overshoot":
+            rationale = (
+                f"Reviewing the {obs_src}, Turn 1 omits environmental `?P` spatial pruning, so "
+                f"shoots overshoot the requested boundary (`min_y={_fmt_num(m1['min_y'])}`, "
+                f"`crown_width={_fmt_num(m1['crown_width'])}`, "
+                f"`total_primitives={int(m1['total_primitives'])}`). "
+                f"I restored {detail_hint or 'environmental `?P` boundary pruning'} so shoots "
+                f"clip cleanly (`min_y={_fmt_num(mt['min_y'])}`, "
+                f"`crown_width={_fmt_num(mt['crown_width'])}`, "
+                f"`total_primitives={int(mt['total_primitives'])}`)."
+            )
+        else:
+            rationale = (
+                f"The {obs_src} shows Turn 1 is still underdeveloped "
+                f"(`max_branch_order={int(m1['max_branch_order'])}`, "
+                f"`total_primitives={int(m1['total_primitives'])}`, "
+                f"`gc_count={int(m1['gc_count'])}`). "
+                f"I added the missing {detail_hint or 'structural detail'} to reach "
+                f"`max_branch_order={int(mt['max_branch_order'])}`, "
+                f"`total_primitives={int(mt['total_primitives'])}`, "
+                f"and `gc_count={int(mt['gc_count'])}`."
+            )
+        if starter_stats is not None and detail_hint and "starter" not in rationale:
+            sm = extract_geom_metrics(starter_stats)
+            rationale += (
+                f" Relative to starter (`height={_fmt_num(sm['height'])}`, "
+                f"`crown_width={_fmt_num(sm['crown_width'])}`), the edit lands on target."
+            )
+
+    return f"{rationale}\n\n```rp\n{target_source.rstrip()}\n```"
+
+
+__all__ = [
+    "UNSEEN_BENCH_BANNED_TOKENS",
+    "CaptionOverride",
+    "ParamDeltaAnalysis",
+    "analyze_param_deltas",
+    "build_critique_accept_turn",
+    "build_critique_refine_turn",
+    "build_generation_assistant_turn",
+    "build_generation_instruction_and_assertions",
+    "build_param_edit_assistant_turn",
+    "build_param_edit_instruction",
+    "build_repair_draft_turn",
+    "build_repair_fix_turn",
+    "build_struct_edit_assistant_turn",
+    "build_struct_edit_instruction_and_assertions",
+    "extract_geom_metrics",
+    "load_caption_overrides",
+]
