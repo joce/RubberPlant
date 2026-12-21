@@ -156,6 +156,7 @@ def test_execution_budget_validation() -> None:
     ("target", "cmd", "expected"),
     [
         ("cli", "check", []),
+        ("cli", "fmt", []),
         ("cli", "derive", ["--max-modules", "200000"]),
         ("cli", "stats", ["--max-modules", "200000", "--max-primitives", "100000"]),
         ("cli", "render", ["--max-modules", "200000", "--max-primitives", "100000"]),

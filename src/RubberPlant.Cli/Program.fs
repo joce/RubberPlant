@@ -10,6 +10,7 @@ open System.Text.Json
 open RubberPlant
 open RubberPlant.Model
 open RubberPlant.Backends
+open RubberPlant.Synth
 
 let usage =
     """Usage:
@@ -17,6 +18,7 @@ let usage =
   rubberplant derive <file.rp> [--drawing] [options]
   rubberplant stats  <file.rp> [--pretty] [options]
   rubberplant check  <file.rp> [options]
+  rubberplant fmt    <file.rp>
   rubberplant batch [--json]
 
 Commands:
@@ -27,6 +29,8 @@ Commands:
   stats    Print derivation and 3D geometry morphology statistics as compact
            single-line JSON (with --pretty: 2-space indented JSON).
   check    Parse and check the file; report errors and warnings.
+  fmt      Parse and pretty-print the file in canonical syntax (no surface
+           loading or derivation).
   batch    Run many commands in one process, which saves the startup time of
            each: reads one command per line on stdin, as you'd type it after
            `rubberplant` (e.g. render "my tree.rp" -o tree.svg). Double quotes
@@ -76,6 +80,7 @@ type Command =
     | Derive
     | Stats
     | Check
+    | Fmt
 
 /// Output formats (backends.md §8).
 type Format =
@@ -163,6 +168,7 @@ let private parseArgsCore (inputSupplied: InputSource option) (argv: string list
         | "derive" :: rest -> Derive, rest
         | "stats" :: rest -> Stats, rest
         | "check" :: rest -> Check, rest
+        | "fmt" :: rest -> Fmt, rest
         | "batch" :: _ -> raise (UsageError "batch accepts only optional --json and can't run inside a batch")
         | c :: _ -> raise (UsageError $"unknown command '%s{c}'")
         | [] -> raise (UsageError "missing command")
@@ -319,11 +325,28 @@ let private parseArgsCore (inputSupplied: InputSource option) (argv: string list
     if args.Pretty && args.Command <> Stats then
         raise (UsageError "--pretty only applies to stats")
 
-    if args.MaxModules.IsSome && args.Command = Check then
-        raise (UsageError "--max-modules doesn't apply to check")
+    if args.MaxModules.IsSome && (args.Command = Check || args.Command = Fmt) then
+        let cmdName = if args.Command = Fmt then "fmt" else "check"
+        raise (UsageError $"--max-modules doesn't apply to %s{cmdName}")
 
     if args.MaxPrimitives.IsSome && args.Command <> Render && args.Command <> Stats then
         raise (UsageError "--max-primitives only applies to render and stats")
+
+    if args.Command = Fmt then
+        let modelGiven =
+            [ "--derivations", args.Derivations.IsSome
+              "--time", args.Time.IsSome
+              "--angle", args.Angle.IsSome
+              "--step", args.Step.IsSome
+              "--width", args.Width.IsSome
+              "--taper", args.Taper.IsSome
+              "--tropism", args.Tropism.IsSome
+              "--elasticity", args.Elasticity.IsSome
+              "--seed", args.Seed.IsSome ]
+
+        match modelGiven |> List.tryFind snd with
+        | Some(opt, _) -> raise (UsageError $"%s{opt} doesn't apply to fmt")
+        | None -> ()
 
     if args.Derivations.IsSome && args.Time.IsSome then
         raise (UsageError "--derivations and --time cannot be used together")
@@ -412,6 +435,19 @@ let private run (args: Args) (stdout: TextWriter) (stderr: TextWriter) : int =
     | Error msg ->
         stderr.WriteLine($"%s{displayName}: error: %s{msg}")
         1
+    | Ok source when args.Command = Fmt ->
+        match Parser.parse source with
+        | Error diags ->
+            report displayName diags stderr
+            1
+        | Ok ast ->
+            match PrettyPrint.formatFile ast with
+            | Error msg ->
+                stderr.WriteLine($"%s{displayName}: error: %s{msg}")
+                1
+            | Ok formatted ->
+                stdout.Write formatted
+                0
     | Ok source ->
         match Pipeline.compile source with
         | Error diags ->
@@ -462,7 +498,8 @@ let private run (args: Args) (stdout: TextWriter) (stderr: TextWriter) : int =
                           MaxPrimitives = defaultArg args.MaxPrimitives Limits.defaults.MaxPrimitives }
 
                     match args.Command with
-                    | Check -> 0
+                    | Check
+                    | Fmt -> 0
                     | Derive ->
                         let derivedResult =
                             if timed then
@@ -757,7 +794,7 @@ let internal parseJsonRequest (line: string) : Result<JsonBatchRequest, string> 
                         else
                             Ok JsonQuit
                     | Some "batch" -> Error "batch can't run inside a batch"
-                    | Some(("check" | "derive" | "stats" | "render") as cmd) ->
+                    | Some(("check" | "derive" | "stats" | "render" | "fmt") as cmd) ->
                         match fileOpt, sourceOpt with
                         | Some _, Some _ -> Error "'file' and 'source' cannot be used together"
                         | None, None -> Error "missing 'file' or 'source'"

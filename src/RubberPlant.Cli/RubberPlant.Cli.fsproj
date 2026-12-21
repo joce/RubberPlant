@@ -28,6 +28,7 @@
   <ItemGroup>
     <ProjectReference Include="..\RubberPlant.Core\RubberPlant.Core.fsproj" />
     <ProjectReference Include="..\RubberPlant.Backends\RubberPlant.Backends.fsproj" />
+    <ProjectReference Include="..\RubberPlant.Synth\RubberPlant.Synth.fsproj" />
   </ItemGroup>
 
 </Project>

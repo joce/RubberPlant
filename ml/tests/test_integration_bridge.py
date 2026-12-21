@@ -77,11 +77,30 @@ def test_live_cli_worker_inline_base_dir_budget_and_pool(tmp_path: Path) -> None
         assert "RP0207" in rp0207.stderr
         assert cli.pid == pid
 
+        # 8. fmt inline source (no surface I/O, idempotent, syntax error -> 1, bad flag -> 2)
+        fmt_resp = cli.fmt(
+            source='(* note *)\ninclude L = "surfaces/missing.s";\naxiom: F-F;\nF->F+F;\n'
+        )
+        assert fmt_resp.ok
+        assert fmt_resp.stderr == ""
+        assert fmt_resp.stdout == (
+            'include L = "surfaces/missing.s";\n\naxiom: F - F;\n\nF -> F + F;\n'
+        )
+        assert cli.fmt(source=fmt_resp.stdout).stdout == fmt_resp.stdout
+
+        fmt_err = cli.fmt(source="axiom: ???;\n")
+        assert fmt_err.exit_code == 1
+        assert "<inline>" in fmt_err.stderr
+        assert fmt_err.stdout == ""
+
+        fmt_usage = cli.fmt(source="axiom: F;\n", args=["--angle", "30"])
+        assert fmt_usage.exit_code == 2
+
         # Healthy immediately afterward
         assert cli.stats(source="axiom: F;\n").ok
         assert cli.pid == pid
 
-    # Pool concurrent stats
+    # Pool concurrent stats and fmt
     with CliWorkerPool(max_workers=2, repo_root=repo_root) as pool:
         results = pool.map(
             lambda w, n: w.stats(
@@ -90,6 +109,11 @@ def test_live_cli_worker_inline_base_dir_budget_and_pool(tmp_path: Path) -> None
             [0, 1, 2, 3],
         )
         assert [r.json_stdout()["geometry"]["segment_count"] for r in results] == [1, 2, 4, 8]
+
+        fmt_fut = pool.fmt(source="axiom: F-F;\n")
+        fmt_pool_resp = fmt_fut.result(timeout=5.0)
+        assert fmt_pool_resp.ok
+        assert fmt_pool_resp.stdout == "axiom: F - F;\n"
 
 
 def test_live_viewer_worker_inline_png_recovery_and_pool(tmp_path: Path) -> None:

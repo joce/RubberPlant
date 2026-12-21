@@ -213,7 +213,30 @@ let tests =
                   Expect.equal (run [ "render"; input; "--pretty" ]) 2 "render --pretty"
                   Expect.equal (run [ "derive"; input; "--pretty" ]) 2 "derive --pretty"
                   Expect.equal (run [ "check"; input; "--pretty" ]) 2 "check --pretty"
-                  Expect.equal (run [ "stats"; input; "--pretty" ]) 0 "stats --pretty")
+                  Expect.equal (run [ "stats"; input; "--pretty" ]) 0 "stats --pretty"
+                  Expect.equal (run [ "fmt"; input; "--pretty" ]) 2 "fmt --pretty"
+                  Expect.equal (run [ "fmt"; input; "--drawing" ]) 2 "fmt --drawing"
+
+                  for opt, value in
+                      [ "-o", "x.svg"
+                        "--format", "obj"
+                        "--size", "100"
+                        "--sides", "6"
+                        "--surface-div", "3"
+                        "--width-scale", "1"
+                        "-n", "2"
+                        "--derivations", "2"
+                        "--time", "1"
+                        "--angle", "30"
+                        "--step", "2"
+                        "--width", "1"
+                        "--taper", "10"
+                        "--tropism", "0,-1,0"
+                        "--elasticity", "0.2"
+                        "--seed", "42"
+                        "--max-modules", "100"
+                        "--max-primitives", "100" ] do
+                      Expect.equal (run [ "fmt"; input; opt; value ]) 2 $"fmt rejects %s{opt}")
           }
 
           test "--sides and --width-scale values" {
@@ -647,6 +670,38 @@ let batchTests =
                   Expect.stringContains err[1] "RP0207" "primitive limit")
           }
 
+          test "fmt CLI formats canonical LF source without surface I/O or derivation" {
+              withTempDir (fun dir ->
+                  // Unresolvable include + comments still format because fmt runs Parser + PrettyPrint only.
+                  let rawSrc = "(* comment *)\nsettings{derivations=2;}\ninclude L=\"surfaces/does-not-exist.s\";\naxiom: F-F;\nF->F+F;\n"
+                  let fp = Path.Combine(dir, "fmt_test.rp")
+                  File.WriteAllText(fp, rawSrc)
+
+                  let code1, out1, err1 = capturedRaw (fun () -> run [ "fmt"; fp ])
+                  Expect.equal code1 0 "fmt exit 0"
+                  Expect.equal err1 "" "fmt no stderr"
+                  Expect.isTrue (out1.EndsWith "\n") "fmt ends with LF"
+                  Expect.isFalse (out1.Contains "\r") "fmt has no CR"
+                  Expect.stringContains out1 "include L = \"surfaces/does-not-exist.s\";" "include preserved without disk I/O"
+                  Expect.stringContains out1 "axiom: F - F;" "spacing normalized"
+                  Expect.stringContains out1 "F -> F + F;" "rule formatted"
+
+                  // Idempotence via CLI
+                  let fp2 = Path.Combine(dir, "fmt_test2.rp")
+                  File.WriteAllText(fp2, out1)
+                  let code2, out2, err2 = capturedRaw (fun () -> run [ "fmt"; fp2 ])
+                  Expect.equal (code2, err2) (0, "") "second fmt ok"
+                  Expect.equal out2 out1 "CLI fmt is idempotent"
+
+                  // Parse error -> exit 1 on stderr, empty stdout
+                  let badFp = Path.Combine(dir, "bad.rp")
+                  File.WriteAllText(badFp, "axiom: ???;\n")
+                  let codeBad, outBad, errBad = capturedRaw (fun () -> run [ "fmt"; badFp ])
+                  Expect.equal codeBad 1 "fmt parse error exit 1"
+                  Expect.equal outBad "" "fmt parse error empty stdout"
+                  Expect.stringContains errBad "RP0025" "parse error diagnostic on stderr")
+          }
+
           test "timed DOL-systems: --time, derive, stats, render, check, and conflict errors" {
               withTempDir (fun dir ->
                   let discrete = Path.Combine(dir, "koch.rp")
@@ -1005,6 +1060,55 @@ let batchJsonTests =
                   Expect.equal (exitOf 33) 0 "null optionals accepted"
                   Expect.equal (exitOf 34) 0 "subsequent file render succeeds"
                   Expect.equal (exitOf 35) 0 "final quit succeeds")
+          }
+
+          test "batch --json fmt formats inline and file sources without surface I/O and rejects flags" {
+              withTempDir (fun dir ->
+                  let rawSrc = "(* comment *)\nsettings{derivations=2;}\ninclude L=\"surfaces/does-not-exist.s\";\naxiom: F-F;\nF->F+F;\n"
+                  let fp = Path.Combine(dir, "fmt_test.rp")
+                  File.WriteAllText(fp, rawSrc)
+
+                  let reqs =
+                      [ JsonSerializer.Serialize({| cmd = "fmt"; source = rawSrc |})
+                        JsonSerializer.Serialize({| cmd = "fmt"; file = fp |})
+                        JsonSerializer.Serialize({| cmd = "fmt"; source = "axiom: ???;\n" |})
+                        JsonSerializer.Serialize({| cmd = "fmt"; source = rawSrc; args = [| "--angle"; "30" |] |})
+                        JsonSerializer.Serialize({| cmd = "fmt"; source = rawSrc; args = [| "--max-modules"; "100" |] |})
+                        JsonSerializer.Serialize({| cmd = "quit" |}) ]
+
+                  let bCode, raw = runBatchJson reqs
+                  Expect.equal bCode 0 "batch --json exits 0"
+                  let lines = parseLines raw
+                  Expect.equal lines.Length 6 "6 responses"
+
+                  let parseResp (s: string) =
+                      use d = JsonDocument.Parse s
+                      let r = d.RootElement
+                      r.GetProperty("exit").GetInt32(), r.GetProperty("stdout").GetString(), r.GetProperty("stderr").GetString()
+
+                  let e0, o0, err0 = parseResp lines[0]
+                  Expect.equal (e0, err0) (0, "") "inline fmt ok"
+                  Expect.isTrue (o0.EndsWith "\n") "ends with LF"
+                  Expect.isFalse (o0.Contains "\r") "no CR"
+                  Expect.stringContains o0 "include L = \"surfaces/does-not-exist.s\";" "include preserved without disk I/O"
+                  Expect.stringContains o0 "axiom: F - F;" "spacing normalized"
+                  Expect.stringContains o0 "F -> F + F;" "rule formatted"
+
+                  let e1, o1, err1' = parseResp lines[1]
+                  Expect.equal (e1, err1') (0, "") "file fmt ok"
+                  Expect.equal o1 o0 "file fmt matches inline fmt"
+
+                  let e2, o2, err2 = parseResp lines[2]
+                  Expect.equal (e2, o2) (1, "") "parse error exit 1"
+                  Expect.stringContains err2 "<inline>" "inline label in stderr"
+
+                  let e3, o3, _ = parseResp lines[3]
+                  Expect.equal (e3, o3) (2, "") "fmt rejects --angle with exit 2"
+
+                  let e4, o4, _ = parseResp lines[4]
+                  Expect.equal (e4, o4) (2, "") "fmt rejects --max-modules with exit 2"
+
+                  Expect.equal (parseResp lines[5]) (0, "", "") "quit ok")
           } ]
 
 // Native AOT: F# printf-style formatting of a value type (`%d`, `%g`, `%c`, `%x`, …) builds its
