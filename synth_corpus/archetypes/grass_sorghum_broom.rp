@@ -1,0 +1,84 @@
+(* Grain Sorghum Stalks (Sorghum bicolor):
+   Cluster of sturdy tall broad-leaved green canes crowned by heavy dense
+   club-shaped reddish-gold panicle seed heads. *)
+
+let sorghum_canes  = 6;
+let sorghum_height = 5.4;
+let cane_thick     = 0.115;
+let leaf_pairs     = 8;
+let leaf_reach     = 2.35;
+let club_len       = 1.18;
+let club_girth     = 0.38;
+
+settings { derivations = 42; width_scale = 1; }
+
+fn sfrac(v) = v - floor(v);
+fn club_env(u) =
+  lerp(0.42, 1.04, smoothstep(0.0, 0.32, clamp(u, 0, 1)))
+  * lerp(1.00, 0.28, smoothstep(0.60, 1.0, clamp(u, 0, 1)) ^ 1.18);
+fn sorghum_leaf_w(u, w0) =
+  w0 * lerp(0.82, 1.06, smoothstep(0.0, 0.26, clamp(u, 0, 1)))
+     * lerp(1.00, 0.05, smoothstep(0.54, 1.0, clamp(u, 0, 1)) ^ 1.28);
+
+axiom:
+  '(2) ContourSides(10) ContourCircle !(0.48) StartGC F(0.05) !(0.38) F(0.04) !(0) F(0.02) EndGC
+  SorghumGroup(0, max(3, round(sorghum_canes)));
+
+SorghumGroup(k, n) :
+  when k < n ->
+    [ /(360 * k / max(1, n) + 22 * sin(67 * k))
+      &(90) f(0.18 + 0.46 * sqrt((k + 0.3) / max(1, n))) ^(90)
+      &(2.0 + 5.8 * ((k + 0.4) / max(1, n)))
+      SorghumCane(0, max(5, round(leaf_pairs)), sorghum_height * (0.82 + 0.26 * sfrac(k * 0.618 + 0.21)), k) ]
+    SorghumGroup(k + 1, n)
+  else -> empty;
+
+SorghumCane(s, total, h, idx) :
+  when s == 0 ->
+    '(1) ContourSides(10) ContourCircle !(cane_thick) StartGC
+    F(h * 0.80 / max(1, total))
+    SorghumCane(1, total, h, idx)
+  when s < total ->
+    &(1.2 + 0.7 * (s / max(1, total)))
+    '(1) !(max(0.044, cane_thick * (1.0 - 0.48 * s / max(1, total)))) F(h * 0.80 / max(1, total))
+    '(3) !(max(0.050, cane_thick * 1.12 * (1.0 - 0.46 * s / max(1, total)))) F(0.048)
+    !(max(0.042, cane_thick * (1.0 - 0.48 * s / max(1, total)))) EndGC
+    [ /(142 * s + 28 * sin(idx * 43)) &(30 - 6 * (s / max(1, total)))
+      SorghumLeaf(0, leaf_reach * (0.76 + 0.28 * sin(165 * s / max(1, total))), 0.20, 8.6) ]
+    '(1) ContourSides(10) ContourCircle !(max(0.042, cane_thick * (1.0 - 0.48 * s / max(1, total)))) StartGC
+    SorghumCane(s + 1, total, h, idx)
+  else ->
+    !(0.036) EndGC
+    '(7) ContourSides(8) ContourCircle !(0.034) StartGC F(0.18) !(0.026) EndGC
+    SorghumClub(0, 11, club_len * (h / max(1, sorghum_height)));
+
+SorghumClub(t, tiers, clen) :
+  when t < tiers ->
+    '(7) &(1.8 + 0.8 * t / max(1, tiers)) !(0.022) F(clen / max(1, tiers))
+    [ /(137.508 * t)       +(38) BerryPod(club_girth * club_env(t / max(1, tiers)), 4) ]
+    [ /(137.508 * t + 72)  +(36) BerryPod(club_girth * 0.94 * club_env(t / max(1, tiers)), 7) ]
+    [ /(137.508 * t + 144) +(40) BerryPod(club_girth * club_env(t / max(1, tiers)), 4) ]
+    [ /(137.508 * t + 216) +(34) BerryPod(club_girth * 0.92 * club_env(t / max(1, tiers)), 7) ]
+    [ /(137.508 * t + 288) +(38) BerryPod(club_girth * club_env(t / max(1, tiers)), 3) ]
+    SorghumClub(t + 1, tiers, clen)
+  else ->
+    [ BerryPod(club_girth * 0.34, 4) ]
+    [ /(120) +(20) BerryPod(club_girth * 0.28, 7) ]
+    [ /(240) +(20) BerryPod(club_girth * 0.28, 4) ];
+
+SorghumLeaf(s, blen, bw, bend) :
+  when s == 0 ->
+    '(1) ContourSides(7) ContourCup(0.32) !(sorghum_leaf_w(0.0, bw)) StartGC
+    &(bend * 0.4) F(blen / 8) SorghumLeaf(1, blen, bw, bend)
+  when s < 8 ->
+    /(2.2 * sin(85 * s)) &(bend * (0.52 + 0.92 * ((s / 8) ^ 1.18)))
+    ContourCup(0.32 * (1.0 - 0.60 * s / 8)) !(max(0.008, sorghum_leaf_w(s / 8, bw))) F(blen / 8)
+    SorghumLeaf(s + 1, blen, bw, bend)
+  else -> &(bend * 1.1) !(0) F(0.06) EndGC;
+
+BerryPod(rad, col) as
+  '(2) !(0.010) F(rad * 0.50)
+  '(col) ContourSides(6) ContourCircle !(0) StartGC
+  !(0.056) F(0.045) !(0.062) F(0.050) !(0) F(0.040) EndGC
+  [ +(28) '(7) ContourSides(5) ContourCircle !(0) StartGC !(0.048) F(0.038) !(0.052) F(0.042) !(0) F(0.034) EndGC ]
+  [ -(28) '(4) ContourSides(5) ContourCircle !(0) StartGC !(0.046) F(0.036) !(0.050) F(0.040) !(0) F(0.032) EndGC ];

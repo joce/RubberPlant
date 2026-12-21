@@ -1,0 +1,126 @@
+(* Pampas Grass (Cortaderia selloana, STOCHASTIC):
+   Monumental arching fountain mound of cascading saw-edged green blades
+   crowned by towering cream-gold feathery pyramidal plumes. *)
+
+let pampas_blades = 96;
+let pampas_culms  = 9;
+let blade_reach   = 4.6;
+let blade_w       = 0.088;
+let blade_curve   = 7.8;
+let plume_tall    = 7.4;
+let plume_body    = 2.35;
+let silk_fan      = 28.0;
+
+settings { derivations = 58; width_scale = 1; }
+
+fn mod1(x) = x - floor(x);
+fn ribbon_taper(u, w0) =
+  w0 * lerp(0.88, 1.06, smoothstep(0.0, 0.20, clamp(u, 0, 1)))
+     * lerp(1.00, 0.03, smoothstep(0.45, 1.0, clamp(u, 0, 1)) ^ 1.30);
+fn cone_env(u) =
+  lerp(0.68, 1.04, smoothstep(0.0, 0.22, clamp(u, 0, 1)))
+  * lerp(1.00, 0.16, smoothstep(0.28, 1.0, clamp(u, 0, 1)) ^ 1.15);
+
+axiom:
+  '(2) ContourSides(10) ContourCircle !(0.34) StartGC F(0.07) !(0.24) F(0.05) !(0) F(0.03) EndGC
+  PampasRange(0, 0, 22, 22)
+  PampasRange(1, 0, max(28, round(pampas_blades)), max(28, round(pampas_blades)))
+  PampasRange(2, 0, max(3, round(pampas_culms)), max(3, round(pampas_culms)));
+
+PampasRange(slot, lo, hi, total) :
+  when hi - lo > 1 ->
+    PampasRange(slot, lo, floor((lo + hi) / 2), total)
+    PampasRange(slot, floor((lo + hi) / 2), hi, total)
+  else -> PampasPick(slot, lo, total);
+
+PampasPick(slot, idx, total) :
+  when slot == 0 ->
+    [ /(137.508 * idx + 14) &(90) f(0.24 + 0.34 * sqrt((idx + 0.3) / max(1, total))) ^(90)
+      &(24 + 22 * mod1(idx * 0.618))
+      PampasBlade(0, blade_reach * (0.28 + 0.16 * mod1(idx * 0.73)), blade_w * 0.76, blade_curve * 0.92, 3, 2.0) ]
+  when slot == 1 -> ChooseBlade(idx, idx / max(1, total - 1))
+  else -> ChooseCulm(idx, idx / max(1, total - 1));
+
+ChooseBlade(idx, t) :
+  weight 0.42 ->
+    [ /(137.508 * idx + 13 * sin(41 * idx)) &(90) f(0.08 + 0.56 * sqrt(t)) ^(90)
+      &(6 + 32 * (t ^ 0.94))
+      PampasBlade(0, blade_reach * (0.76 + 0.32 * sin(180 * t)), blade_w * 1.02, blade_curve * (0.58 + 0.56 * t), 1, 2.3) ]
+  weight 0.35 ->
+    [ /(137.508 * idx - 11 * cos(53 * idx)) &(90) f(0.10 + 0.54 * sqrt(t)) ^(90)
+      &(9 + 30 * (t ^ 0.90))
+      PampasBlade(0, blade_reach * (0.82 + 0.26 * (1.0 - 0.4 * t)), blade_w * 1.14, blade_curve * (0.64 + 0.52 * t), 1, -2.5) ]
+  weight 0.23 ->
+    [ /(137.508 * idx + 19 * sin(67 * idx)) &(90) f(0.06 + 0.52 * sqrt(t)) ^(90)
+      &(4 + 34 * (t ^ 1.02))
+      PampasBlade(0, blade_reach * (0.70 + 0.34 * mod1(idx * 0.38)), blade_w * 0.94, blade_curve * (0.54 + 0.58 * t), 3, 1.4) ];
+
+PampasBlade(seg, blen, bw, barch, col, twist) :
+  when seg == 0 ->
+    '(col) ContourSides(5) ContourV(0.56) !(bw) StartGC
+    &(barch * 0.36) F(blen / 10) PampasBlade(1, blen, bw, barch, col, twist)
+  when seg < 10 ->
+    /(twist) &(barch * (0.44 + 0.68 * ((seg / 10) ^ 1.12)))
+    ContourV(0.56 * (1.0 - 0.58 * seg / 10))
+    !(max(0.004, ribbon_taper((seg + 0.5) / 10, bw))) F(blen / 10)
+    PampasBlade(seg + 1, blen, bw, barch, col, twist)
+  else -> &(barch * 0.8) !(0) F(0.03) EndGC;
+
+ChooseCulm(idx, t) :
+  weight 0.55 ->
+    [ /(137.508 * idx + 22 * sin(37 * idx)) &(90) f(0.06 + 0.30 * sqrt(t)) ^(90)
+      &(1.8 + 8.2 * (t ^ 0.95))
+      PampasStalk(0, plume_tall * (0.82 + 0.24 * sin(180 * t)), 1.0 + 1.1 * t) ]
+  weight 0.45 ->
+    [ /(137.508 * idx + 31 - 15 * cos(49 * idx)) &(90) f(0.08 + 0.32 * sqrt(t)) ^(90)
+      &(3.2 + 9.4 * (t ^ 0.90))
+      PampasStalk(0, plume_tall * (0.78 + 0.28 * (1.0 - 0.35 * t)), 1.2 + 1.2 * t) ];
+
+PampasStalk(s, h, lean) :
+  when s == 0 ->
+    '(1) ContourSides(8) ContourCircle !(max(0.030, blade_w * 0.52)) StartGC
+    &(lean * 0.4) F(h * 0.72 / 9) PampasStalk(1, h, lean)
+  when s == 3 || s == 6 ->
+    &(lean * (0.5 + 0.4 * s / 9)) !(max(0.022, blade_w * 0.46 * (1.0 - 0.28 * s / 9))) F(h * 0.72 / 9)
+    EndGC
+    [ /(180 * (s / 3) + 25) &(20) PampasBlade(0, blade_reach * 0.46, blade_w * 0.72, blade_curve * 0.9, 1, 1.6) ]
+    '(1) ContourSides(8) ContourCircle !(max(0.022, blade_w * 0.46 * (1.0 - 0.28 * s / 9))) StartGC
+    PampasStalk(s + 1, h, lean)
+  when s < 9 ->
+    &(lean * (0.5 + 0.45 * s / 9)) !(max(0.018, blade_w * 0.48 * (1.0 - 0.38 * s / 9))) F(h * 0.72 / 9)
+    PampasStalk(s + 1, h, lean)
+  else ->
+    !(max(0.014, blade_w * 0.28)) EndGC
+    PampasPlume(0, 14, plume_body * (h / max(1, plume_tall)));
+
+PampasPlume(p, tiers, plen) :
+  when p < tiers ->
+    '(3) &(1.8 + 1.2 * p / max(1, tiers))
+    !(max(0.008, 0.020 * (1.0 - 0.62 * p / max(1, tiers)))) F(plen / max(1, tiers))
+    [ /(137.508 * p)       +(silk_fan * cone_env(p / max(1, tiers))) SilkWisp(0, 5, plen * 0.46 * cone_env(p / max(1, tiers))) ]
+    [ /(137.508 * p + 90)  +(silk_fan * 0.92 * cone_env(p / max(1, tiers))) SilkWisp(0, 5, plen * 0.42 * cone_env(p / max(1, tiers))) ]
+    [ /(137.508 * p + 180) +(silk_fan * 0.98 * cone_env(p / max(1, tiers))) SilkWisp(0, 5, plen * 0.45 * cone_env(p / max(1, tiers))) ]
+    [ /(137.508 * p + 270) +(silk_fan * 0.86 * cone_env(p / max(1, tiers))) SilkWisp(0, 5, plen * 0.40 * cone_env(p / max(1, tiers))) ]
+    PampasPlume(p + 1, tiers, plen)
+  else ->
+    [ SilkTip(plen * 0.24) ]
+    [ /(120) +(14) SilkTip(plen * 0.20) ]
+    [ /(240) +(14) SilkTip(plen * 0.20) ];
+
+SilkWisp(k, n, rlen) :
+  when k < n ->
+    '(3) &(4.5 + 3.0 * k / max(1, n))
+    !(max(0.004, 0.011 * (1.0 - 0.45 * k / max(1, n)))) F(rlen / max(1, n)) /(50)
+    [ +(26) SilkTuft(rlen * 0.24, 3) ]
+    [ -(26) SilkTuft(rlen * 0.22, 7) ]
+    [ &(18) SilkTuft(rlen * 0.26, 3) ]
+    SilkWisp(k + 1, n, rlen)
+  else -> SilkTip(rlen * 0.22);
+
+SilkTuft(slen, col) as
+  '(col) ContourSides(5) ContourCircle !(0.004) StartGC
+  !(0.016) F(slen * 0.42) !(0.011) F(slen * 0.34) !(0) F(slen * 0.24) EndGC;
+
+SilkTip(slen) as
+  '(3) ContourSides(5) ContourCircle !(0.008) StartGC
+  !(0.018) F(slen * 0.45) !(0.010) F(slen * 0.35) !(0) F(slen * 0.20) EndGC;

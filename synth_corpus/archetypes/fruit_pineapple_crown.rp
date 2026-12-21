@@ -1,0 +1,86 @@
+(* Pineapple Plant (Ananas comosus): spiky spiral rosette of arching
+   V-channeled sword leaves supporting a central plump golden barrel fruit
+   studded with orange bract scales and topped by a leafy tufted crown. *)
+
+let blade_len   = 1.25;
+let blade_w     = 0.148;
+let rosette_ang = 54.0;
+let stalk_h     = 0.26;
+let fruit_h     = 0.72;
+let fruit_rad   = 0.27;
+let crown_len   = 0.62;
+
+fn wob(i) = sin(i * 61.0 + 7.0);
+fn barrel_r(u) = 0.72 + 0.28 * sin(clamp(u, 0.0, 1.0) * 180.0);
+
+settings {
+  derivations = 12;
+  width_scale = 1;
+  elasticity = 0;
+}
+
+axiom:
+  '(2) ContourCircle ContourSides(8) !(0.18) StartGC F(0.08) !(0.14) EndGC
+  SwordRing(0, 10, 0,   rosette_ang + 18.0, blade_len * 1.08, blade_w * 1.05, 16.0)
+  SwordRing(0, 9,  19,  rosette_ang + 4.0,  blade_len * 0.98, blade_w * 0.96, 14.0)
+  SwordRing(0, 8,  37,  rosette_ang - 12.0, blade_len * 0.84, blade_w * 0.88, 11.0)
+  SwordRing(0, 6,  11,  rosette_ang - 26.0, blade_len * 0.66, blade_w * 0.78, 8.0)
+  '(2) ContourCircle ContourSides(8) !(0.105) StartGC F(stalk_h * 0.55) !(0.095) F(stalk_h * 0.45) EndGC
+  PineappleFruit(fruit_h, fruit_rad)
+  f(fruit_h)
+  CrownRing(0, 9, 10, 56.0, crown_len * 0.76, blade_w * 0.62)
+  CrownRing(0, 7, 28, 36.0, crown_len * 0.96, blade_w * 0.58)
+  CrownRing(0, 5, 44, 16.0, crown_len * 0.86, blade_w * 0.50);
+
+SwordRing(k, cnt, a0, pt, bl, bw, arch) :
+  when k < cnt ->
+    [ /(a0 + k * (360.0 / cnt) + 4.0 * wob(k)) &(pt + 3.0 * wob(k * 3))
+      SwordBlade(bl * (0.94 + 0.08 * wob(k * 2)), bw, arch) ]
+    SwordRing(k + 1, cnt, a0, pt, bl, bw, arch)
+  else -> empty;
+
+CrownRing(k, cnt, a0, pt, bl, bw) :
+  when k < cnt ->
+    [ /(a0 + k * (360.0 / cnt) + 5.0 * wob(k + pt)) &(pt + 3.0 * wob(k * 5))
+      CrownBlade(bl * (0.92 + 0.10 * wob(k)), bw) ]
+    CrownRing(k + 1, cnt, a0, pt, bl, bw)
+  else -> empty;
+
+PineappleFruit(fh, fr) ->
+  [ '(3) ContourCircle ContourSides(14) !(0) StartGC F(fh * 0.05)
+      !(fr * 1.48 * barrel_r(0.12)) F(fh * 0.16)
+      !(fr * 1.88 * barrel_r(0.32)) F(fh * 0.22)
+      !(fr * 2.00 * barrel_r(0.52)) F(fh * 0.22)
+      !(fr * 1.82 * barrel_r(0.74)) F(fh * 0.18)
+      !(fr * 1.38 * barrel_r(0.90)) F(fh * 0.12)
+      !(0) F(fh * 0.05)
+    EndGC ]
+  ScaleTier(0, 9, 0,  fh * 0.18, fr * 0.88, fr * 0.42)
+  ScaleTier(0, 10, 18, fh * 0.36, fr * 0.98, fr * 0.44)
+  ScaleTier(0, 10, 36, fh * 0.54, fr * 1.00, fr * 0.44)
+  ScaleTier(0, 9, 12, fh * 0.72, fr * 0.92, fr * 0.42)
+  ScaleTier(0, 8, 28, fh * 0.86, fr * 0.76, fr * 0.36);
+
+ScaleTier(k, cnt, a0, yh, rad, sc) :
+  when k < cnt ->
+    [ f(yh) /(a0 + k * (360.0 / cnt)) &(90) f(rad * 0.96) ^(62) PineScale(sc) ]
+    ScaleTier(k + 1, cnt, a0, yh, rad, sc)
+  else -> empty;
+
+SwordBlade(bl, bw, arch) as
+  '(1) ContourV(0.45) ScaleContour(1.65, 0.42) ContourSides(6) !(bw * 0.92) StartGC F(bl * 0.22) &(arch * 0.35)
+    !(bw * 0.98) F(bl * 0.26) &(arch * 0.55)
+    !(bw * 0.74) F(bl * 0.24) &(arch * 0.65)
+    !(bw * 0.40) F(bl * 0.18) &(arch * 0.45)
+    !(0) F(bl * 0.10)
+  EndGC;
+
+CrownBlade(bl, bw) as
+  '(1) ContourV(0.42) ScaleContour(1.55, 0.45) ContourSides(6) !(bw * 0.88) StartGC F(bl * 0.26) &(8)
+    !(bw * 0.82) F(bl * 0.28) &(10)
+    !(bw * 0.52) F(bl * 0.26) &(10)
+    !(0) F(bl * 0.20)
+  EndGC;
+
+PineScale(sc) as
+  '(7) { . -(45.0) f(sc * 0.46) +(45.0) f(sc * 0.46) +(90.0) f(sc * 0.46) +(45.0) f(sc * 0.46) };

@@ -1,0 +1,92 @@
+(* Garden Snapdragon (Antirrhinum majus):
+   Branching leafy upright stems packed along their upper half with tiered
+   two-lipped hooded dragon-mouth blossoms in vibrant red-orange and gold. *)
+
+let spire_count  = 4;
+let spire_nodes  = 11;
+let internode    = 0.28;
+let bloom_scale  = 0.72;
+let leaf_scale   = 0.92;
+let clump_spread = 15.0;
+let lower_segs   = 4;
+
+settings { derivations = 60; width_scale = 1; }
+
+fn frac(v) = v - floor(v);
+fn snap_leaf_w(t, w) =
+  w * (0.20 + 0.80 * (sin(180 * clamp(t, 0, 1)) ^ 0.60));
+fn hood_w(t, w) =
+  w * (0.22 + 0.86 * (sin(180 * clamp(t, 0, 1)) ^ 0.48));
+
+axiom:
+  SnapSpires(0, max(2, round(spire_count)));
+
+SnapSpires(k, n) :
+  when k < n ->
+    [ /(lerp(0, 360 * (k - 1) / max(1, n - 1) + 22 * sin(57 * k), k > 0))
+      &(90) f(lerp(0.0, 0.34 + 0.14 * frac(k * 0.618), k > 0)) ^(90)
+      &(lerp(2.0, clump_spread * (0.55 + 0.45 * frac(k * 0.43 + 0.2)), k > 0))
+      '(1) ContourSides(8) ContourCircle !(0.052) StartGC
+      SnapLower(0, max(2, round(lower_segs)), lerp(1.0, 0.74 + 0.18 * frac(k * 0.618 + 0.19), k > 0), bloom_scale * lerp(1.0, 0.86, k > 0), k) ]
+    SnapSpires(k + 1, n)
+  else -> empty;
+
+SnapLower(s, segs, hsc, bsc, idx) :
+  when s < segs ->
+    &(0.9 + 0.4 * sin(65 * s + idx * 31)) !(lerp(0.052, 0.038, s / max(1, segs)) * hsc) F(0.32 * hsc)
+    !(lerp(0.052, 0.038, s / max(1, segs)) * hsc) EndGC
+    /(90)
+    [ +(52) SnapLeaf(leaf_scale * hsc * lerp(1.04, 0.76, s / max(1, segs))) ]
+    [ -(52) SnapLeaf(leaf_scale * hsc * lerp(1.04, 0.76, s / max(1, segs))) ]
+    '(1) ContourSides(8) ContourCircle !(lerp(0.052, 0.038, s / max(1, segs)) * hsc) StartGC
+    SnapLower(s + 1, segs, hsc, bsc, idx)
+  else ->
+    SnapTier(0, max(6, round(spire_nodes * hsc)), hsc, bsc, idx);
+
+SnapTier(t, total, hsc, bsc, idx) :
+  when t < floor(total * 0.74) ->
+    &(1.2) !(lerp(0.038, 0.020, t / max(1, total)) * hsc) F(internode * hsc)
+    !(lerp(0.038, 0.020, t / max(1, total)) * hsc) EndGC
+    /(137.508)
+    [ +(68) '(1) !(0.015) F(0.14 * bsc)
+      &(8) SnapDragonBloom(bsc * lerp(1.08, 0.68, t / max(1, total)), idx % 2) ]
+    [ +(18) '(1) !(0.015) F(0.10 * bsc)
+      &(8) SnapDragonBloom(bsc * lerp(0.98, 0.62, t / max(1, total)), (idx + 1) % 2) ]
+    [ -(72) SnapLeaf(leaf_scale * 0.48 * hsc) ]
+    '(1) ContourSides(8) ContourCircle !(lerp(0.038, 0.020, t / max(1, total)) * hsc) StartGC
+    SnapTier(t + 1, total, hsc, bsc, idx)
+  when t < total ->
+    &(1.4) !(lerp(0.020, 0.012, t / max(1, total)) * hsc) F(internode * 0.80 * hsc)
+    !(lerp(0.020, 0.012, t / max(1, total)) * hsc) EndGC
+    /(137.508)
+    [ +(52) SnapBud(bsc * lerp(0.86, 0.50, t / max(1, total))) ]
+    '(1) ContourSides(6) ContourCircle !(lerp(0.020, 0.012, t / max(1, total)) * hsc) StartGC
+    SnapTier(t + 1, total, hsc, bsc, idx)
+  else ->
+    !(0.010) EndGC &(10) SnapBud(bsc * 0.44);
+
+(* Two-lipped hooded snapdragon blossom: green calyx, upper 2-lobed banner, pouchy lower 3-lobed lip *)
+SnapDragonBloom(s, alt) as
+  [ '(1) ContourSides(8) ContourCircle !(0.024 * s) StartGC !(0.08 * s) F(0.10 * s) EndGC ]
+  [ f(0.08 * s) '(lerp(4, 7, alt)) ContourSides(8) ContourCircle !(0.075 * s) StartGC
+    !(0.135 * s) F(0.18 * s) !(0.145 * s) F(0.16 * s) EndGC ]
+  [ f(0.32 * s) ^(28) +(16) '(lerp(4, 7, alt)) ContourSides(6) ContourCup(0.34) !(0.08 * s) StartGC
+    ^(14) !(hood_w(0.35, 0.22 * s)) F(0.18 * s) ^(12) !(hood_w(0.75, 0.22 * s)) F(0.16 * s) !(0) F(0.10 * s) EndGC ]
+  [ f(0.32 * s) ^(28) -(16) '(lerp(4, 7, alt)) ContourSides(6) ContourCup(0.34) !(0.08 * s) StartGC
+    ^(14) !(hood_w(0.35, 0.22 * s)) F(0.18 * s) ^(12) !(hood_w(0.75, 0.22 * s)) F(0.16 * s) !(0) F(0.10 * s) EndGC ]
+  [ f(0.30 * s) &(24) '(3) ContourSides(8) ContourCup(0.46) !(0.11 * s) StartGC
+    &(16) !(hood_w(0.42, 0.28 * s)) F(0.20 * s) &(14) !(hood_w(0.78, 0.24 * s)) F(0.16 * s) !(0) F(0.10 * s) EndGC ]
+  [ f(0.30 * s) &(34) +(28) '(lerp(4, 7, alt)) ContourSides(6) ContourCup(0.32) !(0.07 * s) StartGC
+    &(14) !(0.14 * s) F(0.18 * s) !(0) F(0.12 * s) EndGC ]
+  [ f(0.30 * s) &(34) -(28) '(lerp(4, 7, alt)) ContourSides(6) ContourCup(0.32) !(0.07 * s) StartGC
+    &(14) !(0.14 * s) F(0.18 * s) !(0) F(0.12 * s) EndGC ];
+
+SnapBud(s) as
+  '(1) ContourSides(6) ContourCircle !(0.025 * s) StartGC
+  '(4) !(0.09 * s) F(0.14 * s) '(7) !(0.11 * s) F(0.16 * s) !(0) F(0.12 * s) EndGC;
+
+SnapLeaf(s) as
+  '(1) ContourSides(6) ContourCup(0.22) !(0.04 * s) StartGC
+  &(8) !(snap_leaf_w(0.22, 0.19 * s)) F(0.18 * s)
+  &(10) !(snap_leaf_w(0.55, 0.19 * s)) F(0.20 * s)
+  &(12) !(0) F(0.16 * s) EndGC;

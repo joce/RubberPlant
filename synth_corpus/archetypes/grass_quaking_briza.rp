@@ -1,0 +1,93 @@
+(* Greater Quaking Grass (Briza maxima, STOCHASTIC):
+   Graceful slender tufted clump holding airy nodding panicles of plump
+   dangling heart-shaped pinched-GC golden-tan spikelets. *)
+
+let briza_culms  = 16;
+let briza_height = 3.65;
+let briza_blades = 34;
+let heart_size   = 0.135;
+let stalk_sway   = 4.8;
+let panicle_open = 34.0;
+
+settings { derivations = 46; width_scale = 1; }
+
+fn bmod(v) = v - floor(v);
+fn heart_profile(u, r0) =
+  max(0.004, r0 * lerp(0.55, 1.08, smoothstep(0.0, 0.28, clamp(u, 0, 1)))
+                * lerp(1.00, 0.10, smoothstep(0.42, 1.0, clamp(u, 0, 1)) ^ 1.12));
+
+axiom:
+  '(2) ContourSides(8) ContourCircle !(0.24) StartGC F(0.04) !(0.18) F(0.03) !(0) F(0.02) EndGC
+  BrizaTree(0, 0, max(12, round(briza_blades)), max(12, round(briza_blades)))
+  BrizaTree(1, 0, max(5, round(briza_culms)), max(5, round(briza_culms)));
+
+BrizaTree(kind, lo, hi, n) :
+  when hi - lo > 1 ->
+    BrizaTree(kind, lo, floor((lo + hi) / 2), n)
+    BrizaTree(kind, floor((lo + hi) / 2), hi, n)
+  else -> BrizaEmit(kind, lo, n);
+
+BrizaEmit(kind, k, n) :
+  when kind == 0 ->
+    [ /(137.508 * k + 15 * sin(41 * k)) &(90) f(0.04 + 0.30 * sqrt((k + 0.3) / max(1, n))) ^(90)
+      &(14 + 34 * (k / max(1, n)))
+      BrizaBlade(0, briza_height * (0.30 + 0.22 * bmod(k * 0.618)), 0.050, 9.6) ]
+  else -> BrizaPick(k, k / max(1, n - 1));
+
+BrizaPick(k, u) :
+  weight 0.52 ->
+    [ /(137.508 * k + 23 * sin(49 * k)) &(90) f(0.04 + 0.28 * sqrt(u)) ^(90)
+      &(4.2 + 9.2 * (u ^ 0.90))
+      BrizaCulm(0, briza_height * (0.82 + 0.26 * sin(180 * u)), stalk_sway * (0.65 + 0.55 * u)) ]
+  weight 0.48 ->
+    [ /(137.508 * k + 33 - 17 * cos(57 * k)) &(90) f(0.06 + 0.30 * sqrt(u)) ^(90)
+      &(5.5 + 10.6 * (u ^ 0.88))
+      BrizaCulm(0, briza_height * (0.76 + 0.30 * (1.0 - 0.32 * u)), stalk_sway * (0.75 + 0.58 * u)) ];
+
+BrizaCulm(s, h, sw) :
+  when s == 0 ->
+    '(1) ContourSides(6) ContourCircle !(0.024) StartGC
+    &(sw * 0.25) F(h * 0.72 / 8) BrizaCulm(1, h, sw)
+  when s == 3 ->
+    &(sw * 0.55) !(0.017) F(h * 0.72 / 8) EndGC
+    [ /(145) &(24) BrizaBlade(0, h * 0.34, 0.044, 10.2) ]
+    '(1) ContourSides(6) ContourCircle !(0.017) StartGC
+    BrizaCulm(s + 1, h, sw)
+  when s < 8 ->
+    &(sw * (0.45 + 0.75 * ((s / 8) ^ 1.5))) !(max(0.010, 0.024 * (1.0 - 0.52 * s / 8))) F(h * 0.72 / 8)
+    BrizaCulm(s + 1, h, sw)
+  else ->
+    !(0.008) EndGC
+    BrizaHead(0, 5, h * 0.28);
+
+BrizaHead(p, n, hlen) :
+  when p < n ->
+    '(3) &(4.2 + 1.8 * p) !(max(0.0035, 0.008 * (1.0 - 0.5 * p / max(1, n)))) F(hlen / max(1, n))
+    [ /(137.508 * p) +(panicle_open * (1.05 - 0.32 * p / max(1, n)))
+      '(3) !(0.0030) F(0.24 + 0.14 * (1.0 - p / max(1, n))) &(42)
+      QuakeHeart(heart_size * (0.94 + 0.18 * bmod(p * 0.618)), heart_size * 2.55) ]
+    [ /(137.508 * p + 175) +(panicle_open * 0.88 * (1.05 - 0.32 * p / max(1, n)))
+      '(3) !(0.0030) F(0.20 + 0.12 * (1.0 - p / max(1, n))) &(48)
+      QuakeHeart(heart_size * (0.86 + 0.18 * bmod(p * 0.37)), heart_size * 2.35) ]
+    BrizaHead(p + 1, n, hlen)
+  else ->
+    &(28) '(3) !(0.0030) F(0.22) &(34)
+    QuakeHeart(heart_size * 1.08, heart_size * 2.75);
+
+BrizaBlade(s, blen, bw, bend) :
+  when s == 0 ->
+    '(1) ContourSides(5) ContourCircle ScaleContour(1.45, 0.32) !(bw * 0.72) StartGC
+    &(bend * 0.4) F(blen / 6) BrizaBlade(1, blen, bw, bend)
+  when s < 6 ->
+    &(bend * (0.55 + 0.90 * ((s / 6) ^ 1.2))) !(max(0.004, bw * 0.72 * (1.0 - 0.84 * s / 6))) F(blen / 6)
+    BrizaBlade(s + 1, blen, bw, bend)
+  else -> &(bend) !(0) F(0.03) EndGC;
+
+QuakeHeart(r, len) as
+  '(3) ContourSides(10) ContourCircle ScaleContour(1.45, 0.64) !(0) StartGC
+  !(heart_profile(0.16, r)) F(len * 0.22)
+  !(heart_profile(0.36, r)) F(len * 0.20)
+  '(7) !(heart_profile(0.56, r * 0.96)) F(len * 0.18)
+  '(3) !(heart_profile(0.74, r * 0.82)) F(len * 0.18)
+  !(heart_profile(0.90, r * 0.50)) F(len * 0.12)
+  !(0) F(len * 0.10) EndGC;

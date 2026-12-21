@@ -1,0 +1,89 @@
+(* Bearded Barley Tuft (Hordeum vulgare):
+   Dense upright sheaf of golden jointed culms crowned by compact nodding
+   barley heads bristling with dramatic long parallel sweeping awns. *)
+
+let barley_culms = 20;
+let barley_tall  = 3.85;
+let head_rows    = 9;
+let head_len     = 0.92;
+let beard_len    = 1.25;
+let nod_angle    = 13.5;
+let kernel_r     = 0.068;
+
+settings { derivations = 42; width_scale = 1; }
+
+fn bfrac(v) = v - floor(v);
+fn barley_k(u, r0) = max(0.005, r0 * (sin(180 * clamp(u, 0, 1)) ^ 0.66));
+fn barley_env(u) =
+  lerp(0.76, 1.05, smoothstep(0.0, 0.25, clamp(u, 0, 1)))
+  * lerp(1.00, 0.68, smoothstep(0.72, 1.0, clamp(u, 0, 1)));
+
+axiom:
+  '(2) ContourSides(10) ContourCircle !(0.30) StartGC F(0.05) !(0.22) F(0.03) !(0) F(0.02) EndGC
+  BarleyRing(0, 0, 24, 24)
+  BarleyRing(1, 0, max(6, round(barley_culms)), max(6, round(barley_culms)));
+
+BarleyRing(grp, lo, hi, n) :
+  when hi - lo > 1 ->
+    BarleyRing(grp, lo, floor((lo + hi) / 2), n)
+    BarleyRing(grp, floor((lo + hi) / 2), hi, n)
+  else -> BarleyUnit(grp, lo, n);
+
+BarleyUnit(grp, k, n) :
+  when grp == 0 ->
+    [ /(137.508 * k + 11) &(90) f(0.06 + 0.34 * sqrt((k + 0.25) / max(1, n))) ^(90)
+      &(14 + 28 * bfrac(k * 0.618))
+      BarleyBlade(0, 1.25 + 0.72 * bfrac(k * 0.43), 0.062, 8.8) ]
+  else ->
+    [ /(137.508 * k + 17 * sin(49 * k)) &(90) f(0.04 + 0.34 * sqrt((k + 0.3) / max(1, n))) ^(90)
+      &(3.2 + 8.6 * ((k / max(1, n)) ^ 0.90))
+      BarleyStalk(0, barley_tall * (0.84 + 0.24 * bfrac(k * 0.618 + 0.19)), nod_angle * (0.72 + 0.52 * (k / max(1, n))), k) ];
+
+BarleyStalk(s, h, drp, idx) :
+  when s == 0 ->
+    '(3) ContourSides(8) ContourCircle !(max(0.022, kernel_r * 0.48)) StartGC
+    &(drp * 0.12) F(h / 9) BarleyStalk(1, h, drp, idx)
+  when s == 3 || s == 6 ->
+    '(7) !(max(0.024, kernel_r * 0.54 * (1.0 - 0.22 * s / 9))) F(0.042)
+    '(3) !(max(0.018, kernel_r * 0.44 * (1.0 - 0.25 * s / 9)))
+    &(drp * (0.16 + 0.78 * ((s / 9) ^ 1.85))) F(h / 9) EndGC
+    [ /(180 * (s / 3) + 25 * sin(idx * 37)) &(20) BarleyBlade(0, h * 0.34, 0.056, 9.4) ]
+    '(3) ContourSides(8) ContourCircle !(max(0.018, kernel_r * 0.44 * (1.0 - 0.25 * s / 9))) StartGC
+    BarleyStalk(s + 1, h, drp, idx)
+  when s < 9 ->
+    &(drp * (0.14 + 0.96 * ((s / 9) ^ 1.9))) !(max(0.016, kernel_r * 0.45 * (1.0 - 0.30 * s / 9))) F(h / 9)
+    BarleyStalk(s + 1, h, drp, idx)
+  else ->
+    !(0.015) EndGC
+    BarleyHead(0, max(5, round(head_rows)), head_len, drp);
+
+BarleyHead(r, total, hlen, drp) :
+  when r < total ->
+    '(7) &(drp * (0.48 + 0.18 * r / max(1, total))) !(0.013) F(hlen / max(1, total)) /(180)
+    [ +(24) &(6) BarleyKernel(barley_env(r / max(1, total)), beard_len * (0.94 + 0.14 * (1.0 - r / max(1, total)))) ]
+    [ -(24) &(6) BarleyKernel(barley_env(r / max(1, total)), beard_len * (0.92 + 0.14 * (1.0 - r / max(1, total)))) ]
+    [ /(90) +(18) &(8) BarleyKernel(barley_env(r / max(1, total)) * 0.88, beard_len * 0.88) ]
+    BarleyHead(r + 1, total, hlen, drp)
+  else ->
+    &(drp * 0.52) [ BarleyKernel(0.72, beard_len * 0.92) ]
+    [ +(18) BarleyKernel(0.62, beard_len * 0.82) ]
+    [ -(18) BarleyKernel(0.62, beard_len * 0.82) ];
+
+BarleyBlade(s, blen, bw, bend) :
+  when s == 0 ->
+    '(3) ContourSides(5) ContourV(0.30) !(bw) StartGC
+    &(bend * 0.4) F(blen / 6) BarleyBlade(1, blen, bw, bend)
+  when s < 6 ->
+    &(bend * (0.58 + 0.86 * ((s / 6) ^ 1.2)))
+    ContourV(0.30 * (1.0 - 0.55 * s / 6)) !(max(0.004, bw * (1.0 - 0.85 * s / 6))) F(blen / 6)
+    BarleyBlade(s + 1, blen, bw, bend)
+  else -> &(bend) !(0) F(0.03) EndGC;
+
+BarleyKernel(sc, alen) as
+  '(3) ContourSides(7) ContourCircle ScaleContour(1.18, 0.78) !(0) StartGC
+  !(barley_k(0.24, kernel_r * sc)) F(0.075 * sc)
+  !(barley_k(0.54, kernel_r * sc)) F(0.085 * sc)
+  !(barley_k(0.82, kernel_r * sc)) F(0.065 * sc)
+  !(0) F(0.035 * sc) EndGC
+  [ &(2.2) '(3) !(0.0046) F(alen * 0.36) &(2.6) !(0.0036) F(alen * 0.34) &(3.0) !(0.0024) F(alen * 0.30) ]
+  [ +(4) &(3.4) '(7) !(0.0038) F(alen * 0.28) &(3.8) !(0.0028) F(alen * 0.26) ];

@@ -1,0 +1,105 @@
+(* Dwarf Pomegranate (Punica granatum Nana): twiggy multi-stem ornamental
+   fruit shrub with gnarled woody canes, narrow glossy leaves, scarlet
+   trumpet blooms, and round red pomegranates topped by flared calyx crowns. *)
+
+let cane_len   = 0.34;
+let twig_len   = 0.23;
+let fork_ang   = 40.0;
+let leaf_len   = 0.24;
+let fruit_rad  = 0.125;
+let fruit_prob = 0.72;
+let bloom_sz   = 0.15;
+
+fn wob(i) = sin(i * 89.0 + 7.0);
+fn pom_r(u) = sin(clamp(u, 0.0, 1.0) * 180.0);
+
+settings {
+  derivations = 16;
+  width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = 0.045;
+}
+
+axiom:
+  '(2) !(0.064) F(0.08)
+  WoodRing(0, 5, 10, 36.0, 0.044)
+  WoodRing(0, 3, 48, 16.0, 0.048);
+
+WoodRing(k, cnt, a0, pt, w0) :
+  when k < cnt ->
+    [ /(a0 + k * (360.0 / cnt) + 12.0 * wob(k)) &(pt + 4.0 * wob(k * 3))
+      PomCane(cane_len * (0.94 + 0.10 * wob(k * 2)), w0, 4, k + 1) ]
+    WoodRing(k + 1, cnt, a0, pt, w0)
+  else -> empty;
+
+PomCane(cl, w, rem, sd) :
+  when rem > 1 ->
+    '(2) ContourCircle ContourSides(6) !(w) StartGC
+      F(cl * 0.52) +(9.0 * wob(sd * 5)) !(max(0.014, w * 0.82)) F(cl * 0.48)
+    EndGC
+    [ +(fork_ang + 5.0 * wob(sd)) ^(10) PomTwig(twig_len, max(0.012, w * 0.64), 2, sd) ]
+    [ -(fork_ang + 4.0 * wob(sd + 3)) ^(12) PomTwig(twig_len * 0.94, max(0.012, w * 0.64), 2, -sd) ]
+    NarrowSpray(leaf_len, sd)
+    PomFruitGate(fruit_rad, sd)
+    PomCane(cl * 0.88, max(0.015, w * 0.80), rem - 1, sd + 1)
+  else ->
+    '(2) ContourCircle ContourSides(5) !(w) StartGC F(cl * 0.78) !(0.010) EndGC
+    NarrowSpray(leaf_len * 0.90, sd + 2)
+    [ $ &(50) ScarletBloom(bloom_sz) ];
+
+PomTwig(tl, w, rem, sd) :
+  when rem > 1 ->
+    '(2) ContourCircle ContourSides(5) !(w) StartGC F(tl * 0.54) +(10.0 * wob(sd * 3)) !(max(0.010, w * 0.78)) F(tl * 0.46) EndGC
+    NarrowSpray(leaf_len * 0.88, sd)
+    PomTwig(tl * 0.80, max(0.010, w * 0.76), rem - 1, sd + 2)
+  else ->
+    '(2) ContourCircle ContourSides(5) !(w) StartGC F(tl * 0.68) !(0.008) EndGC
+    NarrowSpray(leaf_len * 0.82, sd)
+    [ $ &(44) ScarletBloom(bloom_sz * 0.92) ];
+
+PomFruitGate(fr, sd) :
+  when fr > 0.0 weight fruit_prob ->
+    [ $ &(116) +(22.0 * wob(sd)) Pomegranate(fr * (0.90 + 0.14 * abs(wob(sd)))) ]
+  when fr > 0.0 weight max(0.08, 1.0 - fruit_prob) ->
+    [ $ &(48) -(20.0 * wob(sd)) ScarletBloom(bloom_sz) ]
+  else -> empty;
+
+NarrowSpray(s, sd) :
+  when sd >= 0 ->
+    [ /(28) &(42) NarrowLeaf(s) ] [ /(148) &(44) NarrowLeaf(s * 0.94) ] [ /(268) &(40) NarrowLeaf(s * 0.92) ]
+  else ->
+    [ /(52) &(40) NarrowLeaf(s) ] [ /(174) &(46) NarrowLeaf(s * 0.94) ] [ /(296) &(42) NarrowLeaf(s * 0.92) ];
+
+Pomegranate(fr) as
+  '(2) ContourCircle ContourSides(5) !(0.010) StartGC F(fr * 1.15) &(12) EndGC
+  '(4) ContourCircle ContourSides(12) !(0) StartGC F(fr * 0.08)
+    !(fr * 1.56 * pom_r(0.20)) F(fr * 0.30)
+    !(fr * 2.02 * pom_r(0.45)) F(fr * 0.42)
+    !(fr * 2.00 * pom_r(0.62)) F(fr * 0.42)
+    !(fr * 1.48 * pom_r(0.82)) F(fr * 0.30)
+    !(fr * 0.62) F(fr * 0.18)
+    !(fr * 0.72) F(fr * 0.20)
+    !(0) F(fr * 0.06)
+  EndGC
+  [ /(0)   &(32) '(4) { . -(28) f(fr * 0.36) +(56) f(fr * 0.36) } ]
+  [ /(60)  &(32) '(4) { . -(28) f(fr * 0.36) +(56) f(fr * 0.36) } ]
+  [ /(120) &(32) '(4) { . -(28) f(fr * 0.36) +(56) f(fr * 0.36) } ]
+  [ /(180) &(32) '(4) { . -(28) f(fr * 0.36) +(56) f(fr * 0.36) } ]
+  [ /(240) &(32) '(4) { . -(28) f(fr * 0.36) +(56) f(fr * 0.36) } ]
+  [ /(300) &(32) '(4) { . -(28) f(fr * 0.36) +(56) f(fr * 0.36) } ];
+
+ScarletBloom(bs) as
+  '(4) ContourCircle ContourSides(7) !(bs * 0.16) StartGC F(bs * 0.34)
+    !(bs * 0.34) F(bs * 0.28)
+    !(bs * 0.42) F(bs * 0.18)
+    !(0) F(bs * 0.08)
+  EndGC
+  [ /(0)   &(54) '(4) { . -(24.2) f(bs * 0.30) +(16.1) f(bs * 0.34) +(134.8) f(bs * 0.34) } ]
+  [ /(72)  &(54) '(4) { . -(24.2) f(bs * 0.30) +(16.1) f(bs * 0.34) +(134.8) f(bs * 0.34) } ]
+  [ /(144) &(54) '(4) { . -(24.2) f(bs * 0.30) +(16.1) f(bs * 0.34) +(134.8) f(bs * 0.34) } ]
+  [ /(216) &(54) '(4) { . -(24.2) f(bs * 0.30) +(16.1) f(bs * 0.34) +(134.8) f(bs * 0.34) } ]
+  [ /(288) &(54) '(4) { . -(24.2) f(bs * 0.30) +(16.1) f(bs * 0.34) +(134.8) f(bs * 0.34) } ]
+  '(3) ContourCircle ContourSides(6) !(bs * 0.18) StartGC F(bs * 0.20) !(0) EndGC;
+
+NarrowLeaf(s) as
+  '(1) { . -(24.2) f(s * 0.219) +(16.1) f(s * 0.283) +(14.2) f(s * 0.282) +(16.5) f(s * 0.260) +(134.8) f(s * 0.260) +(16.5) f(s * 0.282) +(14.2) f(s * 0.283) };

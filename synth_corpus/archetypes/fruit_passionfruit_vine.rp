@@ -1,0 +1,94 @@
+(* Purple Passionfruit Vine (Passiflora edulis): vigorous climbing woody vine
+   spiraling cleanly around an upright stake with lush 3-lobed leaves,
+   curling tendrils, purple-and-yellow ContourCup blossoms, and plump oval
+   purple pinched-GC fruits. *)
+
+let stake_h   = 2.75;
+let vine_step = 0.19;
+let vine_rad  = 0.15;
+let leaf_sz   = 0.56;
+let fruit_rad = 0.145;
+let fruit_len = 0.34;
+let bloom_sz  = 0.28;
+
+fn wob(i) = sin(i * 59.0 + 17.0);
+fn oval_r(u) = sin(clamp(u, 0.0, 1.0) * 180.0);
+fn px_horiz(r, dt) = 2.0 * r * sin(dt * 0.5);
+fn px_chord(r, dy, dt) = sqrt(px_horiz(r, dt) * px_horiz(r, dt) + dy * dy);
+fn px_tilt(r, dy, dt) = atan2(px_horiz(r, dt), dy);
+
+settings {
+  derivations = 18;
+  width_scale = 1;
+  elasticity = 0;
+}
+
+axiom:
+  [ '(2) ContourCircle ContourSides(8) !(0.064) StartGC F(stake_h * 0.55) !(0.056) F(stake_h * 0.45) !(0.014) EndGC ]
+  /(12) f(0.10)
+  PassHelix(0, 13, 0.036);
+
+PassHelix(k, maxk, w) :
+  when k < maxk ->
+    [ &(90) f(vine_rad) ^(90)
+      [ /(34.0) -(px_tilt(vine_rad, vine_step, 68.0))
+        VineWood(px_chord(vine_rad, vine_step, 68.0), w) ]
+      &(52) PassNode(k, leaf_sz * (1.04 - k * 0.02)) ]
+    /(68.0) f(vine_step)
+    PassHelix(k + 1, maxk, max(0.018, w * 0.95))
+  else ->
+    [ &(90) f(vine_rad) ^(90)
+      [ /(35) &(40) PassLeaf(leaf_sz * 0.80) ]
+      [ /(195) &(42) PassLeaf(leaf_sz * 0.74) ]
+      CoilTendril(0.28) ];
+
+VineWood(ds, w) as
+  '(2) ContourCircle ContourSides(6) !(w) StartGC F(ds * 0.50) !(w * 0.97) F(ds * 0.50) EndGC;
+
+PassNode(k, sz) :
+  when k == 2 || k == 4 || k == 6 || k == 8 ->
+    '(1) ContourCircle ContourSides(5) !(0.013) StartGC F(0.22) &(12) EndGC
+    [ &(12) PassLeaf(sz) ]
+    [ /(42) CoilTendril(0.30) ]
+    [ $ &(130) +(20.0 * wob(k)) PassionFruit(fruit_rad * (0.94 + 0.08 * wob(k)), fruit_len) ]
+  when k == 7 || k == 9 || k == 11 ->
+    '(1) ContourCircle ContourSides(5) !(0.013) StartGC F(0.22) &(10) EndGC
+    [ &(14) PassLeaf(sz * 0.94) ]
+    [ /(38) CoilTendril(0.26) ]
+    [ $ &(52) -(18.0 * wob(k)) PassionBloom(bloom_sz) ]
+  else ->
+    '(1) ContourCircle ContourSides(5) !(0.013) StartGC F(0.18) &(10) EndGC
+    [ &(16) PassLeaf(sz * 0.96) ]
+    [ /(28) CoilTendril(0.24) ];
+
+CoilTendril(tl) as
+  '(1) ContourCircle ContourSides(4) !(0.007) StartGC
+    F(tl * 0.24) +(32) &(20) F(tl * 0.22) +(42) &(22) F(tl * 0.20)
+    +(48) &(20) F(tl * 0.16) +(52) &(16) F(tl * 0.12) !(0)
+  EndGC;
+
+PassionFruit(fr, fl) as
+  '(1) ContourCircle ContourSides(5) !(0.013) StartGC F(fl * 0.24) &(14) EndGC
+  '(6) ContourCircle ContourSides(11) !(0) StartGC F(fl * 0.08)
+    !(fr * 1.50 * oval_r(0.18)) F(fl * 0.20)
+    !(fr * 2.02 * oval_r(0.45)) F(fl * 0.24)
+    !(fr * 2.00 * oval_r(0.65)) F(fl * 0.22)
+    !(fr * 1.40 * oval_r(0.84)) F(fl * 0.18)
+    !(0) F(fl * 0.08)
+  EndGC;
+
+PassionBloom(bs) as
+  [ /(0)   &(76) '(6) ContourCup(0.32) ContourSides(6) !(bs * 0.16) StartGC F(bs * 0.30) !(bs * 0.48) F(bs * 0.36) !(0) EndGC ]
+  [ /(72)  &(76) '(6) ContourCup(0.32) ContourSides(6) !(bs * 0.16) StartGC F(bs * 0.30) !(bs * 0.48) F(bs * 0.36) !(0) EndGC ]
+  [ /(144) &(76) '(6) ContourCup(0.32) ContourSides(6) !(bs * 0.16) StartGC F(bs * 0.30) !(bs * 0.48) F(bs * 0.36) !(0) EndGC ]
+  [ /(216) &(76) '(6) ContourCup(0.32) ContourSides(6) !(bs * 0.16) StartGC F(bs * 0.30) !(bs * 0.48) F(bs * 0.36) !(0) EndGC ]
+  [ /(288) &(76) '(6) ContourCup(0.32) ContourSides(6) !(bs * 0.16) StartGC F(bs * 0.30) !(bs * 0.48) F(bs * 0.36) !(0) EndGC ]
+  [ /(36)  &(62) '(3) { . -(24.2) f(bs * 0.24) +(16.1) f(bs * 0.30) +(134.8) f(bs * 0.30) } ]
+  [ /(108) &(62) '(3) { . -(24.2) f(bs * 0.24) +(16.1) f(bs * 0.30) +(134.8) f(bs * 0.30) } ]
+  [ /(180) &(62) '(3) { . -(24.2) f(bs * 0.24) +(16.1) f(bs * 0.30) +(134.8) f(bs * 0.30) } ]
+  [ /(252) &(62) '(3) { . -(24.2) f(bs * 0.24) +(16.1) f(bs * 0.30) +(134.8) f(bs * 0.30) } ]
+  [ /(324) &(62) '(3) { . -(24.2) f(bs * 0.24) +(16.1) f(bs * 0.30) +(134.8) f(bs * 0.30) } ]
+  '(3) ContourCircle ContourSides(6) !(bs * 0.22) StartGC F(bs * 0.24) !(0) EndGC;
+
+PassLeaf(s) as
+  '(1) { . -(60.9) f(s * 0.206) +(1.4) f(s * 0.394) +(83.5) f(s * 0.197) +(86.0) f(s * 0.234) -(113.6) f(s * 0.321) +(37.3) f(s * 0.216) +(16.5) f(s * 0.156) +(79.6) f(s * 0.156) +(16.5) f(s * 0.216) +(37.3) f(s * 0.321) -(113.6) f(s * 0.234) +(86.0) f(s * 0.197) +(83.5) f(s * 0.394) };
