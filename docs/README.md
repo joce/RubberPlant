@@ -10,6 +10,7 @@
 - [`bp4-baseline-report.md`](bp4-baseline-report.md): BP.4 `benchmarks/v1/` zero-training baseline report and 180-specimen human visual grading analysis.
 - [`bp4-benchmark-v2.md`](bp4-benchmark-v2.md): frozen `benchmarks/v2/` specification (snapshotted hero starters, evaluator `v2`, Prompt Pack `v2`, calibrated VLM visual judge, and `4C` CMA-ES evaluation closeout).
 - [`bp4-v2-baseline-report.md`](bp4-v2-baseline-report.md): BP.4 `benchmarks/v2/` peak-thinking zero-training baseline report, calibrated VLM visual judge results, and Stage `4C` CMA-ES evaluation summary.
+- [`bp5-model-v1.md`](bp5-model-v1.md): BP.5 specification covering `Qwen3.5-4B` base selection & local zero-shot baseline, frozen `gen_unseen.json`, pure F# `RubberPlant.Synth`, `train`-only `synth_corpus/` expansion, leakage-proof multi-turn synthetic datasets, and Colab bf16 LoRA SFT + gated Native AOT GRPO/RLVR.
 - [`roadmap.md`](roadmap.md): milestones.
 - [`battle-plan.md`](battle-plan.md): multi-phase plan from core hardening and 3D viewer through AI/ML workflows.
 - [`abop-notes.md`](abop-notes.md): ABOP errata candidates, `cpfg` verification findings, and modeling notes.
