@@ -7218,6 +7218,3515 @@
           "description": "Height of supporting bark pedestal"
         }
       }
+    },
+    {
+      "species_id": "grass_barley_awn",
+      "category": "grasses",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/grass_barley_awn.rp",
+      "sha256": "c6a9cb7f1aa06f0870f4406079c98202a01b50a951fcda9d2ea1b0e66eea8e32",
+      "common_name": "Bearded Barley Tuft",
+      "botanical_name": "Hordeum vulgare",
+      "description": "Dense upright tuft of jointed golden stems crowned by compact nodding barley heads bristling with long fine awns.",
+      "tags": [
+        "cereal",
+        "bearded",
+        "awned",
+        "nodding-head",
+        "golden"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "barley_culms": {
+          "min": 14.0,
+          "max": 26.0,
+          "default": 20.0,
+          "scale": "linear",
+          "description": "Count of jointed golden barley culms"
+        },
+        "barley_tall": {
+          "min": 3.0,
+          "max": 4.8,
+          "default": 3.85,
+          "scale": "linear",
+          "description": "Height of upright barley stems"
+        },
+        "head_rows": {
+          "min": 6.0,
+          "max": 11.0,
+          "default": 9.0,
+          "scale": "linear",
+          "description": "Number of stacked spikelet tiers per head"
+        },
+        "head_len": {
+          "min": 0.72,
+          "max": 1.18,
+          "default": 0.92,
+          "scale": "linear",
+          "description": "Length of compact nodding barley head"
+        },
+        "beard_len": {
+          "min": 0.85,
+          "max": 1.65,
+          "default": 1.25,
+          "scale": "linear",
+          "description": "Length of sweeping parallel barley awns"
+        },
+        "nod_angle": {
+          "min": 9.5,
+          "max": 17.5,
+          "default": 13.5,
+          "scale": "linear",
+          "description": "Nodding bend angle of ripe barley heads"
+        },
+        "kernel_r": {
+          "min": 0.052,
+          "max": 0.085,
+          "default": 0.068,
+          "scale": "linear",
+          "description": "Radius of plump barley kernels"
+        }
+      }
+    },
+    {
+      "species_id": "grass_black_mondo",
+      "category": "grasses",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/grass_black_mondo.rp",
+      "sha256": "c73de89cf5c880946004dbf6bbce755bdf239ad2e41f44f94db705431c06a759",
+      "common_name": "Mondo Grass Rosette",
+      "botanical_name": "Ophiopogon planiscapus",
+      "description": "Low dense rosette mound of smoothly recurved narrow strap blades interspersed with short dark berry spikes.",
+      "tags": [
+        "rosette",
+        "dark-foliage",
+        "recurved",
+        "berry-spike",
+        "low-mound"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "strap_count": {
+          "min": 68.0,
+          "max": 124.0,
+          "default": 96.0,
+          "scale": "linear",
+          "description": "Count of recurved dark strap blades"
+        },
+        "strap_len": {
+          "min": 1.4,
+          "max": 2.35,
+          "default": 1.85,
+          "scale": "linear",
+          "description": "Length of arching narrow strap leaves"
+        },
+        "strap_width": {
+          "min": 0.06,
+          "max": 0.108,
+          "default": 0.082,
+          "scale": "linear",
+          "description": "Base width of dark strap blades"
+        },
+        "strap_curl": {
+          "min": 5.6,
+          "max": 9.6,
+          "default": 7.6,
+          "scale": "linear",
+          "description": "Smooth downward recurve angle of straps"
+        },
+        "spike_count": {
+          "min": 4.0,
+          "max": 10.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Count of short dark berry spikes"
+        },
+        "spike_tall": {
+          "min": 1.1,
+          "max": 1.85,
+          "default": 1.48,
+          "scale": "linear",
+          "description": "Height of flower and berry stalks"
+        },
+        "berry_rad": {
+          "min": 0.064,
+          "max": 0.115,
+          "default": 0.088,
+          "scale": "linear",
+          "description": "Radius of glossy spherical berries"
+        }
+      }
+    },
+    {
+      "species_id": "grass_blue_fescue",
+      "category": "grasses",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/grass_blue_fescue.rp",
+      "sha256": "981c30e4bf106d87ce10eee2fbaac58dd44a3c35e8ba12655a97aab1f3dcae0e",
+      "common_name": "Blue Fescue Dome",
+      "botanical_name": "Festuca glauca",
+      "description": "Compact hemispherical hedgehog-like cushion dome of hundreds of fine radiating spiky needle blades.",
+      "tags": [
+        "cushion",
+        "dome",
+        "glaucous-blue",
+        "spiky",
+        "ornamental"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "needle_count": {
+          "min": 160.0,
+          "max": 320.0,
+          "default": 240.0,
+          "scale": "linear",
+          "description": "Count of radiating blue needle blades"
+        },
+        "needle_len": {
+          "min": 1.2,
+          "max": 2.1,
+          "default": 1.65,
+          "scale": "linear",
+          "description": "Length of spiky radiating blades"
+        },
+        "needle_width": {
+          "min": 0.028,
+          "max": 0.052,
+          "default": 0.038,
+          "scale": "linear",
+          "description": "Base thickness of fine needle blades"
+        },
+        "dome_curve": {
+          "min": 1.2,
+          "max": 4.2,
+          "default": 2.6,
+          "scale": "linear",
+          "description": "Outward curvature of dome needles"
+        },
+        "cushion_rad": {
+          "min": 0.24,
+          "max": 0.46,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Radius of the compact basal mound"
+        },
+        "dry_ring": {
+          "min": 20.0,
+          "max": 44.0,
+          "default": 32.0,
+          "scale": "linear",
+          "description": "Count of short golden basal skirt blades"
+        }
+      }
+    },
+    {
+      "species_id": "grass_common_rush",
+      "category": "grasses",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/grass_common_rush.rp",
+      "sha256": "35add247c7e33e271471a3ff1da26b5f7bf2e3da74b3ec4b2b218bc6365ab6b1",
+      "common_name": "Soft Marsh Rush",
+      "botanical_name": "Juncus effusus",
+      "description": "Dense wetland sunburst of smooth cylindrical upright-to-curving rush stems with lateral sub-apical flower tufts.",
+      "tags": [
+        "wetland",
+        "rush",
+        "cylindrical",
+        "sub-apical",
+        "sunburst"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "rush_stems": {
+          "min": 52.0,
+          "max": 98.0,
+          "default": 76.0,
+          "scale": "linear",
+          "description": "Count of cylindrical leafless rush stems"
+        },
+        "rush_height": {
+          "min": 3.5,
+          "max": 5.8,
+          "default": 4.65,
+          "scale": "linear",
+          "description": "Average height of soft marsh rush stems"
+        },
+        "rush_radius": {
+          "min": 0.032,
+          "max": 0.058,
+          "default": 0.044,
+          "scale": "linear",
+          "description": "Base radius of smooth rush stems"
+        },
+        "rush_arch": {
+          "min": 1.4,
+          "max": 4.0,
+          "default": 2.6,
+          "scale": "linear",
+          "description": "Gentle arching curve along upper stems"
+        },
+        "tuft_ratio": {
+          "min": 0.66,
+          "max": 0.86,
+          "default": 0.78,
+          "scale": "linear",
+          "description": "Relative stem height of lateral flower tuft"
+        },
+        "flare_spread": {
+          "min": 15.0,
+          "max": 30.0,
+          "default": 22.0,
+          "scale": "linear",
+          "description": "Outward sunburst tilt across the clump"
+        }
+      }
+    },
+    {
+      "species_id": "grass_foxtail_millet",
+      "category": "grasses",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/grass_foxtail_millet.rp",
+      "sha256": "be28b2a7ee036ed8e9432de0a1e753b750facce40949e3ea1f5d627482be8aed",
+      "common_name": "Foxtail Millet Clump",
+      "botanical_name": "Setaria italica",
+      "description": "Leafy arching culms crowned by thick drooping fuzzy cylindrical foxtail seed spikes.",
+      "tags": [
+        "cereal",
+        "foxtail",
+        "fuzzy-spike",
+        "bristled",
+        "drooping"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "millet_culms": {
+          "min": 8.0,
+          "max": 15.0,
+          "default": 11.0,
+          "scale": "linear",
+          "description": "Count of sturdy leafy millet culms"
+        },
+        "millet_height": {
+          "min": 3.2,
+          "max": 5.1,
+          "default": 4.15,
+          "scale": "linear",
+          "description": "Average height of millet stems"
+        },
+        "spike_long": {
+          "min": 0.95,
+          "max": 1.65,
+          "default": 1.28,
+          "scale": "linear",
+          "description": "Length of thick fuzzy cylindrical spike"
+        },
+        "spike_fat": {
+          "min": 0.125,
+          "max": 0.21,
+          "default": 0.165,
+          "scale": "linear",
+          "description": "Radial fullness of foxtail seed lobes"
+        },
+        "spike_droop": {
+          "min": 10.0,
+          "max": 17.5,
+          "default": 13.8,
+          "scale": "linear",
+          "description": "Drooping nod angle of heavy seed spikes"
+        },
+        "bristle_len": {
+          "min": 0.1,
+          "max": 0.24,
+          "default": 0.16,
+          "scale": "linear",
+          "description": "Length of fine fuzz bristles on spikes"
+        },
+        "millet_blades": {
+          "min": 16.0,
+          "max": 32.0,
+          "default": 24.0,
+          "scale": "linear",
+          "description": "Count of basal green ribbon blades"
+        }
+      }
+    },
+    {
+      "species_id": "grass_giant_reed",
+      "category": "grasses",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/grass_giant_reed.rp",
+      "sha256": "4a6acbd18aeee19a54434ff4366aa33b40446bde0347598ea0bbcb0933d53d94",
+      "common_name": "Giant Mediterranean Reed",
+      "botanical_name": "Arundo donax",
+      "description": "Towering hollow jointed leafy canes lined with broad alternating arching blades and tall feathery terminal plumes.",
+      "tags": [
+        "reed",
+        "hollow-cane",
+        "leafy",
+        "plume",
+        "towering"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "reed_canes": {
+          "min": 6.0,
+          "max": 12.0,
+          "default": 9.0,
+          "scale": "linear",
+          "description": "Count of towering jointed reed canes"
+        },
+        "reed_height": {
+          "min": 5.6,
+          "max": 8.6,
+          "default": 7.2,
+          "scale": "linear",
+          "description": "Average height of giant reed canes"
+        },
+        "reed_radius": {
+          "min": 0.088,
+          "max": 0.14,
+          "default": 0.112,
+          "scale": "linear",
+          "description": "Base radius of hollow reed stems"
+        },
+        "reed_nodes": {
+          "min": 10.0,
+          "max": 15.0,
+          "default": 13.0,
+          "scale": "linear",
+          "description": "Number of leafy nodes along each cane"
+        },
+        "reed_blade_l": {
+          "min": 1.85,
+          "max": 3.05,
+          "default": 2.45,
+          "scale": "linear",
+          "description": "Length of alternating broad reed blades"
+        },
+        "reed_blade_w": {
+          "min": 0.11,
+          "max": 0.19,
+          "default": 0.148,
+          "scale": "linear",
+          "description": "Base width of reed ribbon blades"
+        },
+        "reed_plume": {
+          "min": 1.35,
+          "max": 2.25,
+          "default": 1.85,
+          "scale": "linear",
+          "description": "Length of terminal feathery reed plume"
+        }
+      }
+    },
+    {
+      "species_id": "grass_lemongrass_tuft",
+      "category": "grasses",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/grass_lemongrass_tuft.rp",
+      "sha256": "d933152682db87b0131fa157f916376c84500b523240357767c8ebeb76821d2b",
+      "common_name": "Lemongrass Clump",
+      "botanical_name": "Cymbopogon citratus",
+      "description": "Bulbous clustered pale basal stalks fanning out into a lush arching fountain of sharp ribbon blades.",
+      "tags": [
+        "culinary",
+        "bulbous-base",
+        "fountain",
+        "ribbon-blade",
+        "tropical"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "query-position"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stalk_count": {
+          "min": 11.0,
+          "max": 21.0,
+          "default": 16.0,
+          "scale": "linear",
+          "description": "Count of clustered bulbous basal stalks"
+        },
+        "bulb_radius": {
+          "min": 0.105,
+          "max": 0.185,
+          "default": 0.145,
+          "scale": "linear",
+          "description": "Swollen radius of pale basal pseudostems"
+        },
+        "bulb_height": {
+          "min": 0.65,
+          "max": 1.15,
+          "default": 0.88,
+          "scale": "linear",
+          "description": "Height of pale bulbous stalk collars"
+        },
+        "blades_per": {
+          "min": 4.0,
+          "max": 8.0,
+          "default": 6.0,
+          "scale": "linear",
+          "description": "Number of arching blades per pseudostem"
+        },
+        "blade_reach": {
+          "min": 2.6,
+          "max": 4.3,
+          "default": 3.45,
+          "scale": "linear",
+          "description": "Length of sharp tapering fountain blades"
+        },
+        "blade_wide": {
+          "min": 0.064,
+          "max": 0.115,
+          "default": 0.088,
+          "scale": "linear",
+          "description": "Base width of V-keeled ribbon blades"
+        },
+        "blade_droop": {
+          "min": 7.6,
+          "max": 13.8,
+          "default": 10.6,
+          "scale": "linear",
+          "description": "Outward arching bend of lemongrass blades"
+        }
+      }
+    },
+    {
+      "species_id": "grass_maize_cornstalk",
+      "category": "grasses",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/grass_maize_cornstalk.rp",
+      "sha256": "d58cd45799f1d42ebea8cf3cb8abe9e77a5997a1a9b35eb5d73090a227cc8e03",
+      "common_name": "Tall Maize Stalk",
+      "botanical_name": "Zea mays",
+      "description": "Stout jointed tall cane with broad alternating arching ribbon leaves, husked side ears, and a branching apical tassel.",
+      "tags": [
+        "cereal",
+        "cornstalk",
+        "husked-ear",
+        "tassel",
+        "prop-roots"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stalk_height": {
+          "min": 4.8,
+          "max": 7.6,
+          "default": 6.2,
+          "scale": "linear",
+          "description": "Total height of the jointed maize stalk"
+        },
+        "stalk_radius": {
+          "min": 0.1,
+          "max": 0.17,
+          "default": 0.135,
+          "scale": "linear",
+          "description": "Base radius of the stout cornstalk"
+        },
+        "leaf_count": {
+          "min": 8.0,
+          "max": 14.0,
+          "default": 11.0,
+          "scale": "linear",
+          "description": "Number of alternating node leaves"
+        },
+        "leaf_len": {
+          "min": 2.0,
+          "max": 3.3,
+          "default": 2.65,
+          "scale": "linear",
+          "description": "Length of broad arching maize leaves"
+        },
+        "leaf_width": {
+          "min": 0.2,
+          "max": 0.38,
+          "default": 0.3,
+          "scale": "linear",
+          "description": "Base width of cupped maize ribbon leaves"
+        },
+        "ear_count": {
+          "min": 1.0,
+          "max": 3.0,
+          "default": 2.0,
+          "scale": "linear",
+          "description": "Count of husked lateral corn ears"
+        },
+        "ear_len": {
+          "min": 0.8,
+          "max": 1.35,
+          "default": 1.05,
+          "scale": "linear",
+          "description": "Length of each husked side ear"
+        },
+        "tassel_arms": {
+          "min": 5.0,
+          "max": 10.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Number of radiating apical tassel spikes"
+        }
+      }
+    },
+    {
+      "species_id": "grass_oat_panicle",
+      "category": "grasses",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/grass_oat_panicle.rp",
+      "sha256": "862d28442a05b7dc415945eab99c0d8bb676a93dce83c3c0ed94bd662d2f4011",
+      "common_name": "Wild Oat Clump",
+      "botanical_name": "Avena sativa",
+      "description": "Slender upright culms topped by airy open pyramidal branching panicles of dangling teardrop oat spikelets.",
+      "tags": [
+        "cereal",
+        "airy-panicle",
+        "teardrop",
+        "pendant",
+        "open"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "oat_culms": {
+          "min": 10.0,
+          "max": 20.0,
+          "default": 15.0,
+          "scale": "linear",
+          "description": "Count of slender upright oat culms"
+        },
+        "oat_height": {
+          "min": 3.6,
+          "max": 5.6,
+          "default": 4.6,
+          "scale": "linear",
+          "description": "Average height of oat stems"
+        },
+        "oat_leaves": {
+          "min": 18.0,
+          "max": 34.0,
+          "default": 26.0,
+          "scale": "linear",
+          "description": "Count of basal green blades"
+        },
+        "panicle_tall": {
+          "min": 1.2,
+          "max": 2.1,
+          "default": 1.65,
+          "scale": "linear",
+          "description": "Height of the open pyramidal panicle"
+        },
+        "branch_fan": {
+          "min": 28.0,
+          "max": 48.0,
+          "default": 38.0,
+          "scale": "linear",
+          "description": "Spreading angle of lateral oat branches"
+        },
+        "drop_size": {
+          "min": 0.052,
+          "max": 0.088,
+          "default": 0.068,
+          "scale": "linear",
+          "description": "Radius scale of dangling teardrop spikelets"
+        }
+      }
+    },
+    {
+      "species_id": "grass_pampas_plume",
+      "category": "grasses",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/grass_pampas_plume.rp",
+      "sha256": "13dc3acfa229a6d6813500bb2575939b43aa6b69b6de37766111520e4c1cb46b",
+      "common_name": "Pampas Grass",
+      "botanical_name": "Cortaderia selloana",
+      "description": "Monumental fountain tussock of long cascading blades topped by tall feathery cream-gold terminal flower plumes.",
+      "tags": [
+        "plume",
+        "fountain",
+        "ornamental",
+        "feathery",
+        "arching"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "pampas_blades": {
+          "min": 64.0,
+          "max": 128.0,
+          "default": 96.0,
+          "scale": "linear",
+          "description": "Count of cascading green and gold fountain blades"
+        },
+        "pampas_culms": {
+          "min": 6.0,
+          "max": 12.0,
+          "default": 9.0,
+          "scale": "linear",
+          "description": "Count of tall flowering plume culms"
+        },
+        "blade_reach": {
+          "min": 3.4,
+          "max": 5.8,
+          "default": 4.6,
+          "scale": "linear",
+          "description": "Length of arching saw-edged ribbon blades"
+        },
+        "blade_w": {
+          "min": 0.065,
+          "max": 0.115,
+          "default": 0.088,
+          "scale": "linear",
+          "description": "Base width of fountain blades"
+        },
+        "blade_curve": {
+          "min": 5.5,
+          "max": 9.8,
+          "default": 7.8,
+          "scale": "linear",
+          "description": "Per-segment outward arch angle of blades"
+        },
+        "plume_tall": {
+          "min": 5.8,
+          "max": 8.8,
+          "default": 7.4,
+          "scale": "linear",
+          "description": "Total height of flowering plume stalks"
+        },
+        "plume_body": {
+          "min": 1.6,
+          "max": 2.9,
+          "default": 2.35,
+          "scale": "linear",
+          "description": "Length of cream-gold pyramidal flower plume"
+        },
+        "silk_fan": {
+          "min": 20.0,
+          "max": 36.0,
+          "default": 28.0,
+          "scale": "linear",
+          "description": "Divergence angle of feathery silk wisps"
+        }
+      }
+    },
+    {
+      "species_id": "grass_quaking_briza",
+      "category": "grasses",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/grass_quaking_briza.rp",
+      "sha256": "be8e919ced3ca81e2295e712067de8acd871d55f58531edaebb9386e67701893",
+      "common_name": "Greater Quaking Grass",
+      "botanical_name": "Briza maxima",
+      "description": "Graceful slender tufted culms holding airy panicles of plump dangling heart-shaped pinched-GC spikelets.",
+      "tags": [
+        "pendant",
+        "heart-spikelet",
+        "airy",
+        "ornamental",
+        "meadow"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "briza_culms": {
+          "min": 11.0,
+          "max": 22.0,
+          "default": 16.0,
+          "scale": "linear",
+          "description": "Count of slender flowering culms"
+        },
+        "briza_height": {
+          "min": 2.8,
+          "max": 4.5,
+          "default": 3.65,
+          "scale": "linear",
+          "description": "Average height of quaking grass stems"
+        },
+        "briza_blades": {
+          "min": 22.0,
+          "max": 46.0,
+          "default": 34.0,
+          "scale": "linear",
+          "description": "Count of soft basal green blades"
+        },
+        "heart_size": {
+          "min": 0.1,
+          "max": 0.17,
+          "default": 0.135,
+          "scale": "linear",
+          "description": "Radius scale of plump heart-shaped spikelets"
+        },
+        "stalk_sway": {
+          "min": 3.2,
+          "max": 6.6,
+          "default": 4.8,
+          "scale": "linear",
+          "description": "Graceful nodding sway along upper culms"
+        },
+        "panicle_open": {
+          "min": 24.0,
+          "max": 44.0,
+          "default": 34.0,
+          "scale": "linear",
+          "description": "Spread angle of hair-fine pedicels"
+        }
+      }
+    },
+    {
+      "species_id": "grass_rice_panicle",
+      "category": "grasses",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/grass_rice_panicle.rp",
+      "sha256": "0d4b1dae6105c8bc471eea057a1b5ac3ccdbf7d32ef2ecfbb68a17fb8fdd73ef",
+      "common_name": "Paddy Rice Clump",
+      "botanical_name": "Oryza sativa",
+      "description": "Tufted upright slender culms bending heavily under gracefully nodding branching golden grain panicles.",
+      "tags": [
+        "cereal",
+        "paddy",
+        "nodding-panicle",
+        "golden-grain",
+        "tuft"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "rice_culms": {
+          "min": 12.0,
+          "max": 24.0,
+          "default": 18.0,
+          "scale": "linear",
+          "description": "Count of slender fruiting rice culms"
+        },
+        "rice_height": {
+          "min": 3.2,
+          "max": 5.2,
+          "default": 4.2,
+          "scale": "linear",
+          "description": "Height of rice stalks before nodding"
+        },
+        "rice_blades": {
+          "min": 22.0,
+          "max": 44.0,
+          "default": 34.0,
+          "scale": "linear",
+          "description": "Count of narrow basal green leaves"
+        },
+        "panicle_len": {
+          "min": 0.95,
+          "max": 1.6,
+          "default": 1.25,
+          "scale": "linear",
+          "description": "Length of branching golden grain panicles"
+        },
+        "rice_nod": {
+          "min": 8.0,
+          "max": 15.0,
+          "default": 11.5,
+          "scale": "linear",
+          "description": "Cumulative nod curvature of heavy heads"
+        },
+        "grain_scale": {
+          "min": 0.036,
+          "max": 0.062,
+          "default": 0.048,
+          "scale": "linear",
+          "description": "Radius scale of individual rice grains"
+        }
+      }
+    },
+    {
+      "species_id": "grass_sorghum_broom",
+      "category": "grasses",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/grass_sorghum_broom.rp",
+      "sha256": "ae63a5532d499df3aa9dd9ad96f7eb92f697610620b8167abdf1ae9f75be0260",
+      "common_name": "Grain Sorghum Stalks",
+      "botanical_name": "Sorghum bicolor",
+      "description": "Cluster of sturdy tall broad-leaved canes each bearing a dense heavy club-shaped reddish-gold seed head.",
+      "tags": [
+        "cereal",
+        "club-head",
+        "reddish-gold",
+        "broad-leaf",
+        "cane"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "sorghum_canes": {
+          "min": 4.0,
+          "max": 9.0,
+          "default": 6.0,
+          "scale": "linear",
+          "description": "Count of sturdy sorghum canes"
+        },
+        "sorghum_height": {
+          "min": 4.2,
+          "max": 6.6,
+          "default": 5.4,
+          "scale": "linear",
+          "description": "Height of broadleaf sorghum stalks"
+        },
+        "cane_thick": {
+          "min": 0.088,
+          "max": 0.145,
+          "default": 0.115,
+          "scale": "linear",
+          "description": "Base radius of sorghum canes"
+        },
+        "leaf_pairs": {
+          "min": 6.0,
+          "max": 10.0,
+          "default": 8.0,
+          "scale": "linear",
+          "description": "Number of broad node leaves per cane"
+        },
+        "leaf_reach": {
+          "min": 1.8,
+          "max": 2.9,
+          "default": 2.35,
+          "scale": "linear",
+          "description": "Length of cupped arching sorghum leaves"
+        },
+        "club_len": {
+          "min": 0.88,
+          "max": 1.5,
+          "default": 1.18,
+          "scale": "linear",
+          "description": "Length of dense club-shaped seed head"
+        },
+        "club_girth": {
+          "min": 0.28,
+          "max": 0.48,
+          "default": 0.38,
+          "scale": "linear",
+          "description": "Radial fullness of sorghum seed head"
+        }
+      }
+    },
+    {
+      "species_id": "grass_sugarcane_clump",
+      "category": "grasses",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/grass_sugarcane_clump.rp",
+      "sha256": "100158927d3748967fb4a000a511d341b30ff282cb802d5871f5a349393689ed",
+      "common_name": "Sugarcane Stand",
+      "botanical_name": "Saccharum officinarum",
+      "description": "Cluster of thick smooth jointed canes crowned by dense apical bursts of long gracefully arching ribbon blades.",
+      "tags": [
+        "cane",
+        "jointed",
+        "tropical",
+        "crown-blades",
+        "clump"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "cane_count": {
+          "min": 5.0,
+          "max": 11.0,
+          "default": 8.0,
+          "scale": "linear",
+          "description": "Number of smooth jointed canes in the stand"
+        },
+        "cane_height": {
+          "min": 4.2,
+          "max": 7.0,
+          "default": 5.6,
+          "scale": "linear",
+          "description": "Average height of sugarcane stems"
+        },
+        "cane_radius": {
+          "min": 0.095,
+          "max": 0.155,
+          "default": 0.125,
+          "scale": "linear",
+          "description": "Base radius of thick jointed canes"
+        },
+        "node_count": {
+          "min": 8.0,
+          "max": 14.0,
+          "default": 11.0,
+          "scale": "linear",
+          "description": "Number of internode segments per cane"
+        },
+        "crown_blades": {
+          "min": 10.0,
+          "max": 18.0,
+          "default": 14.0,
+          "scale": "linear",
+          "description": "Count of apical crown ribbon blades"
+        },
+        "blade_span": {
+          "min": 2.2,
+          "max": 3.6,
+          "default": 2.95,
+          "scale": "linear",
+          "description": "Length of arching crown leaves"
+        },
+        "blade_broad": {
+          "min": 0.1,
+          "max": 0.17,
+          "default": 0.135,
+          "scale": "linear",
+          "description": "Base width of V-keeled sugarcane blades"
+        }
+      }
+    },
+    {
+      "species_id": "grass_switchgrass_cloud",
+      "category": "grasses",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/grass_switchgrass_cloud.rp",
+      "sha256": "e04572e574474e2d9d25aba6cc5b51c0cf5eaf0e95911a705eb074ddb7fc9be0",
+      "common_name": "Prairie Switchgrass",
+      "botanical_name": "Panicum virgatum",
+      "description": "Stiff upright columnar prairie grass clump exploding into fine airy multi-order seed-panicle clouds.",
+      "tags": [
+        "prairie",
+        "columnar",
+        "airy-cloud",
+        "panicle",
+        "ornamental"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "switch_culms": {
+          "min": 11.0,
+          "max": 22.0,
+          "default": 16.0,
+          "scale": "linear",
+          "description": "Count of upright flowering culms"
+        },
+        "switch_blades": {
+          "min": 44.0,
+          "max": 84.0,
+          "default": 64.0,
+          "scale": "linear",
+          "description": "Count of columnar V-keeled blades"
+        },
+        "clump_height": {
+          "min": 4.0,
+          "max": 6.4,
+          "default": 5.2,
+          "scale": "linear",
+          "description": "Height of stiff prairie grass clump"
+        },
+        "cloud_span": {
+          "min": 1.4,
+          "max": 2.5,
+          "default": 1.95,
+          "scale": "linear",
+          "description": "Length of airy terminal panicle cloud"
+        },
+        "cloud_spread": {
+          "min": 26.0,
+          "max": 42.0,
+          "default": 34.0,
+          "scale": "linear",
+          "description": "Opening angle of fine panicle sprays"
+        },
+        "blade_len_s": {
+          "min": 2.6,
+          "max": 4.2,
+          "default": 3.45,
+          "scale": "linear",
+          "description": "Length of upright fountain blades"
+        },
+        "blade_w_s": {
+          "min": 0.05,
+          "max": 0.088,
+          "default": 0.068,
+          "scale": "linear",
+          "description": "Base width of V-keeled blades"
+        }
+      }
+    },
+    {
+      "species_id": "flower_allium_globe",
+      "category": "flowers",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/flower_allium_globe.rp",
+      "sha256": "0a1264f931f19941d3644b82e4639c2e8bfa36f0b57660378627c78b604a0ea7",
+      "common_name": "Giant Allium Globe",
+      "botanical_name": "Allium giganteum",
+      "description": "Recurved basal strap leaves beneath tall naked scapes crowned by dramatic dense spherical starburst purple flower globes.",
+      "tags": [
+        "allium",
+        "starburst-globe",
+        "fibonacci-sphere",
+        "naked-scape",
+        "purple"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "scape_count": {
+          "min": 2.0,
+          "max": 6.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Number of tall naked flowering scapes"
+        },
+        "scape_height": {
+          "min": 3.4,
+          "max": 6.0,
+          "default": 4.65,
+          "scale": "linear",
+          "description": "Height of the tallest primary scape"
+        },
+        "globe_radius": {
+          "min": 0.52,
+          "max": 1.08,
+          "default": 0.78,
+          "scale": "linear",
+          "description": "Radius of the spherical starburst umbel"
+        },
+        "floret_count": {
+          "min": 64.0,
+          "max": 148.0,
+          "default": 112.0,
+          "scale": "linear",
+          "description": "Number of star florets on the Fibonacci sphere"
+        },
+        "leaf_count": {
+          "min": 5.0,
+          "max": 12.0,
+          "default": 8.0,
+          "scale": "linear",
+          "description": "Number of recurved basal strap leaves"
+        },
+        "leaf_len": {
+          "min": 1.15,
+          "max": 2.25,
+          "default": 1.65,
+          "scale": "linear",
+          "description": "Average length of basal strap leaves"
+        },
+        "clump_spread": {
+          "min": 8.0,
+          "max": 22.0,
+          "default": 14.0,
+          "scale": "linear",
+          "description": "Outward lean spread of secondary scapes"
+        }
+      }
+    },
+    {
+      "species_id": "flower_bearded_iris",
+      "category": "flowers",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/flower_bearded_iris.rp",
+      "sha256": "674f288784081eb357e5b4e356a8f0cd1dc196bfb48e3c39d10e9561f6a826c0",
+      "common_name": "Tall Bearded Iris",
+      "botanical_name": "Iris germanica",
+      "description": "Flat planar fan of upright sword leaves backing a tall stalk with sculptural 3-upright and 3-drooping purple petals.",
+      "tags": [
+        "iris",
+        "sword-fan",
+        "standards-and-falls",
+        "planar",
+        "purple"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "contour-v",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "blade_count": {
+          "min": 5.0,
+          "max": 13.0,
+          "default": 9.0,
+          "scale": "linear",
+          "description": "Number of sword leaves in the planar fan"
+        },
+        "blade_height": {
+          "min": 1.6,
+          "max": 3.2,
+          "default": 2.45,
+          "scale": "linear",
+          "description": "Maximum height of central sword blades"
+        },
+        "stalk_height": {
+          "min": 2.9,
+          "max": 5.2,
+          "default": 4.05,
+          "scale": "linear",
+          "description": "Primary flowering stalk height"
+        },
+        "bloom_scale": {
+          "min": 0.68,
+          "max": 1.28,
+          "default": 0.96,
+          "scale": "linear",
+          "description": "Overall size scale of iris blossoms"
+        },
+        "fall_droop": {
+          "min": 46.0,
+          "max": 78.0,
+          "default": 62.0,
+          "scale": "linear",
+          "description": "Drooping pitch angle of lower fall petals"
+        },
+        "fan_spread": {
+          "min": 16.0,
+          "max": 38.0,
+          "default": 26.0,
+          "scale": "linear",
+          "description": "Total angular fan spread of sword leaves"
+        },
+        "stalk_count": {
+          "min": 1.0,
+          "max": 5.0,
+          "default": 3.0,
+          "scale": "linear",
+          "description": "Number of flower stalks rising from the fan"
+        }
+      }
+    },
+    {
+      "species_id": "flower_bleeding_heart",
+      "category": "flowers",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/flower_bleeding_heart.rp",
+      "sha256": "98a8fb5db042280187a98453472fe219bb2c72756392a61b88e99c20c3c636bd",
+      "common_name": "Asian Bleeding Heart",
+      "botanical_name": "Lamprocapnos spectabilis",
+      "description": "Mounded ferny compound foliage beneath gracefully overarching stalks hung with rows of dangling heart-shaped lockets.",
+      "tags": [
+        "bleeding-heart",
+        "arching-raceme",
+        "heart-locket",
+        "compound-fern",
+        "crimson"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "arch_count": {
+          "min": 3.0,
+          "max": 8.0,
+          "default": 5.0,
+          "scale": "linear",
+          "description": "Number of overarching flower raceme stalks"
+        },
+        "arch_nodes": {
+          "min": 5.0,
+          "max": 12.0,
+          "default": 8.0,
+          "scale": "linear",
+          "description": "Number of dangling heart lockets per arch"
+        },
+        "arch_step": {
+          "min": 0.26,
+          "max": 0.48,
+          "default": 0.36,
+          "scale": "linear",
+          "description": "Segment spacing along the arched raceme"
+        },
+        "arch_bend": {
+          "min": 6.5,
+          "max": 13.5,
+          "default": 9.5,
+          "scale": "linear",
+          "description": "Downward curvature per raceme segment"
+        },
+        "locket_scale": {
+          "min": 0.76,
+          "max": 1.44,
+          "default": 1.08,
+          "scale": "linear",
+          "description": "Size scale of each hanging heart locket"
+        },
+        "foliage_cnt": {
+          "min": 9.0,
+          "max": 21.0,
+          "default": 15.0,
+          "scale": "linear",
+          "description": "Number of basal compound ferny foliage stems"
+        },
+        "leaf_scale": {
+          "min": 0.88,
+          "max": 1.68,
+          "default": 1.28,
+          "scale": "linear",
+          "description": "Scale factor for 3-parted compound leaves"
+        }
+      }
+    },
+    {
+      "species_id": "flower_calla_lily",
+      "category": "flowers",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/flower_calla_lily.rp",
+      "sha256": "9756010819f9a956c3055c04296eed89f5306be5c61b807a82f60770d531325f",
+      "common_name": "Calla Lily Clump",
+      "botanical_name": "Zantedeschia aethiopica",
+      "description": "Lush cluster of glossy arrow-shaped leaves and smooth stalks bearing coiled funnel-shaped spathes around yellow spadices.",
+      "tags": [
+        "calla",
+        "spathe",
+        "spadix",
+        "arrow-leaf",
+        "funnel"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "spathe_count": {
+          "min": 3.0,
+          "max": 9.0,
+          "default": 6.0,
+          "scale": "linear",
+          "description": "Number of flowering calla spathe stalks"
+        },
+        "stalk_height": {
+          "min": 2.2,
+          "max": 4.4,
+          "default": 3.2,
+          "scale": "linear",
+          "description": "Average height of flower stalks"
+        },
+        "leaf_count": {
+          "min": 6.0,
+          "max": 15.0,
+          "default": 10.0,
+          "scale": "linear",
+          "description": "Number of basal arrow-shaped leaves"
+        },
+        "spathe_len": {
+          "min": 0.78,
+          "max": 1.48,
+          "default": 1.12,
+          "scale": "linear",
+          "description": "Length of the coiled funnel spathe"
+        },
+        "spathe_flare": {
+          "min": 0.3,
+          "max": 0.62,
+          "default": 0.44,
+          "scale": "linear",
+          "description": "Maximum radial flare width of spathe"
+        },
+        "leaf_size": {
+          "min": 0.72,
+          "max": 1.38,
+          "default": 1.05,
+          "scale": "linear",
+          "description": "Scale factor for arrow-shaped leaves"
+        },
+        "clump_spread": {
+          "min": 10.0,
+          "max": 28.0,
+          "default": 18.0,
+          "scale": "linear",
+          "description": "Outward tilt spread of the flower stalks"
+        }
+      }
+    },
+    {
+      "species_id": "flower_daffodil_clump",
+      "category": "flowers",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/flower_daffodil_clump.rp",
+      "sha256": "fe470298b534b955189cbabe41fc4ee10a2bc4413a8ca863cfa799e3f2449f38",
+      "common_name": "Trumpet Daffodil Clump",
+      "botanical_name": "Narcissus pseudonarcissus",
+      "description": "Spring bulb clump of flat upright strap leaves and erect scapes bearing 6-petal star perianths with central trumpet cups.",
+      "tags": [
+        "daffodil",
+        "narcissus",
+        "trumpet-corona",
+        "strap-leaves",
+        "yellow"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "scape_count": {
+          "min": 4.0,
+          "max": 10.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Number of flowering daffodil scapes"
+        },
+        "scape_height": {
+          "min": 2.0,
+          "max": 3.8,
+          "default": 2.85,
+          "scale": "linear",
+          "description": "Average scape height"
+        },
+        "leaf_count": {
+          "min": 10.0,
+          "max": 22.0,
+          "default": 15.0,
+          "scale": "linear",
+          "description": "Number of upright basal strap leaves"
+        },
+        "leaf_height": {
+          "min": 1.8,
+          "max": 3.4,
+          "default": 2.55,
+          "scale": "linear",
+          "description": "Average strap leaf length"
+        },
+        "petal_len": {
+          "min": 0.4,
+          "max": 0.78,
+          "default": 0.58,
+          "scale": "linear",
+          "description": "Length of the 6 perianth star petals"
+        },
+        "trumpet_len": {
+          "min": 0.42,
+          "max": 0.85,
+          "default": 0.62,
+          "scale": "linear",
+          "description": "Length of the protruding trumpet corona"
+        },
+        "clump_spread": {
+          "min": 8.0,
+          "max": 26.0,
+          "default": 16.0,
+          "scale": "linear",
+          "description": "Outward lean spread of the scapes"
+        }
+      }
+    },
+    {
+      "species_id": "flower_garden_rose",
+      "category": "flowers",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/flower_garden_rose.rp",
+      "sha256": "0b4e51198437cc93152c8bf15a76e38f8892a4fbf8ee5d603edf4e2d4b6c421f",
+      "common_name": "Hybrid Tea Rose Bush",
+      "botanical_name": "Rosa hybrida",
+      "description": "Thorny branching woody stems with pinnate leaves supporting layered spiral multi-ring crimson cupped rose blossoms.",
+      "tags": [
+        "rose",
+        "thorny-canes",
+        "pinnate-leaf",
+        "multi-ring-bloom",
+        "crimson"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "cane_count": {
+          "min": 3.0,
+          "max": 9.0,
+          "default": 6.0,
+          "scale": "linear",
+          "description": "Number of thorny flowering canes"
+        },
+        "cane_height": {
+          "min": 2.2,
+          "max": 4.0,
+          "default": 3.05,
+          "scale": "linear",
+          "description": "Average cane height"
+        },
+        "bloom_scale": {
+          "min": 0.68,
+          "max": 1.28,
+          "default": 0.96,
+          "scale": "linear",
+          "description": "Overall size scale of rose blossoms"
+        },
+        "petal_len": {
+          "min": 0.48,
+          "max": 0.92,
+          "default": 0.68,
+          "scale": "linear",
+          "description": "Base length of cupped rose petals"
+        },
+        "bush_spread": {
+          "min": 14.0,
+          "max": 36.0,
+          "default": 24.0,
+          "scale": "linear",
+          "description": "Outward splay angle of the canes"
+        },
+        "leaf_scale": {
+          "min": 0.78,
+          "max": 1.55,
+          "default": 1.18,
+          "scale": "linear",
+          "description": "Scale factor for 5-leaflet pinnate sprays"
+        },
+        "thorn_scale": {
+          "min": 0.65,
+          "max": 1.5,
+          "default": 1.0,
+          "scale": "linear",
+          "description": "Scale factor for woody cane thorns"
+        }
+      }
+    },
+    {
+      "species_id": "flower_giant_sunflower",
+      "category": "flowers",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/flower_giant_sunflower.rp",
+      "sha256": "f7ba2d1630ae3f455bfd41fcac459bd4ad5bedd38efb1411e71674fd780b97ba",
+      "common_name": "Giant Sunflower",
+      "botanical_name": "Helianthus annuus",
+      "description": "Tall stout stem with broad heart leaves crowned by a huge Fibonacci-disk flower head ringed in bright yellow ray petals.",
+      "tags": [
+        "sunflower",
+        "capitulum",
+        "fibonacci-disk",
+        "ray-petals",
+        "heart-leaf"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stalk_height": {
+          "min": 3.8,
+          "max": 7.0,
+          "default": 5.4,
+          "scale": "linear",
+          "description": "Main sunflower stalk height"
+        },
+        "head_radius": {
+          "min": 0.45,
+          "max": 0.9,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Central Fibonacci seed disk radius"
+        },
+        "ray_count": {
+          "min": 18.0,
+          "max": 36.0,
+          "default": 28.0,
+          "scale": "linear",
+          "description": "Number of golden ray petals around the head"
+        },
+        "ray_len": {
+          "min": 0.58,
+          "max": 1.25,
+          "default": 0.94,
+          "scale": "linear",
+          "description": "Length of individual ray petals"
+        },
+        "head_nod": {
+          "min": 16.0,
+          "max": 52.0,
+          "default": 32.0,
+          "scale": "linear",
+          "description": "Forward nod angle of the flower head"
+        },
+        "leaf_count": {
+          "min": 4.0,
+          "max": 9.0,
+          "default": 8.0,
+          "scale": "linear",
+          "description": "Number of spiraled heart leaves on main stalk"
+        },
+        "leaf_size": {
+          "min": 0.85,
+          "max": 1.65,
+          "default": 1.24,
+          "scale": "linear",
+          "description": "Scale factor for heart-shaped polygon leaves"
+        },
+        "side_scale": {
+          "min": 0.45,
+          "max": 0.8,
+          "default": 0.64,
+          "scale": "linear",
+          "description": "Relative scale of the secondary side bloom"
+        }
+      }
+    },
+    {
+      "species_id": "flower_gladiolus_sword",
+      "category": "flowers",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/flower_gladiolus_sword.rp",
+      "sha256": "20f574814a15d9de29ee41fab59174bbe85709d0940d7e1030c46f5aaa312db2",
+      "common_name": "Sword Gladiolus",
+      "botanical_name": "Gladiolus hortulanus",
+      "description": "Flat vertical fan of upright sword leaves supporting a tall one-sided spike of tiered ruffled funnel blossoms.",
+      "tags": [
+        "gladiolus",
+        "sword-fan",
+        "one-sided-spike",
+        "funnel-bloom",
+        "coral"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "contour-v",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "sword_count": {
+          "min": 5.0,
+          "max": 13.0,
+          "default": 9.0,
+          "scale": "linear",
+          "description": "Number of keeled leaves in the flat sword fan"
+        },
+        "sword_height": {
+          "min": 1.8,
+          "max": 3.6,
+          "default": 2.75,
+          "scale": "linear",
+          "description": "Maximum central sword leaf height"
+        },
+        "spike_nodes": {
+          "min": 7.0,
+          "max": 15.0,
+          "default": 11.0,
+          "scale": "linear",
+          "description": "Number of floral nodes on the primary spike"
+        },
+        "internode": {
+          "min": 0.24,
+          "max": 0.46,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Spacing between tiered spike blossoms"
+        },
+        "bloom_scale": {
+          "min": 0.62,
+          "max": 1.16,
+          "default": 0.88,
+          "scale": "linear",
+          "description": "Overall size scale of funnel blossoms"
+        },
+        "fan_spread": {
+          "min": 14.0,
+          "max": 34.0,
+          "default": 22.0,
+          "scale": "linear",
+          "description": "Total angular spread of the sword fan"
+        },
+        "spike_count": {
+          "min": 1.0,
+          "max": 3.0,
+          "default": 2.0,
+          "scale": "linear",
+          "description": "Number of vertical floral spikes"
+        }
+      }
+    },
+    {
+      "species_id": "flower_hyacinth_spike",
+      "category": "flowers",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/flower_hyacinth_spike.rp",
+      "sha256": "5be682b228a98de87683eda07242b2f7cfef62488446f043b7c98c616fc4fc88",
+      "common_name": "Garden Hyacinth",
+      "botanical_name": "Hyacinthus orientalis",
+      "description": "Cupped upright basal strap leaves framing a thick dense cylindrical column packed with starry purple florets.",
+      "tags": [
+        "hyacinth",
+        "cylindrical-spike",
+        "star-florets",
+        "strap-leaves",
+        "purple"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "spike_count": {
+          "min": 1.0,
+          "max": 5.0,
+          "default": 3.0,
+          "scale": "linear",
+          "description": "Number of hyacinth bulbs in the clump"
+        },
+        "leaf_count": {
+          "min": 4.0,
+          "max": 10.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Number of cupped upright strap leaves per bulb"
+        },
+        "leaf_height": {
+          "min": 1.3,
+          "max": 2.5,
+          "default": 1.85,
+          "scale": "linear",
+          "description": "Average cupped strap leaf height"
+        },
+        "floret_tiers": {
+          "min": 6.0,
+          "max": 12.0,
+          "default": 9.0,
+          "scale": "linear",
+          "description": "Number of packed floret rings up the column"
+        },
+        "florets_ring": {
+          "min": 4.0,
+          "max": 8.0,
+          "default": 6.0,
+          "scale": "linear",
+          "description": "Number of starry florets per column tier"
+        },
+        "column_len": {
+          "min": 1.35,
+          "max": 2.65,
+          "default": 1.95,
+          "scale": "linear",
+          "description": "Length of the dense cylindrical flower column"
+        },
+        "floret_scale": {
+          "min": 0.38,
+          "max": 0.72,
+          "default": 0.54,
+          "scale": "linear",
+          "description": "Size scale of each 6-pointed star floret"
+        }
+      }
+    },
+    {
+      "species_id": "flower_king_protea",
+      "category": "flowers",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/flower_king_protea.rp",
+      "sha256": "ffb04075ea0cb8b8d4fb3e7a6243bdd0bf452da4ccfa024231b50b0450d7c2e3",
+      "common_name": "King Protea",
+      "botanical_name": "Protea cynaroides",
+      "description": "Stout leafy woody stems crowned by huge architectural bowl-shaped blooms ringed with stiff pointed overlapping bracts.",
+      "tags": [
+        "protea",
+        "bract-bowl",
+        "golden-dome",
+        "paddle-leaves",
+        "architectural"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stem_count": {
+          "min": 1.0,
+          "max": 5.0,
+          "default": 3.0,
+          "scale": "linear",
+          "description": "Number of stout woody flowering stems"
+        },
+        "stem_height": {
+          "min": 2.5,
+          "max": 4.5,
+          "default": 3.45,
+          "scale": "linear",
+          "description": "Height of the primary protea stem"
+        },
+        "bowl_scale": {
+          "min": 0.74,
+          "max": 1.36,
+          "default": 1.05,
+          "scale": "linear",
+          "description": "Overall scale of the protea bowl bloom"
+        },
+        "bract_len": {
+          "min": 0.76,
+          "max": 1.42,
+          "default": 1.08,
+          "scale": "linear",
+          "description": "Length of stiff pointed overlapping bracts"
+        },
+        "leaf_tiers": {
+          "min": 6.0,
+          "max": 12.0,
+          "default": 9.0,
+          "scale": "linear",
+          "description": "Number of spiraled paddle-leaf tiers on stem"
+        },
+        "bract_open": {
+          "min": 30.0,
+          "max": 62.0,
+          "default": 44.0,
+          "scale": "linear",
+          "description": "Base opening pitch angle of the bract bowl"
+        },
+        "clump_spread": {
+          "min": 10.0,
+          "max": 28.0,
+          "default": 19.0,
+          "scale": "linear",
+          "description": "Outward lean spread of secondary stems"
+        }
+      }
+    },
+    {
+      "species_id": "flower_oriental_lily",
+      "category": "flowers",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/flower_oriental_lily.rp",
+      "sha256": "b597ad1ad330fcde9e4aba2676d09bd97dcef36b80826d7388080d14a4a155ac",
+      "common_name": "Oriental Trumpet Lily",
+      "botanical_name": "Lilium orientalis",
+      "description": "Tall leafy stem whorled in lance leaves and topped by several dramatic outward-facing 6-petal recurved star blossoms.",
+      "tags": [
+        "lily",
+        "whorled-leaves",
+        "recurved-petals",
+        "six-tepal",
+        "star-bloom"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stem_height": {
+          "min": 3.2,
+          "max": 5.8,
+          "default": 4.55,
+          "scale": "linear",
+          "description": "Height of the upright leafy lily stem"
+        },
+        "leaf_tiers": {
+          "min": 4.0,
+          "max": 8.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Number of whorled lance-leaf tiers along stem"
+        },
+        "bloom_count": {
+          "min": 3.0,
+          "max": 7.0,
+          "default": 5.0,
+          "scale": "linear",
+          "description": "Number of outward-facing star blooms in crown"
+        },
+        "petal_len": {
+          "min": 0.78,
+          "max": 1.46,
+          "default": 1.12,
+          "scale": "linear",
+          "description": "Length of each recurved lily tepal"
+        },
+        "petal_width": {
+          "min": 0.28,
+          "max": 0.58,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Width of each lily tepal"
+        },
+        "recurve_ang": {
+          "min": 8.0,
+          "max": 24.0,
+          "default": 16.0,
+          "scale": "linear",
+          "description": "Backward curl angle per tepal segment"
+        },
+        "pedicel_len": {
+          "min": 0.42,
+          "max": 0.9,
+          "default": 0.62,
+          "scale": "linear",
+          "description": "Length of outward bloom pedicels"
+        }
+      }
+    },
+    {
+      "species_id": "flower_oriental_poppy",
+      "category": "flowers",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/flower_oriental_poppy.rp",
+      "sha256": "7f4ec20142f0f8a11489e2d79c6fba590444dcc9e2701603de3caf9183d0c477",
+      "common_name": "Oriental Poppy Clump",
+      "botanical_name": "Papaver orientale",
+      "description": "Deeply divided ferny basal foliage and gently curving stalks topped with wide scarlet cup blossoms and rounded seed capsules.",
+      "tags": [
+        "poppy",
+        "scarlet-cup",
+        "black-blotch",
+        "seed-capsule",
+        "ferny-foliage"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "bloom_count": {
+          "min": 3.0,
+          "max": 9.0,
+          "default": 6.0,
+          "scale": "linear",
+          "description": "Number of flowering poppy stalks"
+        },
+        "stalk_height": {
+          "min": 2.3,
+          "max": 4.3,
+          "default": 3.25,
+          "scale": "linear",
+          "description": "Average height of poppy flower stalks"
+        },
+        "leaf_count": {
+          "min": 8.0,
+          "max": 18.0,
+          "default": 12.0,
+          "scale": "linear",
+          "description": "Number of divided ferny basal leaves"
+        },
+        "petal_len": {
+          "min": 0.66,
+          "max": 1.28,
+          "default": 0.96,
+          "scale": "linear",
+          "description": "Length of the broad silky poppy petals"
+        },
+        "petal_width": {
+          "min": 0.6,
+          "max": 1.16,
+          "default": 0.88,
+          "scale": "linear",
+          "description": "Width of the overlapping poppy petals"
+        },
+        "cup_open": {
+          "min": 40.0,
+          "max": 74.0,
+          "default": 58.0,
+          "scale": "linear",
+          "description": "Opening pitch angle of the poppy cup"
+        },
+        "clump_spread": {
+          "min": 12.0,
+          "max": 30.0,
+          "default": 20.0,
+          "scale": "linear",
+          "description": "Outward lean spread of the flower stalks"
+        }
+      }
+    },
+    {
+      "species_id": "flower_purple_coneflower",
+      "category": "flowers",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/flower_purple_coneflower.rp",
+      "sha256": "dda246d1a927eb4b2c645262dde213e35a718f062c78f3391ff1fec51d615234",
+      "common_name": "Purple Coneflower",
+      "botanical_name": "Echinacea purpurea",
+      "description": "Sturdy upright branching prairie stems crowned by raised domed orange seed cones ringed by reflexed purple ray petals.",
+      "tags": [
+        "echinacea",
+        "coneflower",
+        "reflexed-rays",
+        "domed-cone",
+        "purple"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stem_count": {
+          "min": 4.0,
+          "max": 10.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Number of upright prairie flowering stems"
+        },
+        "stem_height": {
+          "min": 2.8,
+          "max": 4.9,
+          "default": 3.85,
+          "scale": "linear",
+          "description": "Average stem height"
+        },
+        "ray_count": {
+          "min": 10.0,
+          "max": 22.0,
+          "default": 15.0,
+          "scale": "linear",
+          "description": "Number of reflexed purple ray petals"
+        },
+        "ray_len": {
+          "min": 0.72,
+          "max": 1.38,
+          "default": 1.04,
+          "scale": "linear",
+          "description": "Length of each drooping ray petal"
+        },
+        "cone_radius": {
+          "min": 0.24,
+          "max": 0.48,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Radius of the raised domed seed cone"
+        },
+        "ray_droop": {
+          "min": 96.0,
+          "max": 132.0,
+          "default": 114.0,
+          "scale": "linear",
+          "description": "Reflexed downward pitch angle of ray petals"
+        },
+        "clump_spread": {
+          "min": 10.0,
+          "max": 26.0,
+          "default": 17.0,
+          "scale": "linear",
+          "description": "Outward spread angle of the clump stems"
+        }
+      }
+    },
+    {
+      "species_id": "flower_sacred_lotus",
+      "category": "flowers",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/flower_sacred_lotus.rp",
+      "sha256": "489999ee906a43eeac6ab2fa3c90e35eb120d298d375fd2c218abd74f4418662",
+      "common_name": "Sacred Lotus Clump",
+      "botanical_name": "Nelumbo nucifera",
+      "description": "Tall aquatic stems holding wide circular cupped saucer leaves alongside multi-layered pink-red domed lotus blossoms.",
+      "tags": [
+        "lotus",
+        "saucer-pad",
+        "aquatic",
+        "multi-ring-dome",
+        "rose"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "bloom_count": {
+          "min": 2.0,
+          "max": 7.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Number of tall domed lotus blossoms"
+        },
+        "pad_count": {
+          "min": 3.0,
+          "max": 9.0,
+          "default": 6.0,
+          "scale": "linear",
+          "description": "Number of circular cupped saucer leaves"
+        },
+        "stalk_height": {
+          "min": 2.8,
+          "max": 5.0,
+          "default": 3.85,
+          "scale": "linear",
+          "description": "Average height of the tallest bloom stalk"
+        },
+        "pad_radius": {
+          "min": 0.62,
+          "max": 1.25,
+          "default": 0.92,
+          "scale": "linear",
+          "description": "Radius of the cupped peltate saucer pads"
+        },
+        "petal_len": {
+          "min": 0.68,
+          "max": 1.28,
+          "default": 0.96,
+          "scale": "linear",
+          "description": "Length of the boat-shaped lotus petals"
+        },
+        "clump_spread": {
+          "min": 12.0,
+          "max": 32.0,
+          "default": 22.0,
+          "scale": "linear",
+          "description": "Outward tilt spread of aquatic stalks"
+        }
+      }
+    },
+    {
+      "species_id": "flower_snapdragon_spire",
+      "category": "flowers",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/flower_snapdragon_spire.rp",
+      "sha256": "020a8a64bca86c571fc86d4aed19a65cdf5ca3c2a3ced10f43424abd19761e02",
+      "common_name": "Garden Snapdragon",
+      "botanical_name": "Antirrhinum majus",
+      "description": "Branching leafy upright stems packed along the upper half with tiered two-lipped hooded colorful blossoms.",
+      "tags": [
+        "snapdragon",
+        "two-lipped",
+        "hooded-bloom",
+        "floral-spire",
+        "bicolor"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "spire_count": {
+          "min": 2.0,
+          "max": 6.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Number of upright branching flower spires"
+        },
+        "spire_nodes": {
+          "min": 7.0,
+          "max": 15.0,
+          "default": 11.0,
+          "scale": "linear",
+          "description": "Number of blossom nodes along each spire"
+        },
+        "internode": {
+          "min": 0.2,
+          "max": 0.38,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "Vertical spacing between blossom tiers"
+        },
+        "bloom_scale": {
+          "min": 0.52,
+          "max": 0.96,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Size scale of two-lipped hooded blossoms"
+        },
+        "leaf_scale": {
+          "min": 0.64,
+          "max": 1.25,
+          "default": 0.92,
+          "scale": "linear",
+          "description": "Scale factor for lance-shaped stem leaves"
+        },
+        "clump_spread": {
+          "min": 8.0,
+          "max": 24.0,
+          "default": 15.0,
+          "scale": "linear",
+          "description": "Outward tilt spread of secondary spires"
+        },
+        "lower_segs": {
+          "min": 2.0,
+          "max": 6.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Number of leafy lower stem segments"
+        }
+      }
+    },
+    {
+      "species_id": "fruit_artichoke_thistle",
+      "category": "fruiting_herbs",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/fruit_artichoke_thistle.rp",
+      "sha256": "dc8fcb7ee8d5ffb96c9d71109629522f6e9c53fe6eccc34f07158f54b41087b0",
+      "common_name": "Globe Artichoke",
+      "botanical_name": "Cynara cardunculus",
+      "description": "Architectural rosette of deeply cut arching leaves sending up thick branched stalks topped by layered scaly globe buds.",
+      "tags": [
+        "artichoke",
+        "cynara",
+        "thistle",
+        "globe-bud",
+        "rosette"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "frond_len": {
+          "min": 0.82,
+          "max": 1.5,
+          "default": 1.18,
+          "scale": "linear",
+          "description": "Basal cut-leaf frond length"
+        },
+        "rosette_tilt": {
+          "min": 25.2,
+          "max": 64.0,
+          "default": 36.0,
+          "scale": "linear",
+          "description": "Basal rosette pitch angle"
+        },
+        "stalk_seg": {
+          "min": 0.32,
+          "max": 0.62,
+          "default": 0.38,
+          "scale": "linear",
+          "description": "Main stalk segment length"
+        },
+        "stalk_w": {
+          "min": 0.062,
+          "max": 0.118,
+          "default": 0.095,
+          "scale": "linear",
+          "description": "Flowering stalk thickness"
+        },
+        "side_ang": {
+          "min": 24.0,
+          "max": 46.0,
+          "default": 44.0,
+          "scale": "linear",
+          "description": "Side bud branch angle"
+        },
+        "bud_rad": {
+          "min": 0.14,
+          "max": 0.28,
+          "default": 0.25,
+          "scale": "linear",
+          "description": "Inner globe bud radius"
+        },
+        "bract_len": {
+          "min": 0.17,
+          "max": 0.32,
+          "default": 0.29,
+          "scale": "linear",
+          "description": "Layered bract scale length"
+        }
+      }
+    },
+    {
+      "species_id": "fruit_blueberry_shrub",
+      "category": "fruiting_herbs",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/fruit_blueberry_shrub.rp",
+      "sha256": "2242df133f7b93f287133bdfa29fb4439ef01f33ab7b5ceeb7a3a96712ddaa5f",
+      "common_name": "Highbush Blueberry",
+      "botanical_name": "Vaccinium corymbosum",
+      "description": "Twiggy multi-stemmed fruiting bush covered in oval leaves and dangling clusters of round pinched-GC blue berries.",
+      "tags": [
+        "blueberry",
+        "vaccinium",
+        "berry-clusters",
+        "woody-shrub",
+        "stochastic"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "cane_len": {
+          "min": 0.26,
+          "max": 0.48,
+          "default": 0.36,
+          "scale": "linear",
+          "description": "Woody cane segment length"
+        },
+        "cane_ang": {
+          "min": 18.0,
+          "max": 40.0,
+          "default": 28.0,
+          "scale": "linear",
+          "description": "Basal cane spread angle"
+        },
+        "twig_len": {
+          "min": 0.15,
+          "max": 0.3,
+          "default": 0.22,
+          "scale": "linear",
+          "description": "Fruiting twig segment length"
+        },
+        "twig_spread": {
+          "min": 26.0,
+          "max": 50.0,
+          "default": 38.0,
+          "scale": "linear",
+          "description": "Twig branching angle"
+        },
+        "leaf_sz": {
+          "min": 0.15,
+          "max": 0.3,
+          "default": 0.22,
+          "scale": "linear",
+          "description": "Oval leaf blade scale"
+        },
+        "berry_rad": {
+          "min": 0.032,
+          "max": 0.068,
+          "default": 0.056,
+          "scale": "linear",
+          "description": "Blueberry sphere radius"
+        },
+        "berry_prob": {
+          "min": 0.45,
+          "max": 0.94,
+          "default": 0.78,
+          "scale": "linear",
+          "description": "Berry cluster attachment probability"
+        }
+      }
+    },
+    {
+      "species_id": "fruit_cape_gooseberry",
+      "category": "fruiting_herbs",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/fruit_cape_gooseberry.rp",
+      "sha256": "8e6bb9c803cf0ab8b4594665f9c167a597bc9e49e6546900308664c01b41220d",
+      "common_name": "Cape Gooseberry Lanterns",
+      "botanical_name": "Physalis peruviana",
+      "description": "Spreading fuzzy branching herb hung along its stems with inflated pointed papery orange lantern calyces.",
+      "tags": [
+        "physalis",
+        "cape-gooseberry",
+        "orange-lantern",
+        "calyx",
+        "heart-leaves"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stem_seg": {
+          "min": 0.26,
+          "max": 0.5,
+          "default": 0.38,
+          "scale": "linear",
+          "description": "Branching stem segment length"
+        },
+        "fork_ang": {
+          "min": 28.0,
+          "max": 52.0,
+          "default": 40.0,
+          "scale": "linear",
+          "description": "Stem fork angle"
+        },
+        "bush_w": {
+          "min": 0.04,
+          "max": 0.078,
+          "default": 0.056,
+          "scale": "linear",
+          "description": "Basal stem thickness"
+        },
+        "leaf_sz": {
+          "min": 0.3,
+          "max": 0.56,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Heart-shaped leaf scale"
+        },
+        "lantern_len": {
+          "min": 0.18,
+          "max": 0.36,
+          "default": 0.26,
+          "scale": "linear",
+          "description": "Paper lantern calyx length"
+        },
+        "lantern_rad": {
+          "min": 0.08,
+          "max": 0.155,
+          "default": 0.115,
+          "scale": "linear",
+          "description": "Paper lantern calyx radius"
+        },
+        "droop_ang": {
+          "min": 108.0,
+          "max": 142.0,
+          "default": 124.0,
+          "scale": "linear",
+          "description": "Lantern hanging droop angle"
+        }
+      }
+    },
+    {
+      "species_id": "fruit_chili_pepper",
+      "category": "fruiting_herbs",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/fruit_chili_pepper.rp",
+      "sha256": "2aa25c30b5e7ccc494266ff9050c9cf671c40fd7901774a54511b7a54aa24814",
+      "common_name": "Cayenne Chili Pepper",
+      "botanical_name": "Capsicum annuum",
+      "description": "Compact dichotomously branching woody herb with ovate green leaves and glossy curved tapered hanging red chili pods.",
+      "tags": [
+        "chili",
+        "pepper",
+        "capsicum",
+        "hanging-pods",
+        "dichotomous"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_h": {
+          "min": 0.38,
+          "max": 0.78,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Main woody stem height"
+        },
+        "fork_len": {
+          "min": 0.24,
+          "max": 0.46,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Dichotomous fork segment length"
+        },
+        "fork_ang": {
+          "min": 24.0,
+          "max": 44.0,
+          "default": 40.0,
+          "scale": "linear",
+          "description": "Dichotomous branching angle"
+        },
+        "leaf_sz": {
+          "min": 0.24,
+          "max": 0.46,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Ovate leaf blade scale"
+        },
+        "pod_len": {
+          "min": 0.3,
+          "max": 0.62,
+          "default": 0.44,
+          "scale": "linear",
+          "description": "Chili pod length"
+        },
+        "pod_rad": {
+          "min": 0.03,
+          "max": 0.062,
+          "default": 0.044,
+          "scale": "linear",
+          "description": "Chili pod base radius"
+        },
+        "pod_curve": {
+          "min": 8.0,
+          "max": 22.0,
+          "default": 14.0,
+          "scale": "linear",
+          "description": "Chili pod curvature per segment"
+        }
+      }
+    },
+    {
+      "species_id": "fruit_dragonfruit_cactus",
+      "category": "fruiting_herbs",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/fruit_dragonfruit_cactus.rp",
+      "sha256": "2776f2e4f2cb2b76d81697c41207cfb2eda4392fece730d69f102bb1b03b1c9f",
+      "common_name": "Pitaya Dragonfruit Cactus",
+      "botanical_name": "Selenicereus undatus",
+      "description": "Climbing thick segmented succulent cactus spilling over a vertical post and hung with bright scaled magenta fruits.",
+      "tags": [
+        "dragonfruit",
+        "pitaya",
+        "cactus",
+        "trailing-succulent",
+        "magenta-fruit"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "contour-v",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "post_h": {
+          "min": 1.4,
+          "max": 2.35,
+          "default": 1.85,
+          "scale": "linear",
+          "description": "Support post height"
+        },
+        "seg_len": {
+          "min": 0.32,
+          "max": 0.58,
+          "default": 0.44,
+          "scale": "linear",
+          "description": "Succulent stem segment length"
+        },
+        "arm_w": {
+          "min": 0.09,
+          "max": 0.168,
+          "default": 0.165,
+          "scale": "linear",
+          "description": "Three-winged cactus stem width"
+        },
+        "spill_ang": {
+          "min": 42.0,
+          "max": 74.0,
+          "default": 54.0,
+          "scale": "linear",
+          "description": "Cascading spill angle at post top"
+        },
+        "fruit_len": {
+          "min": 0.2,
+          "max": 0.38,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Scaled dragonfruit length"
+        },
+        "fruit_rad": {
+          "min": 0.082,
+          "max": 0.155,
+          "default": 0.135,
+          "scale": "linear",
+          "description": "Scaled dragonfruit radius"
+        },
+        "scale_sz": {
+          "min": 0.075,
+          "max": 0.155,
+          "default": 0.14,
+          "scale": "linear",
+          "description": "Dragonfruit bract scale size"
+        }
+      }
+    },
+    {
+      "species_id": "fruit_eggplant_bush",
+      "category": "fruiting_herbs",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/fruit_eggplant_bush.rp",
+      "sha256": "0c42f20c495e6bb00064d08f426410ab5c6b553602b3e81b360b7e2935ca0795",
+      "common_name": "Garden Eggplant Bush",
+      "botanical_name": "Solanum melongena",
+      "description": "Sturdy woody branching herb with broad lobed leaves and plump glossy purple teardrop pinched-GC aubergines.",
+      "tags": [
+        "eggplant",
+        "aubergine",
+        "solanum",
+        "purple-fruit",
+        "lobed-leaves"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stem_h": {
+          "min": 0.42,
+          "max": 0.86,
+          "default": 0.62,
+          "scale": "linear",
+          "description": "Woody lower stem height"
+        },
+        "shoot_len": {
+          "min": 0.28,
+          "max": 0.56,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Branch shoot segment length"
+        },
+        "branch_ang": {
+          "min": 30.0,
+          "max": 52.0,
+          "default": 42.0,
+          "scale": "linear",
+          "description": "Dichotomous branch spread angle"
+        },
+        "leaf_sz": {
+          "min": 0.4,
+          "max": 0.72,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Broad lobed leaf scale"
+        },
+        "egg_len": {
+          "min": 0.34,
+          "max": 0.66,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Aubergine fruit length"
+        },
+        "egg_rad": {
+          "min": 0.115,
+          "max": 0.22,
+          "default": 0.165,
+          "scale": "linear",
+          "description": "Aubergine fruit radius"
+        },
+        "calyx_sz": {
+          "min": 0.13,
+          "max": 0.26,
+          "default": 0.19,
+          "scale": "linear",
+          "description": "Green star calyx scale"
+        }
+      }
+    },
+    {
+      "species_id": "fruit_garden_mint",
+      "category": "fruiting_herbs",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/fruit_garden_mint.rp",
+      "sha256": "320001365a7991921915a5ca22dae681526f4fe7cccef51eb70c57a8068ccd66",
+      "common_name": "Spearmint Clump",
+      "botanical_name": "Mentha spicata",
+      "description": "Spreading multi-stem square-stalked herb clump with tiered opposite serrated leaves and pointed terminal lilac flower spikes.",
+      "tags": [
+        "mint",
+        "spearmint",
+        "mentha",
+        "square-stalk",
+        "flower-spike"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "clump_rad": {
+          "min": 0.14,
+          "max": 0.36,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "Spreading clump radius"
+        },
+        "stem_step": {
+          "min": 0.17,
+          "max": 0.32,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "Stem internode spacing"
+        },
+        "stem_w": {
+          "min": 0.025,
+          "max": 0.05,
+          "default": 0.036,
+          "scale": "linear",
+          "description": "Square stalk thickness"
+        },
+        "lean_ang": {
+          "min": 10.0,
+          "max": 28.0,
+          "default": 18.0,
+          "scale": "linear",
+          "description": "Outer stem lean angle"
+        },
+        "leaf_sz": {
+          "min": 0.24,
+          "max": 0.46,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Opposite serrated leaf scale"
+        },
+        "spike_len": {
+          "min": 0.32,
+          "max": 0.66,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Terminal lilac spike length"
+        },
+        "floret_sz": {
+          "min": 0.034,
+          "max": 0.066,
+          "default": 0.056,
+          "scale": "linear",
+          "description": "Spike floret bud radius"
+        }
+      }
+    },
+    {
+      "species_id": "fruit_garden_pea_vine",
+      "category": "fruiting_herbs",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/fruit_garden_pea_vine.rp",
+      "sha256": "bf10eaebbb91aa02b2780560e1a04908a6b003b9cf516613cecd318ff91b4026",
+      "common_name": "Climbing Garden Pea",
+      "botanical_name": "Pisum sativum",
+      "description": "Slender climbing vine spiraling up a vertical stake with paired leaflets, curling tendrils, blooms, and plump hanging pods.",
+      "tags": [
+        "pea",
+        "pisum",
+        "climbing-vine",
+        "tendrils",
+        "pods"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stake_h": {
+          "min": 1.9,
+          "max": 3.3,
+          "default": 2.65,
+          "scale": "linear",
+          "description": "Vertical garden stake height"
+        },
+        "turn_step": {
+          "min": 0.16,
+          "max": 0.28,
+          "default": 0.18,
+          "scale": "linear",
+          "description": "Helical vine internode step"
+        },
+        "vine_rad": {
+          "min": 0.08,
+          "max": 0.16,
+          "default": 0.135,
+          "scale": "linear",
+          "description": "Helix radial offset from stake"
+        },
+        "leaf_sz": {
+          "min": 0.18,
+          "max": 0.34,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Paired leaflet scale"
+        },
+        "pod_len": {
+          "min": 0.24,
+          "max": 0.5,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Hanging pea pod length"
+        },
+        "pod_rad": {
+          "min": 0.03,
+          "max": 0.062,
+          "default": 0.056,
+          "scale": "linear",
+          "description": "Pea pod radius"
+        },
+        "tendril_len": {
+          "min": 0.14,
+          "max": 0.32,
+          "default": 0.26,
+          "scale": "linear",
+          "description": "Curling tendril length"
+        }
+      }
+    },
+    {
+      "species_id": "fruit_okra_stalk",
+      "category": "fruiting_herbs",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/fruit_okra_stalk.rp",
+      "sha256": "0101d21dedd57e4c893c0dffc01b9544bb02c1d6939a05bb26bd45e0b1dd6c4e",
+      "common_name": "Upright Okra Plant",
+      "botanical_name": "Abelmoschus esculentus",
+      "description": "Sturdy erect stalk with spiraled palmate leaves, creamy cup flowers, and upright pointed ribbed green okra pods.",
+      "tags": [
+        "okra",
+        "abelmoschus",
+        "palmate-leaf",
+        "upright-pods",
+        "cup-flower"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "node_step": {
+          "min": 0.2,
+          "max": 0.38,
+          "default": 0.26,
+          "scale": "linear",
+          "description": "Main stalk internode length"
+        },
+        "stem_w": {
+          "min": 0.062,
+          "max": 0.118,
+          "default": 0.095,
+          "scale": "linear",
+          "description": "Stalk basal diameter"
+        },
+        "petiole_len": {
+          "min": 0.38,
+          "max": 0.74,
+          "default": 0.62,
+          "scale": "linear",
+          "description": "Leaf petiole length"
+        },
+        "leaf_sz": {
+          "min": 0.3,
+          "max": 0.783,
+          "default": 0.58,
+          "scale": "linear",
+          "description": "Palmate lobe scale"
+        },
+        "pod_len": {
+          "min": 0.26,
+          "max": 0.54,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Upright okra pod length"
+        },
+        "pod_rad": {
+          "min": 0.032,
+          "max": 0.113,
+          "default": 0.084,
+          "scale": "linear",
+          "description": "Okra pod basal radius"
+        },
+        "bloom_sz": {
+          "min": 0.16,
+          "max": 0.486,
+          "default": 0.36,
+          "scale": "linear",
+          "description": "Creamy cup flower scale"
+        }
+      }
+    },
+    {
+      "species_id": "fruit_passionfruit_vine",
+      "category": "fruiting_herbs",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/fruit_passionfruit_vine.rp",
+      "sha256": "d3c9e717119967bfe1e1b67315e1cf341ce8ff24ec828ff23bd65f49f3a3f456",
+      "common_name": "Purple Passionfruit Vine",
+      "botanical_name": "Passiflora edulis",
+      "description": "Vigorous climbing woody vine spiraling an upright stake with 3-lobed leaves, curling tendrils, blooms, and oval purple GC fruits.",
+      "tags": [
+        "passionfruit",
+        "passiflora",
+        "climbing-vine",
+        "three-lobed",
+        "purple-fruit"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stake_h": {
+          "min": 1.95,
+          "max": 3.35,
+          "default": 2.75,
+          "scale": "linear",
+          "description": "Support stake height"
+        },
+        "vine_step": {
+          "min": 0.18,
+          "max": 0.32,
+          "default": 0.19,
+          "scale": "linear",
+          "description": "Helical woody vine step"
+        },
+        "vine_rad": {
+          "min": 0.095,
+          "max": 0.185,
+          "default": 0.15,
+          "scale": "linear",
+          "description": "Vine spiral radius"
+        },
+        "leaf_sz": {
+          "min": 0.3,
+          "max": 0.56,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Three-lobed leaf scale"
+        },
+        "fruit_rad": {
+          "min": 0.082,
+          "max": 0.155,
+          "default": 0.145,
+          "scale": "linear",
+          "description": "Oval purple fruit radius"
+        },
+        "fruit_len": {
+          "min": 0.2,
+          "max": 0.38,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Oval purple fruit length"
+        },
+        "bloom_sz": {
+          "min": 0.15,
+          "max": 0.3,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "Passiflora bloom scale"
+        }
+      }
+    },
+    {
+      "species_id": "fruit_pineapple_crown",
+      "category": "fruiting_herbs",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/fruit_pineapple_crown.rp",
+      "sha256": "47cb4679a9176953b4049807a70687191508fe332efa99216e8719993cbb1915",
+      "common_name": "Pineapple Plant",
+      "botanical_name": "Ananas comosus",
+      "description": "Spiky spiral rosette of arching sword leaves supporting a central plump barrel-shaped golden fruit topped by a leafy crown.",
+      "tags": [
+        "pineapple",
+        "ananas",
+        "bromeliad",
+        "rosette",
+        "golden-fruit"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "scale-contour",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "blade_len": {
+          "min": 0.9,
+          "max": 1.65,
+          "default": 1.25,
+          "scale": "linear",
+          "description": "Basal sword leaf length"
+        },
+        "blade_w": {
+          "min": 0.1,
+          "max": 0.2,
+          "default": 0.148,
+          "scale": "linear",
+          "description": "Sword leaf width"
+        },
+        "rosette_ang": {
+          "min": 42.0,
+          "max": 68.0,
+          "default": 54.0,
+          "scale": "linear",
+          "description": "Rosette base pitch angle"
+        },
+        "stalk_h": {
+          "min": 0.182,
+          "max": 0.62,
+          "default": 0.26,
+          "scale": "linear",
+          "description": "Central fruit stalk height"
+        },
+        "fruit_h": {
+          "min": 0.44,
+          "max": 0.84,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Barrel fruit height"
+        },
+        "fruit_rad": {
+          "min": 0.15,
+          "max": 0.3,
+          "default": 0.27,
+          "scale": "linear",
+          "description": "Barrel fruit radius"
+        },
+        "crown_len": {
+          "min": 0.38,
+          "max": 0.78,
+          "default": 0.62,
+          "scale": "linear",
+          "description": "Apical leafy crown blade length"
+        }
+      }
+    },
+    {
+      "species_id": "fruit_pomegranate_dwarf",
+      "category": "fruiting_herbs",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/fruit_pomegranate_dwarf.rp",
+      "sha256": "69908240290490c4c72b4dbaf40cc900ff2105487b9b6b5abb8b746cfb47ddcb",
+      "common_name": "Dwarf Pomegranate",
+      "botanical_name": "Punica granatum Nana",
+      "description": "Twiggy multi-stem ornamental fruit shrub with narrow glossy leaves, scarlet blooms, and crowned round red pomegranates.",
+      "tags": [
+        "pomegranate",
+        "punica",
+        "dwarf-shrub",
+        "scarlet-fruit",
+        "stochastic"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "cane_len": {
+          "min": 0.24,
+          "max": 0.46,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Main woody cane segment length"
+        },
+        "twig_len": {
+          "min": 0.15,
+          "max": 0.3,
+          "default": 0.23,
+          "scale": "linear",
+          "description": "Side twig segment length"
+        },
+        "fork_ang": {
+          "min": 24.0,
+          "max": 48.0,
+          "default": 40.0,
+          "scale": "linear",
+          "description": "Twig branching angle"
+        },
+        "leaf_len": {
+          "min": 0.17,
+          "max": 0.33,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "Narrow glossy leaf length"
+        },
+        "fruit_rad": {
+          "min": 0.085,
+          "max": 0.17,
+          "default": 0.125,
+          "scale": "linear",
+          "description": "Pomegranate sphere radius"
+        },
+        "fruit_prob": {
+          "min": 0.42,
+          "max": 0.92,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Probability of fruit vs bloom"
+        },
+        "bloom_sz": {
+          "min": 0.1,
+          "max": 0.2,
+          "default": 0.15,
+          "scale": "linear",
+          "description": "Scarlet trumpet bloom scale"
+        }
+      }
+    },
+    {
+      "species_id": "fruit_raspberry_cane",
+      "category": "fruiting_herbs",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/fruit_raspberry_cane.rp",
+      "sha256": "eda89dd5bffc630d8a86bae3c92a73c39652fc1fc8a0a21262a192b13322ab6e",
+      "common_name": "Red Raspberry Canes",
+      "botanical_name": "Rubus idaeus",
+      "description": "Arching multi-cane bramble bearing trifoliate leaf sprays and clustered pinched-GC crimson aggregate berries.",
+      "tags": [
+        "raspberry",
+        "bramble",
+        "rubus",
+        "aggregate-berry",
+        "arching-canes"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "cane_seg": {
+          "min": 0.26,
+          "max": 0.5,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Bramble cane segment length"
+        },
+        "cane_spread": {
+          "min": 14.0,
+          "max": 34.0,
+          "default": 15.0,
+          "scale": "linear",
+          "description": "Initial cane tilt angle"
+        },
+        "arch_rate": {
+          "min": 6.0,
+          "max": 18.0,
+          "default": 6.5,
+          "scale": "linear",
+          "description": "Arch curvature per cane node"
+        },
+        "lateral_len": {
+          "min": 0.16,
+          "max": 0.34,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "Fruiting lateral shoot length"
+        },
+        "leaf_sz": {
+          "min": 0.24,
+          "max": 0.46,
+          "default": 0.38,
+          "scale": "linear",
+          "description": "Trifoliate leaf spray scale"
+        },
+        "drupe_rad": {
+          "min": 0.022,
+          "max": 0.044,
+          "default": 0.038,
+          "scale": "linear",
+          "description": "Aggregate drupelet radius"
+        },
+        "clearance_y": {
+          "min": 0.3,
+          "max": 0.72,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Minimum fruiting height clearance"
+        }
+      }
+    },
+    {
+      "species_id": "fruit_rhubarb_clump",
+      "category": "fruiting_herbs",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/fruit_rhubarb_clump.rp",
+      "sha256": "b623ec5133be2311e7840a388448ec2d383b6d2f1685c19e17520ad41b5b0b08",
+      "common_name": "Garden Rhubarb Clump",
+      "botanical_name": "Rheum rhabarbarum",
+      "description": "Cluster of thick arching crimson stalks holding a dense umbrella of huge heart-shaped corrugated green leaves.",
+      "tags": [
+        "rhubarb",
+        "rheum",
+        "crimson-stalks",
+        "heart-leaves",
+        "clump"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stalk_len": {
+          "min": 0.84,
+          "max": 1.55,
+          "default": 1.24,
+          "scale": "linear",
+          "description": "Crimson petiole stalk length"
+        },
+        "stalk_w": {
+          "min": 0.056,
+          "max": 0.114,
+          "default": 0.084,
+          "scale": "linear",
+          "description": "Crimson stalk width"
+        },
+        "stalk_spread": {
+          "min": 14.0,
+          "max": 44.0,
+          "default": 20.0,
+          "scale": "linear",
+          "description": "Clump stalk spread angle"
+        },
+        "arch_deg": {
+          "min": 4.2,
+          "max": 22.0,
+          "default": 6.0,
+          "scale": "linear",
+          "description": "Stalk arching curvature"
+        },
+        "blade_len": {
+          "min": 0.64,
+          "max": 1.24,
+          "default": 0.96,
+          "scale": "linear",
+          "description": "Heart leaf blade length"
+        },
+        "blade_w": {
+          "min": 0.5,
+          "max": 0.96,
+          "default": 0.78,
+          "scale": "linear",
+          "description": "Heart leaf blade width"
+        },
+        "cup_depth": {
+          "min": 0.22,
+          "max": 0.56,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Leaf corrugation cup depth"
+        }
+      }
+    },
+    {
+      "species_id": "fruit_sweet_basil",
+      "category": "fruiting_herbs",
+      "split": "train",
+      "batch": "batch_3",
+      "path": "archetypes/fruit_sweet_basil.rp",
+      "sha256": "f9f2bd2d8d1e85a0cfe52765e55e8f4c7ed301ea78cbf10375d81fe4a42892c8",
+      "common_name": "Sweet Genovese Basil",
+      "botanical_name": "Ocimum basilicum",
+      "description": "Compact bushy branching culinary herb covered in decussate opposite pairs of deeply cupped glossy green leaves.",
+      "tags": [
+        "basil",
+        "ocimum",
+        "culinary-herb",
+        "decussate",
+        "cupped-leaves"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "internode": {
+          "min": 0.18,
+          "max": 0.36,
+          "default": 0.2,
+          "scale": "linear",
+          "description": "Stem internode length"
+        },
+        "stem_w": {
+          "min": 0.034,
+          "max": 0.066,
+          "default": 0.048,
+          "scale": "linear",
+          "description": "Main stem basal width"
+        },
+        "branch_ang": {
+          "min": 28.0,
+          "max": 50.0,
+          "default": 46.0,
+          "scale": "linear",
+          "description": "Opposite axillary branch angle"
+        },
+        "bush_tilt": {
+          "min": 10.0,
+          "max": 43.2,
+          "default": 32.0,
+          "scale": "linear",
+          "description": "Side stem tilt angle"
+        },
+        "leaf_len": {
+          "min": 0.3,
+          "max": 0.6,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Cupped basil leaf length"
+        },
+        "leaf_w": {
+          "min": 0.18,
+          "max": 0.36,
+          "default": 0.32,
+          "scale": "linear",
+          "description": "Cupped basil leaf width"
+        },
+        "cup_depth": {
+          "min": 0.32,
+          "max": 0.74,
+          "default": 0.58,
+          "scale": "linear",
+          "description": "Basil leaf cupping depth"
+        }
+      }
     }
   ]
 }

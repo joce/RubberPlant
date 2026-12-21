@@ -1,0 +1,69 @@
+(* Spearmint Clump (Mentha spicata): spreading multi-stem clump of square
+   stalks densely clothed in tiered decussate opposite pairs of serrated
+   green leaves, each crowned by a pointed terminal lilac flower spike. *)
+
+let clump_rad = 0.24;
+let stem_step = 0.24;
+let stem_w    = 0.036;
+let lean_ang  = 18.0;
+let leaf_sz   = 0.34;
+let spike_len = 0.56;
+let floret_sz = 0.056;
+
+fn wob(i) = sin(i * 67.0 + 5.0);
+fn spike_r(u) = 1.0 - clamp(u, 0.0, 1.0) * 0.78;
+
+settings {
+  derivations = 26;
+  width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = 0.035;
+}
+
+axiom:
+  MintRing(0, 6, 8,  clump_rad,        lean_ang + 8.0, 6)
+  MintRing(0, 4, 38, clump_rad * 0.45, lean_ang * 0.45, 7);
+
+MintRing(k, cnt, a0, rad, pt, nds) :
+  when k < cnt ->
+    [ /(a0 + k * (360.0 / cnt) + 10.0 * wob(k)) &(90) f(rad * (0.82 + 0.22 * wob(k * 3))) ^(90.0 - pt)
+      MintStalk(0, nds, stem_step * (0.94 + 0.08 * wob(k * 2)), stem_w, k + 1) ]
+    MintRing(k + 1, cnt, a0, rad, pt, nds)
+  else -> empty;
+
+MintStalk(k, maxk, ds, w, sd) :
+  when k < maxk ->
+    '(1) ContourSides(4) !(w) StartGC
+      F(ds * 0.52) +(4.5 * wob(k + sd)) ^(2.5) !(max(0.013, w * 0.91)) F(ds * 0.48)
+    EndGC
+    /(90.0)
+    [ +(68) &(24) MintLeaf(leaf_sz * (1.02 - k * 0.095)) ]
+    [ -(68) &(24) MintLeaf(leaf_sz * (1.02 - k * 0.095)) ]
+    MintStalk(k + 1, maxk, ds * 0.92, max(0.013, w * 0.90), sd)
+  else ->
+    LilacSpike(0, 7, spike_len / 7.0, floret_sz);
+
+LilacSpike(k, maxk, ds, fs) :
+  when k < maxk ->
+    '(1) ContourSides(4) !(max(0.008, 0.014 - k * 0.0012)) StartGC F(ds) EndGC
+    SpikeWhorl(0, 5, k * 36.0, fs * spike_r(k / maxk))
+    LilacSpike(k + 1, maxk, ds, fs)
+  else ->
+    '(6) ContourCircle ContourSides(6) !(fs * 0.34) StartGC F(ds * 1.1) !(0) EndGC;
+
+SpikeWhorl(j, cnt, a0, fs) :
+  when j < cnt ->
+    [ /(a0 + j * (360.0 / cnt)) &(74) FloretBud(fs) ]
+    SpikeWhorl(j + 1, cnt, a0, fs)
+  else -> empty;
+
+FloretBud(fs) as
+  '(6) ContourCircle ContourSides(6) !(0) StartGC F(fs * 0.16)
+    !(fs * 0.88) F(fs * 0.46)
+    !(fs * 0.72) F(fs * 0.40)
+    !(0) F(fs * 0.22)
+  EndGC;
+
+MintLeaf(s) as
+  '(1) !(0.007) F(s * 0.14) &(18)
+  { . -(57.5) f(s * 0.261) +(84.1) f(s * 0.112) -(73.5) f(s * 0.205) +(89.0) f(s * 0.135) -(68.6) f(s * 0.157) +(74.3) f(s * 0.149) -(43.0) f(s * 0.120) +(43.6) f(s * 0.241) +(83.3) f(s * 0.241) +(43.6) f(s * 0.120) -(43.0) f(s * 0.149) +(74.3) f(s * 0.157) -(68.6) f(s * 0.135) +(89.0) f(s * 0.205) -(73.5) f(s * 0.112) };

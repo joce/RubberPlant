@@ -1,0 +1,114 @@
+(* Tall Maize Stalk (Zea mays):
+   Stout jointed cornstalk braced by basal prop roots, lined with broad alternating
+   cupped arching ribbon leaves, plump husked side ears with golden silk, and an
+   erect branching apical tassel. *)
+
+let stalk_height = 6.2;
+let stalk_radius = 0.135;
+let leaf_count   = 11;
+let leaf_len     = 2.65;
+let leaf_width   = 0.30;
+let ear_count    = 2;
+let ear_len      = 1.05;
+let tassel_arms  = 7;
+
+settings { derivations = 42; width_scale = 1; }
+
+fn frac_m(v) = v - floor(v);
+fn maize_leaf_w(u, w0) =
+  w0 * lerp(0.76, 1.06, smoothstep(0.0, 0.24, clamp(u, 0, 1)))
+     * lerp(1.00, 0.04, smoothstep(0.55, 1.0, clamp(u, 0, 1)) ^ 1.25);
+fn cob_r(u, r0) =
+  max(0.010, r0 * lerp(0.62, 1.05, smoothstep(0.0, 0.28, clamp(u, 0, 1)))
+                * lerp(1.00, 0.26, smoothstep(0.62, 1.0, clamp(u, 0, 1)) ^ 1.15));
+
+axiom:
+  [ f(0.46) PropRing(0, 8) ]
+  '(1) ContourSides(12) ContourCircle !(stalk_radius) StartGC
+  MaizeNode(0, max(6, round(leaf_count)));
+
+PropRing(k, n) :
+  when k < n ->
+    [ /(360 * k / max(1, n) + 12 * sin(51 * k)) &(90) f(stalk_radius * 0.68) ^(90)
+      &(148) PropBrace(0.52, stalk_radius * 0.28) ]
+    PropRing(k + 1, n)
+  else -> empty;
+
+PropBrace(blen, br) as
+  '(2) ContourSides(7) ContourCircle !(br * 0.85) StartGC
+  &(3) !(br * 0.72) F(blen * 0.45) &(4) !(br * 0.62) F(blen * 0.35) !(br * 0.82) F(blen * 0.20) EndGC;
+
+MaizeNode(i, n) :
+  when i < n ->
+    '(1) &(1.4 * sin(37 * i)) !(max(0.042, stalk_radius * (1.0 - 0.56 * i / max(1, n))))
+    F(stalk_height / max(1, n))
+    '(3) !(max(0.046, stalk_radius * 1.12 * (1.0 - 0.54 * i / max(1, n)))) F(0.055)
+    !(max(0.040, stalk_radius * (1.0 - 0.56 * i / max(1, n)))) EndGC
+    [ /(152 * i + 26 * sin(63 * i)) &(36 - 8 * (i / max(1, n)))
+      CornLeaf(0, leaf_len * (0.78 + 0.30 * sin(165 * i / max(1, n))), leaf_width * (0.85 + 0.22 * sin(160 * i / max(1, n))), 7.6 + 2.8 * (1.0 - i / max(1, n))) ]
+    MaizeEarSlot(i, n)
+    '(1) ContourSides(12) ContourCircle !(max(0.040, stalk_radius * (1.0 - 0.56 * i / max(1, n)))) StartGC
+    MaizeNode(i + 1, n)
+  else ->
+    !(max(0.032, stalk_radius * 0.34)) EndGC
+    '(3) ContourSides(8) ContourCircle !(0.032) StartGC F(0.32) !(0.024) EndGC
+    MaizeTassel(0, max(3, round(tassel_arms)));
+
+MaizeEarSlot(i, n) :
+  when i == floor(n * 0.42) && ear_count >= 1 ->
+    [ /(152 * i + 36) &(30) CornEar(ear_len, stalk_radius * 1.62) ]
+  when i == floor(n * 0.56) && ear_count >= 2 ->
+    [ /(152 * i - 34) &(26) CornEar(ear_len * 0.92, stalk_radius * 1.48) ]
+  when i == floor(n * 0.68) && ear_count >= 3 ->
+    [ /(152 * i + 42) &(24) CornEar(ear_len * 0.84, stalk_radius * 1.34) ]
+  else -> empty;
+
+CornLeaf(s, len, w, bend) :
+  when s == 0 ->
+    '(1) ContourSides(7) ContourCup(0.34) ScaleContour(1.18, 0.72) !(maize_leaf_w(0.0, w)) StartGC
+    &(bend * 0.4) F(len / 9) CornLeaf(1, len, w, bend)
+  when s < 9 ->
+    /(3.0 * sin(80 * s)) &(bend * (0.55 + 0.85 * ((s / 9) ^ 1.15)))
+    ContourCup(0.34 * (1.0 - 0.62 * s / 9)) ScaleContour(1.22, 0.68)
+    !(max(0.008, maize_leaf_w(s / 9, w))) F(len / 9)
+    CornLeaf(s + 1, len, w, bend)
+  else -> &(bend * 1.1) !(0) F(0.08) EndGC;
+
+CornEar(elen, er) ->
+  '(1) ContourSides(10) ContourCircle !(er * 0.30) StartGC
+  F(0.14)
+  '(3) !(cob_r(0.18, er)) F(elen * 0.22)
+  !(cob_r(0.45, er)) F(elen * 0.26)
+  !(cob_r(0.72, er)) F(elen * 0.24)
+  !(cob_r(0.92, er)) F(elen * 0.16)
+  !(0) F(elen * 0.10) EndGC
+  [ /(0)   &(6) HuskBlade(elen * 0.96, er * 1.05) ]
+  [ /(95)  &(8) HuskBlade(elen * 0.90, er * 0.98) ]
+  [ /(185) &(7) HuskBlade(elen * 0.98, er * 1.08) ]
+  [ /(275) &(9) HuskBlade(elen * 0.86, er * 0.95) ]
+  f(elen * 0.92)
+  [ +(16) &(18) SilkStrand(0.34) ] [ -(16) &(22) SilkStrand(0.32) ]
+  [ /(70) +(14) &(24) SilkStrand(0.36) ] [ /(140) +(18) &(20) SilkStrand(0.30) ]
+  [ /(210) +(15) &(26) SilkStrand(0.35) ] [ /(285) +(17) &(22) SilkStrand(0.31) ];
+
+HuskBlade(hlen, hw) as
+  '(1) ContourSides(5) ContourCup(0.42) !(hw * 0.65) StartGC
+  &(3) !(hw * 0.72) F(hlen * 0.35) &(4) !(hw * 0.56) F(hlen * 0.35) &(10) !(hw * 0.26) F(hlen * 0.20) &(16) !(0) F(hlen * 0.14) EndGC;
+
+SilkStrand(slen) as
+  '(7) ContourSides(4) ContourCircle !(0.010) StartGC
+  &(18) F(slen * 0.45) &(22) !(0.006) F(slen * 0.35) &(16) !(0) F(slen * 0.20) EndGC;
+
+MaizeTassel(k, arms) :
+  when k < arms ->
+    [ /(360 * k / max(1, arms) + 18 * sin(43 * k)) &(24 + 14 * frac_m(k * 0.618))
+      TasselSpike(0.95 + 0.28 * frac_m(k * 0.37)) ]
+    MaizeTassel(k + 1, arms)
+  else -> TasselSpike(1.38);
+
+TasselSpike(tlen) as
+  '(3) ContourSides(6) ContourCircle !(0.018) StartGC
+  &(4) !(0.022) F(tlen * 0.22) [ +(28) '(7) !(0.011) F(0.08) ] [ -(28) '(7) !(0.011) F(0.08) ]
+  &(5) !(0.020) F(tlen * 0.24) [ /(90) +(26) '(7) !(0.010) F(0.08) ] [ /(90) -(26) '(7) !(0.010) F(0.08) ]
+  &(6) !(0.016) F(tlen * 0.24) [ +(22) '(7) !(0.009) F(0.07) ] [ -(22) '(7) !(0.009) F(0.07) ]
+  &(7) !(0.011) F(tlen * 0.20) !(0) F(tlen * 0.12) EndGC;

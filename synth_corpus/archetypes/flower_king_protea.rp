@@ -1,0 +1,95 @@
+(* King Protea (Protea cynaroides):
+   Stout leafy woody stems densely spiraled with leathery paddle leaves,
+   crowned by huge architectural bowl-shaped blooms ringed with three staggered
+   tiers of stiff pointed overlapping crimson bracts around a fuzzy golden dome. *)
+
+let stem_count   = 3;
+let stem_height  = 3.45;
+let bowl_scale   = 1.05;
+let bract_len    = 1.08;
+let leaf_tiers   = 9;
+let bract_open   = 44.0;
+let clump_spread = 19.0;
+
+settings { derivations = 60; width_scale = 1; }
+
+fn frac(v) = v - floor(v);
+fn bract_w(t, w) =
+  w * (0.26 + 0.78 * (sin(180 * clamp(t, 0, 1)) ^ 0.56) * lerp(1.16, 0.42, smoothstep(0.42, 0.96, clamp(t, 0, 1))));
+fn paddle_w(t, w) =
+  w * (0.24 + 0.78 * (sin(180 * clamp(t, 0, 1)) ^ 0.50) * lerp(0.82, 1.18, smoothstep(0.32, 0.80, clamp(t, 0, 1))));
+
+axiom:
+  ProteaStems(0, max(1, round(stem_count)));
+
+ProteaStems(k, n) :
+  when k < n ->
+    [ /(lerp(0, 360 * (k - 1) / max(1, n - 1) + 24 * sin(67 * k), k > 0))
+      &(90) f(lerp(0.0, 0.36 + 0.14 * frac(k * 0.618), k > 0)) ^(90)
+      &(lerp(3.0, clump_spread * (0.76 + 0.24 * frac(k * 0.41 + 0.17)), k > 0))
+      '(2) ContourSides(10) ContourCircle !(lerp(0.115, 0.095, k > 0)) StartGC
+      ProteaStem(0, max(6, round(leaf_tiers)), stem_height * lerp(1.04, 0.74 + 0.18 * frac(k * 0.61803 + 0.23), k > 0), bowl_scale * lerp(1.06, 0.82 + 0.14 * frac(k * 0.47), k > 0), k) ]
+    ProteaStems(k + 1, n)
+  else -> empty;
+
+ProteaStem(s, segs, h, bsc, idx) :
+  when s < segs ->
+    &(1.2 + 0.5 * sin(54 * s + idx * 37))
+    '(lerp(2, 1, s >= 4))
+    !(lerp(0.110, 0.088, s / max(1, segs))) F(h / max(1, segs))
+    !(lerp(0.110, 0.088, s / max(1, segs))) EndGC
+    /(137.508)
+    [ +(54 - 8 * (s / max(1, segs))) ProteaLeaf(0.88 + 0.22 * sin(180 * s / max(1, segs))) ]
+    [ -(54 - 8 * (s / max(1, segs))) ProteaLeaf(0.76 + 0.18 * sin(180 * s / max(1, segs))) ]
+    '(lerp(2, 1, s >= 4)) ContourSides(10) ContourCircle !(lerp(0.110, 0.088, s / max(1, segs))) StartGC
+    ProteaStem(s + 1, segs, h, bsc, idx)
+  else ->
+    !(0.088) EndGC &(14 + 8 * frac(idx * 0.53))
+    ProteaBowl(bsc);
+
+(* Huge architectural King Protea bowl: dark hairy-rimmed golden dome + 3 staggered tiers of pointed bracts *)
+ProteaBowl(s) ->
+  [ '(1) ContourSides(14) ContourCircle !(0.10 * s) StartGC
+    !(0.34 * s) F(0.14 * s) !(0.58 * s) F(0.16 * s) !(0.62 * s) F(0.10 * s) EndGC ]
+  f(0.26 * s)
+  [ '(3) ContourSides(18) ContourCircle !(0.56 * s) StartGC
+    '(7) !(0.58 * s) F(0.22 * s)
+    '(3) !(0.50 * s) F(0.24 * s)
+    !(0.34 * s) F(0.18 * s)
+    !(0) F(0.08 * s) EndGC ]
+  ProteaCore(0, 72, 72, 0.56 * s)
+  ProteaBractRing(0, 12, s, bract_open - 14, 1.00, 0.50, 0.08, 4)
+  ProteaBractRing(0, 14, s, bract_open + 2,  0.90, 0.56, 0.02, 4)
+  ProteaBractRing(0, 12, s, bract_open + 20, 0.68, 0.60, -0.04, 7);
+
+ProteaCore(lo, hi, n, r) :
+  when hi - lo > 1 ->
+    ProteaCore(lo, floor((lo + hi) / 2), n, r)
+    ProteaCore(floor((lo + hi) / 2), hi, n, r)
+  else ->
+    [ /(137.508 * lo) f(0.56 * r * (1.0 - (lo / max(1, n))) + 0.04 * r)
+      &(90) f(r * 0.90 * sqrt((lo + 0.5) / max(1, n))) ^(90) &(36 * sqrt((lo + 0.5) / max(1, n)))
+      '(lerp(3, 7, lo >= floor(n * 0.66))) ContourSides(4) ContourCircle !(0.09 * r) StartGC
+      !(0.06 * r) F(0.32 * r) !(0) F(0.18 * r) EndGC ];
+
+ProteaBractRing(i, n, s, tilt, lsc, rad, h_off, col) :
+  when i < n ->
+    [ /(360 * i / max(1, n) + 137.508 * (n - 10))
+      f(h_off * s) &(90) f(rad * s) ^(90) &(tilt)
+      ProteaBract(s * lsc, col) ]
+    ProteaBractRing(i + 1, n, s, tilt, lsc, rad, h_off, col)
+  else -> empty;
+
+ProteaBract(s, col) as
+  '(col) ContourSides(6) ContourCup(0.34) ScaleContour(1.18, 0.84) !(0.12 * s) StartGC
+  ^(6)  ContourCup(0.36) !(bract_w(0.24, 0.34 * s)) F(bract_len * 0.28 * s)
+  ^(4)  ContourCup(0.30) !(bract_w(0.52, 0.34 * s)) F(bract_len * 0.30 * s)
+  ^(6)  ContourCup(0.22) !(bract_w(0.78, 0.34 * s)) F(bract_len * 0.24 * s)
+  ^(8)  ContourCup(0.10) !(0) F(bract_len * 0.20 * s) EndGC;
+
+ProteaLeaf(s) as
+  '(1) ContourSides(6) ContourCup(0.22) ScaleContour(1.22, 0.82) !(0.06 * s) StartGC
+  &(6)  !(paddle_w(0.22, 0.32 * s)) F(0.26 * s)
+  &(8)  !(paddle_w(0.52, 0.32 * s)) F(0.30 * s)
+  &(10) !(paddle_w(0.80, 0.32 * s)) F(0.24 * s)
+  &(12) !(0) F(0.16 * s) EndGC;

@@ -1,0 +1,57 @@
+(* Garden Rhubarb Clump (Rheum rhabarbarum): lush mounded cluster of thick
+   arching crimson stalks holding a dense umbrella of huge corrugated
+   heart-shaped green leaves sculpted with ContourCup and ScaleContour. *)
+
+let stalk_len    = 1.24;
+let stalk_w      = 0.084;
+let stalk_spread = 20.0;
+let arch_deg     = 6.0;
+let blade_len    = 0.96;
+let blade_w      = 0.78;
+let cup_depth    = 0.34;
+
+fn wob(i) = sin(i * 47.0 + 19.0);
+fn heart_w(u) = sin(clamp(u, 0.0, 1.0) * 180.0);
+
+settings {
+  derivations = 10;
+  width_scale = 1;
+  elasticity = 0;
+}
+
+axiom:
+  '(2) ContourCircle ContourSides(9) !(0.22) StartGC F(0.06) !(0.18) EndGC
+  StalkRing(0, 7, 6,  stalk_spread + 12.0, stalk_len * 1.04, stalk_w * 0.96, 1.04)
+  StalkRing(0, 6, 32, stalk_spread,        stalk_len * 1.00, stalk_w * 1.02, 1.00)
+  StalkRing(0, 4, 18, stalk_spread * 0.40, stalk_len * 0.94, stalk_w * 0.96, 0.90);
+
+StalkRing(k, cnt, a0, pt, sl, sw, ls) :
+  when k < cnt ->
+    [ /(a0 + k * (360.0 / cnt) + 8.0 * wob(k + pt)) &(pt + 4.0 * wob(k * 3))
+      RhubarbStem(sl * (0.94 + 0.08 * wob(k * 2)), sw, blade_len * ls, blade_w * ls, k) ]
+    StalkRing(k + 1, cnt, a0, pt, sl, sw, ls)
+  else -> empty;
+
+RhubarbStem(sl, sw, bl, bw, sd) ->
+  '(4) ScaleContour(1.32, 0.76) ContourSides(7) !(sw * 1.15) StartGC
+    F(sl * 0.30) +(4.0 * wob(sd)) &(arch_deg * 0.55)
+    !(sw * 1.02) F(sl * 0.30) &(arch_deg * 0.75)
+    !(sw * 0.88) F(sl * 0.24) &(arch_deg * 0.85)
+    !(sw * 0.76) F(sl * 0.16)
+  EndGC
+  &(18.0)
+  CorrugatedLeaf(bl, bw);
+
+CorrugatedLeaf(bl, bw) as
+  '(1) ContourCup(cup_depth * 0.72) ScaleContour(2.25, 0.48) ContourSides(8) !(bw * 0.28) StartGC F(bl * 0.16) &(3)
+    !(bw * 0.48) F(bl * 0.24) &(4)
+    !(bw * 0.50 * (0.92 + 0.08 * heart_w(0.45))) F(bl * 0.24) &(4)
+    !(bw * 0.36) F(bl * 0.20) &(4)
+    !(bw * 0.18) F(bl * 0.10) &(3)
+    !(0) F(bl * 0.06)
+  EndGC
+  [ &(3) +(46) ContourCup(cup_depth) ScaleContour(1.95, 0.44) ContourSides(6) !(bw * 0.20) StartGC F(bl * 0.22) &(4) !(bw * 0.34) F(bl * 0.26) &(5) !(bw * 0.20) F(bl * 0.20) !(0) F(bl * 0.10) EndGC ]
+  [ &(3) -(46) ContourCup(cup_depth) ScaleContour(1.95, 0.44) ContourSides(6) !(bw * 0.20) StartGC F(bl * 0.22) &(4) !(bw * 0.34) F(bl * 0.26) &(5) !(bw * 0.20) F(bl * 0.20) !(0) F(bl * 0.10) EndGC ]
+  [ &(4) +(98) ContourCup(cup_depth * 0.88) ScaleContour(1.80, 0.44) ContourSides(6) !(bw * 0.18) StartGC F(bl * 0.18) &(5) !(bw * 0.26) F(bl * 0.20) &(5) !(0) F(bl * 0.12) EndGC ]
+  [ &(4) -(98) ContourCup(cup_depth * 0.88) ScaleContour(1.80, 0.44) ContourSides(6) !(bw * 0.18) StartGC F(bl * 0.18) &(5) !(bw * 0.26) F(bl * 0.20) &(5) !(0) F(bl * 0.12) EndGC ]
+  '(1) ContourCircle ContourSides(5) !(0.024) StartGC F(bl * 0.22) &(4) !(0.015) F(bl * 0.22) &(4) !(0.008) F(bl * 0.18) !(0) EndGC;

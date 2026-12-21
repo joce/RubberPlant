@@ -1,0 +1,87 @@
+(* Red Raspberry Canes (Rubus idaeus): arching multi-cane bramble bearing
+   serrated trifoliate leaf sprays and clustered pinched-GC crimson
+   aggregate berries gated by vertical ground clearance via ?P. *)
+
+let cane_seg    = 0.42;
+let cane_spread = 15.0;
+let arch_rate   = 6.5;
+let lateral_len = 0.28;
+let leaf_sz     = 0.38;
+let drupe_rad   = 0.038;
+let clearance_y = 0.42;
+
+fn wob(i) = sin(i * 59.0 + 23.0);
+fn sgn_flip(i) = 1.0 - 2.0 * (i % 2);
+
+settings {
+  derivations = 18;
+  width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = 0.024;
+}
+
+axiom:
+  '(2) !(0.058) F(0.06)
+  CaneArcRing(0, 6, 12, cane_spread, 0.044)
+  CaneArcRing(0, 3, 52, cane_spread * 0.50, 0.048);
+
+CaneArcRing(k, cnt, a0, pt, w0) :
+  when k < cnt ->
+    [ /(a0 + k * (360.0 / cnt) + 8.0 * wob(k)) &(pt + 3.0 * wob(k * 3))
+      BrambleCane(cane_seg * (0.94 + 0.08 * wob(k * 2)), w0, 6, sgn_flip(k)) ]
+    CaneArcRing(k + 1, cnt, a0, pt, w0)
+  else -> empty;
+
+BrambleCane(cs, w, rem, sg) :
+  when rem > 1 ->
+    '(2) ContourCircle ContourSides(6) !(w) StartGC
+      F(cs * 0.52) &(arch_rate * 0.55) +(5.0 * sg) !(max(0.014, w * 0.88)) F(cs * 0.48) &(arch_rate * 0.45)
+    EndGC
+    Thorns(w * 0.32, sg)
+    [ /(38 * sg)  &(42) TriSpray(leaf_sz * (0.96 - (6 - rem) * 0.05), sg) ]
+    [ /(-42 * sg) &(44) TriSpray(leaf_sz * (0.92 - (6 - rem) * 0.05), -sg) ]
+    ?P(0, 0, 0) LateralSlot(lateral_len, max(0.011, w * 0.54), sg)
+    BrambleCane(cs * 0.92, max(0.015, w * 0.86), rem - 1, -sg)
+  else ->
+    '(2) ContourCircle ContourSides(5) !(w) StartGC F(cs * 0.80) &(10) !(0.010) EndGC
+    [ /(28 * sg) &(34) TriSpray(leaf_sz * 0.78, sg) ]
+    ?P(0, 0, 0) LateralSlot(lateral_len * 0.82, 0.011, -sg);
+
+?P(_, py, _) < LateralSlot(ll, lw, sg) :
+  when py >= clearance_y ->
+    [ $ &(32) +(42 * sg) '(1) ContourCircle ContourSides(5) !(lw) StartGC F(ll * 0.56) &(18) !(lw * 0.78) F(ll * 0.44) EndGC
+      [ +(28 * sg) &(36) TriSpray(leaf_sz * 0.68, sg) ]
+      [ $ &(116) +(22 * sg) RaspBerryCluster(drupe_rad, sg) ]
+      [ $ &(128) -(24 * sg) RaspBerryCluster(drupe_rad * 0.88, -sg) ] ]
+  else -> empty;
+
+?P(_, _, _) -> empty;
+
+Thorns(tw, sg) as
+  '(2) [ $ &(60) +(28 * sg) !(tw) F(0.048) !(0) ] [ $ &(66) -(28 * sg) !(tw * 0.9) F(0.042) !(0) ];
+
+TriSpray(s, sg) ->
+  '(1) !(0.008) F(s * 0.28)
+  [ &(10) RaspLeaf(s * 0.98) ]
+  [ +(54) &(12) /(12 * sg) RaspLeaf(s * 0.74) ]
+  [ -(54) &(12) /(-12 * sg) RaspLeaf(s * 0.74) ];
+
+RaspBerryCluster(dr, sg) as
+  '(1) !(0.007) F(dr * 2.4) &(18)
+  '(1) [ /(0) &(72) !(0.005) F(dr * 2.1) ] [ /(72) &(72) !(0.005) F(dr * 2.1) ] [ /(144) &(72) !(0.005) F(dr * 2.1) ]
+       [ /(216) &(72) !(0.005) F(dr * 2.1) ] [ /(288) &(72) !(0.005) F(dr * 2.1) ]
+  '(4)
+  [ f(dr * 0.9)  /(0)   &(90) f(dr * 1.1) ContourCircle ContourSides(7) !(0) StartGC F(dr * 0.2) !(dr * 1.9) F(dr * 0.9) !(0) EndGC ]
+  [ f(dr * 0.9)  /(72)  &(90) f(dr * 1.1) ContourCircle ContourSides(7) !(0) StartGC F(dr * 0.2) !(dr * 1.9) F(dr * 0.9) !(0) EndGC ]
+  [ f(dr * 0.9)  /(144) &(90) f(dr * 1.1) ContourCircle ContourSides(7) !(0) StartGC F(dr * 0.2) !(dr * 1.9) F(dr * 0.9) !(0) EndGC ]
+  [ f(dr * 0.9)  /(216) &(90) f(dr * 1.1) ContourCircle ContourSides(7) !(0) StartGC F(dr * 0.2) !(dr * 1.9) F(dr * 0.9) !(0) EndGC ]
+  [ f(dr * 0.9)  /(288) &(90) f(dr * 1.1) ContourCircle ContourSides(7) !(0) StartGC F(dr * 0.2) !(dr * 1.9) F(dr * 0.9) !(0) EndGC ]
+  [ f(dr * 2.2)  /(36)  &(90) f(dr * 0.95) ContourCircle ContourSides(7) !(0) StartGC F(dr * 0.2) !(dr * 1.8) F(dr * 0.85) !(0) EndGC ]
+  [ f(dr * 2.2)  /(108) &(90) f(dr * 0.95) ContourCircle ContourSides(7) !(0) StartGC F(dr * 0.2) !(dr * 1.8) F(dr * 0.85) !(0) EndGC ]
+  [ f(dr * 2.2)  /(180) &(90) f(dr * 0.95) ContourCircle ContourSides(7) !(0) StartGC F(dr * 0.2) !(dr * 1.8) F(dr * 0.85) !(0) EndGC ]
+  [ f(dr * 2.2)  /(252) &(90) f(dr * 0.95) ContourCircle ContourSides(7) !(0) StartGC F(dr * 0.2) !(dr * 1.8) F(dr * 0.85) !(0) EndGC ]
+  [ f(dr * 2.2)  /(324) &(90) f(dr * 0.95) ContourCircle ContourSides(7) !(0) StartGC F(dr * 0.2) !(dr * 1.8) F(dr * 0.85) !(0) EndGC ]
+  [ f(dr * 3.1)  /(15 * sg) &(20) ContourCircle ContourSides(7) !(0) StartGC F(dr * 0.2) !(dr * 1.7) F(dr * 0.9) !(0) EndGC ];
+
+RaspLeaf(s) as
+  '(1) { . -(57.5) f(s * 0.261) +(84.1) f(s * 0.112) -(73.5) f(s * 0.205) +(89.0) f(s * 0.135) -(68.6) f(s * 0.157) +(74.3) f(s * 0.149) -(43.0) f(s * 0.120) +(43.6) f(s * 0.241) +(83.3) f(s * 0.241) +(43.6) f(s * 0.120) -(43.0) f(s * 0.149) +(74.3) f(s * 0.157) -(68.6) f(s * 0.135) +(89.0) f(s * 0.205) -(73.5) f(s * 0.112) };

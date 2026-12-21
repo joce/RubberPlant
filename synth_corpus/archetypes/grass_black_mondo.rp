@@ -1,0 +1,82 @@
+(* Mondo Grass Rosette (Ophiopogon planiscapus):
+   Low dense rosette mound of smoothly recurved dark strap blades interspersed
+   with short stout flower spikes carrying glossy dark purple-black berry clusters. *)
+
+let strap_count  = 96;
+let strap_len    = 1.85;
+let strap_width  = 0.082;
+let strap_curl   = 7.6;
+let spike_count  = 7;
+let spike_tall   = 1.48;
+let berry_rad    = 0.088;
+
+settings { derivations = 34; width_scale = 1; }
+
+fn m_frac(v) = v - floor(v);
+fn strap_taper(u, w0) =
+  w0 * lerp(0.92, 1.06, smoothstep(0.0, 0.25, clamp(u, 0, 1)))
+     * lerp(1.00, 0.06, smoothstep(0.58, 1.0, clamp(u, 0, 1)) ^ 1.25);
+
+axiom:
+  '(0) ContourSides(10) ContourCircle !(0.30) StartGC F(0.05) !(0.22) F(0.04) !(0) F(0.02) EndGC
+  MondoSplit(0, 0, max(36, round(strap_count)), max(36, round(strap_count)))
+  MondoSplit(1, 0, max(3, round(spike_count)), max(3, round(spike_count)));
+
+MondoSplit(kind, lo, hi, n) :
+  when hi - lo > 1 ->
+    MondoSplit(kind, lo, floor((lo + hi) / 2), n)
+    MondoSplit(kind, floor((lo + hi) / 2), hi, n)
+  else -> MondoEmit(kind, lo, n);
+
+MondoEmit(kind, k, n) :
+  when kind == 0 ->
+    [ /(137.508 * k + 14 * sin(43 * k))
+      &(90) f(0.05 + 0.30 * sqrt((k + 0.3) / max(1, n))) ^(90)
+      &(6 + 38 * ((k / max(1, n)) ^ 0.88))
+      StrapBlade(0, strap_len * (0.76 + 0.30 * m_frac(k * 0.618 + 0.13)),
+                 strap_width * (0.88 + 0.24 * m_frac(k * 0.37)),
+                 strap_curl * (0.58 + 0.52 * (k / max(1, n))), lerp(0, 6, (k % 5) == 0)) ]
+  else ->
+    [ /(137.508 * k + 28 * sin(59 * k))
+      &(90) f(0.08 + 0.26 * sqrt((k + 0.3) / max(1, n))) ^(90)
+      &(4 + 14 * (k / max(1, n)))
+      BerryStalk(0, spike_tall * (0.82 + 0.26 * m_frac(k * 0.618 + 0.29))) ];
+
+StrapBlade(s, blen, bw, curl, col) :
+  when s == 0 ->
+    '(col) ContourSides(5) ContourV(0.28) !(bw) StartGC
+    &(curl * 0.42) F(blen / 8) StrapBlade(1, blen, bw, curl, col)
+  when s < 8 ->
+    /(1.4 * sin(75 * s)) &(curl * (0.42 + 0.68 * ((s / 8) ^ 1.15)))
+    ContourV(0.28 * (1.0 - 0.52 * s / 8)) !(max(0.006, strap_taper(s / 8, bw))) F(blen / 8)
+    StrapBlade(s + 1, blen, bw, curl, col)
+  else ->
+    &(curl * 0.7) !(0) F(0.03) EndGC;
+
+BerryStalk(s, h) :
+  when s == 0 ->
+    '(6) ContourSides(6) ContourCircle !(0.032) StartGC
+    &(2.0) F(h * 0.48 / 4) BerryStalk(1, h)
+  when s < 4 ->
+    &(2.5) !(max(0.018, 0.032 * (1.0 - 0.26 * s / 4))) F(h * 0.48 / 4)
+    BerryStalk(s + 1, h)
+  else ->
+    !(0.016) EndGC
+    BerryCluster(0, 6, h * 0.52);
+
+BerryCluster(b, total, clen) :
+  when b < total ->
+    '(6) &(2.0) !(0.014) F(clen / max(1, total))
+    [ /(137.508 * b) +(46) DarkBerry(berry_rad * (0.90 + 0.22 * m_frac(b * 0.618))) ]
+    [ /(137.508 * b + 160) +(44) DarkBerry(berry_rad * (0.86 + 0.20 * m_frac(b * 0.41))) ]
+    BerryCluster(b + 1, total, clen)
+  else ->
+    DarkBerry(berry_rad * 0.92);
+
+DarkBerry(r) as
+  '(6) !(0.008) F(r * 1.15)
+  '(0) ContourSides(8) ContourCircle !(0) StartGC
+  !(r * 0.72) F(r * 0.42)
+  !(r * 1.00) F(r * 0.52)
+  !(r * 0.78) F(r * 0.42)
+  !(0) F(r * 0.28) EndGC;

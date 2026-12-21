@@ -1,0 +1,87 @@
+(* Giant Allium Globe (Allium giganteum):
+   Recurved basal strap leaves beneath tall naked scapes crowned by dramatic
+   dense spherical starburst purple flower globes built via Fibonacci sphere. *)
+
+let scape_count  = 4;
+let scape_height = 4.65;
+let globe_radius = 0.78;
+let floret_count = 112;
+let leaf_count   = 8;
+let leaf_len     = 1.65;
+let clump_spread = 14.0;
+
+settings { derivations = 60; width_scale = 1; }
+
+fn frac(v) = v - floor(v);
+fn fib_polar(k, n) = acos(clamp(1.0 - 2.0 * (k + 0.5) / max(1, n), -0.999, 0.999));
+fn strap_w(t, w) =
+  w * (0.30 + 0.72 * (sin(180 * clamp(t, 0, 1)) ^ 0.48) * lerp(1.08, 0.44, smoothstep(0.32, 0.95, clamp(t, 0, 1))));
+
+axiom:
+  AlliumLeaves(0, max(5, round(leaf_count)))
+  AlliumScapes(0, max(2, round(scape_count)));
+
+AlliumLeaves(i, n) :
+  when i < n ->
+    [ /(137.508 * i + 15 * sin(49 * i))
+      &(90) f(0.12 + 0.28 * sqrt((i + 0.3) / max(1, n))) ^(90)
+      &(28 + 20 * (i / max(1, n)))
+      '(1) ContourSides(6) ContourV(0.30) !(0.13) StartGC
+      AlliumLeafSeg(0, 6, leaf_len * (0.76 + 0.34 * frac(i * 0.618 + 0.17)), 0.28) ]
+    AlliumLeaves(i + 1, n)
+  else -> empty;
+
+AlliumLeafSeg(s, segs, len, w0) :
+  when s < segs ->
+    &(6.5 + 3.5 * (s / segs)) ContourV(lerp(0.34, 0.12, s / segs))
+    !(strap_w((s + 0.5) / (segs + 0.4), w0)) F(len / (segs + 0.2))
+    AlliumLeafSeg(s + 1, segs, len, w0)
+  else ->
+    &(6) ContourV(0.06) !(0) F(len * 0.08) EndGC;
+
+AlliumScapes(k, n) :
+  when k < n ->
+    [ /(lerp(0, 360 * (k - 1) / max(1, n - 1) + 28 * sin(63 * k), k > 0))
+      &(90) f(lerp(0.0, 0.38 + 0.16 * frac(k * 0.618), k > 0)) ^(90)
+      &(lerp(2.5, clump_spread * (0.58 + 0.42 * frac(k * 0.47 + 0.19)), k > 0))
+      '(1) ContourSides(10) ContourCircle !(lerp(0.072, 0.056, k > 0)) StartGC
+      AlliumStem(0, 10, scape_height * lerp(1.0, 0.68 + 0.22 * frac(k * 0.61803 + 0.29), k > 0), globe_radius * lerp(1.04, 0.72 + 0.20 * frac(k * 0.41 + 0.15), k > 0)) ]
+    AlliumScapes(k + 1, n)
+  else -> empty;
+
+AlliumStem(s, segs, h, gr) :
+  when s < segs ->
+    &(0.5 + 0.4 * sin(44 * s)) !(lerp(0.068, 0.044, s / segs)) F(h / segs)
+    AlliumStem(s + 1, segs, h, gr)
+  else ->
+    !(0.044) EndGC
+    [ /(30) &(132) AlliumSpathe(0.36 * gr) ]
+    [ /(210) &(132) AlliumSpathe(0.36 * gr) ]
+    f(gr * 0.68)
+    [ '(1) ContourSides(10) ContourCircle !(0.06 * gr) StartGC
+      !(0.18 * gr) F(0.08 * gr) !(0.14 * gr) F(0.08 * gr) !(0) F(0.05 * gr) EndGC ]
+    AlliumSpan(0, max(36, round(floret_count)), max(36, round(floret_count)), gr);
+
+(* O(log N) Fibonacci-sphere starburst emitter *)
+AlliumSpan(lo, hi, n, gr) :
+  when hi - lo > 1 ->
+    AlliumSpan(lo, floor((lo + hi) / 2), n, gr)
+    AlliumSpan(floor((lo + hi) / 2), hi, n, gr)
+  else ->
+    [ /(137.508 * lo) &(fib_polar(lo, n))
+      '(1) !(0.015 * gr) F(gr * (0.86 + 0.12 * frac(lo * 0.618)))
+      AlliumStar(gr * 0.24, lo % 3) ];
+
+AlliumStar(s, tone) as
+  '(lerp(6, 5, tone == 0)) ContourSides(6) ContourCircle !(0.14 * s) StartGC
+  '(3) !(0.30 * s) F(0.20 * s) !(0) F(0.14 * s) EndGC
+  [ /(0)   &(76) '(lerp(6, 5, tone == 0)) ContourSides(4) ContourV(0.24) !(0.12 * s) StartGC &(6) !(0.28 * s) F(0.56 * s) &(10) !(0) F(0.46 * s) EndGC ]
+  [ /(60)  &(76) '(lerp(6, 5, tone == 0)) ContourSides(4) ContourV(0.24) !(0.12 * s) StartGC &(6) !(0.28 * s) F(0.56 * s) &(10) !(0) F(0.46 * s) EndGC ]
+  [ /(120) &(76) '(lerp(6, 5, tone == 0)) ContourSides(4) ContourV(0.24) !(0.12 * s) StartGC &(6) !(0.28 * s) F(0.56 * s) &(10) !(0) F(0.46 * s) EndGC ]
+  [ /(180) &(76) '(lerp(6, 5, tone == 0)) ContourSides(4) ContourV(0.24) !(0.12 * s) StartGC &(6) !(0.28 * s) F(0.56 * s) &(10) !(0) F(0.46 * s) EndGC ]
+  [ /(240) &(76) '(lerp(6, 5, tone == 0)) ContourSides(4) ContourV(0.24) !(0.12 * s) StartGC &(6) !(0.28 * s) F(0.56 * s) &(10) !(0) F(0.46 * s) EndGC ]
+  [ /(300) &(76) '(lerp(6, 5, tone == 0)) ContourSides(4) ContourV(0.24) !(0.12 * s) StartGC &(6) !(0.28 * s) F(0.56 * s) &(10) !(0) F(0.46 * s) EndGC ];
+
+AlliumSpathe(len) as
+  '(2) ContourSides(4) ContourV(0.28) !(0.06) StartGC
+  &(8) !(0.14) F(len * 0.50) &(12) !(0) F(len * 0.50) EndGC;

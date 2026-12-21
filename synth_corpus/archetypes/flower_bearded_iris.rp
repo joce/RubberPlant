@@ -1,0 +1,116 @@
+(* Tall Bearded Iris (Iris germanica):
+   Flat planar fan of stiff keeled sword leaves backing tall stalks crowned by
+   sculptural 3-upright purple standards, 3 drooping purple falls with golden
+   beards, and 3 arched style arms. *)
+
+let blade_count  = 9;
+let blade_height = 2.45;
+let stalk_height = 4.05;
+let bloom_scale  = 0.96;
+let fall_droop   = 62.0;
+let fan_spread   = 26.0;
+let stalk_count  = 3;
+
+settings { derivations = 58; width_scale = 1; }
+
+fn frac(v) = v - floor(v);
+fn sword_w(t, w) =
+  w * (0.28 + 0.72 * (sin(180 * clamp(t, 0, 1)) ^ 0.52) * lerp(1.10, 0.42, smoothstep(0.32, 0.96, clamp(t, 0, 1))));
+fn fall_w(t, w) =
+  w * (0.14 + 0.88 * (sin(180 * clamp(t, 0, 1)) ^ 0.50) * lerp(0.72, 1.24, smoothstep(0.28, 0.76, clamp(t, 0, 1))));
+fn std_w(t, w) =
+  w * (0.12 + 0.84 * (sin(180 * clamp(t, 0, 1)) ^ 0.55) * lerp(0.76, 1.18, smoothstep(0.22, 0.68, clamp(t, 0, 1))));
+
+axiom:
+  IrisFan(0, max(5, round(blade_count)))
+  IrisStalks(0, max(1, round(stalk_count)));
+
+(* Planar distichous sword-leaf fan along a single vertical plane *)
+IrisFan(i, n) :
+  when i < n ->
+    [ +(fan_spread * ((i - (n - 1) / 2.0) / max(1, (n - 1) / 2.0)))
+      &(90) f(0.03 * (i - (n - 1) / 2.0)) ^(90)
+      &(2.5 * ((i % 2) * 2 - 1))
+      '(1) ContourSides(4) ContourV(0.42) !(0.14) StartGC
+      SwordSeg(0, blade_height * (0.62 + 0.42 * (1.0 - abs(i - (n - 1) / 2.0) / max(1, n / 2.0))), 0.16, 1.2 * ((i - (n - 1) / 2.0) / max(1, n / 2.0))) ]
+    IrisFan(i + 1, n)
+  else -> empty;
+
+SwordSeg(s, len, w0, curve) :
+  when s < 8 ->
+    +(curve) ContourV(0.42 - 0.03 * s) !(sword_w((s + 0.5) / 8.5, w0)) F(len / 8.2)
+    SwordSeg(s + 1, len, w0, curve)
+  else ->
+    +(curve * 0.5) ContourV(0.18) !(0) F(len * 0.08) EndGC;
+
+IrisStalks(k, n) :
+  when k < n ->
+    [ /(lerp(0, 18 * (k - 1), n > 1)) +(lerp(0, -10 + 10 * k, n > 1))
+      &(90) f(0.08 * (k - (n - 1) / 2.0)) ^(90)
+      '(1) ContourSides(8) ContourCircle !(0.056) StartGC
+      IrisStem(0, 9, stalk_height * lerp(1.0, 0.78 + 0.12 * frac(k * 0.618 + 0.3), k > 0), bloom_scale * lerp(1.04, 0.86, k > 0), k) ]
+    IrisStalks(k + 1, n)
+  else -> empty;
+
+IrisStem(s, segs, h, bsc, idx) :
+  when s == 5 && idx == 0 ->
+    &(0.9 + 0.4 * sin(60 * s + idx * 40)) !(lerp(0.056, 0.034, s / segs)) F(h / segs) !(lerp(0.056, 0.034, s / segs)) EndGC
+    [ /(90) &(28) '(1) ContourSides(6) ContourCircle !(0.032) StartGC
+      F(0.28) !(0.026) &(6) F(0.32) EndGC IrisBloom(bsc * 0.84) ]
+    '(1) ContourSides(8) ContourCircle !(lerp(0.056, 0.034, s / segs)) StartGC
+    IrisStem(s + 1, segs, h, bsc, idx)
+  when s == 7 ->
+    &(0.9 + 0.4 * sin(60 * s + idx * 40)) !(lerp(0.056, 0.034, s / segs)) F(h / segs) !(lerp(0.056, 0.034, s / segs)) EndGC
+    [ /(120 * idx + 45) &(18) IrisSpathe(0.42 * bsc) ]
+    '(1) ContourSides(8) ContourCircle !(lerp(0.056, 0.034, s / segs)) StartGC
+    IrisStem(s + 1, segs, h, bsc, idx)
+  when s < segs ->
+    &(0.9 + 0.4 * sin(60 * s + idx * 40)) !(lerp(0.056, 0.034, s / segs)) F(h / segs)
+    IrisStem(s + 1, segs, h, bsc, idx)
+  else ->
+    !(0.032) EndGC &(8) IrisBloom(bsc);
+
+IrisBloom(s) ->
+  [ '(1) ContourSides(8) ContourCircle !(0.032 * s) StartGC !(0.088 * s) F(0.14 * s) !(0.068 * s) F(0.12 * s) EndGC ]
+  f(0.22 * s)
+  [ /(24) IrisSpathe(0.34 * s) ]
+  [ /(204) IrisSpathe(0.34 * s) ]
+  IrisWhorl(0, 3, s);
+
+(* 3 upright cupped standards, 3 drooping wide falls with fuzzy yellow beard, 3 style arms *)
+IrisWhorl(i, n, s) :
+  when i < n ->
+    [ /(120 * i) &(28) '(6) ContourSides(8) ContourCup(0.28) !(0.08 * s) StartGC
+      IrisStdSeg(0, s) ]
+    [ /(120 * i + 60) &(90) f(0.055 * s) ^(90) &(fall_droop) '(6) ContourSides(8) ContourCup(0.22) !(0.08 * s) StartGC
+      IrisFallSeg(0, s) ]
+    [ /(120 * i + 60) &(52) '(3) ContourSides(4) ContourV(0.34) !(0.042 * s) StartGC
+      &(12) !(0.048 * s) F(0.16 * s) &(14) !(0.036 * s) F(0.15 * s) &(12) !(0) F(0.11 * s) EndGC ]
+    [ /(120 * i + 60) &(42) IrisStyleArm(s) ]
+    IrisWhorl(i + 1, n, s)
+  else -> empty;
+
+IrisStdSeg(k, s) :
+  when k < 6 ->
+    ^(lerp(2.0, 9.5, k / 5)) ContourCup(0.30 + 0.14 * sin(180 * k / 6))
+    !(std_w((k + 0.6) / 6.5, 0.34 * s)) F(0.145 * s)
+    IrisStdSeg(k + 1, s)
+  else ->
+    ^(10) ContourCup(0.24) !(0) F(0.11 * s) EndGC;
+
+IrisFallSeg(k, s) :
+  when k < 7 ->
+    &(lerp(5.0, 14.0, k / 6)) ContourCup(0.22 - 0.03 * k)
+    '(lerp(7, 6, k >= 2))
+    !(fall_w((k + 0.5) / 7.5, 0.40 * s)) F(0.155 * s)
+    IrisFallSeg(k + 1, s)
+  else ->
+    &(10) ContourCup(0.06) !(0) F(0.12 * s) EndGC;
+
+IrisSpathe(len) as
+  '(1) ContourSides(4) ContourCup(0.32) !(0.05) StartGC
+  &(5) !(0.085) F(len * 0.45) &(6) !(0.065) F(len * 0.35) &(6) !(0) F(len * 0.25) EndGC;
+
+IrisStyleArm(s) as
+  '(6) ContourSides(4) ContourCup(0.26) !(0.04 * s) StartGC
+  &(10) !(0.075 * s) F(0.18 * s) &(14) !(0.082 * s) F(0.16 * s) &(16) !(0) F(0.12 * s) EndGC;

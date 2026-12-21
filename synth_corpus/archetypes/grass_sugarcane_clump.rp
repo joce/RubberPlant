@@ -1,0 +1,94 @@
+(* Sugarcane Stand (Saccharum officinarum):
+   Cluster of thick smooth jointed canes with prominent nodal rings, dry lower
+   sheaths, and dense apical crowns of long gracefully arching ribbon blades. *)
+
+let cane_count   = 8;
+let cane_height  = 5.6;
+let cane_radius  = 0.125;
+let node_count   = 11;
+let crown_blades = 14;
+let blade_span   = 2.95;
+let blade_broad  = 0.135;
+
+settings { derivations = 58; width_scale = 1; }
+
+fn cane_frac(v) = v - floor(v);
+fn sugar_w(u, w0) =
+  w0 * lerp(0.86, 1.05, smoothstep(0.0, 0.22, clamp(u, 0, 1)))
+     * lerp(1.00, 0.04, smoothstep(0.50, 1.0, clamp(u, 0, 1)) ^ 1.32);
+
+axiom:
+  '(2) ContourSides(10) ContourCircle !(0.62) StartGC F(0.05) !(0.50) F(0.04) !(0) F(0.02) EndGC
+  CaneSpan(0, max(3, round(cane_count)), max(3, round(cane_count)));
+
+CaneSpan(lo, hi, total) :
+  when hi - lo > 1 ->
+    CaneSpan(lo, floor((lo + hi) / 2), total)
+    CaneSpan(floor((lo + hi) / 2), hi, total)
+  else -> CaneStart(lo, total);
+
+CaneStart(idx, total) ->
+  [ /(137.508 * idx + 19 * sin(59 * idx))
+    &(90) f(0.18 + 0.56 * sqrt((idx + 0.3) / max(1, total))) ^(90)
+    &(2.4 + 6.8 * ((idx + 0.4) / max(1, total)))
+    CaneJoint(0, max(6, round(node_count)), cane_height * (0.78 + 0.30 * cane_frac(idx * 0.618 + 0.17)),
+              cane_radius * (0.86 + 0.24 * cane_frac(idx * 0.37)), idx) ];
+
+CaneJoint(j, total, h, r0, idx) :
+  when j == 0 ->
+    '(3) ContourSides(10) ContourCircle !(r0 * 1.06) StartGC
+    F(h / max(1, total) * 0.86)
+    '(2) !(r0 * 1.18) F(0.055)
+    '(3) !(r0 * 0.98) F(h / max(1, total) * 0.14)
+    CaneJoint(1, total, h, r0, idx)
+  when j < 4 ->
+    &(0.8 + 0.5 * sin(idx * 41 + j * 30))
+    '(3) !(r0 * (1.0 - 0.18 * j / max(1, total))) F(h / max(1, total) * 0.84)
+    '(2) !(r0 * 1.16 * (1.0 - 0.16 * j / max(1, total))) F(0.052)
+    '(3) !(r0 * 0.96 * (1.0 - 0.18 * j / max(1, total))) F(h / max(1, total) * 0.16)
+    EndGC
+    [ /(180 * j + 15 * sin(idx * 29)) &(125) DrySheath(0.68, r0 * 1.05) ]
+    '(3) ContourSides(10) ContourCircle !(r0 * 0.96 * (1.0 - 0.18 * j / max(1, total))) StartGC
+    CaneJoint(j + 1, total, h, r0, idx)
+  when j < total - 2 ->
+    &(0.9 + 0.4 * cos(idx * 37 + j * 24))
+    '(3) !(max(0.046, r0 * (1.0 - 0.26 * j / max(1, total)))) F(h / max(1, total) * 0.84)
+    '(2) !(max(0.054, r0 * 1.16 * (1.0 - 0.24 * j / max(1, total)))) F(0.048)
+    '(1) !(max(0.044, r0 * 0.96 * (1.0 - 0.26 * j / max(1, total)))) F(h / max(1, total) * 0.16)
+    CaneJoint(j + 1, total, h, r0, idx)
+  when j < total ->
+    &(1.0)
+    '(1) !(max(0.040, r0 * (1.0 - 0.34 * j / max(1, total)))) F(h / max(1, total) * 0.86)
+    '(2) !(max(0.048, r0 * 1.12 * (1.0 - 0.32 * j / max(1, total)))) F(0.042)
+    '(1) !(max(0.038, r0 * 0.95 * (1.0 - 0.34 * j / max(1, total)))) F(h / max(1, total) * 0.14)
+    EndGC
+    [ /(180 * j + 22) &(24) SugarLeaf(0, blade_span * 0.88, blade_broad * 0.92, 9.6) ]
+    [ /(180 * j + 202) &(26) SugarLeaf(0, blade_span * 0.84, blade_broad * 0.88, 10.2) ]
+    '(1) ContourSides(10) ContourCircle !(max(0.038, r0 * 0.95 * (1.0 - 0.34 * j / max(1, total)))) StartGC
+    CaneJoint(j + 1, total, h, r0, idx)
+  else ->
+    !(0) F(0.04) EndGC
+    CrownSpan(0, max(6, round(crown_blades)), max(6, round(crown_blades)), idx);
+
+CrownSpan(lo, hi, n, idx) :
+  when hi - lo > 1 ->
+    CrownSpan(lo, floor((lo + hi) / 2), n, idx)
+    CrownSpan(floor((lo + hi) / 2), hi, n, idx)
+  else ->
+    [ /(137.508 * lo + 19 * idx) &(10 + 34 * ((lo / max(1, n)) ^ 0.90))
+      SugarLeaf(0, blade_span * (0.78 + 0.34 * cane_frac(lo * 0.618 + idx * 0.17)),
+                blade_broad * (0.88 + 0.20 * cane_frac(lo * 0.31)), 8.2 + 5.8 * (lo / max(1, n))) ];
+
+SugarLeaf(s, blen, bw, bend) :
+  when s == 0 ->
+    '(1) ContourSides(5) ContourV(0.46) !(bw) StartGC
+    &(bend * 0.35) F(blen / 9) SugarLeaf(1, blen, bw, bend)
+  when s < 9 ->
+    /(2.0 * sin(85 * s)) &(bend * (0.48 + 0.96 * ((s / 9) ^ 1.18)))
+    ContourV(0.46 * (1.0 - 0.56 * s / 9)) !(max(0.005, sugar_w(s / 9, bw))) F(blen / 9)
+    SugarLeaf(s + 1, blen, bw, bend)
+  else -> &(bend * 1.1) !(0) F(0.06) EndGC;
+
+DrySheath(slen, sw) as
+  '(3) ContourSides(5) ContourV(0.32) !(sw * 0.72) StartGC
+  &(8) !(sw * 0.66) F(slen * 0.38) &(10) !(sw * 0.44) F(slen * 0.34) &(8) !(0) F(slen * 0.28) EndGC;

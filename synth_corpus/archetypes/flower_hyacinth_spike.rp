@@ -1,0 +1,92 @@
+(* Garden Hyacinth (Hyacinthus orientalis):
+   Compact clump of thick cupped upright strap leaves framing dense cylindrical
+   columns packed tightly with 6-pointed starry purple-blue florets. *)
+
+let spike_count  = 3;
+let leaf_count   = 7;
+let leaf_height  = 1.85;
+let floret_tiers = 9;
+let florets_ring = 6;
+let column_len   = 1.95;
+let floret_scale = 0.54;
+
+settings { derivations = 60; width_scale = 1; }
+
+fn frac(v) = v - floor(v);
+fn hyac_leaf_w(t, w) =
+  w * (0.34 + 0.66 * (sin(180 * clamp(t, 0, 1)) ^ 0.44) * lerp(1.06, 0.62, smoothstep(0.45, 0.96, clamp(t, 0, 1))));
+fn star_w(t, w) =
+  w * (0.20 + 0.80 * (sin(180 * clamp(t, 0, 1)) ^ 0.56));
+
+axiom:
+  HyacCluster(0, max(1, round(spike_count)));
+
+HyacCluster(k, n) :
+  when k < n ->
+    [ /(lerp(0, 120 * k + 18, k > 0))
+      &(90) f(lerp(0.0, 0.82 + 0.14 * (k % 2), k > 0)) ^(90)
+      &(lerp(0.0, 5.5, k > 0))
+      HyacLeaves(0, max(4, round(leaf_count)), lerp(1.0, 0.86, k > 0))
+      '(1) ContourSides(10) ContourCircle !(lerp(0.088, 0.078, k > 0)) StartGC
+      HyacBase(0, 3, lerp(1.0, 0.84 + 0.10 * frac(k * 0.618 + 0.2), k > 0), k) ]
+    HyacCluster(k + 1, n)
+  else -> empty;
+
+HyacLeaves(i, n, lsc) :
+  when i < n ->
+    [ /(360 * i / max(1, n) + 12 * sin(59 * i))
+      &(90) f(0.14 * lsc) ^(90)
+      &(12 + 12 * (i % 2))
+      '(1) ContourSides(6) ContourCup(0.44) !(0.12 * lsc) StartGC
+      HyacLeafSeg(0, 6, leaf_height * lsc * (0.86 + 0.22 * frac(i * 0.618 + 0.17)), 0.20 * lsc) ]
+    HyacLeaves(i + 1, n, lsc)
+  else -> empty;
+
+HyacLeafSeg(s, segs, len, w0) :
+  when s < segs ->
+    &(2.4) ContourCup(lerp(0.46, 0.24, s / segs))
+    !(hyac_leaf_w((s + 0.5) / (segs + 0.5), w0)) F(len / (segs + 0.3))
+    HyacLeafSeg(s + 1, segs, len, w0)
+  else ->
+    &(3.0) ContourCup(0.12) !(0) F(len * 0.10) EndGC;
+
+HyacBase(s, segs, hsc, idx) :
+  when s < segs ->
+    &(0.8 * sin(60 * s + idx * 45)) !(lerp(0.086, 0.072, s / segs) * hsc) F(0.30 * hsc)
+    HyacBase(s + 1, segs, hsc, idx)
+  else ->
+    HyacTier(0, max(5, round(floret_tiers)), hsc, idx);
+
+HyacTier(t, tiers, hsc, idx) :
+  when t < tiers ->
+    !(lerp(0.072, 0.036, t / max(1, tiers)) * hsc) F(column_len * hsc / max(1, tiers))
+    !(lerp(0.072, 0.036, t / max(1, tiers)) * hsc) EndGC
+    /(30 * (t % 2) + 12 * idx)
+    HyacRing(0, max(4, round(florets_ring)), floret_scale * hsc * lerp(1.06, 0.72, (t / max(1, tiers)) ^ 1.3), t % 2, lerp(82, 50, t / max(1, tiers)))
+    '(1) ContourSides(8) ContourCircle !(lerp(0.072, 0.036, t / max(1, tiers)) * hsc) StartGC
+    HyacTier(t + 1, tiers, hsc, idx)
+  else ->
+    !(0.028 * hsc) EndGC
+    [ /(0)   &(24) StarFloret(floret_scale * 0.62 * hsc, 1) ]
+    [ /(120) &(24) StarFloret(floret_scale * 0.62 * hsc, 0) ]
+    [ /(240) &(24) StarFloret(floret_scale * 0.62 * hsc, 1) ];
+
+HyacRing(i, n, s, tone, tilt) :
+  when i < n ->
+    [ /(360 * i / max(1, n)) &(tilt)
+      '(1) !(0.022 * s) F(0.14 * s)
+      StarFloret(s, (i + tone) % 2) ]
+    HyacRing(i + 1, n, s, tone, tilt)
+  else -> empty;
+
+(* 6-pointed reflexed starry hyacinth floret (alternating purple/indigo tones) *)
+StarFloret(s, tone) as
+  '(lerp(6, 5, tone)) ContourSides(8) ContourCircle !(0.04 * s) StartGC
+  !(0.095 * s) F(0.16 * s) !(0.11 * s) F(0.14 * s) EndGC
+  [ f(0.26 * s) '(3) ContourSides(6) ContourCircle !(0) StartGC !(0.055 * s) F(0.05 * s) !(0) F(0.03 * s) EndGC ]
+  [ f(0.24 * s) /(0)   &(66) '(lerp(6, 5, tone)) ContourSides(4) ContourCup(0.20) !(0.04 * s) StartGC &(12) !(star_w(0.45, 0.22 * s)) F(0.18 * s) &(18) !(0) F(0.16 * s) EndGC ]
+  [ f(0.24 * s) /(60)  &(66) '(lerp(6, 5, tone)) ContourSides(4) ContourCup(0.20) !(0.04 * s) StartGC &(12) !(star_w(0.45, 0.22 * s)) F(0.18 * s) &(18) !(0) F(0.16 * s) EndGC ]
+  [ f(0.24 * s) /(120) &(66) '(lerp(6, 5, tone)) ContourSides(4) ContourCup(0.20) !(0.04 * s) StartGC &(12) !(star_w(0.45, 0.22 * s)) F(0.18 * s) &(18) !(0) F(0.16 * s) EndGC ]
+  [ f(0.24 * s) /(180) &(66) '(lerp(6, 5, tone)) ContourSides(4) ContourCup(0.20) !(0.04 * s) StartGC &(12) !(star_w(0.45, 0.22 * s)) F(0.18 * s) &(18) !(0) F(0.16 * s) EndGC ]
+  [ f(0.24 * s) /(240) &(66) '(lerp(6, 5, tone)) ContourSides(4) ContourCup(0.20) !(0.04 * s) StartGC &(12) !(star_w(0.45, 0.22 * s)) F(0.18 * s) &(18) !(0) F(0.16 * s) EndGC ]
+  [ f(0.24 * s) /(300) &(66) '(lerp(6, 5, tone)) ContourSides(4) ContourCup(0.20) !(0.04 * s) StartGC &(12) !(star_w(0.45, 0.22 * s)) F(0.18 * s) &(18) !(0) F(0.16 * s) EndGC ];

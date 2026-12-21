@@ -1,0 +1,91 @@
+(* Highbush Blueberry (Vaccinium corymbosum): twiggy multi-stemmed woody
+   fruiting bush covered in small oval green leaves and dangling clusters
+   of round pinched-GC blue berries with dark apical crowns. *)
+
+let cane_len    = 0.36;
+let cane_ang    = 28.0;
+let twig_len    = 0.22;
+let twig_spread = 38.0;
+let leaf_sz     = 0.22;
+let berry_rad   = 0.056;
+let berry_prob  = 0.78;
+
+fn wob(i) = sin(i * 83.0 + 17.0);
+fn berry_bulge(u) = sin(clamp(u, 0.0, 1.0) * 180.0);
+
+settings {
+  derivations = 16;
+  width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = 0.06;
+}
+
+axiom:
+  '(2) !(0.056) F(0.06)
+  StemRing(0, 6, 8,  cane_ang + 10.0, 0.036, 0)
+  StemRing(0, 5, 42, cane_ang * 0.45, 0.040, 1);
+
+StemRing(k, cnt, a0, pt, w0, inner) :
+  when k < cnt ->
+    [ /(a0 + k * (360.0 / cnt) + 10.0 * wob(k + inner * 5)) &(pt + 4.0 * wob(k * 3))
+      CaneWalk(cane_len * (0.94 + 0.12 * inner), w0, 5, k + 1, inner) ]
+    StemRing(k + 1, cnt, a0, pt, w0, inner)
+  else -> empty;
+
+CaneWalk(cl, w, rem, sd, inner) :
+  when rem > 1 ->
+    WoodSeg(cl, w, max(0.012, w * 0.84), 8.0 * wob(sd * 7))
+    [ +(twig_spread + 5.0 * wob(sd)) ^(12) TwigFork(twig_len, max(0.010, w * 0.62), 2, sd) ]
+    [ -(twig_spread + 4.0 * wob(sd + 3)) ^(14) TwigFork(twig_len * 0.94, max(0.010, w * 0.62), 2, -sd) ]
+    [ /(sd * 137.5) &(34) BlueLeaf(leaf_sz) ]
+    BerryGate(berry_rad * (0.95 + 0.08 * inner), sd)
+    CaneWalk(cl * 0.88, max(0.013, w * 0.82), rem - 1, sd + 1, inner)
+  else ->
+    WoodSeg(cl * 0.80, w, 0.009, 6.0 * wob(sd))
+    [ +(30) &(28) BlueLeaf(leaf_sz * 0.92) ]
+    [ -(30) &(30) BlueLeaf(leaf_sz * 0.88) ]
+    BerryGate(berry_rad * 0.90, sd + 2);
+
+TwigFork(tl, w, rem, sd) :
+  when rem > 1 ->
+    WoodSeg(tl, w, max(0.008, w * 0.78), 10.0 * wob(sd * 5))
+    [ /(45) &(34) BlueLeaf(leaf_sz * 0.92) ]
+    [ /(225) &(36) BlueLeaf(leaf_sz * 0.88) ]
+    BerryGate(berry_rad * 0.94, sd)
+    TwigFork(tl * 0.80, max(0.008, w * 0.76), rem - 1, sd + 3)
+  else ->
+    WoodSeg(tl * 0.78, w, 0.007, 6.0 * wob(sd))
+    [ /(30) &(30) BlueLeaf(leaf_sz * 0.86) ]
+    [ /(210) &(32) BlueLeaf(leaf_sz * 0.84) ]
+    BlueLeaf(leaf_sz * 0.88);
+
+WoodSeg(bl, w0, w1, jw) as
+  '(2) ContourCircle ContourSides(6) !(w0) StartGC F(bl * 0.52) +(jw) !(w1) F(bl * 0.48) EndGC;
+
+BerryGate(br, sd) :
+  when br > 0.0 weight berry_prob ->
+    [ $ &(118) +(18.0 * wob(sd)) BerryBunch(br, 4, sd) ]
+  when br > 0.0 weight max(0.05, 1.0 - berry_prob) ->
+    empty
+  else -> empty;
+
+BerryBunch(br, n, sd) :
+  when n > 0 ->
+    [ /(n * 90.0 + sd * 37.0) &(28.0 + 10.0 * wob(n + sd)) '(1) !(0.006) F(br * 1.45) &(24)
+      BlueBerry(br * (0.86 + 0.06 * n)) ]
+    BerryBunch(br, n - 1, sd)
+  else -> empty;
+
+BlueBerry(br) as
+  '(5) ContourCircle ContourSides(10) !(0) StartGC F(br * 0.12)
+    !(br * 1.56) F(br * 0.30)
+    !(br * 2.04 * (0.90 + 0.10 * berry_bulge(0.5))) F(br * 0.48)
+    !(br * 1.88) F(br * 0.44)
+    !(br * 1.32) F(br * 0.28)
+    !(0) F(br * 0.12)
+  EndGC
+  '(0) ContourCircle ContourSides(5) !(br * 0.56) StartGC F(br * 0.16) !(0) EndGC;
+
+BlueLeaf(s) as
+  '(1) !(0.006) F(s * 0.18) &(14)
+  { . -(45.0) f(s * 0.226) +(27.9) f(s * 0.272) +(25.8) f(s * 0.263) +(17.8) f(s * 0.224) +(13.2) f(s * 0.156) +(100.4) f(s * 0.156) +(13.2) f(s * 0.224) +(17.8) f(s * 0.263) +(25.8) f(s * 0.272) };

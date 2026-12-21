@@ -1,0 +1,87 @@
+(* Foxtail Millet Clump (Setaria italica):
+   Leafy arching green culms crowned by thick heavy drooping fuzzy cylindrical
+   foxtail seed spikes bristling with golden hairs. *)
+
+let millet_culms   = 11;
+let millet_height  = 4.15;
+let spike_long     = 1.28;
+let spike_fat      = 0.165;
+let spike_droop    = 13.8;
+let bristle_len    = 0.16;
+let millet_blades  = 24;
+
+settings { derivations = 48; width_scale = 1; }
+
+fn mfrac(v) = v - floor(v);
+fn fox_env(u) =
+  lerp(0.60, 1.06, smoothstep(0.0, 0.20, clamp(u, 0, 1)))
+  * lerp(1.00, 0.22, smoothstep(0.76, 1.0, clamp(u, 0, 1)) ^ 1.15);
+fn millet_lw(u, w0) =
+  w0 * lerp(0.84, 1.05, smoothstep(0.0, 0.24, clamp(u, 0, 1)))
+     * lerp(1.00, 0.04, smoothstep(0.52, 1.0, clamp(u, 0, 1)) ^ 1.28);
+
+axiom:
+  '(2) ContourSides(10) ContourCircle !(0.34) StartGC F(0.05) !(0.24) F(0.04) !(0) F(0.02) EndGC
+  MilletSpan(0, 0, max(10, round(millet_blades)), max(10, round(millet_blades)))
+  MilletSpan(1, 0, max(4, round(millet_culms)), max(4, round(millet_culms)));
+
+MilletSpan(grp, lo, hi, n) :
+  when hi - lo > 1 ->
+    MilletSpan(grp, lo, floor((lo + hi) / 2), n)
+    MilletSpan(grp, floor((lo + hi) / 2), hi, n)
+  else -> MilletEmit(grp, lo, n);
+
+MilletEmit(grp, k, n) :
+  when grp == 0 ->
+    [ /(137.508 * k + 18) &(90) f(0.08 + 0.36 * sqrt((k + 0.3) / max(1, n))) ^(90)
+      &(14 + 30 * mfrac(k * 0.618))
+      MilletLeaf(0, 1.55 + 0.85 * mfrac(k * 0.43), 0.092, 9.2) ]
+  else ->
+    [ /(137.508 * k + 22 * sin(47 * k)) &(90) f(0.06 + 0.36 * sqrt((k + 0.3) / max(1, n))) ^(90)
+      &(3.0 + 7.8 * ((k / max(1, n)) ^ 0.90))
+      MilletCulm(0, millet_height * (0.82 + 0.24 * mfrac(k * 0.618 + 0.19)),
+                 spike_droop * (0.76 + 0.44 * (k / max(1, n))), k) ];
+
+MilletCulm(s, h, drp, idx) :
+  when s == 0 ->
+    '(1) ContourSides(8) ContourCircle !(0.050) StartGC
+    &(drp * 0.12) F(h / 9) MilletCulm(1, h, drp, idx)
+  when s == 2 || s == 4 || s == 6 ->
+    &(drp * (0.14 + 0.68 * ((s / 9) ^ 1.85))) !(max(0.028, 0.050 * (1.0 - 0.36 * s / 9))) F(h / 9) EndGC
+    [ /(180 * (s / 2) + 22 * sin(idx * 39)) &(24) MilletLeaf(0, h * 0.46, 0.086, 10.2) ]
+    '(1) ContourSides(8) ContourCircle !(max(0.028, 0.050 * (1.0 - 0.36 * s / 9))) StartGC
+    MilletCulm(s + 1, h, drp, idx)
+  when s < 9 ->
+    &(drp * (0.14 + 0.88 * ((s / 9) ^ 1.85))) !(max(0.024, 0.050 * (1.0 - 0.44 * s / 9))) F(h / 9)
+    MilletCulm(s + 1, h, drp, idx)
+  else ->
+    !(0.022) EndGC
+    FoxtailSpike(0, 14, spike_long, drp);
+
+FoxtailSpike(t, tiers, slen, drp) :
+  when t < tiers ->
+    '(7) &(drp * (0.52 + 0.18 * t / max(1, tiers))) !(0.024) F(slen / max(1, tiers))
+    [ /(137.508 * t)       +(68) FoxLobe(spike_fat * fox_env(t / max(1, tiers)), 3) ]
+    [ /(137.508 * t + 90)  +(64) FoxLobe(spike_fat * fox_env(t / max(1, tiers)), 7) ]
+    [ /(137.508 * t + 180) +(66) FoxLobe(spike_fat * fox_env(t / max(1, tiers)), 3) ]
+    [ /(137.508 * t + 270) +(62) FoxLobe(spike_fat * fox_env(t / max(1, tiers)), 7) ]
+    FoxtailSpike(t + 1, tiers, slen, drp)
+  else ->
+    FoxLobe(spike_fat * 0.34, 3);
+
+MilletLeaf(s, blen, bw, bend) :
+  when s == 0 ->
+    '(1) ContourSides(5) ContourV(0.38) !(bw) StartGC
+    &(bend * 0.38) F(blen / 7) MilletLeaf(1, blen, bw, bend)
+  when s < 7 ->
+    /(1.8 * sin(80 * s)) &(bend * (0.54 + 0.94 * ((s / 7) ^ 1.18)))
+    ContourV(0.38 * (1.0 - 0.56 * s / 7)) !(max(0.005, millet_lw(s / 7, bw))) F(blen / 7)
+    MilletLeaf(s + 1, blen, bw, bend)
+  else -> &(bend) !(0) F(0.04) EndGC;
+
+FoxLobe(rad, col) as
+  '(col) ContourSides(6) ContourCircle !(0) StartGC
+  !(rad * 0.42) F(rad * 0.32) !(rad * 0.46) F(rad * 0.36) !(0) F(rad * 0.28) EndGC
+  [ &(18) '(3) !(0.004) F(bristle_len) ]
+  [ +(22) &(12) '(3) !(0.0036) F(bristle_len * 0.90) ]
+  [ -(22) &(12) '(7) !(0.0036) F(bristle_len * 0.85) ];

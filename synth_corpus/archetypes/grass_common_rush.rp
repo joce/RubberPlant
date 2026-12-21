@@ -1,0 +1,83 @@
+(* Soft Marsh Rush (Juncus effusus, STOCHASTIC):
+   Dense wetland sunburst of smooth cylindrical upright-to-curving leafless green
+   rush stems carrying characteristic sub-apical lateral brown-gold flower tufts. *)
+
+let rush_stems   = 76;
+let rush_height  = 4.65;
+let rush_radius  = 0.044;
+let rush_arch    = 2.6;
+let tuft_ratio   = 0.78;
+let flare_spread = 22.0;
+
+settings { derivations = 34; width_scale = 1; }
+
+fn rsh_frac(v) = v - floor(v);
+fn rush_taper(u, r0) =
+  max(0.005, r0 * lerp(1.00, 0.72, smoothstep(0.0, 0.76, clamp(u, 0, 1)))
+                * lerp(1.00, 0.08, smoothstep(0.76, 1.0, clamp(u, 0, 1)) ^ 1.25));
+
+axiom:
+  '(2) ContourSides(10) ContourCircle !(0.40) StartGC
+  F(0.06) !(0.30) F(0.04) !(0) F(0.03) EndGC
+  RushSplit(0, max(24, round(rush_stems)), max(24, round(rush_stems)));
+
+RushSplit(lo, hi, total) :
+  when hi - lo > 1 ->
+    RushSplit(lo, floor((lo + hi) / 2), total)
+    RushSplit(floor((lo + hi) / 2), hi, total)
+  else -> RushPick(lo, (lo + 0.5) / max(1, total));
+
+RushPick(idx, u) :
+  weight 0.44 ->
+    [ /(137.508 * idx + 12 * sin(41 * idx))
+      &(90) f(0.06 + 0.34 * sqrt(u)) ^(90)
+      &(2.5 + flare_spread * (u ^ 0.90))
+      RushStem(0, 9, rush_height * (0.78 + 0.30 * rsh_frac(idx * 0.618 + 0.11)),
+               rush_radius * (0.86 + 0.24 * rsh_frac(idx * 0.37)),
+               rush_arch * (0.45 + 0.95 * u), (idx % 3) == 0) ]
+  weight 0.36 ->
+    [ /(137.508 * idx - 14 * cos(53 * idx))
+      &(90) f(0.08 + 0.36 * sqrt(u)) ^(90)
+      &(4.0 + flare_spread * 1.12 * (u ^ 0.86))
+      RushStem(0, 9, rush_height * (0.74 + 0.32 * rsh_frac(idx * 0.414 + 0.23)),
+               rush_radius * (0.82 + 0.22 * rsh_frac(idx * 0.59)),
+               rush_arch * (0.55 + 1.05 * u), (idx % 4) == 1) ]
+  weight 0.20 ->
+    [ /(137.508 * idx + 19 * sin(67 * idx))
+      &(90) f(0.05 + 0.32 * sqrt(u)) ^(90)
+      &(1.5 + flare_spread * 0.78 * (u ^ 0.95))
+      RushStem(0, 9, rush_height * (0.86 + 0.22 * rsh_frac(idx * 0.732)),
+               rush_radius * 0.92,
+               rush_arch * (0.35 + 0.75 * u), 1) ];
+
+RushStem(s, segs, h, r0, arch, blooms) :
+  when s == 0 ->
+    '(2) ContourSides(6) ContourCircle !(r0 * 1.18) StartGC
+    F(h * 0.08)
+    '(1) !(r0) F(h / max(1, segs) * 0.85)
+    RushStem(1, segs, h, r0, arch, blooms)
+  when s == round(segs * clamp(tuft_ratio, 0.55, 0.88)) && blooms ->
+    &(arch * (0.45 + 0.85 * ((s / max(1, segs)) ^ 1.35)))
+    '(1) !(rush_taper(s / max(1, segs), r0)) F(h / max(1, segs))
+    EndGC
+    [ +(52) &(12) RushTuft(0, 5, 0.22) ]
+    [ +(44) /(32) &(16) RushTuft(0, 4, 0.18) ]
+    '(1) ContourSides(6) ContourCircle !(rush_taper(s / max(1, segs), r0)) StartGC
+    RushStem(s + 1, segs, h, r0, arch, 0)
+  when s < segs ->
+    &(arch * (0.42 + 0.92 * ((s / max(1, segs)) ^ 1.38)))
+    '(1) !(rush_taper(s / max(1, segs), r0)) F(h / max(1, segs))
+    RushStem(s + 1, segs, h, r0, arch, blooms)
+  else ->
+    &(arch * 1.2) !(0) F(h * 0.09) EndGC;
+
+RushTuft(k, n, tlen) :
+  when k < n ->
+    [ /(360 * k / max(1, n) + 18 * sin(47 * k)) +(22 + 12 * rsh_frac(k * 0.618))
+      '(2) ContourSides(5) ContourCircle !(0.008) StartGC
+      F(tlen * 0.48)
+      '(7) !(0.022) F(tlen * 0.26)
+      '(2) !(0.020) F(tlen * 0.18)
+      !(0) F(tlen * 0.10) EndGC ]
+    RushTuft(k + 1, n, tlen)
+  else -> empty;

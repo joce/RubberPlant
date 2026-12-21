@@ -1,0 +1,95 @@
+(* Climbing Garden Pea (Pisum sativum): slender green vine spiraling in a
+   tight corkscrew helix around a vertical brown wooden stake with paired
+   oval leaflets, curling tendrils, creamy ContourCup blooms, and plump
+   curved hanging green pea pods. *)
+
+let stake_h     = 2.65;
+let turn_step   = 0.18;
+let vine_rad    = 0.135;
+let leaf_sz     = 0.34;
+let pod_len     = 0.42;
+let pod_rad     = 0.056;
+let tendril_len = 0.26;
+
+fn wob(i) = sin(i * 79.0 + 13.0);
+fn pod_bump(u) = 0.84 + 0.16 * abs(sin(clamp(u, 0.0, 1.0) * 540.0));
+fn hx_horiz(r, dt) = 2.0 * r * sin(dt * 0.5);
+fn hx_chord(r, dy, dt) = sqrt(hx_horiz(r, dt) * hx_horiz(r, dt) + dy * dy);
+fn hx_tilt(r, dy, dt) = atan2(hx_horiz(r, dt), dy);
+
+settings {
+  derivations = 18;
+  width_scale = 1;
+  elasticity = 0;
+}
+
+axiom:
+  [ '(2) ContourCircle ContourSides(7) !(0.052) StartGC F(stake_h * 0.55) !(0.046) F(stake_h * 0.45) !(0.012) EndGC ]
+  /(18) f(0.10)
+  PeaHelix(0, 13, 0.026);
+
+PeaHelix(k, maxk, w) :
+  when k < maxk ->
+    [ &(90) f(vine_rad) ^(90)
+      [ /(31.0) +(hx_tilt(vine_rad, turn_step, 62.0))
+        VineStep(hx_chord(vine_rad, turn_step, 62.0), w, k) ]
+      &(56) PeaNode(k, leaf_sz * (1.04 - k * 0.02)) ]
+    /(62.0) f(turn_step)
+    PeaHelix(k + 1, maxk, max(0.014, w * 0.96))
+  else ->
+    [ &(90) f(vine_rad) ^(90)
+      [ /(35) &(42) PeaLeaf(leaf_sz * 0.82) ]
+      [ /(205) &(40) PeaLeaf(leaf_sz * 0.78) ]
+      TendrilCoil(tendril_len * 0.9) ];
+
+VineStep(ds, w, k) as
+  '(1) ContourCircle ContourSides(5) !(w) StartGC
+    F(ds * 0.52) +(3.0 * wob(k)) !(w * 0.97) F(ds * 0.48)
+  EndGC;
+
+PeaNode(k, sz) :
+  when k >= 2 && k <= 9 ->
+    [ +(66) &(16) PeaLeaf(sz * 0.82) ]
+    [ -(66) &(16) PeaLeaf(sz * 0.82) ]
+    '(1) !(0.010) F(sz * 0.58)
+    [ +(58) &(14) PeaLeaf(sz * 0.98) ]
+    [ -(58) &(14) PeaLeaf(sz * 0.98) ]
+    '(1) !(0.008) F(sz * 0.48)
+    [ $ &(118) +(16.0 * wob(k)) PeaPod(pod_len * (0.94 + 0.08 * wob(k * 3)), pod_rad) ]
+    [ /(32) TendrilCoil(tendril_len) ]
+  when k >= 10 ->
+    [ +(62) &(12) PeaLeaf(sz * 0.88) ]
+    [ -(62) &(12) PeaLeaf(sz * 0.88) ]
+    '(1) !(0.008) F(sz * 0.44)
+    [ $ &(52) PeaBloom(0.22) ]
+    [ /(26) TendrilCoil(tendril_len * 0.92) ]
+  else ->
+    [ +(64) &(16) PeaLeaf(sz * 0.88) ]
+    [ -(64) &(16) PeaLeaf(sz * 0.88) ]
+    '(1) !(0.008) F(sz * 0.36) TendrilCoil(tendril_len * 0.78);
+
+TendrilCoil(tl) as
+  '(1) ContourCircle ContourSides(4) !(0.006) StartGC
+    F(tl * 0.25) +(28) &(18) F(tl * 0.24) +(36) &(22) F(tl * 0.22)
+    +(44) &(20) F(tl * 0.18) +(48) &(16) F(tl * 0.14) +(52) &(12) F(tl * 0.10) !(0)
+  EndGC;
+
+PeaPod(pl, pr) as
+  '(1) ContourCircle ContourSides(5) !(0.011) StartGC F(pl * 0.16) &(12) EndGC
+  '(1) ScaleContour(1.42, 0.74) ContourSides(8) !(0) StartGC F(pl * 0.05)
+    !(pr * 1.18 * pod_bump(0.15)) F(pl * 0.18) +(9)
+    !(pr * 1.28 * pod_bump(0.36)) F(pl * 0.18) +(11)
+    !(pr * 1.30 * pod_bump(0.58)) F(pl * 0.18) +(11)
+    !(pr * 1.20 * pod_bump(0.80)) F(pl * 0.18) +(9)
+    !(pr * 0.76) F(pl * 0.14)
+    !(0) F(pl * 0.09)
+  EndGC;
+
+PeaBloom(bs) as
+  [ /(0)   &(62) '(3) ContourCup(0.44) ContourSides(6) !(bs * 0.14) StartGC F(bs * 0.30) !(bs * 0.62) F(bs * 0.44) !(0) EndGC ]
+  [ /(120) &(76) '(3) { . -(36.9) f(bs * 0.28) +(20.5) f(bs * 0.32) +(34.8) f(bs * 0.28) +(37.9) f(bs * 0.20) +(67.4) f(bs * 0.20) +(37.9) f(bs * 0.28) +(34.8) f(bs * 0.32) } ]
+  [ /(240) &(76) '(3) { . -(36.9) f(bs * 0.28) +(20.5) f(bs * 0.32) +(34.8) f(bs * 0.28) +(37.9) f(bs * 0.20) +(67.4) f(bs * 0.20) +(37.9) f(bs * 0.28) +(34.8) f(bs * 0.32) } ]
+  '(1) ContourCircle ContourSides(5) !(bs * 0.14) StartGC F(bs * 0.16) !(0) EndGC;
+
+PeaLeaf(s) as
+  '(1) { . -(57.5) f(s * 0.261) +(39.1) f(s * 0.316) +(26.0) f(s * 0.303) +(27.4) f(s * 0.244) +(31.8) f(s * 0.152) +(46.4) f(s * 0.152) +(31.8) f(s * 0.244) +(27.4) f(s * 0.303) +(26.0) f(s * 0.316) };
