@@ -1,0 +1,109 @@
+(* Literati Bonsai (Bunjingi): ultra-slender tall tortuously twisting bare
+   trunk soaring gracefully with small jin snags and minimalist upper cloud tufts. *)
+
+let literati_height = 6.8;
+let stem_caliper    = 0.30;
+let twist_amp       = 28.0;
+let bare_ratio      = 0.72;
+let tuft_size       = 1.05;
+let jin_length      = 0.56;
+let sway_bias       = 0.08;
+
+fn bunjin_w(k, n) = max(0.055, stem_caliper * lerp(1.0, 0.24, (k / max(1.0, n)) ^ 0.78));
+fn bunjin_yaw(k) = twist_amp * sin(k * 76.0 + 18.0) - 0.38 * twist_amp * cos(k * 48.0);
+fn bunjin_roll(k) = 24.0 * cos(k * 64.0) + 12.0;
+fn bunjin_pitch(hy) = 6.0 - asin(clamp(hy, -0.995, 0.995));
+fn seg_h(k, n) = (literati_height / n) * lerp(1.18, 0.76, k / max(1.0, n));
+
+settings {
+  derivations = 28;
+  angle = 25;
+  width_scale = 1;
+  tropism = (0.35, 1, 0);
+  elasticity = sway_bias;
+}
+
+axiom:
+  '(2) BunjinBase(0, 5)
+  [ ContourSides(10) ContourCircle !(stem_caliper * 1.24) StartGC BunjinTrunk(0, 12) EndGC ]
+  BunjinNodes(0, 12);
+
+(* Minimalist sparse exposed roots fitting the austere literati aesthetic *)
+BunjinBase(i, m) :
+  when i < m ->
+    [ /(i * 72.0 + 22.0 * sin(i * 51.0)) &(84.0)
+      '(2) ContourSides(7) ContourCircle !(stem_caliper * 0.42) StartGC
+        !(stem_caliper * 0.28) +(10) F(0.34) !(0.01) -(14) F(0.32) EndGC ]
+    BunjinBase(i + 1, m)
+  else -> empty;
+
+(* Tall slender tortuous twisting trunk *)
+BunjinTrunk(k, n) :
+  when k < n ->
+    /(bunjin_roll(k)) +(bunjin_yaw(k) * 0.50)
+    !(bunjin_w(k + 0.5, n)) F(seg_h(k, n) * 0.52)
+    +(bunjin_yaw(k) * 0.50)
+    !(bunjin_w(k + 1.0, n)) F(seg_h(k, n) * 0.48)
+    BunjinTrunk(k + 1, n)
+  else -> !(0.02) F(0.24);
+
+BunjinNodes(k, n) :
+  when k < n ->
+    /(bunjin_roll(k)) +(bunjin_yaw(k) * 0.50) f(seg_h(k, n) * 0.52)
+    +(bunjin_yaw(k) * 0.50) f(seg_h(k, n) * 0.48)
+    ?H(0, 0, 0) BunjinSlot(k, n)
+    BunjinNodes(k + 1, n)
+  else -> ?H(0, 0, 0) BunjinApex;
+
+(* Bare lower 72%; weathered jin snag mid-high; graceful upper drooping arms *)
+?H(_, hy, _) < BunjinSlot(k, n) :
+  when k == 6 ->
+    [ $ ^(bunjin_pitch(hy) + 28) +(24) BunjinJin(jin_length, 0.068) ]
+  when k == 8 && (k / n) >= bare_ratio ->
+    [ $ ^(bunjin_pitch(hy) - 20) +(18) BunjinDropArm(1.75, 0.098, 1) ]
+  when k == 9 && (k / n) >= (bare_ratio - 0.04) ->
+    [ $ ^(bunjin_pitch(hy) - 18) -(12) BunjinDropArm(1.65, 0.095, -1) ]
+  when k == 10 ->
+    [ $ ^(bunjin_pitch(hy) - 6) +(28) BunjinDropArm(1.18, 0.078, 1) ]
+  when k == 11 ->
+    [ $ ^(bunjin_pitch(hy) + 6) -(22) BunjinDropArm(0.86, 0.066, -1) ]
+  else -> empty;
+
+?H(_, hy, _) < BunjinApex ->
+  [ $ ^(bunjin_pitch(hy) + 8) +(24) BunjinDropArm(0.76, 0.060, 1) ]
+  $ ^(bunjin_pitch(hy) + 18) '(2) !(0.045) F(0.26) BunjinTuft(tuft_size * 0.94);
+?H(_, _, _) -> empty;
+
+BunjinJin(len, w) ->
+  '(2) ContourSides(6) ContourCircle !(w) StartGC
+    !(w * 0.62) +(18) ^(12) F(len * 0.52)
+    !(0.008) -(24) ^(18) F(len * 0.48) EndGC;
+
+BunjinDropArm(len, w, sgn) ->
+  '(2) ContourSides(7) ContourCircle !(w) StartGC
+    !(w * 0.78) &(18) +(12 * sgn) F(len * 0.36)
+    !(w * 0.56) &(16) -(22 * sgn) F(len * 0.34)
+    !(0.025) ^(24) +(16 * sgn) F(len * 0.30) EndGC
+  [ f(-len * 0.28) -(42 * sgn) ^(12) '(2) !(0.030) F(0.32) BunjinTuft(tuft_size * 0.74) ]
+  BunjinTuft(tuft_size * 0.98);
+
+BunjinTuft(sc) -> $ ^(10) BunjinFan(0, 5, sc);
+
+BunjinFan(i, m, sc) :
+  when i < m ->
+    [ +((i - 2.0) * 28.0) ^(5.0 - 1.6 * (i - 2.0) * (i - 2.0))
+      BunjinSprigPick(sc * (1.08 - 0.07 * (i - 2.0) * (i - 2.0))) ]
+    BunjinFan(i + 1, m, sc)
+  else -> empty;
+
+BunjinSprigPick(s) :
+  weight 0.58 -> BunjinNeedleFan(s)
+  weight 0.42 -> BunjinNeedleFan(s * 0.88) [ ^(18) BunjinNeedleFan(s * 0.70) ];
+
+BunjinNeedleFan(s) as
+  '(2) !(0.022) F(0.22 * s)
+  '(1) !(0.022)
+  [ -(38) ^(12) F(0.28 * s) ] [ +(38) ^(12) F(0.28 * s) ]
+  [ -(20) ^(22) F(0.30 * s) ] [ +(20) ^(22) F(0.30 * s) ]
+  [ -(10) &(2)  F(0.26 * s) ] [ +(10) &(2)  F(0.26 * s) ]
+  [ ^(32) F(0.28 * s) ] [ F(0.26 * s) ];

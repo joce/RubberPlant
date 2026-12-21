@@ -1,0 +1,113 @@
+(* Ginger Rhizome Hand: Zingiber officinale
+   Chunky knobbly palmately branching horizontal underground rhizome sending
+   fine vertical roots downward via ?P and slender reed shoots with ContourV
+   lance leaves rising above y = 0. *)
+
+let finger_len = 0.62;
+let knob_rad = 0.29;
+let palm_spread = 46;
+let root_depth = 1.65;
+let reed_height = 2.65;
+let reed_leaves = 7;
+let rhiz_depth = 0.42;
+
+fn knob_d(t) =
+  2.0 * knob_rad * (0.68 + 0.44 * sin(180 * clamp(t, 0, 1)) + 0.16 * sin(540 * clamp(t, 0, 1)));
+fn lance_w(t) =
+  0.19 * sin(180 * sqrt(clamp(t, 0, 1))) * lerp(1.12, 0.18, smoothstep(0.55, 1.0, clamp(t, 0, 1)));
+fn alt_sgn(i) = 1.0 - 2.0 * (i % 2);
+
+settings {
+  derivations = 20;
+  width_scale = 1;
+  tropism = (0, -0.04, 0);
+  elasticity = 0.02;
+}
+
+axiom:
+  | f(rhiz_depth)
+  [ &(88) $ PalmNode(0, 1.12,  1, 0) ]
+  [ /(128) &(90) $ PalmNode(1, 0.96, -1, 1) ]
+  [ /(238) &(89) $ PalmNode(2, 0.88,  1, 2) ]
+  UnderTuft(0, 4, 0.95);
+
+PalmNode(k, s, dir, id) :
+  when k >= 4 ->
+    ThumbKnob(s * 0.92, dir)
+    UnderTuft(0, 3, s * 0.80)
+    [ $ ^(88) ReedStalk(s * 0.92, id * 47) ]
+  else ->
+    +(14 * dir * (0.75 + 0.35 * sin(id * 61 + k * 43)))
+    KnobChunk(s, id + k)
+    UnderTuft(0, 3, s * 0.88)
+    PalmFork(k, s, dir, id)
+    $ PalmNode(k + 1, s * 0.92, -dir, id + 2);
+
+PalmFork(k, s, dir, id) :
+  when k == 0 ->
+    [ +(palm_spread * dir) $ PalmNode(k + 2, s * 0.86, -dir, id + 5) ]
+    [ -(palm_spread * 0.82 * dir) $ PalmNode(k + 3, s * 0.78, dir, id + 7) ]
+    [ $ ^(90) ReedStalk(s * 1.08, id * 33) ]
+  when k == 1 ->
+    [ +(palm_spread * 0.90 * dir) $ PalmNode(k + 2, s * 0.82, dir, id + 6) ]
+    [ $ ^(87) ReedStalk(s * 0.94, id * 59) ]
+  when k == 2 ->
+    [ -(palm_spread * 0.76 * dir) $ ThumbKnob(s * 0.78, -dir) ]
+  else -> empty;
+
+UnderTuft(i, n, s) :
+  when i < n ->
+    [ $ &(78 + 8 * sin(i * 97)) +((i - 1.5) * 26) ?P(0, 0, 0)
+      GingerHair(0, 0.42 * s, 0.026 * s, alt_sgn(i)) ]
+    UnderTuft(i + 1, n, s)
+  else -> empty;
+
+?P(_, y, _) < GingerHair(j, l, w, dir) :
+  when j >= 4 || y <= -(rhiz_depth + root_depth) || w < 0.006 ->
+    '(2) !(w * 0.45) F(l * 0.50)
+  else ->
+    '(2) +(12 * dir) &(6) !(w) F(l * 0.54) -(9 * dir) &(5) !(w * 0.86) F(l * 0.46)
+    [ +(32 * dir) /(62) ?P(0, 0, 0) GingerHair(j + 2, l * 0.60, w * 0.56, -dir) ]
+    /(44) ?P(0, 0, 0) GingerHair(j + 1, l * 0.78, w * 0.74, -dir);
+
+ReedStalk(s, yaw) ->
+  /(yaw) '(3) !(0.075 * s) F(0.32 * s) '(1) ReedSegs(0, round(reed_leaves), s, 1);
+
+ReedSegs(i, n, s, side) :
+  when i < n ->
+    ReedCane(reed_height * s / max(1, n), 0.064 * s * lerp(1.0, 0.44, i / max(1, n)))
+    [ /(180 * (i % 2) + 12 * sin(i * 53)) &(lerp(42, 68, i / max(1, n)))
+      GingerBlade(lerp(0.88, 0.46, abs(i - n * 0.55) / max(1, n)) * s, side) ]
+    ReedSegs(i + 1, n, s, -side)
+  else ->
+    '(1) !(0.022 * s) F(0.18 * s) !(0.006) F(0.10 * s);
+
+KnobChunk(s, id) as
+  '(3) ContourSides(12) ContourCircle ScaleContour(1.12, 0.86) !(knob_d(0.05) * s) StartGC
+  !(knob_d(0.18) * s) F(finger_len * s * 0.16)
+  '(2) !(knob_d(0.28) * s * 0.94) F(finger_len * s * 0.06)
+  '(3) !(knob_d(0.46) * s) F(finger_len * s * 0.24)
+  '(2) !(knob_d(0.62) * s * 0.95) F(finger_len * s * 0.06)
+  '(3) !(knob_d(0.78) * s) F(finger_len * s * 0.26)
+  !(knob_d(0.92) * s) F(finger_len * s * 0.22) EndGC;
+
+ThumbKnob(s, dir) as
+  '(3) ContourSides(12) ContourCircle ScaleContour(1.08, 0.90) !(knob_d(0.10) * s) StartGC
+  +(8 * dir) !(knob_d(0.38) * s) F(finger_len * s * 0.28)
+  '(2) !(knob_d(0.54) * s * 0.92) F(finger_len * s * 0.07)
+  '(3) !(knob_d(0.74) * s * 1.08) F(finger_len * s * 0.24)
+  !(knob_d(0.92) * s * 0.52) F(finger_len * s * 0.14)
+  !(0.02) F(0.04) EndGC;
+
+ReedCane(ds, w) as
+  '(1) ContourSides(8) ContourCircle !(w) StartGC
+  !(w * 0.96) F(ds * 0.50) !(w * 0.88) F(ds * 0.50) EndGC;
+
+GingerBlade(ls, side) as
+  '(1) ContourSides(6) ContourV(0.22) ScaleContour(1.0, 0.42) !(lance_w(0.06) * ls) StartGC
+  +(4 * side) &(5) !(lance_w(0.28) * ls) F(ls * 0.30)
+  +(6 * side) &(9) !(lance_w(0.56) * ls) F(ls * 0.34)
+  +(5 * side) &(11) !(lance_w(0.82) * ls) F(ls * 0.26)
+  &(9) !(0.008) F(ls * 0.20) EndGC;
+
+?P(_, _, _) -> empty;

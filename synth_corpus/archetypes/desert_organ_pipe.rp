@@ -1,0 +1,99 @@
+(* Organ Pipe Cactus (Stenocereus thurberi): dense radial cluster of 11 tall
+   curving upright smooth-GC ribbed columnar arms rising directly from y = 0
+   with no central trunk, pleated longitudinal ribs, golden spine lines, and
+   warm crimson-orange tip blooms. *)
+
+let arm_count     = 11.0;
+let center_height = 6.2;
+let arm_caliper   = 0.42;
+let flare_angle   = 54.0;
+let rib_density   = 7.0;
+let spine_size    = 0.14;
+let bloom_chance  = 0.55;
+
+fn organ_h(i, m) =
+  (i == 0) * center_height +
+  (i > 0) * (center_height * lerp(0.88, 0.52, ((i % 4) * 0.25 + (i / max(1.0, m)) * 0.5)));
+fn organ_flare(i) =
+  (i == 0) * 8.0 +
+  (i > 0 && i < 5) * (flare_angle * (0.68 + 0.14 * sin(i * 84.0))) +
+  (i >= 5) * (flare_angle * (1.06 + 0.16 * cos(i * 67.0)));
+fn organ_w(i) = arm_caliper * lerp(1.04, 0.76, (i > 0) * 0.60);
+fn organ_taper(t) = lerp(0.76, 1.04, smoothstep(0.0, 0.16, t)) * lerp(1.0, 0.72, smoothstep(0.84, 1.0, t));
+fn curve_step(k, n, flare) = (k == 0) * flare + (k > 0 && k < 5) * (-flare * 0.24);
+
+settings {
+  derivations = 36;
+  angle = 25;
+  width_scale = 1;
+}
+
+axiom:
+  OrganCluster(0, round(arm_count));
+
+(* 11 radial ground-level arms arcing outward then curving firmly skyward *)
+OrganCluster(i, m) :
+  when i < m ->
+    [ /(i * 137.508 + 15.0 * sin(i * 53.0))
+      &(90) f((i > 0 && i < 5) * 0.34 + (i >= 5) * 0.62) ^(90)
+      OrganArmPick(i, organ_h(i, m), organ_w(i), organ_flare(i)) ]
+    OrganCluster(i + 1, m)
+  else -> empty;
+
+OrganArmPick(i, h, w, fl) :
+  weight 0.60 -> OrganArm(i, h, w, fl)
+  weight 0.40 -> OrganArm(i, h * 0.90, w * 0.96, fl + 6.0);
+
+OrganArm(idx, h, w, fl) ->
+  [ '(1) ContourSides(14) ContourCircle !(w * 0.78) StartGC OrganCoreGC(0, 10, h, w, fl) EndGC ]
+  OrganRibs(0, round(rib_density), h, w, fl)
+  [ f(0.0) OrganTipFollow(0, 10, h, w, fl) ];
+
+OrganCoreGC(k, n, h, w, fl) :
+  when k < n ->
+    +(curve_step(k, n, fl))
+    !(w * organ_taper((k + 1.0) / n))
+    F(h / n)
+    OrganCoreGC(k + 1, n, h, w, fl)
+  else -> !(0.02) F(w * 0.46);
+
+(* Longitudinal rib flutes + spine tufts riding along each curving column *)
+OrganRibs(r, mr, h, w, fl) :
+  when r < mr ->
+    [ OrganRibTrack(0, 10, h, w, fl, r * 360.0 / mr) ]
+    OrganRibs(r + 1, mr, h, w, fl)
+  else -> empty;
+
+OrganRibTrack(k, n, h, w, fl, az) :
+  when k < n ->
+    +(curve_step(k, n, fl))
+    [ /(az) &(90) f(w * organ_taper((k + 0.5) / n) * 0.46)
+      OrganSpinePick(k, spine_size * lerp(0.8, 1.05, k / n)) ]
+    f(h / n)
+    OrganRibTrack(k + 1, n, h, w, fl, az)
+  else -> empty;
+
+OrganSpinePick(k, len) :
+  when k >= 2 && (k % 2 == 0) weight 0.76 -> OrganSpine(len)
+  when k >= 2 && (k % 2 == 0) weight 0.24 -> empty
+  else -> empty;
+
+OrganSpine(len) as
+  '(3) !(0.011)
+  [ +(34) &(24) F(len) ] [ -(34) &(24) F(len) ]
+  [ ^(28) F(len * 1.12) ] [ &(10) F(len * 0.85) ];
+
+OrganTipFollow(k, n, h, w, fl) :
+  when k < n ->
+    +(curve_step(k, n, fl)) f(h / n) OrganTipFollow(k + 1, n, h, w, fl)
+  else -> MaybeOrganBloom;
+
+MaybeOrganBloom :
+  weight bloom_chance ->
+    [ /(35) &(26) '(7) OrganBloom(0.28) ]
+    [ /(195) &(34) '(4) OrganBloom(0.24) ]
+  weight max(0.05, 1.0 - bloom_chance) -> empty;
+
+OrganBloom(s) as
+  '(4) ContourCup(0.22) ContourSides(6) !(0.08 * s) StartGC
+    !(0.22 * s) F(0.24 * s) !(0.28 * s) F(0.18 * s) !(0.04 * s) F(0.08 * s) EndGC ContourCircle;

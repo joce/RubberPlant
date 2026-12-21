@@ -1,0 +1,94 @@
+(* Napier Grass Brace Roots: Cenchrus purpureus
+   Stout segmented basal stalk nodes emitting stacked conical rings of angled
+   prop/brace roots anchoring into dense subterranean fibrous roots via ?P. *)
+
+let stalk_rad = 0.22;
+let node_count = 4;
+let node_tall = 0.52;
+let brace_per_ring = 9;
+let brace_flare = 36;
+let root_depth = 2.6;
+let shoot_height = 2.4;
+
+fn stalk_w(k, n) =
+  2.0 * stalk_rad * lerp(1.06, 0.78, k / max(1, n));
+fn brace_r(tier) =
+  0.072 * lerp(1.12, 0.76, tier / 3.0);
+fn cb_alt(i) = 1.0 - 2.0 * (i % 2);
+
+settings {
+  derivations = 22;
+  width_scale = 1;
+  tropism = (0, -0.34, 0);
+  elasticity = 0.03;
+}
+
+axiom:
+  [ | f(0.06) BasalFibers(0, 14) ]
+  StalkStack(0, round(node_count));
+
+StalkStack(k, n) :
+  when k < n ->
+    '(1) ContourSides(12) ContourCircle !(stalk_w(k, n)) StartGC
+    !(stalk_w(k, n) * 0.92) F(node_tall * 0.42)
+    '(3) !(stalk_w(k, n) * 1.12) F(node_tall * 0.14)
+    '(1) !(stalk_w(k, n) * 0.94) F(node_tall * 0.44) EndGC
+    [ | BraceRing(0, round(brace_per_ring) + (k == 0) * 3, k) ]
+    [ /(180 * (k % 2) + 18 * k) &(58 - k * 5) CaneSheath(0, 5, 0.42, cb_alt(k)) ]
+    StalkStack(k + 1, n)
+  else ->
+    '(1) ContourSides(10) ContourCircle !(stalk_rad * 1.56) StartGC
+    !(stalk_rad * 1.12) F(shoot_height * 0.42)
+    !(stalk_rad * 0.74) F(shoot_height * 0.34)
+    !(0.025) F(shoot_height * 0.24) EndGC;
+
+BraceRing(i, n, tier) :
+  when i < n ->
+    [ /(i * 360 / max(1, n) + tier * 21 + 8 * sin(i * 67))
+      &(brace_flare + tier * 8)
+      ?P(0, 0, 0) BraceArch(0, tier, brace_r(tier), 0.36 + tier * 0.06, cb_alt(i)) ]
+    BraceRing(i + 1, n, tier)
+  else -> empty;
+
+?P(_, y, _) < BraceArch(k, tier, r, ds, dir) :
+  when y <= -0.08 ->
+    '(2) ContourSides(8) ContourCircle !(r * 1.9) StartGC
+    ^(10) !(r * 1.3) F(0.24) EndGC
+    [ /(30 * dir) &(14) ?P(0, 0, 0) FiberWeb(0, 0.48, r * 0.88, dir) ]
+    [ /(-34 * dir) &(18) ?P(0, 0, 0) FiberWeb(0, 0.42, r * 0.76, -dir) ]
+  when k >= 10 ->
+    '(2) !(r * 1.1) F(ds * 0.65)
+  else ->
+    '(3) ContourSides(8) ContourCircle !(r * 2.0) StartGC
+    ^(lerp(6, 3, k >= 3)) +(2.0 * dir) !(r * 1.88) F(ds * 0.52)
+    '(2) !(r * 1.78) F(ds * 0.48) EndGC
+    ?P(0, 0, 0) BraceArch(k + 1, tier, r * 0.94, ds, -dir);
+
+BasalFibers(i, n) :
+  when i < n ->
+    [ /(i * 137.508 + 12) &(lerp(18, 66, (i % 4) / 3.0))
+      ?P(0, 0, 0) FiberWeb(0, 0.42, 0.044, cb_alt(i)) ]
+    BasalFibers(i + 1, n)
+  else -> empty;
+
+?P(_, y, _) < FiberWeb(j, l, w, dir) :
+  when j < 5 && y > -root_depth && w >= 0.008 weight 3 ->
+    '(2) +(15 * dir) &(7) !(w) F(l)
+    /(44) ?P(0, 0, 0) FiberWeb(j + 1, l * 0.82, w * 0.76, -dir)
+  when j < 5 && y > -root_depth && w >= 0.008 weight 2 ->
+    '(2) -(16 * dir) &(9) !(w) F(l)
+    [ +(34 * dir) /(66) ?P(0, 0, 0) FiberWeb(j + 2, l * 0.68, w * 0.60, -dir) ]
+    /(48) ?P(0, 0, 0) FiberWeb(j + 1, l * 0.80, w * 0.72, dir)
+  else ->
+    '(2) !(w * 0.45) F(l * 0.55);
+
+CaneSheath(k, n, ds, side) :
+  when k < n ->
+    &(6.5 + k * 2.5) +(2.0 * side)
+    '(1) ContourSides(6) ContourFlat !(0.24 * lerp(1.0, 0.14, k / max(1, n))) StartGC
+    !(0.24 * lerp(1.0, 0.14, (k + 0.5) / max(1, n))) F(ds * 0.52)
+    !(0.24 * lerp(1.0, 0.14, (k + 1) / max(1, n))) F(ds * 0.48) EndGC
+    CaneSheath(k + 1, n, ds, side)
+  else -> empty;
+
+?P(_, _, _) -> empty;

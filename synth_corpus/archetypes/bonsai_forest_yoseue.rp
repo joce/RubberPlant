@@ -1,0 +1,115 @@
+(* Forest Group Bonsai (Yose-ue): asymmetric miniature grove of 7 odd-numbered
+   varied-height slender trees arranged in 3D depth across a flat plane with
+   delicate horizontal foliage clouds and subtle stochastic tuft variation. *)
+
+let hero_height   = 5.4;
+let hero_width    = 0.36;
+let grove_span_x  = 3.1;
+let grove_depth_z = 1.65;
+let grove_taper   = 0.80;
+let tuft_scale    = 1.02;
+let branch_spread = 1.24;
+
+fn tree_h(i) =
+  (i == 0) * (hero_height * 1.00) +
+  (i == 1) * (hero_height * 0.82) +
+  (i == 2) * (hero_height * 0.72) +
+  (i == 3) * (hero_height * 0.62) +
+  (i == 4) * (hero_height * 0.54) +
+  (i == 5) * (hero_height * 0.46) +
+  (i == 6) * (hero_height * 0.38);
+fn tree_w(i) = max(0.09, hero_width * (grove_taper ^ i));
+fn tree_x(i) =
+  (i == 0) * (-0.32 * grove_span_x) +
+  (i == 1) * (0.28 * grove_span_x) +
+  (i == 2) * (-0.72 * grove_span_x) +
+  (i == 3) * (0.74 * grove_span_x) +
+  (i == 4) * (-0.08 * grove_span_x) +
+  (i == 5) * (-0.98 * grove_span_x) +
+  (i == 6) * (0.98 * grove_span_x);
+fn tree_z(i) =
+  (i == 0) * (-0.18 * grove_depth_z) +
+  (i == 1) * (-0.32 * grove_depth_z) +
+  (i == 2) * (0.26 * grove_depth_z) +
+  (i == 3) * (0.34 * grove_depth_z) +
+  (i == 4) * (0.68 * grove_depth_z) +
+  (i == 5) * (-0.28 * grove_depth_z) +
+  (i == 6) * (-0.42 * grove_depth_z);
+fn tree_lean(i) =
+  (i == 0) * 4.0 +
+  (i == 1) * (-6.0) +
+  (i == 2) * 8.0 +
+  (i == 3) * (-9.0) +
+  (i == 4) * 5.0 +
+  (i == 5) * 11.0 +
+  (i == 6) * (-11.0);
+
+settings {
+  derivations = 24;
+  angle = 25;
+  width_scale = 1;
+}
+
+axiom:
+  PlaceGrove(0, 7);
+
+(* 3D flat-plane placement keeping every single tree flush on y = 0 *)
+PlaceGrove(i, m) :
+  when i < m ->
+    [ +(90) f(-tree_x(i)) -(90) ^(90) f(tree_z(i)) &(90)
+      GroveTree(i, tree_h(i), tree_w(i), tree_lean(i)) ]
+    PlaceGrove(i + 1, m)
+  else -> empty;
+
+GroveTree(idx, h, w, lean) ->
+  '(2) [ /(idx * 73.0 + 18.0) &(86) '(2) !(w * 0.42) F(w * 1.45) ]
+  [ /(idx * 73.0 + 138.0) &(86) '(2) !(w * 0.36) F(w * 1.32) ]
+  [ /(idx * 73.0 + 258.0) &(86) '(2) !(w * 0.34) F(w * 1.28) ]
+  [ +(lean * 0.45) ContourSides(9) ContourCircle !(w * 1.18) StartGC GroveTrunkGC(0, 5, h, w, idx) EndGC ]
+  +(lean * 0.45) GroveTiers(0, 4, h, w, idx);
+
+GroveTrunkGC(k, n, h, w, idx) :
+  when k < n ->
+    +(4.2 * sin(k * 86.0 + idx * 54.0))
+    !(lerp(w, 0.036, (k + 1.0) / n))
+    F(h / n)
+    GroveTrunkGC(k + 1, n, h, w, idx)
+  else -> !(0.015) F(0.16);
+
+GroveTiers(k, n, h, w, idx) :
+  when k < n ->
+    f(h * ((k == 0) * 0.28 + (k > 0) * 0.18))
+    [ /(idx * 64.0 + k * 124.0) &(84)
+      GroveBough(branch_spread * (0.58 + 0.42 * (h / hero_height)) * lerp(1.0, 0.46, k / 3.0), max(0.024, w * lerp(0.42, 0.22, k / 3.0)), tuft_scale * lerp(1.05, 0.62, k / 3.0)) ]
+    [ /(idx * 64.0 + k * 124.0 + 178.0) &(84)
+      GroveBough(branch_spread * (0.52 + 0.36 * (h / hero_height)) * lerp(0.84, 0.40, k / 3.0), max(0.020, w * lerp(0.36, 0.18, k / 3.0)), tuft_scale * lerp(0.92, 0.56, k / 3.0)) ]
+    GroveTiers(k + 1, n, h, w, idx)
+  else ->
+    f(h * 0.12)
+    GroveCloud(tuft_scale * (0.68 + 0.32 * (h / hero_height)));
+
+GroveBough(len, w, ps) ->
+  '(2) ContourSides(6) ContourCircle !(w) StartGC
+    !(w * 0.56) F(len * 0.56)
+    !(0.018) ^(6) F(len * 0.44) EndGC
+  GroveCloudPick(ps);
+
+GroveCloudPick(ps) :
+  weight 0.64 -> GroveCloud(ps)
+  weight 0.36 -> GroveCloud(ps * 1.12);
+
+GroveCloud(sc) -> $ ^(8) GroveFan(0, 5, sc);
+
+GroveFan(j, m, sc) :
+  when j < m ->
+    [ +((j - 2.0) * 28.0) ^(5.0 - 1.5 * (j - 2.0) * (j - 2.0))
+      GroveNeedleSpray(sc * (1.06 - 0.06 * (j - 2.0) * (j - 2.0))) ]
+    GroveFan(j + 1, m, sc)
+  else -> empty;
+
+GroveNeedleSpray(s) as
+  '(2) !(0.020) F(0.22 * s)
+  '(1) !(0.024)
+  [ -(40) ^(10) F(0.30 * s) ] [ +(40) ^(10) F(0.30 * s) ]
+  [ -(20) ^(22) F(0.32 * s) ] [ +(20) ^(22) F(0.32 * s) ]
+  [ ^(32) F(0.28 * s) ] [ F(0.28 * s) ];

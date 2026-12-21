@@ -1,0 +1,89 @@
+(* Hickory Lateral-Sinker Roots: Carya ovata
+   Sturdy woody stump sending wide shallow lateral roots horizontally just below
+   y = 0 that drop deep vertical sinker roots downward using ?P/?H plus
+   stochastic branching. *)
+
+let stump_rad = 0.54;
+let stump_tall = 1.65;
+let lateral_count = 6;
+let lateral_step = 0.62;
+let sinker_depth = 3.6;
+let sinker_step = 0.48;
+let lat_taper = 0.84;
+
+fn hick_d(t) =
+  2.0 * stump_rad * (0.86 + 0.66 * exp(-3.4 * clamp(t, 0, 1)) - 0.14 * clamp(t, 0, 1));
+fn shallow_pitch(y, hy) =
+  (y > -0.18 && hy > -0.04) * 18.0 - (y < -0.56 && hy < 0.05) * 18.0;
+fn hk_alt(i) = 1.0 - 2.0 * (i % 2);
+
+settings {
+  derivations = 24;
+  width_scale = 1;
+  tropism = (0, -0.04, 0);
+  elasticity = 0.014;
+}
+
+axiom:
+  [ '(2) ContourSides(14) ContourCircle !(hick_d(0.0)) StartGC HickoryStump(0, 7) EndGC ]
+  | f(0.22)
+  [ ?P(0, 0, 0) ?H(0, 0, 0) SinkerDrop(0, sinker_step * 0.96, stump_rad * 0.56, 1) ]
+  LateralWheel(0, round(lateral_count));
+
+HickoryStump(k, n) :
+  when k < n ->
+    +(1.4 * sin(k * 74)) !(hick_d((k + 1) / n)) F(stump_tall / n)
+    HickoryStump(k + 1, n)
+  else ->
+    !(hick_d(1.0) * 0.70) F(0.20);
+
+LateralWheel(i, n) :
+  when i < n ->
+    [ /(i * 360 / max(1, n) + 15 * sin(i * 69)) &(88) $
+      ?P(0, 0, 0) ?H(0, 0, 0)
+      LateralPipe(0, lateral_step * lerp(0.90, 1.12, (i % 3) / 2.0), stump_rad * lerp(0.46, 0.58, (i % 2)), hk_alt(i), i) ]
+    LateralWheel(i + 1, n)
+  else -> empty;
+
+?P(_, y, _) ?H(_, hy, _) < LateralPipe(k, ds, w, dir, id) :
+  when k < 6 && w >= 0.024 weight 3 ->
+    &(shallow_pitch(y, hy)) +(16 * dir * (0.72 + 0.34 * sin(id * 61 + k * 43)))
+    '(2) ContourSides(10) ContourCircle !(w) StartGC
+    !(w * 0.92) F(ds * 0.52) !(w * lat_taper) F(ds * 0.48) EndGC
+    SinkerFork(k, w, dir)
+    $ ?P(0, 0, 0) ?H(0, 0, 0) LateralPipe(k + 1, ds * 0.94, w * lat_taper, -dir, id + 1)
+  when k < 6 && w >= 0.024 weight 2 ->
+    &(shallow_pitch(y, hy)) -(14 * dir * (0.76 + 0.30 * cos(id * 51 + k * 39)))
+    '(2) ContourSides(10) ContourCircle !(w) StartGC
+    !(w * 0.90) F(ds * 0.50) !(w * lat_taper) F(ds * 0.50) EndGC
+    SinkerFork(k, w, -dir)
+    [ +(38 * dir) $ &(6) ?P(0, 0, 0) ?H(0, 0, 0) LateralPipe(k + 2, ds * 0.80, w * 0.62, -dir, id + 3) ]
+    $ ?P(0, 0, 0) ?H(0, 0, 0) LateralPipe(k + 1, ds * 0.92, w * lat_taper, dir, id + 2)
+  else ->
+    '(2) ContourSides(8) ContourCircle !(w) StartGC
+    +(12 * dir) &(8) !(w * 0.45) F(ds * 0.54) !(0.010) F(ds * 0.36) EndGC;
+
+SinkerFork(k, w, dir) :
+  when k == 1 || k == 3 || k == 5 ->
+    [ $ &(86) ?P(0, 0, 0) ?H(0, 0, 0) SinkerDrop(0, sinker_step, w * lerp(0.84, 0.66, k / 5.5), dir) ]
+  else -> empty;
+
+?P(_, y, _) ?H(_, hy, _) < SinkerDrop(k, ds, w, dir) :
+  when k < 8 && y > -sinker_depth && w >= 0.012 weight 3 ->
+    '(2) ContourSides(8) ContourCircle !(w) StartGC
+    +(10 * dir) &(clamp((hy + 0.98) * 18, -10, 10)) !(w * 0.88) F(ds * 0.52)
+    -(8 * dir) !(w * 0.78) F(ds * 0.48) EndGC
+    [ +(38 * dir) /(56) &(26) ?P(0, 0, 0) ?H(0, 0, 0) SinkerDrop(k + 3, ds * 0.74, w * 0.54, -dir) ]
+    /(42) ?P(0, 0, 0) ?H(0, 0, 0) SinkerDrop(k + 1, ds * 0.94, w * 0.78, -dir)
+  when k < 8 && y > -sinker_depth && w >= 0.012 weight 2 ->
+    '(2) ContourSides(8) ContourCircle !(w) StartGC
+    -(12 * dir) &(clamp((hy + 0.98) * 18, -10, 10)) !(w * 0.86) F(ds * 0.50)
+    +(9 * dir) !(w * 0.78) F(ds * 0.50) EndGC
+    [ -(34 * dir) /(128) &(22) ?P(0, 0, 0) ?H(0, 0, 0) SinkerDrop(k + 3, ds * 0.70, w * 0.50, dir) ]
+    /(52) ?P(0, 0, 0) ?H(0, 0, 0) SinkerDrop(k + 1, ds * 0.92, w * 0.76, dir)
+  else ->
+    '(2) ContourSides(8) ContourCircle !(w) StartGC
+    +(10 * dir) !(w * 0.45) F(ds * 0.56) !(0.006) F(ds * 0.34) EndGC;
+
+?P(_, _, _) -> empty;
+?H(_, _, _) -> empty;

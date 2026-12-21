@@ -1,0 +1,103 @@
+(* Cassava Storage Roots: Manihot esculenta
+   Woody knobby stem base radiating thick elongated starchy storage roots
+   obliquely into soil below y = 0, supporting erect stems with palmate
+   lobed polygon leaf fans above y = 0. *)
+
+let tuber_spokes = 8;
+let tuber_reach = 2.35;
+let tuber_rad = 0.22;
+let plunge_deg = 28;
+let stem_count = 3;
+let stem_height = 2.45;
+let fan_size = 0.88;
+
+fn pow_cas(t) = sqrt(clamp(t, 0, 1)) * 0.42 + clamp(t, 0, 1) * 0.58;
+fn cassava_d(t) =
+  2.0 * tuber_rad * (0.48 + 0.68 * sin(180 * pow_cas(t))) * lerp(1.08, 0.24, smoothstep(0.70, 1.0, clamp(t, 0, 1)));
+fn cs_alt(i) = 1.0 - 2.0 * (i % 2);
+
+settings {
+  derivations = 26;
+  width_scale = 1;
+  tropism = (0, -0.08, 0);
+  elasticity = 0.018;
+}
+
+axiom:
+  [ '(2) ContourSides(12) ContourCircle !(0.34) StartGC !(0.38) F(0.22) !(0.28) F(0.24) EndGC
+    StemCluster(0, round(stem_count)) ]
+  | f(0.14) CassavaWheel(0, round(tuber_spokes));
+
+CassavaWheel(i, n) :
+  when i < n ->
+    [ /(i * 360 / max(1, n) + 15 * sin(i * 73))
+      &(90 - plunge_deg + 10 * sin(i * 59))
+      StorageArm(0, 9, tuber_reach * lerp(0.84, 1.16, (i % 3) / 2.0) / 9, tuber_rad * lerp(0.88, 1.12, (i % 2)) / tuber_rad, cs_alt(i)) ]
+    CassavaWheel(i + 1, n)
+  else -> empty;
+
+StorageArm(k, n, ds, rs, dir) :
+  when k < n ->
+    +(3.5 * dir * sin(k * 62)) &(1.8 * cos(k * 54))
+    StarchSeg(cassava_d(k / n) * rs, cassava_d((k + 1) / n) * rs, ds, k)
+    StorageArm(k + 1, n, ds, rs, dir)
+  else ->
+    ?P(0, 0, 0) FineAnchor(0, 0.42, 0.026, dir);
+
+?P(_, y, _) < FineAnchor(j, l, w, dir) :
+  when j >= 4 || y <= -2.9 || w < 0.006 ->
+    '(2) !(w * 0.45) F(l * 0.55)
+  else ->
+    '(2) +(15 * dir) &(9) !(w) F(l * 0.52) -(10 * dir) &(7) !(w * 0.80) F(l * 0.48)
+    [ +(36 * dir) /(58) ?P(0, 0, 0) FineAnchor(j + 2, l * 0.62, w * 0.56, -dir) ]
+    /(46) ?P(0, 0, 0) FineAnchor(j + 1, l * 0.78, w * 0.72, -dir);
+
+StemCluster(i, n) :
+  when i < n ->
+    [ /(i * 360 / max(1, n) + 22) &(12 + 5 * (i % 2))
+      CassavaStem(0, 6, stem_height * lerp(0.88, 1.12, (i % 2)) / 6, cs_alt(i)) ]
+    StemCluster(i + 1, n)
+  else -> empty;
+
+CassavaStem(k, n, ds, dir) :
+  when k < n ->
+    &(2.2) +(3.5 * dir)
+    CaneNode(ds, lerp(0.11, 0.06, k / n))
+    NodeLeaf(k, n, dir)
+    CassavaStem(k + 1, n, ds, -dir)
+  else ->
+    PalmateFan(0, 5, fan_size * 0.92);
+
+NodeLeaf(k, n, dir) :
+  when k >= 2 ->
+    [ /(k * 137.508 + 18) &(54) '(1) !(0.018) F(0.42) PalmateFan(0, 5, fan_size * lerp(0.76, 1.04, k / n)) ]
+  else -> empty;
+
+PalmateFan(i, n, s) :
+  when i < n ->
+    [ +((i - 2) * 32) &(12 + abs(i - 2) * 8) CassavaLobe(s * (1.0 - abs(i - 2) * 0.16)) ]
+    PalmateFan(i + 1, n, s)
+  else -> empty;
+
+StarchSeg(w0, w1, ds, k) :
+  when k == 0 as
+    '(2) ContourSides(12) ContourCircle !(max(0.08, w0)) StartGC
+    !(max(0.08, lerp(w0, w1, 0.5))) F(ds * 0.50) !(max(0.07, w1)) F(ds * 0.50) EndGC
+  when k == 1 as
+    '(2) ContourSides(12) ContourCircle !(max(0.05, w0)) StartGC
+    '(7) !(max(0.05, lerp(w0, w1, 0.5) * 1.02)) F(ds * 0.50)
+    '(2) !(max(0.04, w1)) F(ds * 0.50) EndGC
+  else as
+    '(2) ContourSides(12) ContourCircle !(max(0.03, w0)) StartGC
+    !(max(0.03, lerp(w0, w1, 0.5) * 1.02)) F(ds * 0.50)
+    !(max(0.025, w1)) F(ds * 0.50) EndGC;
+
+CaneNode(ds, w) as
+  '(2) ContourSides(8) ContourCircle !(w) StartGC
+  !(w * 0.92) F(ds * 0.78) !(w * 1.18) F(ds * 0.22) EndGC;
+
+CassavaLobe(ls) as
+  '(1) { . +(16) f(ls * 0.28) -(10) f(ls * 0.30) -(12) f(ls * 0.24)
+           -(124) f(ls * 0.24) -(12) f(ls * 0.30) -(10) f(ls * 0.28) };
+
+?P(_, _, _) -> empty;

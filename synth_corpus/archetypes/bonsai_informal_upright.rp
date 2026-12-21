@@ -1,0 +1,123 @@
+(* Informal Upright Bonsai (Moyogi): graceful S-curved smooth-GC pine trunk
+   returning its apex above the nebari flare, placing layered foliage clouds
+   cleanly on each outer bend with stochastic pine-tuft fullness. *)
+
+let seg_len       = 0.88;
+let sway_amp      = 34.0;
+let trunk_caliper = 0.64;
+let taper_ratio   = 0.78;
+let cloud_scale   = 1.24;
+let root_spread   = 1.32;
+let apex_pull     = 0.08;
+
+fn moyogi_yaw(k) =
+  (k == 0) * (-sway_amp * 0.92) +
+  (k == 1) * (sway_amp * 1.48) +
+  (k == 2) * (-sway_amp * 1.24) +
+  (k == 3) * (sway_amp * 0.94) +
+  (k == 4) * (-sway_amp * 0.66) +
+  (k == 5) * (sway_amp * 0.34);
+fn moyogi_w(k) = max(0.06, trunk_caliper * (taper_ratio ^ k));
+fn moyogi_step(k) = seg_len * lerp(1.12, 0.72, clamp(k / 5.0, 0.0, 1.0));
+fn moyogi_roll(k) = 16.0 * sin(k * 78.0);
+fn level_pitch(hy) = 6.0 - asin(clamp(hy, -0.995, 0.995));
+fn side_root_w(idx) = trunk_caliper * (0.34 + 0.08 * cos(idx * 94.0));
+
+settings {
+  derivations = 24;
+  angle = 25;
+  width_scale = 1;
+  tropism = (0, 1, 0);
+  elasticity = apex_pull;
+}
+
+axiom:
+  '(2) MoyogiRoots(0, 6)
+  [ ContourSides(14) ContourCircle !(trunk_caliper * 1.26) StartGC MoyogiGC(0) EndGC ]
+  MoyogiSpine(0);
+
+(* Flared surface roots stabilizing the sweeping first bend *)
+MoyogiRoots(i, m) :
+  when i < m ->
+    [ /(i * 60.0 + 18.0 * sin(i * 75.0)) &(85.0)
+      MoyogiRootArm(side_root_w(i), root_spread * (0.85 + 0.28 * cos(i * 68.0)), 1 - 2 * (i % 2)) ]
+    MoyogiRoots(i + 1, m)
+  else -> empty;
+
+MoyogiRootArm(w, len, sgn) ->
+  '(2) ContourSides(8) ContourCircle !(w) StartGC
+    !(w * 0.70) +(14 * sgn) F(len * 0.36)
+    !(w * 0.42) -(18 * sgn) F(len * 0.34)
+    !(w * 0.16) +(10 * sgn) F(len * 0.20)
+    !(0.01) F(len * 0.10) EndGC;
+
+(* Continuous smooth-GC S-curve trunk and lockstep branch attachment skeleton *)
+MoyogiSpine(k) :
+  when k < 6 ->
+    /(moyogi_roll(k)) +(moyogi_yaw(k) * 0.50) f(moyogi_step(k) * 0.50)
+    +(moyogi_yaw(k) * 0.50) f(moyogi_step(k) * 0.50)
+    ?H(0, 0, 0) OuterBendSlot(k)
+    MoyogiSpine(k + 1)
+  else -> ?H(0, 0, 0) MoyogiCrown;
+
+MoyogiGC(k) :
+  when k < 6 ->
+    /(moyogi_roll(k)) +(moyogi_yaw(k) * 0.50) !(moyogi_w(k)) F(moyogi_step(k) * 0.50)
+    +(moyogi_yaw(k) * 0.50) !(lerp(moyogi_w(k), moyogi_w(k + 1), 0.5)) F(moyogi_step(k) * 0.50)
+    MoyogiGC(k + 1)
+  else -> !(0.025) F(moyogi_step(5) * 0.26);
+
+(* Outer-bend branch placement: left bends throw left, right bends throw right *)
+?H(_, hy, _) < OuterBendSlot(k) :
+  when k == 0 ->
+    [ $ ^(level_pitch(hy) - 3) +(22) MoyogiArm(1.36, moyogi_w(k) * 0.52, -1) ]
+  when k == 1 ->
+    [ $ ^(level_pitch(hy) - 1) -(28) MoyogiArm(1.22, moyogi_w(k) * 0.50, 1) ]
+    [ $ ^(level_pitch(hy) + 2) /(105) -(12) MoyogiArm(0.86, moyogi_w(k) * 0.36, -1) ]
+  when k == 2 ->
+    [ $ ^(level_pitch(hy) + 1) +(24) MoyogiArm(1.06, moyogi_w(k) * 0.48, -1) ]
+  when k == 3 ->
+    [ $ ^(level_pitch(hy) + 2) -(24) MoyogiArm(0.92, moyogi_w(k) * 0.46, 1) ]
+  when k == 4 ->
+    [ $ ^(level_pitch(hy) + 3) +(20) MoyogiArm(0.76, moyogi_w(k) * 0.44, -1) ]
+  else ->
+    [ $ ^(level_pitch(hy) + 4) -(18) MoyogiArm(0.62, moyogi_w(k) * 0.42, 1) ];
+
+?H(_, hy, _) < MoyogiCrown ->
+  [ $ ^(level_pitch(hy) + 6) +(22) MoyogiArm(0.54, 0.09, -1) ]
+  [ $ ^(level_pitch(hy) + 6) -(22) MoyogiArm(0.52, 0.09, 1) ]
+  $ ^(level_pitch(hy) + 14) '(2) !(0.06) F(0.24) PineCloud(cloud_scale * 0.88);
+?H(_, _, _) -> empty;
+
+MoyogiArm(sc, w, sgn) ->
+  '(2) ContourSides(8) ContourCircle !(w) StartGC
+    !(w * 0.78) F(0.62 * sc)
+    +(14 * sgn) ^(4) !(w * 0.52) F(0.54 * sc)
+    -(16 * sgn) ^(4) !(0.032) F(0.42 * sc) EndGC
+  [ f(-0.56 * sc) -(42 * sgn) ^(6) '(2) !(w * 0.40) F(0.46 * sc) PineCloud(cloud_scale * sc * 0.72) ]
+  [ f(-0.28 * sc) +(38 * sgn) ^(5) '(2) !(w * 0.34) F(0.38 * sc) MaybeSubCloud(cloud_scale * sc * 0.64) ]
+  PineCloud(cloud_scale * sc * 0.86);
+
+MaybeSubCloud(sc) :
+  weight 0.68 -> PineCloud(sc)
+  weight 0.32 -> PineCloud(sc * 0.78) [ +(28) ^(8) PineCloud(sc * 0.62) ];
+
+(* Fluffy 3D pine-needle cloud tufts with subtle stochastic tuft density *)
+PineCloud(sc) -> $ ^(8) PineTuftRing(0, 6, sc);
+
+PineTuftRing(i, m, sc) :
+  when i < m ->
+    [ +((i - (m - 1) * 0.5) * 28.0) ^(5.0 - 1.5 * (i - 2.5) * (i - 2.5))
+      PineSprigChoice(sc * (1.05 - 0.04 * (i - 2.5) * (i - 2.5))) ]
+    PineTuftRing(i + 1, m, sc)
+  else -> empty;
+
+PineSprigChoice(sc) :
+  weight 0.62 -> PineSprig(sc)
+  weight 0.38 -> PineSprig(sc * 1.14) [ ^(20) PineSprig(sc * 0.76) ];
+
+PineSprig(s) as
+  '(2) !(0.024) F(0.26 * s)
+  [ -(38) ^(14) '(1) !(0.022) [ +(26) F(0.30 * s) ] [ -(26) F(0.30 * s) ] [ +(8) ^(16) F(0.32 * s) ] [ -(8) ^(22) F(0.28 * s) ] ]
+  [ +(38) ^(14) '(1) !(0.022) [ +(26) F(0.30 * s) ] [ -(26) F(0.30 * s) ] [ +(8) ^(16) F(0.32 * s) ] [ -(8) ^(22) F(0.28 * s) ] ]
+  '(1) !(0.024) [ +(34) &(4) F(0.34 * s) ] [ -(34) &(4) F(0.34 * s) ] [ +(14) ^(18) F(0.34 * s) ] [ -(14) ^(18) F(0.34 * s) ] [ ^(30) F(0.30 * s) ];

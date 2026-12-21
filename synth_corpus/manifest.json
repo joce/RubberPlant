@@ -10727,6 +10727,2386 @@
           "description": "Basil leaf cupping depth"
         }
       }
+    },
+    {
+      "species_id": "root_banyan_pillars",
+      "category": "roots",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/root_banyan_pillars.rp",
+      "sha256": "68b35d7c3957ed9ffdeef9f0b817cabbc4e86298d15ef9b94bab1ff68e11ed56",
+      "common_name": "Curtain Fig Pillar Roots",
+      "botanical_name": "Ficus microcarpa",
+      "description": "Elevated horizontal woody limbs dropping vertical aerial pillar roots that flare and branch underground below y = 0.",
+      "tags": [
+        "aerial_pillar",
+        "prop_root",
+        "fig",
+        "canopy_limb",
+        "subterranean"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "query-heading",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_tall": {
+          "min": 2.0,
+          "max": 3.3,
+          "default": 2.6,
+          "scale": "linear",
+          "description": "Height of the central supporting trunk"
+        },
+        "trunk_rad": {
+          "min": 0.32,
+          "max": 0.56,
+          "default": 0.44,
+          "scale": "linear",
+          "description": "Radius of the central woody trunk"
+        },
+        "limb_count": {
+          "min": 4.0,
+          "max": 7.0,
+          "default": 5.0,
+          "scale": "linear",
+          "description": "Number of spreading elevated woody limbs"
+        },
+        "limb_reach": {
+          "min": 2.2,
+          "max": 3.6,
+          "default": 2.85,
+          "scale": "linear",
+          "description": "Horizontal span of each elevated limb"
+        },
+        "pillar_rad": {
+          "min": 0.082,
+          "max": 0.148,
+          "default": 0.115,
+          "scale": "linear",
+          "description": "Radius of descending vertical pillar roots"
+        },
+        "drop_seg": {
+          "min": 0.38,
+          "max": 0.58,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Segment length of descending aerial pillars"
+        },
+        "soil_depth": {
+          "min": 1.15,
+          "max": 2.25,
+          "default": 1.65,
+          "scale": "linear",
+          "description": "Subsoil depth limit for flared pillar roots"
+        }
+      }
+    },
+    {
+      "species_id": "root_cassava_radial",
+      "category": "roots",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/root_cassava_radial.rp",
+      "sha256": "5e562b69998667145c3e6310cc1d25626e5c075175c7d5fd5230afeb2b205b66",
+      "common_name": "Cassava Storage Roots",
+      "botanical_name": "Manihot esculenta",
+      "description": "Woody stem base radiating thick elongated starchy storage roots obliquely into soil below erect palmate-leaved branches.",
+      "tags": [
+        "storage_root",
+        "radial",
+        "starchy",
+        "palmate_leaf",
+        "subterranean"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "tuber_spokes": {
+          "min": 6.0,
+          "max": 10.0,
+          "default": 8.0,
+          "scale": "linear",
+          "description": "Count of radiating thick storage roots"
+        },
+        "tuber_reach": {
+          "min": 1.75,
+          "max": 2.95,
+          "default": 2.35,
+          "scale": "linear",
+          "description": "Length of each elongated storage root"
+        },
+        "tuber_rad": {
+          "min": 0.16,
+          "max": 0.28,
+          "default": 0.22,
+          "scale": "linear",
+          "description": "Maximum swollen radius of storage roots"
+        },
+        "plunge_deg": {
+          "min": 18.0,
+          "max": 42.0,
+          "default": 28.0,
+          "scale": "linear",
+          "description": "Downward plunge angle below horizontal"
+        },
+        "stem_count": {
+          "min": 2.0,
+          "max": 4.0,
+          "default": 3.0,
+          "scale": "linear",
+          "description": "Number of erect jointed woody stems"
+        },
+        "stem_height": {
+          "min": 1.85,
+          "max": 3.1,
+          "default": 2.45,
+          "scale": "linear",
+          "description": "Height of above-ground woody stems"
+        },
+        "fan_size": {
+          "min": 0.65,
+          "max": 1.15,
+          "default": 0.88,
+          "scale": "linear",
+          "description": "Leaflet scale for palmate foliage fans"
+        }
+      }
+    },
+    {
+      "species_id": "root_corn_brace",
+      "category": "roots",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/root_corn_brace.rp",
+      "sha256": "51bc320b0bb803cf5506d19c870d38470c9e983b5882cfd2445e2ebaf94239e9",
+      "common_name": "Napier Grass Brace Roots",
+      "botanical_name": "Cenchrus purpureus",
+      "description": "Stout basal stalk nodes emitting stacked conical rings of angled brace roots anchoring into dense subterranean fibrous roots.",
+      "tags": [
+        "brace_root",
+        "prop_root",
+        "monocot",
+        "node_ring",
+        "fibrous"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "stochastic"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stalk_rad": {
+          "min": 0.16,
+          "max": 0.28,
+          "default": 0.22,
+          "scale": "linear",
+          "description": "Radius of the stout basal cane stalk"
+        },
+        "node_count": {
+          "min": 3.0,
+          "max": 5.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Number of stacked brace-emitting stalk nodes"
+        },
+        "node_tall": {
+          "min": 0.38,
+          "max": 0.68,
+          "default": 0.52,
+          "scale": "linear",
+          "description": "Internode spacing between brace tiers"
+        },
+        "brace_per_ring": {
+          "min": 6.0,
+          "max": 12.0,
+          "default": 9.0,
+          "scale": "linear",
+          "description": "Brace roots per conical nodal ring"
+        },
+        "brace_flare": {
+          "min": 26.0,
+          "max": 48.0,
+          "default": 36.0,
+          "scale": "linear",
+          "description": "Outward flare angle of arching brace roots"
+        },
+        "root_depth": {
+          "min": 1.8,
+          "max": 3.4,
+          "default": 2.6,
+          "scale": "linear",
+          "description": "Maximum subsoil depth of fibrous anchor roots"
+        },
+        "shoot_height": {
+          "min": 1.7,
+          "max": 3.2,
+          "default": 2.4,
+          "scale": "linear",
+          "description": "Height of upper tapered cane shoot"
+        }
+      }
+    },
+    {
+      "species_id": "root_cypress_knees",
+      "category": "roots",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/root_cypress_knees.rp",
+      "sha256": "3d9db8e7d2768cd840e29b987aa7bcbd86d36d84e06dda74abb0fdc68240c9de",
+      "common_name": "Pond Cypress Root Knees",
+      "botanical_name": "Taxodium ascendens",
+      "description": "Flared fluted swamp stump over spreading horizontal subterranean roots sending conical vertical breathing knees above y = 0.",
+      "tags": [
+        "swamp",
+        "pneumatophore",
+        "breathing_knee",
+        "flared_stump",
+        "woody"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "query-heading",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stump_rad": {
+          "min": 0.45,
+          "max": 0.8,
+          "default": 0.62,
+          "scale": "linear",
+          "description": "Base radius of the flared swamp stump"
+        },
+        "stump_height": {
+          "min": 1.55,
+          "max": 2.8,
+          "default": 2.15,
+          "scale": "linear",
+          "description": "Height of the fluted central stump"
+        },
+        "radial_roots": {
+          "min": 5.0,
+          "max": 9.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Count of horizontal subterranean spoke roots"
+        },
+        "root_reach": {
+          "min": 2.4,
+          "max": 4.1,
+          "default": 3.2,
+          "scale": "linear",
+          "description": "Horizontal spread of each subterranean root"
+        },
+        "knee_height": {
+          "min": 0.72,
+          "max": 1.48,
+          "default": 1.05,
+          "scale": "linear",
+          "description": "Height of vertical breathing knees above soil"
+        },
+        "subsoil_depth": {
+          "min": 0.85,
+          "max": 1.8,
+          "default": 1.25,
+          "scale": "linear",
+          "description": "Depth limit of downward anchoring sinkers"
+        }
+      }
+    },
+    {
+      "species_id": "root_epiphyte_velamen",
+      "category": "roots",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/root_epiphyte_velamen.rp",
+      "sha256": "13ef4972924d1ba39056532aa6a7c3c499463aa589c6b57ecc8f1688cafe3c1e",
+      "common_name": "Vanda Aerial Root Curtain",
+      "botanical_name": "Vanda coerulea",
+      "description": "Distichous strap-leaved epiphyte crown suspending a long tangled waterfall of thick sinuous pale aerial velamen roots.",
+      "tags": [
+        "epiphyte",
+        "aerial_root",
+        "velamen",
+        "distichous",
+        "hanging"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "query-position",
+        "stochastic"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "crown_leaves": {
+          "min": 7.0,
+          "max": 13.0,
+          "default": 10.0,
+          "scale": "linear",
+          "description": "Count of opposite-ranked strap leaves"
+        },
+        "strap_len": {
+          "min": 1.25,
+          "max": 2.25,
+          "default": 2.05,
+          "scale": "linear",
+          "description": "Length of arching V-profile strap leaves"
+        },
+        "strap_spread": {
+          "min": 48.0,
+          "max": 87.4,
+          "default": 76.0,
+          "scale": "linear",
+          "description": "Base divergence angle of lower leaves"
+        },
+        "root_count": {
+          "min": 10.0,
+          "max": 18.0,
+          "default": 16.0,
+          "scale": "linear",
+          "description": "Number of suspended aerial velamen roots"
+        },
+        "velamen_rad": {
+          "min": 0.048,
+          "max": 0.088,
+          "default": 0.068,
+          "scale": "linear",
+          "description": "Initial radius of thick velamen roots"
+        },
+        "curtain_drop": {
+          "min": 3.2,
+          "max": 5.8,
+          "default": 4.6,
+          "scale": "linear",
+          "description": "Maximum vertical drop of the root curtain"
+        },
+        "curl_amp": {
+          "min": 16.0,
+          "max": 32.0,
+          "default": 18.0,
+          "scale": "linear",
+          "description": "Sinuous yaw oscillation angle per segment"
+        }
+      }
+    },
+    {
+      "species_id": "root_ginger_hand",
+      "category": "roots",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/root_ginger_hand.rp",
+      "sha256": "a9d3e9dbc0359157f6bec819fec93b44d5c6cf8b52756e6e519c85651a867fb3",
+      "common_name": "Ginger Rhizome Hand",
+      "botanical_name": "Zingiber officinale",
+      "description": "Chunky knobbly palmately branching horizontal underground rhizome sending fine roots downward and slender reed shoots upward.",
+      "tags": [
+        "rhizome",
+        "palmate",
+        "knobbly",
+        "reed_shoot",
+        "subterranean"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "contour-v",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "finger_len": {
+          "min": 0.46,
+          "max": 0.8,
+          "default": 0.62,
+          "scale": "linear",
+          "description": "Length of each chunky rhizome finger segment"
+        },
+        "knob_rad": {
+          "min": 0.18,
+          "max": 0.3,
+          "default": 0.29,
+          "scale": "linear",
+          "description": "Base swollen radius of rhizome knobs"
+        },
+        "palm_spread": {
+          "min": 34.0,
+          "max": 58.0,
+          "default": 46.0,
+          "scale": "linear",
+          "description": "Branching divergence angle of rhizome fingers"
+        },
+        "root_depth": {
+          "min": 1.1,
+          "max": 2.3,
+          "default": 1.65,
+          "scale": "linear",
+          "description": "Maximum downward reach of fine roots"
+        },
+        "reed_height": {
+          "min": 1.9,
+          "max": 3.4,
+          "default": 2.65,
+          "scale": "linear",
+          "description": "Height of upright leafy reed shoots"
+        },
+        "reed_leaves": {
+          "min": 5.0,
+          "max": 9.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Number of lance blades along each reed stalk"
+        },
+        "rhiz_depth": {
+          "min": 0.26,
+          "max": 0.6,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Burial depth of the horizontal rhizome plane"
+        }
+      }
+    },
+    {
+      "species_id": "root_hemlock_heartroot",
+      "category": "roots",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/root_hemlock_heartroot.rp",
+      "sha256": "1671bd00430e70f77ac8675a61b22cb9b6db3d7d6493e46efa8000929ac2ebd8",
+      "common_name": "Mountain Hemlock Heartroot",
+      "botanical_name": "Tsuga mertensiana",
+      "description": "Flared basal stump emitting bold obliquely descending diagonal primary woody roots radiating in 3D beneath y = 0.",
+      "tags": [
+        "heartroot",
+        "oblique",
+        "conifer_root",
+        "woody",
+        "subterranean"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "query-heading",
+        "stochastic"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stump_rad": {
+          "min": 0.4,
+          "max": 0.72,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Radius of the flared basal stump"
+        },
+        "stump_tall": {
+          "min": 1.2,
+          "max": 2.15,
+          "default": 1.65,
+          "scale": "linear",
+          "description": "Height of the central woody stump"
+        },
+        "primary_roots": {
+          "min": 6.0,
+          "max": 10.0,
+          "default": 8.0,
+          "scale": "linear",
+          "description": "Count of radiating oblique primary roots"
+        },
+        "diag_pitch": {
+          "min": 32.0,
+          "max": 56.0,
+          "default": 44.0,
+          "scale": "linear",
+          "description": "Descending angle from horizontal for primary roots"
+        },
+        "root_step": {
+          "min": 0.42,
+          "max": 0.72,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Segment length of oblique woody roots"
+        },
+        "max_root_depth": {
+          "min": 2.5,
+          "max": 4.4,
+          "default": 3.4,
+          "scale": "linear",
+          "description": "Maximum subsoil depth before root tips taper"
+        },
+        "heart_taper": {
+          "min": 0.7,
+          "max": 0.86,
+          "default": 0.78,
+          "scale": "linear",
+          "description": "Width retention ratio per woody segment"
+        }
+      }
+    },
+    {
+      "species_id": "root_lotus_rhizome",
+      "category": "roots",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/root_lotus_rhizome.rp",
+      "sha256": "5b4d5063e5f9e72addcb228e52f866bc1c3da94e441f0fbd3dc8e6f2717a8fea",
+      "common_name": "Water-Lily Aquatic Rhizome",
+      "botanical_name": "Nymphaea odorata",
+      "description": "Segmented sausage-linked horizontal submerged mud rhizome sprouting nodal root tufts below and cupped pads and blooms above.",
+      "tags": [
+        "aquatic",
+        "rhizome",
+        "segmented",
+        "contour_cup",
+        "submerged"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "query-position",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "link_len": {
+          "min": 0.64,
+          "max": 1.12,
+          "default": 0.88,
+          "scale": "linear",
+          "description": "Length of each plump sausage rhizome internode"
+        },
+        "link_rad": {
+          "min": 0.18,
+          "max": 0.32,
+          "default": 0.25,
+          "scale": "linear",
+          "description": "Maximum radius of each rhizome segment"
+        },
+        "chain_links": {
+          "min": 4.0,
+          "max": 6.0,
+          "default": 5.0,
+          "scale": "linear",
+          "description": "Number of linked segments along main rhizome"
+        },
+        "mud_depth": {
+          "min": 0.48,
+          "max": 0.98,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Burial depth of the horizontal rhizome axis"
+        },
+        "root_drop": {
+          "min": 1.35,
+          "max": 2.55,
+          "default": 1.95,
+          "scale": "linear",
+          "description": "Downward reach of nodal aquatic root tufts"
+        },
+        "stem_rise": {
+          "min": 1.35,
+          "max": 2.4,
+          "default": 1.85,
+          "scale": "linear",
+          "description": "Height of rising pad and blossom petioles"
+        },
+        "pad_rad": {
+          "min": 0.42,
+          "max": 0.76,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Radius of each cupped floating pad"
+        }
+      }
+    },
+    {
+      "species_id": "root_onion_bulb_mat",
+      "category": "roots",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/root_onion_bulb_mat.rp",
+      "sha256": "0264ee7d9716ba9edb32a736cf7563181e286bd57e5118a62514223a8098f3df",
+      "common_name": "Bulb Onion Root System",
+      "botanical_name": "Allium cepa",
+      "description": "Plump rounded layered bulb sending a dense vertical stochastic beard of fibrous roots into soil below hollow green tubes.",
+      "tags": [
+        "bulb",
+        "fibrous_mat",
+        "basal_plate",
+        "tubular_leaf",
+        "subterranean"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "stochastic"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "bulb_rad": {
+          "min": 0.48,
+          "max": 0.88,
+          "default": 0.68,
+          "scale": "linear",
+          "description": "Maximum equatorial radius of the bulb"
+        },
+        "bulb_tall": {
+          "min": 0.78,
+          "max": 1.32,
+          "default": 1.05,
+          "scale": "linear",
+          "description": "Vertical height of the layered bulb"
+        },
+        "beard_count": {
+          "min": 22.0,
+          "max": 42.0,
+          "default": 32.0,
+          "scale": "linear",
+          "description": "Number of fibrous roots from the basal plate"
+        },
+        "root_depth": {
+          "min": 1.8,
+          "max": 3.4,
+          "default": 2.6,
+          "scale": "linear",
+          "description": "Maximum soil depth of fibrous root beard"
+        },
+        "root_seg": {
+          "min": 0.3,
+          "max": 0.54,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Segment step length along fibrous roots"
+        },
+        "tube_count": {
+          "min": 6.0,
+          "max": 12.0,
+          "default": 9.0,
+          "scale": "linear",
+          "description": "Count of upright hollow green leaf tubes"
+        },
+        "tube_height": {
+          "min": 2.2,
+          "max": 4.0,
+          "default": 3.1,
+          "scale": "linear",
+          "description": "Height of tallest upright leaf tubes"
+        },
+        "tube_lean": {
+          "min": 6.0,
+          "max": 16.0,
+          "default": 10.0,
+          "scale": "linear",
+          "description": "Outward spread angle of outer leaf tubes"
+        }
+      }
+    },
+    {
+      "species_id": "root_radish_cluster",
+      "category": "roots",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/root_radish_cluster.rp",
+      "sha256": "85cd02cfbdd96088091533dc0a87727459e2feb30de22b14e6289f9a7cee996f",
+      "common_name": "Crimson Radish Cluster",
+      "botanical_name": "Raphanus sativus",
+      "description": "Cluster of bright red bulbous underground storage roots trailing fine feeder rootlets beneath compact rosettes of lobed leaves.",
+      "tags": [
+        "cluster",
+        "bulbous",
+        "crimson",
+        "lobed_leaf",
+        "subterranean"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "cluster_count": {
+          "min": 3.0,
+          "max": 7.0,
+          "default": 5.0,
+          "scale": "linear",
+          "description": "Number of clustered bulbous roots"
+        },
+        "cluster_spread": {
+          "min": 0.48,
+          "max": 0.96,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Radial spacing between individual bulbs"
+        },
+        "bulb_rad": {
+          "min": 0.24,
+          "max": 0.44,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Maximum radius of each crimson bulb"
+        },
+        "bulb_tall": {
+          "min": 0.58,
+          "max": 1.05,
+          "default": 0.78,
+          "scale": "linear",
+          "description": "Height of each bulbous storage root"
+        },
+        "tail_len": {
+          "min": 1.0,
+          "max": 2.0,
+          "default": 1.45,
+          "scale": "linear",
+          "description": "Length of the trailing lower root tail"
+        },
+        "rootlet_reach": {
+          "min": 0.3,
+          "max": 0.65,
+          "default": 0.46,
+          "scale": "linear",
+          "description": "Reach of fine branching lateral rootlets"
+        },
+        "rosette_leaves": {
+          "min": 5.0,
+          "max": 9.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Lobed leaves per individual rosette crown"
+        },
+        "green_size": {
+          "min": 0.68,
+          "max": 1.2,
+          "default": 0.92,
+          "scale": "linear",
+          "description": "Scale factor for lobed polygon greens"
+        }
+      }
+    },
+    {
+      "species_id": "root_spruce_plate",
+      "category": "roots",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/root_spruce_plate.rp",
+      "sha256": "69c901cf703b0f18aaebf9eb30ec21ea3441f036b874b0ff7aef30c8faec7630",
+      "common_name": "Sitka Spruce Plate Root",
+      "botanical_name": "Picea sitchensis",
+      "description": "Wide shallow radiating woody root plate steered horizontally inside -0.8 <= y <= 0 via ?P/?H with vertical sinker feeders.",
+      "tags": [
+        "plate_root",
+        "shallow",
+        "horizontal",
+        "woody",
+        "subterranean"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "query-heading",
+        "stochastic"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stump_rad": {
+          "min": 0.42,
+          "max": 0.74,
+          "default": 0.58,
+          "scale": "linear",
+          "description": "Radius of the buttressed basal stump"
+        },
+        "stump_tall": {
+          "min": 1.05,
+          "max": 1.95,
+          "default": 1.45,
+          "scale": "linear",
+          "description": "Height of the basal stump above y = 0"
+        },
+        "plate_spokes": {
+          "min": 6.0,
+          "max": 10.0,
+          "default": 8.0,
+          "scale": "linear",
+          "description": "Count of radiating shallow plate arms"
+        },
+        "plate_step": {
+          "min": 0.48,
+          "max": 0.78,
+          "default": 0.62,
+          "scale": "linear",
+          "description": "Segment step length along plate arms"
+        },
+        "band_min_y": {
+          "min": -1.1,
+          "max": -0.55,
+          "default": -0.8,
+          "scale": "linear",
+          "description": "Lower vertical steering bound for plate roots"
+        },
+        "feeder_depth": {
+          "min": 1.35,
+          "max": 2.45,
+          "default": 1.85,
+          "scale": "linear",
+          "description": "Depth limit of vertical feeder sinkers"
+        },
+        "spoke_taper": {
+          "min": 0.74,
+          "max": 0.88,
+          "default": 0.82,
+          "scale": "linear",
+          "description": "Width retention ratio per plate segment"
+        }
+      }
+    },
+    {
+      "species_id": "root_strangler_lattice",
+      "category": "roots",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/root_strangler_lattice.rp",
+      "sha256": "1aba1300f9271a70f278e1849a75b5d6f0497eacd7623aafd2d049967412d5d9",
+      "common_name": "Strangler Fig Root Lattice",
+      "botanical_name": "Ficus aurea",
+      "description": "Hollow cylindrical cage of braided twisting aerial roots descending into a wide subterranean flare beneath a leafy crown.",
+      "tags": [
+        "strangler",
+        "lattice",
+        "braided",
+        "cage",
+        "aerial_root"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "cage_radius": {
+          "min": 0.52,
+          "max": 0.96,
+          "default": 0.74,
+          "scale": "linear",
+          "description": "Radius of the hollow braided root cylinder"
+        },
+        "cage_height": {
+          "min": 2.4,
+          "max": 4.1,
+          "default": 3.2,
+          "scale": "linear",
+          "description": "Height of the aerial braided root cage"
+        },
+        "strand_pairs": {
+          "min": 4.0,
+          "max": 8.0,
+          "default": 6.0,
+          "scale": "linear",
+          "description": "Count of clockwise/counter-clockwise strand pairs"
+        },
+        "twist_deg": {
+          "min": 14.0,
+          "max": 30.0,
+          "default": 16.0,
+          "scale": "linear",
+          "description": "Helical twist angle per vertical cage tier"
+        },
+        "strand_rad": {
+          "min": 0.064,
+          "max": 0.115,
+          "default": 0.072,
+          "scale": "linear",
+          "description": "Base radius of each braided woody strand"
+        },
+        "flare_depth": {
+          "min": 1.15,
+          "max": 2.25,
+          "default": 1.65,
+          "scale": "linear",
+          "description": "Depth limit of subterranean flared roots"
+        },
+        "crown_spread": {
+          "min": 1.25,
+          "max": 2.25,
+          "default": 1.95,
+          "scale": "linear",
+          "description": "Spread of upper leafy crown branches"
+        }
+      }
+    },
+    {
+      "species_id": "root_sweet_potato_cluster",
+      "category": "roots",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/root_sweet_potato_cluster.rp",
+      "sha256": "e0d26eb0acc0f53343b21aaf93d322c8fd595f85e9c2f7da5c6b4bca7b042cc9",
+      "common_name": "Sweet Potato Tubers",
+      "botanical_name": "Ipomoea batatas",
+      "description": "Trailing leafy surface runners anchored above radiating plump fusiform orange subterranean storage tubers with fine feeders.",
+      "tags": [
+        "tuber",
+        "fusiform",
+        "orange",
+        "runner",
+        "subterranean"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "tuber_count": {
+          "min": 5.0,
+          "max": 9.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Count of radiating orange storage tubers"
+        },
+        "tuber_len": {
+          "min": 1.2,
+          "max": 2.1,
+          "default": 1.65,
+          "scale": "linear",
+          "description": "Length of each fusiform tuber body"
+        },
+        "tuber_rad": {
+          "min": 0.22,
+          "max": 0.42,
+          "default": 0.32,
+          "scale": "linear",
+          "description": "Maximum radius at mid-tuber belly"
+        },
+        "tuber_tilt": {
+          "min": 32.0,
+          "max": 66.0,
+          "default": 48.0,
+          "scale": "linear",
+          "description": "Outward angle from vertical for tuber spokes"
+        },
+        "runner_count": {
+          "min": 3.0,
+          "max": 7.0,
+          "default": 5.0,
+          "scale": "linear",
+          "description": "Count of trailing leafy surface runners"
+        },
+        "runner_len": {
+          "min": 1.8,
+          "max": 3.4,
+          "default": 2.6,
+          "scale": "linear",
+          "description": "Reach of each ground-hugging vine runner"
+        },
+        "root_depth": {
+          "min": 1.7,
+          "max": 3.2,
+          "default": 2.4,
+          "scale": "linear",
+          "description": "Maximum soil depth of fine feeder roots"
+        }
+      }
+    },
+    {
+      "species_id": "root_tap_sinker",
+      "category": "roots",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/root_tap_sinker.rp",
+      "sha256": "e8b7fc8685e3dbdb7217e963211d961645ddab2122ccb943ea113cddcd7ad2ad",
+      "common_name": "Hickory Lateral-Sinker Roots",
+      "botanical_name": "Carya ovata",
+      "description": "Woody stump sending wide shallow lateral roots horizontally below y = 0 that drop deep vertical sinker roots via ?P/?H.",
+      "tags": [
+        "lateral_sinker",
+        "sinker_root",
+        "shallow_lateral",
+        "woody",
+        "subterranean"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-position",
+        "query-heading",
+        "stochastic"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stump_rad": {
+          "min": 0.4,
+          "max": 0.68,
+          "default": 0.54,
+          "scale": "linear",
+          "description": "Radius of the central woody stump"
+        },
+        "stump_tall": {
+          "min": 1.2,
+          "max": 2.15,
+          "default": 1.65,
+          "scale": "linear",
+          "description": "Height of the woody stump above y = 0"
+        },
+        "lateral_count": {
+          "min": 4.0,
+          "max": 8.0,
+          "default": 6.0,
+          "scale": "linear",
+          "description": "Number of radiating shallow lateral arms"
+        },
+        "lateral_step": {
+          "min": 0.48,
+          "max": 0.78,
+          "default": 0.62,
+          "scale": "linear",
+          "description": "Segment step length along horizontal laterals"
+        },
+        "sinker_depth": {
+          "min": 2.6,
+          "max": 4.6,
+          "default": 3.6,
+          "scale": "linear",
+          "description": "Maximum depth of vertical sinker drops"
+        },
+        "sinker_step": {
+          "min": 0.36,
+          "max": 0.6,
+          "default": 0.48,
+          "scale": "linear",
+          "description": "Segment length of vertical sinker roots"
+        },
+        "lat_taper": {
+          "min": 0.76,
+          "max": 0.9,
+          "default": 0.84,
+          "scale": "linear",
+          "description": "Width retention ratio along lateral arms"
+        }
+      }
+    },
+    {
+      "species_id": "root_turnip_bulb",
+      "category": "roots",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/root_turnip_bulb.rp",
+      "sha256": "7db05b3ff08a7f8f39944d199ea98fd0a036a9e40cbc31a8ce91b295f7e647d7",
+      "common_name": "Purple-Top Turnip Root",
+      "botanical_name": "Brassica rapa",
+      "description": "Plump globular purple-top storage root tapering into a deep slender taproot below y = 0 beneath upright cupped leafy greens.",
+      "tags": [
+        "bulb",
+        "storage_root",
+        "edible",
+        "cupped_leaves",
+        "subterranean"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "query-position",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "bulb_radius": {
+          "min": 0.5,
+          "max": 0.95,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Maximum radius of the globular storage root"
+        },
+        "bulb_height": {
+          "min": 0.95,
+          "max": 1.65,
+          "default": 1.28,
+          "scale": "linear",
+          "description": "Vertical height of the swollen bulb body"
+        },
+        "tap_depth": {
+          "min": 2.2,
+          "max": 4.4,
+          "default": 3.2,
+          "scale": "linear",
+          "description": "Maximum soil depth of the trailing central root"
+        },
+        "tap_steps": {
+          "min": 6.0,
+          "max": 10.0,
+          "default": 8.0,
+          "scale": "linear",
+          "description": "Segment count along the descending tail"
+        },
+        "feeder_len": {
+          "min": 0.38,
+          "max": 0.78,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Initial length of fine lateral feeder roots"
+        },
+        "rosette_count": {
+          "min": 6.0,
+          "max": 12.0,
+          "default": 9.0,
+          "scale": "linear",
+          "description": "Number of cupped upright rosette leaves"
+        },
+        "leaf_len": {
+          "min": 1.35,
+          "max": 2.35,
+          "default": 1.85,
+          "scale": "linear",
+          "description": "Length of each spoon-cupped green leaf"
+        },
+        "leaf_spread": {
+          "min": 24.0,
+          "max": 48.0,
+          "default": 36.0,
+          "scale": "linear",
+          "description": "Base outward lean angle of the leaf rosette"
+        }
+      }
+    },
+    {
+      "species_id": "bonsai_broom_hokidachi",
+      "category": "bonsai_desert",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/bonsai_broom_hokidachi.rp",
+      "sha256": "75ffef854241e60db7779cd0fdb11aa5ae6aeffdeb0835555af10a19b2c3b7eb",
+      "common_name": "Broom Style Bonsai (Hokidachi)",
+      "botanical_name": "Hokidachi zelkova",
+      "description": "Straight smooth lower trunk fanning symmetrically from one height into a fine multi-order hemispherical broom crown.",
+      "tags": [
+        "hokidachi",
+        "broom",
+        "zelkova",
+        "hemispherical",
+        "polygon-leaf"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_rise": {
+          "min": 1.55,
+          "max": 2.85,
+          "default": 2.15,
+          "scale": "linear",
+          "description": "Height of straight lower trunk before collar"
+        },
+        "collar_width": {
+          "min": 0.4,
+          "max": 0.76,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Width of smooth cylindrical lower trunk"
+        },
+        "fan_angle": {
+          "min": 26.0,
+          "max": 48.0,
+          "default": 36.0,
+          "scale": "linear",
+          "description": "Divergence angle of broom crown forks"
+        },
+        "fork_orders": {
+          "min": 3.0,
+          "max": 4.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Recursive twig branching orders"
+        },
+        "bough_reach": {
+          "min": 0.88,
+          "max": 1.48,
+          "default": 1.18,
+          "scale": "linear",
+          "description": "Base reach of primary fanning boughs"
+        },
+        "leaf_size": {
+          "min": 0.16,
+          "max": 0.34,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "Size of delicate ovate zelkova leaves"
+        },
+        "dome_curl": {
+          "min": 6.0,
+          "max": 22.0,
+          "default": 14.0,
+          "scale": "linear",
+          "description": "Upward curvature shaping the dome crown"
+        }
+      }
+    },
+    {
+      "species_id": "bonsai_forest_yoseue",
+      "category": "bonsai_desert",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/bonsai_forest_yoseue.rp",
+      "sha256": "25208424c2d406477e41ecf2263b5aa44dbabd4eedc9123d638f66b90ca6f048",
+      "common_name": "Forest Group Bonsai (Yose-ue)",
+      "botanical_name": "Yose-ue grove",
+      "description": "Asymmetric miniature forest of 7 odd-numbered varied-height slender trees arranged in 3D depth across a flat plane.",
+      "tags": [
+        "yose-ue",
+        "forest-group",
+        "grove",
+        "odd-number",
+        "3d-depth"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "hero_height": {
+          "min": 4.0,
+          "max": 6.8,
+          "default": 5.4,
+          "scale": "linear",
+          "description": "Height of the tallest hero tree"
+        },
+        "hero_width": {
+          "min": 0.24,
+          "max": 0.48,
+          "default": 0.36,
+          "scale": "linear",
+          "description": "Base width of the hero tree"
+        },
+        "grove_span_x": {
+          "min": 2.2,
+          "max": 4.2,
+          "default": 3.1,
+          "scale": "linear",
+          "description": "Horizontal left-right spread of grove"
+        },
+        "grove_depth_z": {
+          "min": 1.1,
+          "max": 2.4,
+          "default": 1.65,
+          "scale": "linear",
+          "description": "Front-to-back 3D depth spread"
+        },
+        "grove_taper": {
+          "min": 0.74,
+          "max": 0.88,
+          "default": 0.8,
+          "scale": "linear",
+          "description": "Width taper progression across 7 trees"
+        },
+        "tuft_scale": {
+          "min": 0.52,
+          "max": 1.27,
+          "default": 1.02,
+          "scale": "linear",
+          "description": "Scale of horizontal forest cloud tufts"
+        },
+        "branch_spread": {
+          "min": 0.92,
+          "max": 1.65,
+          "default": 1.24,
+          "scale": "linear",
+          "description": "Base horizontal reach of tree boughs"
+        }
+      }
+    },
+    {
+      "species_id": "bonsai_formal_upright",
+      "category": "bonsai_desert",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/bonsai_formal_upright.rp",
+      "sha256": "5efc8c1bdbedfcc9d5739a3c98ca614880acd2a57979d6068f980a4182501934",
+      "common_name": "Formal Upright Bonsai (Chokkan)",
+      "botanical_name": "Chokkan conifer",
+      "description": "Classical straight symmetrically tapered smooth-GC bonsai trunk with nebari root flare and graduated alternating foliage pads.",
+      "tags": [
+        "chokkan",
+        "conifer",
+        "nebari",
+        "tiered-pads",
+        "symmetrical"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_height": {
+          "min": 4.2,
+          "max": 7.2,
+          "default": 5.6,
+          "scale": "linear",
+          "description": "Height of the straight tapering trunk"
+        },
+        "base_width": {
+          "min": 0.5,
+          "max": 0.96,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Base caliper width of the trunk"
+        },
+        "nebari_len": {
+          "min": 0.85,
+          "max": 1.75,
+          "default": 1.25,
+          "scale": "linear",
+          "description": "Reach of radial buttress nebari roots"
+        },
+        "tier_count": {
+          "min": 5.0,
+          "max": 9.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Number of graduated alternating branch tiers"
+        },
+        "first_bough_len": {
+          "min": 1.8,
+          "max": 3.2,
+          "default": 2.75,
+          "scale": "linear",
+          "description": "Length of lowest dominant horizontal bough"
+        },
+        "pad_radius": {
+          "min": 0.68,
+          "max": 1.57,
+          "default": 1.26,
+          "scale": "linear",
+          "description": "Scale of layered juniper-scale foliage pads"
+        },
+        "bough_droop": {
+          "min": 2.0,
+          "max": 14.0,
+          "default": 6.0,
+          "scale": "linear",
+          "description": "Downward sweep angle of lower boughs"
+        }
+      }
+    },
+    {
+      "species_id": "bonsai_informal_upright",
+      "category": "bonsai_desert",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/bonsai_informal_upright.rp",
+      "sha256": "549a0ddc863f6181fb2d8cac9bf687f0f94e9aecc0cecd0eccd5052388f85c82",
+      "common_name": "Informal Upright Bonsai (Moyogi)",
+      "botanical_name": "Moyogi pine",
+      "description": "Graceful S-curved smooth-GC bonsai trunk placing horizontal layered foliage clouds cleanly on each outer bend.",
+      "tags": [
+        "moyogi",
+        "pine",
+        "s-curve",
+        "cloud-pads",
+        "nebari"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "tropism",
+        "query-heading",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "seg_len": {
+          "min": 0.66,
+          "max": 1.12,
+          "default": 0.88,
+          "scale": "linear",
+          "description": "Segment length of the S-curved trunk"
+        },
+        "sway_amp": {
+          "min": 20.0,
+          "max": 46.0,
+          "default": 34.0,
+          "scale": "linear",
+          "description": "Horizontal S-curve deflection angle"
+        },
+        "trunk_caliper": {
+          "min": 0.46,
+          "max": 0.86,
+          "default": 0.64,
+          "scale": "linear",
+          "description": "Base width of the twisting trunk"
+        },
+        "taper_ratio": {
+          "min": 0.7,
+          "max": 0.86,
+          "default": 0.78,
+          "scale": "linear",
+          "description": "Per-segment trunk taper multiplier"
+        },
+        "cloud_scale": {
+          "min": 0.78,
+          "max": 1.38,
+          "default": 1.24,
+          "scale": "linear",
+          "description": "Scale of layered pine-needle clouds"
+        },
+        "root_spread": {
+          "min": 0.92,
+          "max": 1.85,
+          "default": 1.32,
+          "scale": "linear",
+          "description": "Reach of flared surface nebari roots"
+        },
+        "apex_pull": {
+          "min": 0.02,
+          "max": 0.16,
+          "default": 0.08,
+          "scale": "linear",
+          "description": "Upward tropism elasticity returning the apex"
+        }
+      }
+    },
+    {
+      "species_id": "bonsai_literati_bunjin",
+      "category": "bonsai_desert",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/bonsai_literati_bunjin.rp",
+      "sha256": "6abbe33626ecf975716a0c32679af052fd598785266ec72a7ec834803f2c31fe",
+      "common_name": "Literati Bonsai (Bunjingi)",
+      "botanical_name": "Bunjingi pine",
+      "description": "Ultra-slender tall tortuously twisting bare trunk rising gracefully to a minimalist asymmetric upper cloud tuft.",
+      "tags": [
+        "bunjingi",
+        "literati",
+        "slender",
+        "minimalist",
+        "jin-snag"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "tropism",
+        "query-heading",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "literati_height": {
+          "min": 5.2,
+          "max": 8.6,
+          "default": 6.8,
+          "scale": "linear",
+          "description": "Total height of the tall slender trunk"
+        },
+        "stem_caliper": {
+          "min": 0.2,
+          "max": 0.42,
+          "default": 0.3,
+          "scale": "linear",
+          "description": "Slender base caliper of the twisting trunk"
+        },
+        "twist_amp": {
+          "min": 16.0,
+          "max": 42.0,
+          "default": 28.0,
+          "scale": "linear",
+          "description": "Amplitude of tortuous trunk bends"
+        },
+        "bare_ratio": {
+          "min": 0.58,
+          "max": 0.84,
+          "default": 0.72,
+          "scale": "linear",
+          "description": "Fraction of lower trunk kept bare"
+        },
+        "tuft_size": {
+          "min": 0.56,
+          "max": 1.08,
+          "default": 1.05,
+          "scale": "linear",
+          "description": "Scale of minimalist upper cloud tufts"
+        },
+        "jin_length": {
+          "min": 0.32,
+          "max": 0.84,
+          "default": 0.56,
+          "scale": "linear",
+          "description": "Length of weathered bare jin snag"
+        },
+        "sway_bias": {
+          "min": 0.02,
+          "max": 0.16,
+          "default": 0.08,
+          "scale": "linear",
+          "description": "Subtle upward tropism elasticity"
+        }
+      }
+    },
+    {
+      "species_id": "bonsai_raft_ikadabuki",
+      "category": "bonsai_desert",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/bonsai_raft_ikadabuki.rp",
+      "sha256": "2ce02fb56aa026caa1a0dd56707d38e99e46ecf6a30fea6d19d78fcacd897f0b",
+      "common_name": "Raft Style Bonsai (Ikadabuki)",
+      "botanical_name": "Ikadabuki conifer",
+      "description": "Horizontal sinuous fallen trunk resting along y = 0 sprouting a balanced row of 6 graduated upright mini-trees.",
+      "tags": [
+        "ikadabuki",
+        "raft",
+        "horizontal-log",
+        "grove",
+        "multi-stem"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-heading",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "raft_len": {
+          "min": 4.8,
+          "max": 8.2,
+          "default": 6.4,
+          "scale": "linear",
+          "description": "Length of the horizontal fallen trunk"
+        },
+        "raft_width": {
+          "min": 0.32,
+          "max": 0.6,
+          "default": 0.44,
+          "scale": "linear",
+          "description": "Diameter of the ground-hugging raft trunk"
+        },
+        "raft_curve": {
+          "min": 8.0,
+          "max": 28.0,
+          "default": 18.0,
+          "scale": "linear",
+          "description": "Horizontal sinuous wave angle of the log"
+        },
+        "tallest_tree": {
+          "min": 2.8,
+          "max": 4.9,
+          "default": 3.85,
+          "scale": "linear",
+          "description": "Height of the tallest upright mini-tree"
+        },
+        "tree_spread": {
+          "min": 0.68,
+          "max": 1.24,
+          "default": 0.92,
+          "scale": "linear",
+          "description": "Horizontal reach of mini-tree boughs"
+        },
+        "pad_width": {
+          "min": 0.52,
+          "max": 0.96,
+          "default": 0.96,
+          "scale": "linear",
+          "description": "Scale of mini-tree conifer foliage pads"
+        },
+        "root_reach": {
+          "min": 0.52,
+          "max": 1.12,
+          "default": 0.78,
+          "scale": "linear",
+          "description": "Reach of gripping roots under the log"
+        }
+      }
+    },
+    {
+      "species_id": "bonsai_slanting_shakan",
+      "category": "bonsai_desert",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/bonsai_slanting_shakan.rp",
+      "sha256": "c264f8b354eef0de8dcf3b5531f26ef2e549d64dc733539876aa842a97578b3a",
+      "common_name": "Slanting Bonsai (Shakan)",
+      "botanical_name": "Shakan bonsai",
+      "description": "Dramatically tilted 35-degree trunk anchored by strong counter-tension surface roots and stepped horizontal foliage pads.",
+      "tags": [
+        "shakan",
+        "slanting",
+        "tension-roots",
+        "horizontal-pads",
+        "cedar"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "query-heading",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "slant_angle": {
+          "min": 24.0,
+          "max": 48.0,
+          "default": 36.0,
+          "scale": "linear",
+          "description": "Dramatic lean angle of the trunk"
+        },
+        "trunk_reach": {
+          "min": 4.0,
+          "max": 6.8,
+          "default": 5.4,
+          "scale": "linear",
+          "description": "Total arc length along the leaning trunk"
+        },
+        "base_caliper": {
+          "min": 0.5,
+          "max": 0.94,
+          "default": 0.7,
+          "scale": "linear",
+          "description": "Base diameter of the slanting trunk"
+        },
+        "anchor_root_len": {
+          "min": 1.45,
+          "max": 2.75,
+          "default": 2.05,
+          "scale": "linear",
+          "description": "Reach of counter-tension surface roots"
+        },
+        "counter_bough": {
+          "min": 1.65,
+          "max": 2.95,
+          "default": 2.25,
+          "scale": "linear",
+          "description": "Length of stabilizing counter-bough"
+        },
+        "shelf_spread": {
+          "min": 0.72,
+          "max": 1.65,
+          "default": 1.32,
+          "scale": "linear",
+          "description": "Scale of horizontal cedar-like foliage shelves"
+        },
+        "canopy_density": {
+          "min": 4.0,
+          "max": 8.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Number of sprays per foliage shelf"
+        }
+      }
+    },
+    {
+      "species_id": "bonsai_twin_trunk",
+      "category": "bonsai_desert",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/bonsai_twin_trunk.rp",
+      "sha256": "2370688527d5f7372530ecfec357af00e107d8c63887cc9be03f08285635b63d",
+      "common_name": "Twin-Trunk Bonsai (Sokan)",
+      "botanical_name": "Sokan maple",
+      "description": "Shared flared nebari base splitting into a tall dominant trunk and curved companion trunk sharing one triangular canopy.",
+      "tags": [
+        "sokan",
+        "twin-trunk",
+        "maple",
+        "autumn",
+        "palmate-leaf"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "polygon-leaf",
+        "query-heading",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "main_height": {
+          "min": 3.8,
+          "max": 6.4,
+          "default": 5.1,
+          "scale": "linear",
+          "description": "Height of the dominant parent trunk"
+        },
+        "twin_height": {
+          "min": 2.4,
+          "max": 4.5,
+          "default": 3.4,
+          "scale": "linear",
+          "description": "Height of the curved companion trunk"
+        },
+        "main_width": {
+          "min": 0.48,
+          "max": 0.9,
+          "default": 0.68,
+          "scale": "linear",
+          "description": "Shared base caliper diameter"
+        },
+        "split_spread": {
+          "min": 24.0,
+          "max": 46.0,
+          "default": 34.0,
+          "scale": "linear",
+          "description": "Initial divergence angle of companion trunk"
+        },
+        "lean_curve": {
+          "min": 12.0,
+          "max": 32.0,
+          "default": 22.0,
+          "scale": "linear",
+          "description": "Inward cradling bend of companion trunk"
+        },
+        "maple_leaf_sz": {
+          "min": 0.2,
+          "max": 0.38,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "Scale of 5-lobed palmate maple leaves"
+        },
+        "limb_reach": {
+          "min": 1.2,
+          "max": 2.2,
+          "default": 1.65,
+          "scale": "linear",
+          "description": "Reach of horizontal maple limbs"
+        }
+      }
+    },
+    {
+      "species_id": "desert_cholla_tree",
+      "category": "bonsai_desert",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/desert_cholla_tree.rp",
+      "sha256": "486ea5645d74cd74b0f69ae749f05c7d005b16f408adaf4199cfa08c50c4d68e",
+      "common_name": "Jumping Cholla Cactus",
+      "botanical_name": "Cylindropuntia fulgida",
+      "description": "Woody desert cactus trunk branching irregularly into cylindrical spiny segmented chain joints at lively 3D angles.",
+      "tags": [
+        "cholla",
+        "segmented",
+        "cylindrical-joints",
+        "spiny-halo",
+        "chain-fruit"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "trunk_rise": {
+          "min": 1.05,
+          "max": 2.0,
+          "default": 1.48,
+          "scale": "linear",
+          "description": "Height of the gnarled woody desert trunk"
+        },
+        "trunk_w": {
+          "min": 0.26,
+          "max": 0.48,
+          "default": 0.36,
+          "scale": "linear",
+          "description": "Base caliper of the woody trunk"
+        },
+        "joint_len": {
+          "min": 0.64,
+          "max": 1.18,
+          "default": 0.88,
+          "scale": "linear",
+          "description": "Length of plump cylindrical chain joints"
+        },
+        "joint_rad": {
+          "min": 0.18,
+          "max": 0.32,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "Radius of swollen segmented joints"
+        },
+        "joint_angle": {
+          "min": 30.0,
+          "max": 58.0,
+          "default": 44.0,
+          "scale": "linear",
+          "description": "3D branching angle between chain joints"
+        },
+        "spine_len": {
+          "min": 0.12,
+          "max": 0.26,
+          "default": 0.18,
+          "scale": "linear",
+          "description": "Length of pale-yellow spine halo needles"
+        },
+        "chain_depth": {
+          "min": 3.0,
+          "max": 4.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Depth of stochastic joint chain branching"
+        }
+      }
+    },
+    {
+      "species_id": "desert_golden_barrel",
+      "category": "bonsai_desert",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/desert_golden_barrel.rp",
+      "sha256": "da07560c0957560e03b8c1bbf94fbee2a7ffc393c04285c1ef5c775e6b991109",
+      "common_name": "Golden Barrel Cactus",
+      "botanical_name": "Echinocactus grusonii",
+      "description": "Plump spherical deeply ribbed cactus globe ringed with golden radial spine clusters and an apical yellow flower crown.",
+      "tags": [
+        "barrel-cactus",
+        "ribbed-globe",
+        "golden-spines",
+        "flower-crown",
+        "succulent"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "globe_radius": {
+          "min": 1.2,
+          "max": 2.2,
+          "default": 1.65,
+          "scale": "linear",
+          "description": "Equatorial radius of the cactus globe"
+        },
+        "globe_squat": {
+          "min": 0.68,
+          "max": 1.02,
+          "default": 0.84,
+          "scale": "linear",
+          "description": "Vertical squatness ratio of the barrel"
+        },
+        "rib_count": {
+          "min": 15.0,
+          "max": 27.0,
+          "default": 21.0,
+          "scale": "linear",
+          "description": "Count of deep radial accordion ribs"
+        },
+        "rib_depth": {
+          "min": 0.18,
+          "max": 0.4,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "Width and prominence of vertical ribs"
+        },
+        "areole_rows": {
+          "min": 5.0,
+          "max": 9.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Number of spine areole tiers per rib"
+        },
+        "spine_reach": {
+          "min": 0.16,
+          "max": 0.34,
+          "default": 0.24,
+          "scale": "linear",
+          "description": "Length of golden radial spine needles"
+        },
+        "crown_flowers": {
+          "min": 8.0,
+          "max": 16.0,
+          "default": 12.0,
+          "scale": "linear",
+          "description": "Count of apical yellow cupped flowers"
+        }
+      }
+    },
+    {
+      "species_id": "desert_ocotillo_whips",
+      "category": "bonsai_desert",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/desert_ocotillo_whips.rp",
+      "sha256": "2151cc86bcca561291c841bb071a5636521b8259e57f6ecd467f2f0f90b7117f",
+      "common_name": "Desert Ocotillo",
+      "botanical_name": "Fouquieria splendens",
+      "description": "Dramatic vase burst of 20+ slender unbranched arching spiny canes dotted with tiny leaves and scarlet flame tip clusters.",
+      "tags": [
+        "ocotillo",
+        "vase-burst",
+        "arching-canes",
+        "scarlet-flame",
+        "spiny"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "cane_count": {
+          "min": 16.0,
+          "max": 30.0,
+          "default": 24.0,
+          "scale": "linear",
+          "description": "Count of slender unbranched arching canes"
+        },
+        "cane_len": {
+          "min": 4.4,
+          "max": 7.2,
+          "default": 5.8,
+          "scale": "linear",
+          "description": "Average length of curving ocotillo canes"
+        },
+        "cane_caliper": {
+          "min": 0.09,
+          "max": 0.18,
+          "default": 0.16,
+          "scale": "linear",
+          "description": "Base diameter of slender spiny canes"
+        },
+        "vase_spread": {
+          "min": 28.0,
+          "max": 52.0,
+          "default": 40.0,
+          "scale": "linear",
+          "description": "Outward vase flare angle of canes"
+        },
+        "arch_curve": {
+          "min": 2.2,
+          "max": 5.8,
+          "default": 3.8,
+          "scale": "linear",
+          "description": "Progressive outward arch per segment"
+        },
+        "leaf_size": {
+          "min": 0.09,
+          "max": 0.2,
+          "default": 0.17,
+          "scale": "linear",
+          "description": "Scale of tiny green cane leaflets"
+        },
+        "flame_len": {
+          "min": 0.62,
+          "max": 1.32,
+          "default": 1.24,
+          "scale": "linear",
+          "description": "Length of scarlet terminal flame panicles"
+        }
+      }
+    },
+    {
+      "species_id": "desert_organ_pipe",
+      "category": "bonsai_desert",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/desert_organ_pipe.rp",
+      "sha256": "1cebfcf55b9e08d2ae892309511a1ba3962825c47db06d6482e6234ea9a67a0a",
+      "common_name": "Organ Pipe Cactus",
+      "botanical_name": "Stenocereus thurberi",
+      "description": "Cluster of 11 tall curving upright smooth-GC ribbed columnar cactus arms emerging radially from ground level.",
+      "tags": [
+        "organ-pipe",
+        "columnar",
+        "ribbed",
+        "multi-arm",
+        "arid"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "stochastic",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "arm_count": {
+          "min": 8.0,
+          "max": 14.0,
+          "default": 11.0,
+          "scale": "linear",
+          "description": "Count of radial ground-level cactus arms"
+        },
+        "center_height": {
+          "min": 4.6,
+          "max": 7.8,
+          "default": 6.2,
+          "scale": "linear",
+          "description": "Height of the tallest central column"
+        },
+        "arm_caliper": {
+          "min": 0.3,
+          "max": 0.56,
+          "default": 0.42,
+          "scale": "linear",
+          "description": "Diameter of each curving cactus column"
+        },
+        "flare_angle": {
+          "min": 28.0,
+          "max": 58.0,
+          "default": 54.0,
+          "scale": "linear",
+          "description": "Initial outward basal flare angle"
+        },
+        "rib_density": {
+          "min": 5.0,
+          "max": 9.0,
+          "default": 7.0,
+          "scale": "linear",
+          "description": "Number of longitudinal spine rib tracks"
+        },
+        "spine_size": {
+          "min": 0.09,
+          "max": 0.21,
+          "default": 0.14,
+          "scale": "linear",
+          "description": "Length of radial golden spines"
+        },
+        "bloom_chance": {
+          "min": 0.2,
+          "max": 0.85,
+          "default": 0.55,
+          "scale": "linear",
+          "description": "Visual richness parameter for arm tips"
+        }
+      }
+    },
+    {
+      "species_id": "desert_pachypodium_bottle",
+      "category": "bonsai_desert",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/desert_pachypodium_bottle.rp",
+      "sha256": "377ccab7dc1a6240702acdec17c4c48ec6c62ef73dc411d26a31b218983481e6",
+      "common_name": "Madagascar Palm Caudex",
+      "botanical_name": "Pachypodium lamerei",
+      "description": "Thick swollen spiny bottle-shaped succulent caudex shaped via fn topped by a fountain rosette of narrow lance leaves.",
+      "tags": [
+        "pachypodium",
+        "caudex",
+        "bottle-trunk",
+        "spiny",
+        "lance-rosette"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-v",
+        "scale-contour",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "caudex_height": {
+          "min": 3.4,
+          "max": 5.8,
+          "default": 4.6,
+          "scale": "linear",
+          "description": "Height of the swollen bottle caudex"
+        },
+        "belly_radius": {
+          "min": 0.62,
+          "max": 1.16,
+          "default": 0.86,
+          "scale": "linear",
+          "description": "Maximum swollen belly radius"
+        },
+        "neck_taper": {
+          "min": 0.26,
+          "max": 0.54,
+          "default": 0.38,
+          "scale": "linear",
+          "description": "Upper neck taper fraction"
+        },
+        "spine_rows": {
+          "min": 10.0,
+          "max": 18.0,
+          "default": 14.0,
+          "scale": "linear",
+          "description": "Spiral rings of triplet trunk spines"
+        },
+        "spine_len": {
+          "min": 0.14,
+          "max": 0.32,
+          "default": 0.22,
+          "scale": "linear",
+          "description": "Length of stout conical trunk spines"
+        },
+        "leaf_count": {
+          "min": 18.0,
+          "max": 32.0,
+          "default": 26.0,
+          "scale": "linear",
+          "description": "Count of apical lance rosette leaves"
+        },
+        "leaf_len": {
+          "min": 1.55,
+          "max": 2.85,
+          "default": 2.15,
+          "scale": "linear",
+          "description": "Length of glossy V-creased lance leaves"
+        }
+      }
+    },
+    {
+      "species_id": "desert_palo_verde",
+      "category": "bonsai_desert",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/desert_palo_verde.rp",
+      "sha256": "53f34abcf291dd0c69fe5e6aadf1acf1e5dbc4ca446e421eb779272d1cfe492b",
+      "common_name": "Blue Palo Verde",
+      "botanical_name": "Parkinsonia florida",
+      "description": "Sculptural multi-stemmed green-barked desert tree with airy zigzag fine twigs enveloped in golden blossom clouds.",
+      "tags": [
+        "palo-verde",
+        "green-bark",
+        "zigzag",
+        "golden-blossoms",
+        "desert-tree"
+      ],
+      "default_seed": 0,
+      "stochastic": true,
+      "features": [
+        "gc",
+        "fn-profile",
+        "stochastic",
+        "polygon-leaf",
+        "as"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "stem_count": {
+          "min": 3.0,
+          "max": 5.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Number of low-forking green-barked stems"
+        },
+        "trunk_len": {
+          "min": 1.2,
+          "max": 2.15,
+          "default": 1.65,
+          "scale": "linear",
+          "description": "Base segment length of primary trunks"
+        },
+        "stem_width": {
+          "min": 0.24,
+          "max": 0.46,
+          "default": 0.34,
+          "scale": "linear",
+          "description": "Base width of green desert stems"
+        },
+        "zigzag_angle": {
+          "min": 22.0,
+          "max": 46.0,
+          "default": 34.0,
+          "scale": "linear",
+          "description": "Angular zigzag deflection of desert limbs"
+        },
+        "twig_orders": {
+          "min": 3.0,
+          "max": 4.0,
+          "default": 4.0,
+          "scale": "linear",
+          "description": "Recursive twig branching orders"
+        },
+        "blossom_scale": {
+          "min": 0.2,
+          "max": 0.38,
+          "default": 0.28,
+          "scale": "linear",
+          "description": "Scale of bright golden 5-petal blossoms"
+        },
+        "canopy_spread": {
+          "min": 22.0,
+          "max": 42.0,
+          "default": 32.0,
+          "scale": "linear",
+          "description": "Basal spread angle of multi-stem umbrella"
+        }
+      }
+    },
+    {
+      "species_id": "desert_welwitschia_ribbons",
+      "category": "bonsai_desert",
+      "split": "train",
+      "batch": "batch_4",
+      "path": "archetypes/desert_welwitschia_ribbons.rp",
+      "sha256": "6b2976edfaeccc0dfb7a6acbfc1ef1488c2a168e410bfb45bf9a95f6fd22b92b",
+      "common_name": "Welwitschia Desert Plant",
+      "botanical_name": "Welwitschia mirabilis",
+      "description": "Squat woody desert crown unfurling two giant twisting ground-sprawling undulating strap ribbons kept above y = 0 via ?P.",
+      "tags": [
+        "welwitschia",
+        "namib",
+        "strap-ribbons",
+        "undulating",
+        "ground-hugging"
+      ],
+      "default_seed": 0,
+      "stochastic": false,
+      "features": [
+        "gc",
+        "fn-profile",
+        "contour-cup",
+        "scale-contour",
+        "query-position"
+      ],
+      "author_method": "antigravity_gemini_helium",
+      "tunable_params": {
+        "crown_width": {
+          "min": 1.2,
+          "max": 2.2,
+          "default": 1.65,
+          "scale": "linear",
+          "description": "Width of the squat woody crater crown"
+        },
+        "crown_height": {
+          "min": 0.48,
+          "max": 0.94,
+          "default": 0.68,
+          "scale": "linear",
+          "description": "Height of the corky basal crown"
+        },
+        "ribbon_len": {
+          "min": 3.4,
+          "max": 6.4,
+          "default": 5.2,
+          "scale": "linear",
+          "description": "Length of giant ground-sprawling straps"
+        },
+        "ribbon_width": {
+          "min": 0.62,
+          "max": 1.18,
+          "default": 0.92,
+          "scale": "linear",
+          "description": "Base width of leathery undulating straps"
+        },
+        "wave_amp": {
+          "min": 12.0,
+          "max": 34.0,
+          "default": 20.0,
+          "scale": "linear",
+          "description": "Vertical undulation amplitude of ribbons"
+        },
+        "twist_rate": {
+          "min": 8.0,
+          "max": 26.0,
+          "default": 14.0,
+          "scale": "linear",
+          "description": "Longitudinal twist roll along straps"
+        },
+        "cone_count": {
+          "min": 5.0,
+          "max": 12.0,
+          "default": 10.0,
+          "scale": "linear",
+          "description": "Number of crimson-brown rim seed cones"
+        }
+      }
     }
   ]
 }

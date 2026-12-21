@@ -1,0 +1,100 @@
+(* Strangler Fig Root Lattice: Ficus aurea
+   Hollow cylindrical cage of continuous counter-twisting helical braided
+   aerial roots descending from a leafy polygon-leaf crown into a wide
+   subterranean flare below y = 0 via ?P. *)
+
+let cage_radius = 0.74;
+let cage_height = 3.2;
+let strand_pairs = 6;
+let twist_deg = 16;
+let strand_rad = 0.072;
+let flare_depth = 1.65;
+let crown_spread = 1.95;
+
+fn strand_w(t) =
+  2.0 * strand_rad * (0.86 + 0.28 * sin(360 * clamp(t, 0, 1)) + 0.26 * (1.0 - clamp(t, 0, 1)));
+fn step_dy(h) = h / 10.0;
+fn chord_h(r, dth) = 2.0 * r * sin(dth * 0.5);
+fn helix_pitch(r, dth, dy) = atan2(chord_h(r, dth), dy);
+fn helix_ds(r, dth, dy) = sqrt(chord_h(r, dth) * chord_h(r, dth) + dy * dy);
+fn str_alt(i) = 1.0 - 2.0 * (i % 2);
+
+settings {
+  derivations = 24;
+  width_scale = 1;
+  tropism = (0, -1, 0);
+  elasticity = 0;
+}
+
+axiom:
+  [ f(cage_height) CrownForks(0, 6) ]
+  BraidRing(0, round(strand_pairs));
+
+BraidRing(i, n) :
+  when i < n ->
+    [ /(i * 360 / max(1, n)) &(90) f(cage_radius * 1.02) ^(90)
+      '(2) ContourSides(8) ContourCircle !(strand_w(0.0)) StartGC
+      /(-twist_deg * 0.5)
+      +(helix_pitch(cage_radius * 1.02, twist_deg, step_dy(cage_height)))
+      HelixClimb(0, 10, 1, cage_radius * 1.02)
+      EndGC ]
+    [ /(i * 360 / max(1, n) + 180 / max(1, n)) &(90) f(cage_radius * 0.94) ^(90)
+      '(2) ContourSides(8) ContourCircle !(strand_w(0.0)) StartGC
+      /(twist_deg * 0.5)
+      +(-helix_pitch(cage_radius * 0.94, twist_deg, step_dy(cage_height)))
+      HelixClimb(0, 10, -1, cage_radius * 0.94)
+      EndGC ]
+    [ /(i * 360 / max(1, n) + 15) &(90) f(cage_radius * 1.04) ^(90) |
+      &(38) ?P(0, 0, 0) CageFlare(0, 0.48, strand_w(0.0) * 1.12, str_alt(i)) ]
+    [ /(i * 360 / max(1, n) + 180 / max(1, n)) &(90) f(cage_radius * 0.96) ^(90) |
+      &(52) ?P(0, 0, 0) CageFlare(1, 0.44, strand_w(0.0) * 0.92, -str_alt(i)) ]
+    BraidRing(i + 1, n)
+  else -> empty;
+
+HelixClimb(k, n, spin, r) :
+  when k < n ->
+    !(strand_w(k / n))
+    F(helix_ds(r, twist_deg, step_dy(cage_height)))
+    -(helix_pitch(r, twist_deg, step_dy(cage_height)) * spin)
+    /(-twist_deg * spin)
+    +(helix_pitch(r, twist_deg, step_dy(cage_height)) * spin)
+    HelixClimb(k + 1, n, spin, r)
+  else ->
+    !(strand_w(1.0) * 1.08) F(0.08);
+
+?P(_, y, _) < CageFlare(j, l, w, dir) :
+  when j >= 4 || y <= -flare_depth || w < 0.012 ->
+    '(2) !(w * 0.45) F(l * 0.60)
+  else ->
+    '(2) +(16 * dir) &(8) !(w) F(l * 0.52) -(12 * dir) &(6) !(w * 0.78) F(l * 0.48)
+    [ +(36 * dir) /(62) ?P(0, 0, 0) CageFlare(j + 2, l * 0.66, w * 0.58, -dir) ]
+    /(48) ?P(0, 0, 0) CageFlare(j + 1, l * 0.80, w * 0.72, -dir);
+
+CrownForks(i, n) :
+  when i < n ->
+    [ /(i * 360 / max(1, n) + 18) &(48 + 6 * sin(i * 79))
+      CrownLimb(0, 4, crown_spread / 4, 0.16, str_alt(i)) ]
+    CrownForks(i + 1, n)
+  else -> empty;
+
+CrownLimb(k, n, ds, w, dir) :
+  when k < n ->
+    +(8 * dir) &(4)
+    LimbPipe(ds, w, w * 0.78)
+    [ +(36 * dir) &(12) FigLeafCluster(lerp(0.95, 0.66, k / n)) ]
+    [ -(32 * dir) &(16) FigLeafCluster(lerp(0.84, 0.58, k / n)) ]
+    CrownLimb(k + 1, n, ds * 0.90, w * 0.78, -dir)
+  else ->
+    FigLeafCluster(1.05);
+
+LimbPipe(ds, w0, w1) as
+  '(2) ContourSides(8) ContourCircle !(w0) StartGC
+  !(lerp(w0, w1, 0.5)) F(ds * 0.52) !(w1) F(ds * 0.48) EndGC;
+
+FigLeafCluster(s) as
+  '(1) !(0.024 * s) F(0.20 * s)
+  [ +(32) { . +(22) f(0.22 * s) -(44) f(0.20 * s) -(112) f(0.20 * s) -(44) f(0.22 * s) } ]
+  [ -(32) { . +(22) f(0.22 * s) -(44) f(0.20 * s) -(112) f(0.20 * s) -(44) f(0.22 * s) } ]
+  [ ^(20) { . +(24) f(0.26 * s) -(48) f(0.22 * s) -(108) f(0.22 * s) -(48) f(0.26 * s) } ];
+
+?P(_, _, _) -> empty;

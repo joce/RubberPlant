@@ -1,0 +1,113 @@
+(* Slanting Bonsai (Shakan): dramatically tilted 35-degree trunk anchored by
+   long taut counter-tension surface roots on the opposite flank, a stabilizing
+   counter-bough, and stepped horizontal cedar-like foliage pads. *)
+
+let slant_angle     = 36.0;
+let trunk_reach     = 5.4;
+let base_caliper    = 0.70;
+let anchor_root_len = 2.05;
+let counter_bough   = 2.25;
+let shelf_spread    = 1.32;
+let canopy_density  = 7.0;
+
+fn shakan_w(t) =
+  base_caliper * lerp(1.0, 0.14, smoothstep(0.0, 1.0, clamp(t, 0.0, 1.0))) *
+  (1.0 + 0.28 * (1.0 - smoothstep(0.0, 0.18, clamp(t, 0.0, 1.0))));
+fn shakan_bend(i) =
+  (i == 0) * (-slant_angle * 0.85) +
+  (i == 1) * (-slant_angle * 0.22) +
+  (i == 2) * (10.0) +
+  (i == 3) * (-6.0) +
+  (i == 4) * (12.0) +
+  (i == 5) * (-5.0);
+fn shakan_level(hy) = 6.0 - asin(clamp(hy, -0.995, 0.995));
+fn tension_len(az) = anchor_root_len * (0.48 + 0.56 * max(0.0, cos(az - 180.0)));
+fn pad_scale_k(k) = shelf_spread * lerp(1.06, 0.54, clamp(k / 5.0, 0.0, 1.0));
+
+settings {
+  derivations = 24;
+  angle = 25;
+  width_scale = 1;
+}
+
+axiom:
+  '(2) ShakanNebari(0, 7)
+  [ ContourSides(14) ContourCircle !(shakan_w(0.0)) StartGC ShakanGC(0, 6) EndGC ]
+  ShakanCore(0, 6);
+
+(* Long taut tension roots opposite the lean + compact compression roots under it *)
+ShakanNebari(i, m) :
+  when i < m ->
+    [ /(i * 51.4 + 12.0) &(85.5)
+      ShakanRoot(base_caliper * (0.28 + 0.18 * max(0.0, cos(i * 51.4 - 168.0))), tension_len(i * 51.4 + 12.0), 1 - 2 * (i % 2)) ]
+    ShakanNebari(i + 1, m)
+  else -> empty;
+
+ShakanRoot(w, len, sgn) ->
+  '(2) ContourSides(8) ContourCircle !(w) StartGC
+    !(w * 0.74) +(8 * sgn) F(len * 0.42)
+    !(w * 0.46) -(10 * sgn) F(len * 0.36)
+    !(0.01) +(6 * sgn) F(len * 0.22) EndGC;
+
+(* Bold leaning trunk with restrained dynamic counterbalance curves *)
+ShakanGC(i, n) :
+  when i < n ->
+    +(shakan_bend(i) * 0.55) !(shakan_w((i + 0.5) / n)) F((trunk_reach / n) * 0.52)
+    +(shakan_bend(i) * 0.45) !(shakan_w((i + 1.0) / n)) F((trunk_reach / n) * 0.48)
+    ShakanGC(i + 1, n)
+  else -> !(0.025) F(0.28);
+
+ShakanCore(i, n) :
+  when i < n ->
+    +(shakan_bend(i) * 0.55) f((trunk_reach / n) * 0.52)
+    +(shakan_bend(i) * 0.45) f((trunk_reach / n) * 0.48)
+    ?H(0, 0, 0) ShakanTier(i)
+    ShakanCore(i + 1, n)
+  else -> ?H(0, 0, 0) ShakanApex;
+
+?H(_, hy, _) < ShakanTier(i) :
+  when i == 1 ->
+    [ $ ^(shakan_level(hy) - 6) +(14) ShakanLimb(counter_bough, shakan_w(0.26) * 0.48, 1) ]
+  when i == 2 ->
+    [ $ ^(shakan_level(hy) - 2) -(18) ShakanLimb(counter_bough * 0.80, shakan_w(0.42) * 0.48, -1) ]
+    [ $ ^(shakan_level(hy) + 2) /(105) ShakanLimb(counter_bough * 0.62, shakan_w(0.42) * 0.34, 1) ]
+  when i == 3 ->
+    [ $ ^(shakan_level(hy) + 2) +(16) ShakanLimb(counter_bough * 0.72, shakan_w(0.58) * 0.46, 1) ]
+  when i == 4 ->
+    [ $ ^(shakan_level(hy) + 4) -(16) ShakanLimb(counter_bough * 0.56, shakan_w(0.74) * 0.44, -1) ]
+  when i == 5 ->
+    [ $ ^(shakan_level(hy) + 5) +(14) ShakanLimb(counter_bough * 0.42, shakan_w(0.88) * 0.42, 1) ]
+  else -> empty;
+
+?H(_, hy, _) < ShakanApex ->
+  [ $ ^(shakan_level(hy) + 6) +(26) ShakanLimb(0.85, 0.09, 1) ]
+  [ $ ^(shakan_level(hy) + 6) -(26) ShakanLimb(0.80, 0.09, -1) ]
+  $ ^(shakan_level(hy) + 12) '(2) !(0.06) F(0.22) CedarPad(pad_scale_k(5));
+?H(_, _, _) -> empty;
+
+ShakanLimb(len, w, sgn) ->
+  '(2) ContourSides(8) ContourCircle !(w) StartGC
+    !(w * 0.76) F(len * 0.40)
+    +(12 * sgn) ^(2) !(w * 0.48) F(len * 0.34)
+    -(14 * sgn) ^(3) !(0.03) F(len * 0.26) EndGC
+  [ f(-len * 0.46) -(38 * sgn) ^(6) '(2) !(w * 0.38) F(len * 0.36) CedarPad(pad_scale_k(2) * (len / max(0.8, counter_bough)) * 0.96) ]
+  [ f(-len * 0.28) +(40 * sgn) ^(6) '(2) !(w * 0.34) F(len * 0.30) CedarPad(pad_scale_k(3) * (len / max(0.8, counter_bough)) * 0.92) ]
+  CedarPad(pad_scale_k(1) * (len / max(0.8, counter_bough)) * 1.05);
+
+(* Stepped feathery cedar-like flat horizontal foliage shelves *)
+CedarPad(sc) -> $ ^(6) CedarFan(0, round(canopy_density), sc);
+
+CedarFan(j, m, sc) :
+  when j < m ->
+    [ +((j - (m - 1) * 0.5) * 28.0) ^(5.0 - 1.1 * (j - (m - 1) * 0.5) * (j - (m - 1) * 0.5))
+      CedarBladeSpray(sc * (1.06 - 0.05 * (j - (m - 1) * 0.5) * (j - (m - 1) * 0.5))) ]
+    CedarFan(j + 1, m, sc)
+  else -> empty;
+
+CedarBladeSpray(s) as
+  '(2) !(0.026 * s) F(0.24 * s)
+  [ -(46) ^(8)  '(1) ContourFlat !(0.11 * s) StartGC !(0.24 * s) F(0.28 * s) !(0.025 * s) F(0.28 * s) EndGC ContourCircle ]
+  [ +(46) ^(8)  '(1) ContourFlat !(0.11 * s) StartGC !(0.24 * s) F(0.28 * s) !(0.025 * s) F(0.28 * s) EndGC ContourCircle ]
+  [ -(22) ^(18) '(1) ContourFlat !(0.12 * s) StartGC !(0.26 * s) F(0.30 * s) !(0.025 * s) F(0.30 * s) EndGC ContourCircle ]
+  [ +(22) ^(18) '(1) ContourFlat !(0.12 * s) StartGC !(0.26 * s) F(0.30 * s) !(0.025 * s) F(0.30 * s) EndGC ContourCircle ]
+  '(1) ContourFlat !(0.14 * s) StartGC !(0.30 * s) F(0.36 * s) !(0.025 * s) F(0.32 * s) EndGC ContourCircle;

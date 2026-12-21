@@ -1,0 +1,109 @@
+(* Golden Barrel Cactus (Echinocactus grusonii): plump squat oblate globe
+   with 21 true curved radial accordion ribs, golden radial spine stars seated
+   directly on every rib crest, woolly cream cushion, and yellow flower crown. *)
+
+let globe_radius  = 1.65;
+let globe_squat   = 0.84;
+let rib_count     = 21.0;
+let rib_depth     = 0.28;
+let areole_rows   = 7.0;
+let spine_reach   = 0.24;
+let crown_flowers = 12.0;
+
+fn lat_ang(t) = lerp(-66.0, 78.0, clamp(t, 0.0, 1.0));
+fn globe_r(t) = globe_radius * cos(lat_ang(t));
+fn globe_y(t) = globe_radius * globe_squat * (sin(lat_ang(t)) + 0.9135);
+fn seg_dr(i, n) = globe_r((i + 1.0) / n) - globe_r(i / n);
+fn seg_dy(i, n) = globe_y((i + 1.0) / n) - globe_y(i / n);
+fn seg_ds(i, n) = sqrt(seg_dr(i, n) ^ 2 + seg_dy(i, n) ^ 2);
+fn seg_ang(i, n) = atan2(seg_dr(i, n), max(0.001, seg_dy(i, n)));
+fn rib_w(t) = max(0.05, rib_depth * (0.42 + 0.58 * cos(lat_ang(t))));
+
+settings {
+  derivations = 36;
+  angle = 25;
+  width_scale = 1;
+}
+
+axiom:
+  f(0.22)
+  [ '(1) ContourSides(20) ContourCircle !(globe_r(0.0) * 1.92) StartGC GlobeCore(0, 10) EndGC ]
+  RibLoop(0, round(rib_count))
+  [ f(globe_y(0.98) * 0.96) CrownCushion FlowerCrown(0, round(crown_flowers)) ];
+
+(* Solid oblate green barrel core seated flush at y = 0 *)
+GlobeCore(i, n) :
+  when i < n ->
+    !(globe_r((i + 1.0) / n) * 1.92)
+    F(max(0.02, seg_dy(i, n)))
+    GlobeCore(i + 1, n)
+  else -> !(0.01) F(0.04);
+
+(* 21 bold meridian accordion ribs + spine stars seated directly on each crest *)
+RibLoop(k, m) :
+  when k < m ->
+    [ /(k * 360.0 / m)
+      [ &(90) f(globe_r(0.0) * 0.94) ^(90)
+        '(1) ContourSides(4) ScaleContour(0.46, 1.65) ContourCircle
+        !(rib_w(0.0)) StartGC RibGC(0, 10, 0.0) EndGC ScaleContour(1, 1) ]
+      [ &(90) f(globe_r(0.0) * 0.98) ^(90)
+        RibAreoleTrack(0, round(areole_rows), 0.0) ] ]
+    RibLoop(k + 1, m)
+  else -> empty;
+
+RibGC(i, n, prev_ang) :
+  when i < n ->
+    &(seg_ang(i, n) - prev_ang)
+    !(rib_w((i + 1.0) / n))
+    F(seg_ds(i, n))
+    RibGC(i + 1, n, seg_ang(i, n))
+  else -> !(0.02) F(0.06);
+
+RibAreoleTrack(i, n, prev_ang) :
+  when i < n ->
+    &(seg_ang(i, n) - prev_ang)
+    f(seg_ds(i, n) * 0.5)
+    [ &(90) f(rib_w((i + 0.5) / n) * 0.72) GoldenSpineStar(spine_reach * lerp(0.82, 1.10, sin((i + 0.5) * 180.0 / n))) ]
+    f(seg_ds(i, n) * 0.5)
+    RibAreoleTrack(i + 1, n, seg_ang(i, n))
+  else -> empty;
+
+GoldenSpineStar(len) as
+  '(3) !(0.028) F(0.03)
+  '(3) !(0.013)
+  [ +(38) &(26) F(len * 0.92) ] [ -(38) &(26) F(len * 0.92) ]
+  [ +(38) ^(26) F(len * 0.90) ] [ -(38) ^(26) F(len * 0.90) ]
+  [ +(56) F(len * 0.86) ] [ -(56) F(len * 0.86) ]
+  [ ^(8) F(len * 1.18) ];
+
+(* Woolly pale-gold apical cushion crowned with bright yellow cupped flowers *)
+CrownCushion ->
+  '(3) ContourSides(14) ContourCircle !(globe_radius * 0.58) StartGC
+    !(globe_radius * 0.44) F(0.14)
+    !(0.02) F(0.10) EndGC;
+
+FlowerCrown(i, m) :
+  when i < m ->
+    [ /(i * 360.0 / m + 12.0 * sin(i * 63.0))
+      &(56.0 + 10.0 * (i % 2))
+      f(globe_radius * 0.34)
+      ^(24) BarrelFlower(0.32 + 0.05 * (i % 2)) ]
+    FlowerCrown(i + 1, m)
+  else -> empty;
+
+BarrelFlower(s) ->
+  '(1) !(0.07 * s) F(0.12 * s)
+  PetalRing(0, 8, s)
+  '(7) ContourSides(6) ContourCircle !(0.08 * s) StartGC !(0.13 * s) F(0.09 * s) !(0.01) F(0.04 * s) EndGC;
+
+PetalRing(k, m, s) :
+  when k < m ->
+    [ /(k * 360.0 / m) &(54) BarrelPetal(s) ]
+    PetalRing(k + 1, m, s)
+  else -> empty;
+
+BarrelPetal(s) as
+  '(3) ContourCup(0.26) ContourSides(5) !(0.06 * s) StartGC
+    ^(8) !(0.22 * s) F(0.36 * s)
+    ^(10) !(0.20 * s) F(0.28 * s)
+    !(0.01) F(0.14 * s) EndGC ContourCircle;

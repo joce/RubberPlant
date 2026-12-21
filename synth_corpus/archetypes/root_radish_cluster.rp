@@ -1,0 +1,89 @@
+(* Crimson Radish Cluster: Raphanus sativus
+   Tight cluster of bright red bulbous underground storage roots tapering into
+   fine trailing rootlets beneath rosettes of lobed polygon greens. *)
+
+let cluster_count = 5;
+let cluster_spread = 0.72;
+let bulb_rad = 0.34;
+let bulb_tall = 0.78;
+let tail_len = 1.45;
+let rootlet_reach = 0.46;
+let rosette_leaves = 7;
+let green_size = 0.92;
+
+fn pow_rad(t) = sqrt(clamp(t, 0, 1)) * 0.80 + clamp(t, 0, 1) * 0.20;
+fn rad_profile(t) =
+  2.0 * bulb_rad * sin(180 * clamp(pow_rad(t), 0.04, 0.98)) * lerp(1.12, 0.30, smoothstep(0.55, 1.0, clamp(t, 0, 1)));
+fn lobe_s(i, n) = green_size * lerp(1.06, 0.62, i / max(1, n));
+fn alt_dir(i) = 1.0 - 2.0 * (i % 2);
+
+settings {
+  derivations = 28;
+  width_scale = 1;
+  tropism = (0, -0.45, 0);
+  elasticity = 0.03;
+}
+
+axiom:
+  RadishClump(0, round(cluster_count));
+
+RadishClump(i, n) :
+  when i == 0 ->
+    [ OneRadish(1.08, 0, 4, 1) ]
+    RadishClump(i + 1, n)
+  when i < n ->
+    [ /(i * 360 / max(1, n - 1) + 22) &(86) f(cluster_spread * lerp(0.88, 1.12, (i % 2))) ^(86)
+      +(6 * alt_dir(i)) &(5 * alt_dir(i + 1))
+      OneRadish(lerp(0.86, 1.02, (i % 3) / 2.0), i * 53, 6 + (i % 3) * 3, alt_dir(i)) ]
+    RadishClump(i + 1, n)
+  else -> empty;
+
+OneRadish(s, yaw, tilt, dir) ->
+  [ /(yaw) '(1) ContourSides(8) ContourCircle !(0.09 * s) StartGC !(0.12 * s) F(0.08 * s) !(0.06 * s) F(0.10 * s) EndGC
+    RadishRosette(0, round(rosette_leaves), s, yaw) ]
+  [ /(yaw) | &(tilt) f(0.03) RadishBody(0, 8, bulb_tall * s / 8, s, dir) ];
+
+RadishBody(k, n, ds, s, dir) :
+  when k < n ->
+    RedSlice(rad_profile(k / n) * s, rad_profile((k + 1) / n) * s, ds, dir * sin(k * 75))
+    RadishBody(k + 1, n, ds, s, dir)
+  else ->
+    ?P(0, 0, 0) RadishTap(0, tail_len * s / 5, bulb_rad * 0.24 * s, dir);
+
+?P(_, y, _) < RadishTap(k, seg, w, dir) :
+  when k >= 5 || y <= -(bulb_tall + tail_len + 0.4) || w < 0.008 ->
+    '(3) !(w * 0.5) F(seg * 0.65)
+  else ->
+    '(3) +(10 * dir) &(5) !(w) F(seg * 0.52) '(2) -(8 * dir) &(4) !(w * 0.78) F(seg * 0.48)
+    [ /(k * 137.508 + 30) &(56) ?P(0, 0, 0) SideHair(0, rootlet_reach * lerp(0.95, 0.55, k / 5.0), max(0.010, w * 0.36), dir) ]
+    [ /(k * 137.508 + 210) &(48) ?P(0, 0, 0) SideHair(1, rootlet_reach * lerp(0.80, 0.48, k / 5.0), max(0.009, w * 0.30), -dir) ]
+    /(45) ?P(0, 0, 0) RadishTap(k + 1, seg * 0.90, w * 0.74, -dir);
+
+?P(_, y, _) < SideHair(j, l, w, dir) :
+  when j >= 3 || y <= -(bulb_tall + tail_len + 0.6) || w < 0.005 ->
+    '(2) !(w * 0.45) F(l * 0.50)
+  else ->
+    '(2) +(16 * dir) &(8) !(w) F(l)
+    [ -(32 * dir) /(72) ?P(0, 0, 0) SideHair(j + 2, l * 0.62, w * 0.58, -dir) ]
+    /(48) ?P(0, 0, 0) SideHair(j + 1, l * 0.74, w * 0.68, -dir);
+
+RadishRosette(i, n, s, yaw) :
+  when i < n ->
+    [ /(yaw + i * 137.508) &(lerp(62, 26, i / max(1, n)))
+      RadishLeaf(lobe_s(i, n) * s, alt_dir(i)) ]
+    RadishRosette(i + 1, n, s, yaw)
+  else -> empty;
+
+RedSlice(w0, w1, ds, wob) as
+  '(4) ContourSides(14) ContourCircle !(w0) StartGC
+  +(2.5 * wob) !(lerp(w0, w1, 0.5) * 1.03) F(ds * 0.50)
+  -(1.5 * wob) !(w1) F(ds * 0.50) EndGC;
+
+RadishLeaf(ls, bend) as
+  '(1) !(max(0.012, ls * 0.032)) F(ls * 0.24) &(7 * bend)
+  { . +(18) f(ls * 0.14) -(32) f(ls * 0.16) +(48) f(ls * 0.14) -(62) f(ls * 0.18)
+      +(44) f(ls * 0.14) -(56) f(ls * 0.16) +(26) f(ls * 0.15) -(82) f(ls * 0.14)
+      -(82) f(ls * 0.14) +(26) f(ls * 0.15) -(56) f(ls * 0.16) +(44) f(ls * 0.14)
+      -(62) f(ls * 0.18) +(48) f(ls * 0.14) -(32) f(ls * 0.16) +(18) f(ls * 0.14) };
+
+?P(_, _, _) -> empty;
