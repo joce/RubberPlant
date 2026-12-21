@@ -141,6 +141,14 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional output directory for merged bf16 weights after GRPO.",
     )
     parser.add_argument(
+        "--resume-from-checkpoint",
+        default=None,
+        help=(
+            "Optional checkpoint path to resume from, or 'auto' to resume from the latest "
+            "checkpoint-* in --output-dir (restoring from --save-to-drive-dir if newer)."
+        ),
+    )
+    parser.add_argument(
         "--max-samples",
         type=int,
         default=None,
@@ -251,6 +259,7 @@ def run_grpo(args: argparse.Namespace) -> dict[str, Any]:
         audit_language_only_lora,
         build_gguf_commands,
         prepare_trainer_config_kwargs,
+        resolve_resume_checkpoint,
         sync_checkpoint_to_drive,
     )
 
@@ -264,6 +273,11 @@ def run_grpo(args: argparse.Namespace) -> dict[str, Any]:
     output_dir.mkdir(parents=True, exist_ok=True)
     drive_dir = Path(args.save_to_drive_dir).resolve() if args.save_to_drive_dir else None
     sft_adapter = Path(args.sft_adapter).resolve()
+    resume_ckpt = resolve_resume_checkpoint(
+        args.resume_from_checkpoint, output_dir=output_dir, drive_dir=drive_dir
+    )
+    if resume_ckpt is not None:
+        print(f"[grpo] Will resume training from checkpoint: {resume_ckpt}", flush=True)
 
     print(f"[grpo] Loading GRPO task dataset: {grpo_path}", flush=True)
     records = load_grpo_jsonl(
@@ -462,7 +476,9 @@ def run_grpo(args: argparse.Namespace) -> dict[str, Any]:
             trainer_kwargs["tokenizer"] = tok_obj
 
         trainer = GRPOTrainer(**trainer_kwargs)
-        train_result = trainer.train()
+        train_result = trainer.train(
+            resume_from_checkpoint=str(resume_ckpt) if resume_ckpt is not None else None
+        )
 
     final_adapter_dir = output_dir / "final_grpo_adapter"
     model.save_pretrained(str(final_adapter_dir))
@@ -494,6 +510,7 @@ def run_grpo(args: argparse.Namespace) -> dict[str, Any]:
         "lr": args.lr,
         "lora_audit": lora_audit.to_dict(),
         "global_step": int(getattr(train_result, "global_step", 0)),
+        "resumed_from_checkpoint": str(resume_ckpt) if resume_ckpt is not None else None,
         "final_adapter_dir": str(final_adapter_dir),
         "reward_log_jsonl": str(batch_log_path),
         "gguf_commands": gguf_cmds,

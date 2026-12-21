@@ -20,8 +20,8 @@ Heavy ML packages (`unsloth`, `trl`, `transformers>=5.0`, `peft`, `bitsandbytes`
   and faulted/under-shot Turn 1 assistant turns are masked to `-100`. Only `train=true` assistant
   content + closing `<|im_end|>` EOS tokens contribute to cross-entropy loss.
 - **Zero-truncation gate:** Training hard-fails before step 1 if *any* SFT example exceeds
-  `max_seq_length` (`12288` L4 / `16384` A100) or *any* GRPO prompt exceeds `max_prompt_length`
-  (`8192`).
+  `max_seq_length` (`22528` for real Qwen3.5 BPE on Prompt Pack v2 + multi-turn `.rp`) or *any*
+  GRPO prompt exceeds `max_prompt_length` (`12800`).
 
 ---
 
@@ -79,7 +79,7 @@ python ml/training/sft_train.py \
   --dataset-dir /content/datasets/sft_v1b_210 \
   --output-dir /content/outputs/sft_v1b_210 \
   --save-to-drive-dir /content/drive/MyDrive/RubberPlant_BP5/runs/sft_v1b_210/checkpoints \
-  --max-seq-length 12288 \
+  --max-seq-length 22528 \
   --epochs 2 \
   --lr 1e-4 \
   --grad-accum 16 \
@@ -89,10 +89,11 @@ python ml/training/sft_train.py \
   --seed 42 \
   --run-name sft_v1b_210 \
   --verify-prompt-pack \
+  --resume-from-checkpoint auto \
   --merge-bf16-dir /content/merged/sft_v1b_210_bf16
 ```
 
-*(On A100 40/80 GB, raise `--max-seq-length 16384` if needed.)*
+*(22528 covers 100% of `sft_v1b_210` and `sft_v1a_45` on both L4 24 GB and A100 40/80 GB.)*
 
 ---
 
@@ -125,7 +126,7 @@ python ml/training/grpo_train.py \
   --cli-workers 4 \
   --output-dir /content/outputs/grpo_v1 \
   --save-to-drive-dir /content/drive/MyDrive/RubberPlant_BP5/runs/grpo_v1/checkpoints \
-  --max-prompt-length 8192 \
+  --max-prompt-length 12800 \
   --max-completion-length 3072 \
   --num-generations 4 \
   --beta 0.04 \
@@ -135,6 +136,7 @@ python ml/training/grpo_train.py \
   --seed 42 \
   --run-name grpo_v1 \
   --verify-prompt-pack \
+  --resume-from-checkpoint auto \
   --merge-bf16-dir /content/merged/grpo_v1_bf16
 ```
 
@@ -157,10 +159,10 @@ python llama.cpp/convert_hf_to_gguf.py /content/merged/sft_v1b_210_bf16 \
 llama-quantize Qwen3.5-4B-v1-BF16.gguf Qwen3.5-4B-v1-Q5_K_M.gguf Q5_K_M
 llama-quantize Qwen3.5-4B-v1-BF16.gguf Qwen3.5-4B-v1-Q8_0.gguf Q8_0
 
-# 3. Serve locally on RTX 4070 (8 GB) with 2 concurrent 16K slots + base mmproj
+# 3. Serve locally on RTX 4070 (8 GB) with 2 concurrent unified-KV slots + base mmproj
 llama-server -m Qwen3.5-4B-v1-Q5_K_M.gguf \
   --mmproj mmproj-Qwen3.5-4B-BF16.gguf \
-  --jinja -c 32768 -np 2 -ngl 99 -fa on \
+  --jinja -c 49152 -np 2 --kv-unified -ngl 99 -fa on \
   --cache-type-k q8_0 --cache-type-v q8_0 --port 8080
 
 # 4. Dev loop strictly on frozen smoke.json ($0 inference)
