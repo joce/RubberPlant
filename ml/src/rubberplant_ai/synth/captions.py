@@ -68,6 +68,21 @@ UNSEEN_BENCH_BANNED_TOKENS: frozenset[str] = frozenset(
         "viburnum",
         "scots",
         "sylvestris",
+        # Unambiguous singular-only species plurals (do NOT add "umbels" — used in train cherry)
+        "azaleas",
+        "baobabs",
+        "wisterias",
+        "larches",
+        "alders",
+        "lupines",
+        "currants",
+        "sedges",
+        "dahlias",
+        "junipers",
+        "beeches",
+        "grapes",
+        "grapevines",
+        "viburnums",
     }
 )
 
@@ -556,6 +571,7 @@ def build_struct_edit_instruction_and_assertions(
     rng: random.Random,
     *,
     override: CaptionOverride | None = None,
+    query_mode_override: str | None = None,
 ) -> tuple[str, list[dict[str, Any]]]:
     """Generate grounded `struct_edit` instruction + strictly CLI-only GRPO assertions."""
     bm = extract_geom_metrics(before_stats)
@@ -671,7 +687,11 @@ def build_struct_edit_instruction_and_assertions(
             pres["total_primitives_ratio"] = [0.92, 1.08]
         assertions.append(pres)
     elif op == "struct_strip_query_p":
-        is_ground = bm["min_y"] < am["min_y"] - 0.08
+        is_ground = (
+            query_mode_override == "ground_prune"
+            if query_mode_override is not None
+            else (bm["min_y"] < am["min_y"] - 0.08)
+        )
         if is_ground:
             min_y_lo = round(am["min_y"] - 0.35, 2)
             min_y_hi = round(am["min_y"] + 0.35, 2)
@@ -1040,6 +1060,7 @@ def build_generation_instruction_and_assertions(
     *,
     banned_tokens: frozenset[str] | set[str] = UNSEEN_BENCH_BANNED_TOKENS,
     override: CaptionOverride | None = None,
+    required_feature_hint: str | None = None,
 ) -> tuple[str, list[dict[str, Any]]]:
     """Generate a botanical + quantitative `generation` instruction + CLI-only assertions."""
     m = extract_geom_metrics(stats)
@@ -1054,12 +1075,13 @@ def build_generation_instruction_and_assertions(
     if find_banned_token_hits(desc_clean, banned_tokens):
         desc_clean = f"a 3D {source.category.replace('_', ' ')} botanical specimen"
 
-    # Quantitative constraints bracketing the actual target stats cleanly
+    # Quantitative constraints bracketing the actual target stats — EVERY asserted bound
+    # is stated explicitly in `spec_bits` so GRPO rollouts never face hidden bounds!
     spec_bits: list[str] = []
     if m["height"] >= 0.4:
         h_min = round(m["height"] * 0.65, 2)
         h_max = round(m["height"] * 1.60, 2)
-        spec_bits.append(f"`height` around {_fmt_num(m['height'])} (at least {h_min})")
+        spec_bits.append(f"`height` in `[{h_min}, {h_max}]` (around {_fmt_num(m['height'])})")
         assertions.append(
             {
                 "kind": "stats_range",
@@ -1085,6 +1107,7 @@ def build_generation_instruction_and_assertions(
     if 0.15 <= m["aspect_ratio"] <= 8.0:
         ar_lo = round(max(0.08, m["aspect_ratio"] * 0.55), 2)
         ar_hi = round(m["aspect_ratio"] * 1.75, 2)
+        spec_bits.append(f"`aspect_ratio` in `[{ar_lo}, {ar_hi}]`")
         assertions.append(
             {
                 "kind": "stats_range",
@@ -1120,23 +1143,59 @@ def build_generation_instruction_and_assertions(
             }
         )
     elif -0.35 <= m["min_y"] <= 0.35:
-        spec_bits.append("grounded near `y = 0`")
+        y_lo = round(min(-0.35, m["min_y"] - 0.25), 2)
+        y_hi = round(max(0.35, m["min_y"] + 0.25), 2)
+        spec_bits.append(f"grounded near `y = 0` (`bbox.min[1]` in `[{y_lo}, {y_hi}]`)")
         assertions.append(
             {
                 "kind": "stats_range",
                 "metric": "geometry.bbox.min[1]",
-                "min": round(min(-0.35, m["min_y"] - 0.25), 2),
-                "max": round(max(0.35, m["min_y"] + 0.25), 2),
+                "min": y_lo,
+                "max": y_hi,
                 "role": "target",
             }
         )
 
-    # Pick 1–2 genuine language feature requirements present in the target `.rp`
+    # Pick genuine language feature requirements present in the target `.rp`.
+    # Every asserted token is also emitted in `feat_phrases`, and `required_feature_hint`
+    # guarantees Critique-refine Turn 1 prompts explicitly ask for the ablated feature!
     feat_phrases: list[str] = []
+    added_tokens: set[str] = set()
+
+    def _add_token_assertion(tok: str) -> None:
+        if tok not in added_tokens:
+            added_tokens.add(tok)
+            assertions.append(
+                {
+                    "kind": "source_contains_token",
+                    "token": tok,
+                    "require_used": True,
+                    "role": "target",
+                }
+            )
+
+    if required_feature_hint == "multi_order" and m["max_branch_order"] >= 1:
+        ord_min = int(m["max_branch_order"])
+        spec_bits.append(f"multi-order branching (`max_branch_order >= {ord_min}`)")
+        assertions.append(
+            {
+                "kind": "stats_range",
+                "metric": "geometry.max_branch_order",
+                "min": float(ord_min),
+                "role": "target",
+            }
+        )
+
     if "StartGC" in feats and m["gc_count"] >= 2:
         gc_min = max(2, int(m["gc_count"] * 0.50))
-        if "ContourCup" in feats:
-            contour_tok: str | None = "ContourCup"
+        if required_feature_hint == "StartGC_organs" and "ContourCircle" in feats:
+            contour_tok: str | None = "ContourCircle"
+        elif required_feature_hint == "sculpted_gc" and "ContourCup" in feats:
+            contour_tok = "ContourCup"
+        elif required_feature_hint == "sculpted_gc" and "ContourV" in feats:
+            contour_tok = "ContourV"
+        elif "ContourCup" in feats:
+            contour_tok = "ContourCup"
         elif "ContourV" in feats:
             contour_tok = "ContourV"
         elif "ContourCircle" in feats:
@@ -1144,35 +1203,24 @@ def build_generation_instruction_and_assertions(
         else:
             contour_tok = None
         if contour_tok:
-            feat_phrases.append(
-                f"generalized cylinders (`StartGC` + `{contour_tok}`, `gc_count >= {gc_min}`)"
-            )
-            assertions.append(
-                {
-                    "kind": "source_contains_token",
-                    "token": "StartGC",
-                    "require_used": True,
-                    "role": "target",
-                }
-            )
-            assertions.append(
-                {
-                    "kind": "source_contains_token",
-                    "token": contour_tok,
-                    "require_used": True,
-                    "role": "target",
-                }
-            )
+            if required_feature_hint == "StartGC_organs":
+                feat_phrases.append(
+                    f"pinched 3D `StartGC` + `{contour_tok}` organs (`gc_count >= {gc_min}`)"
+                )
+            elif required_feature_hint == "sculpted_gc":
+                feat_phrases.append(
+                    f"sculpted 3D `StartGC` + `{contour_tok}` foliage blades "
+                    f"(`gc_count >= {gc_min}`)"
+                )
+            else:
+                feat_phrases.append(
+                    f"generalized cylinders (`StartGC` + `{contour_tok}`, `gc_count >= {gc_min}`)"
+                )
+            _add_token_assertion("StartGC")
+            _add_token_assertion(contour_tok)
         else:
             feat_phrases.append(f"`StartGC` generalized cylinders (`gc_count >= {gc_min}`)")
-            assertions.append(
-                {
-                    "kind": "source_contains_token",
-                    "token": "StartGC",
-                    "require_used": True,
-                    "role": "target",
-                }
-            )
+            _add_token_assertion("StartGC")
         assertions.append(
             {
                 "kind": "stats_range",
@@ -1182,46 +1230,22 @@ def build_generation_instruction_and_assertions(
             }
         )
 
-    if "weight" in feats:
+    # Emit `?P` explicitly whenever present (never masked by `weight`!)
+    if "?P" in feats and (required_feature_hint == "?P" or len(feat_phrases) < 2):
+        feat_phrases.append("environmental `?P` spatial boundary pruning")
+        _add_token_assertion("?P")
+
+    if "weight" in feats and (required_feature_hint == "weight" or len(feat_phrases) < 2):
         feat_phrases.append("stochastic `weight` branching alternatives")
-        assertions.append(
-            {
-                "kind": "source_contains_token",
-                "token": "weight",
-                "require_used": True,
-                "role": "target",
-            }
-        )
-    elif "?P" in feats:
-        feat_phrases.append("environmental `?P` spatial queries")
-        assertions.append(
-            {
-                "kind": "source_contains_token",
-                "token": "?P",
-                "require_used": True,
-                "role": "target",
-            }
-        )
-    elif "fn" in feats:
-        feat_phrases.append("at least one `fn` profile/shaping helper")
-        assertions.append(
-            {
-                "kind": "source_contains_token",
-                "token": "fn",
-                "require_used": True,
-                "role": "target",
-            }
-        )
-    elif "as" in feats:
-        feat_phrases.append("`as` homomorphism rules for organs or foliage")
-        assertions.append(
-            {
-                "kind": "source_contains_token",
-                "token": "as",
-                "require_used": True,
-                "role": "target",
-            }
-        )
+        _add_token_assertion("weight")
+
+    if not feat_phrases or (len(feat_phrases) < 2 and required_feature_hint is None):
+        if "fn" in feats:
+            feat_phrases.append("at least one `fn` profile/shaping helper")
+            _add_token_assertion("fn")
+        elif "as" in feats:
+            feat_phrases.append("`as` homomorphism rules for organs or foliage")
+            _add_token_assertion("as")
 
     if not assertions:
         assertions.append(
@@ -1234,9 +1258,9 @@ def build_generation_instruction_and_assertions(
         )
 
     spec_summary = (
-        ", ".join(spec_bits[:4]) if spec_bits else f"height around {_fmt_num(m['height'])}"
+        ", ".join(spec_bits) if spec_bits else f"height around {_fmt_num(m['height'])}"
     )
-    feat_summary = f" using {' and '.join(feat_phrases[:2])}" if feat_phrases else ""
+    feat_summary = f" using {' and '.join(feat_phrases)}" if feat_phrases else ""
 
     templates = [
         f"Create a 3D {title_clean} ({spec_summary}){feat_summary}. Botanical form: {desc_clean}",
@@ -1386,7 +1410,8 @@ def build_critique_accept_turn(
     m = extract_geom_metrics(stats)
     if override and override.critique_rationale:
         body = override.critique_rationale.rstrip()
-        if not body.endswith("<ACCEPT/>"):
+        non_empty = [ln.strip() for ln in body.splitlines() if ln.strip()]
+        if not non_empty or non_empty[-1] != "<ACCEPT/>":
             body = f"{body}\n<ACCEPT/>"
         return body
 
@@ -1461,6 +1486,17 @@ def build_critique_refine_turn(
                 f"I updated the grammar to achieve `gc_count={int(mt['gc_count'])}`, "
                 f"`max_branch_order={int(mt['max_branch_order'])}`, "
                 f"and `min_y={_fmt_num(mt['min_y'])}`."
+            )
+        elif kind == "gen_query_p_overshoot":
+            rationale = (
+                f"Reviewing the {obs_src}, Turn 1 omits environmental `?P` spatial pruning, so "
+                f"shoots overshoot the requested boundary (`min_y={_fmt_num(m1['min_y'])}`, "
+                f"`crown_width={_fmt_num(m1['crown_width'])}`, "
+                f"`total_primitives={int(m1['total_primitives'])}`). "
+                f"I restored {detail_hint or 'environmental `?P` boundary pruning'} so shoots "
+                f"clip cleanly (`min_y={_fmt_num(mt['min_y'])}`, "
+                f"`crown_width={_fmt_num(mt['crown_width'])}`, "
+                f"`total_primitives={int(mt['total_primitives'])}`)."
             )
         else:
             rationale = (

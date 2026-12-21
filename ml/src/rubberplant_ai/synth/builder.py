@@ -39,6 +39,7 @@ from ..bench.assertions import evaluate_assertions
 from ..bench.schema import AssertionSpec
 from ..bridge import (
     DEFAULT_BUDGET,
+    BridgeError,
     CliWorker,
     CliWorkerPool,
     ExecutionBudget,
@@ -77,6 +78,7 @@ from .tokens import (
     MAX_ASSISTANT_TRAINED_TOKENS,
     MAX_GRPO_PROMPT_TOKENS,
     MAX_SFT_TOTAL_TOKENS,
+    VISION_TOKENS_PER_IMAGE,
     compute_text_sha256,
     detect_rp_features,
     estimate_grpo_prompt_tokens,
@@ -185,6 +187,7 @@ class SynthBuildConfig:
     extra_repair_traces: Path | None = None
     repo_root: Path | None = None
     budget: ExecutionBudget = DEFAULT_BUDGET
+    cli_timeout_s: float = 15.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -246,13 +249,29 @@ class _GrpoEvalTask:
 
 @dataclass
 class _DraftRecord:
-    """Internal pre-ID record holding pending image renders (`slot -> (src, base_dir, seed)`)."""
+    """Pre-ID record holding pending renders (`slot -> (src, base_dir, seed, canonical_src)`)."""
 
     kind: str  # SFT task_kind or GRPO category
     payload: dict[str, Any]
-    pending_images: dict[str, tuple[str, Path, int]] = field(default_factory=dict)
+    pending_images: dict[str, tuple[str, Path, int, str]] = field(default_factory=dict)
     # Maps message_idx -> slot_name ("starter" or "turn1") for attaching ImagePartSpec
     image_slots_by_msg: dict[int, str] = field(default_factory=dict)
+
+
+def _adaptive_batch_size(
+    remaining: int,
+    round_idx: int,
+    accepted_so_far: int,
+    attempted_so_far: int,
+) -> int:
+    """Compute adaptive oversampling batch size (1.2x in round 0, scaling up on retries)."""
+    if remaining <= 0:
+        return 0
+    if round_idx == 0:
+        return max(remaining + 2, math.ceil(remaining * 1.2))
+    yield_rate = max(0.30, accepted_so_far / max(1, attempted_so_far))
+    scaled = math.ceil((remaining * 1.25) / yield_rate)
+    return min(max(remaining * 3, remaining + 8), max(remaining + 3, scaled))
 
 
 def _allocate_targets(total: int, weights: Mapping[str, float]) -> dict[str, int]:
@@ -373,16 +392,22 @@ def _prepare_single_source(
     budget: ExecutionBudget,
 ) -> PreparedSource | None:
     base_dir = (repo_root / arch.base_dir).resolve()
-    fmt_resp = worker.fmt(source=arch.source_text)
+    try:
+        fmt_resp = worker.fmt(source=arch.source_text)
+    except BridgeError:
+        return None
     if not fmt_resp.ok or not fmt_resp.stdout.strip():
         return None
     formatted = fmt_resp.stdout.replace("\r\n", "\n")
     if not formatted.endswith("\n"):
         formatted += "\n"
 
-    stats = _eval_clean_stats(
-        worker, formatted, base_dir=base_dir, seed=arch.default_seed, budget=budget
-    )
+    try:
+        stats = _eval_clean_stats(
+            worker, formatted, base_dir=base_dir, seed=arch.default_seed, budget=budget
+        )
+    except BridgeError:
+        return None
     if stats is None:
         return None
 
@@ -566,12 +591,11 @@ def _check_sft_record_valid(
 
     toks = estimate_sft_record_tokens(messages)
     # Include planned images that will be attached right before serialization
-    est_total = toks["total"] + num_pending_images * 1000
-    est_vision = toks["vision"] + num_pending_images * 1000
+    est_total = toks["total"] + num_pending_images * VISION_TOKENS_PER_IMAGE
+    est_vision = toks["vision"] + num_pending_images * VISION_TOKENS_PER_IMAGE
+    # §5.1 literal gate: <= 3,500 estimated tokens per `train=true` assistant turn
     if toks["max_assistant_turn"] > MAX_ASSISTANT_TRAINED_TOKENS:
         return False, {}, "assistant_turn_token_overflow"
-    if toks["assistant_trained"] > MAX_ASSISTANT_TRAINED_TOKENS:
-        return False, {}, "assistant_trained_token_overflow"
     if est_total > MAX_SFT_TOTAL_TOKENS:
         return False, {}, "total_token_overflow"
 
@@ -609,6 +633,7 @@ def _build_param_edit_candidate(
         return None, "mutator_not_applicable"
 
     before_src = res.before
+    before_canonical = res.before  # AlphaRename is bit-identical in 3D geometry
     after_src = res.after
     meta = dict(res.metadata)
     ops_used = [_OP_PROVENANCE_NAME[op]]
@@ -740,7 +765,11 @@ def _build_param_edit_candidate(
         },
         "estimated_tokens": est,
     }
-    pending = {"starter": (before_src, base_dir, arch.default_seed)} if attach_img else {}
+    pending = (
+        {"starter": (before_src, base_dir, arch.default_seed, before_canonical)}
+        if attach_img
+        else {}
+    )
     slots = {1: "starter"} if attach_img else {}
     return (
         _DraftRecord(
@@ -784,6 +813,8 @@ def _build_struct_edit_candidate(
     ops_used.append(_OP_PROVENANCE_NAME[op])
 
     before_src = res.before
+    # For forward `struct_add_weight`, `before` is the unmodified starter (geometry matches pre-ren)
+    before_canonical = prep.formatted_source if op == "struct_add_weight" else before_src
     after_src = res.after
     meta = dict(res.metadata)
 
@@ -802,6 +833,25 @@ def _build_struct_edit_candidate(
         arch, op, meta, before_stats, after_stats, rng, override=override
     )
 
+    # For stochastic `weight` edits, verify genuine multi-seed variation in BOTH SFT and GRPO
+    if op in ("struct_add_weight", "struct_strip_weight") and not for_grpo:
+        ms_specs = [a for a in assertions_raw if a.get("kind") == "multi_seed_distinct"]
+        if ms_specs:
+            parsed_ms = _ASSERTIONS_ADAPTER.validate_python(ms_specs)
+            ms_outcomes = evaluate_assertions(
+                _GrpoEvalTask(assertions=parsed_ms, seed=arch.default_seed),  # type: ignore[arg-type]
+                candidate_source=after_src,
+                candidate_stats=after_stats,
+                base_dir=base_dir,
+                cli=worker,
+                viewer=None,
+                budget=budget,
+                starter_source=before_src,
+                starter_stats=before_stats,
+            )
+            if not ms_outcomes or not all(o.passed for o in ms_outcomes):
+                return None, "multi_seed_not_distinct"
+
     if for_grpo:
         verified_assertions = _verify_grpo_assertions_and_nontrivial(
             worker,
@@ -815,6 +865,39 @@ def _build_struct_edit_candidate(
             seed=arch.default_seed,
             budget=budget,
         )
+        # Fallback for y-dependent `?P` rules where `crown_prune` doesn't fire laterally
+        if (
+            verified_assertions is None
+            and op == "struct_strip_query_p"
+            and any(
+                a.get("kind") == "query_boundary_response" and a.get("mode") == "crown_prune"
+                for a in assertions_raw
+            )
+        ):
+            fb_instr, fb_assertions = build_struct_edit_instruction_and_assertions(
+                arch,
+                op,
+                meta,
+                before_stats,
+                after_stats,
+                rng,
+                override=override,
+                query_mode_override="ground_prune",
+            )
+            verified_assertions = _verify_grpo_assertions_and_nontrivial(
+                worker,
+                category="struct_edit",
+                assertions_raw=fb_assertions,
+                after_source=after_src,
+                after_stats=after_stats,
+                starter_source=before_src,
+                starter_stats=before_stats,
+                base_dir=base_dir,
+                seed=arch.default_seed,
+                budget=budget,
+            )
+            if verified_assertions is not None:
+                instruction = fb_instr
         if verified_assertions is None:
             return None, "grpo_assertion_failed"
 
@@ -898,7 +981,11 @@ def _build_struct_edit_candidate(
         },
         "estimated_tokens": est,
     }
-    pending = {"starter": (before_src, base_dir, arch.default_seed)} if attach_img else {}
+    pending = (
+        {"starter": (before_src, base_dir, arch.default_seed, before_canonical)}
+        if attach_img
+        else {}
+    )
     slots = {1: "starter"} if attach_img else {}
     return (
         _DraftRecord(
@@ -1174,7 +1261,7 @@ def _build_repair_candidate(
         "estimated_tokens": est,
     }
     pending = (
-        {"starter": (starter_src, base_dir, arch.default_seed)}
+        {"starter": (starter_src, base_dir, arch.default_seed, starter_src)}
         if (attach_starter_img and starter_src is not None)
         else {}
     )
@@ -1211,8 +1298,10 @@ def _build_critique_candidate(
         use_edit = bool(arch.bounds_list) and (rng.random() < 0.50)
         ops_used: list[str] = []
         starter_src: str | None = None
+        starter_canonical: str | None = None
         starter_stats: dict[str, Any] | None = None
         target_src: str
+        target_canonical: str
         target_stats: dict[str, Any]
         instruction: str
         turn1_asst: str
@@ -1223,6 +1312,7 @@ def _build_critique_candidate(
             )
             if p_res.ok and p_res.before and p_res.after:
                 b_src, a_src, meta = p_res.before, p_res.after, dict(p_res.metadata)
+                b_canon, a_canon = p_res.before, p_res.after
                 ops_used = ["ParamLetSingle"]
                 if rng.random() < 0.50:
                     b_r, a_r, m_r, ok_r = _apply_alpha_rename_pair(
@@ -1243,8 +1333,10 @@ def _build_critique_candidate(
                     and analyze_param_deltas(bs, as_, min_rel_delta=0.10).meaningful
                 ):
                     starter_src = b_src
+                    starter_canonical = b_canon
                     starter_stats = bs
                     target_src = a_src
+                    target_canonical = a_canon
                     target_stats = as_
                     instruction, _ = build_param_edit_instruction(
                         arch, "param_let_single", meta, bs, as_, rng, override=override
@@ -1259,6 +1351,7 @@ def _build_critique_candidate(
 
         if not use_edit:
             target_src = prep.formatted_source
+            target_canonical = prep.formatted_source
             ops_used = []
             if rng.random() < 0.65:
                 ren = worker.mutate(target_src, "alpha_rename", seed=job_seed + 43)
@@ -1333,13 +1426,18 @@ def _build_critique_candidate(
         if not ok:
             return None, reason
 
-        pending: dict[str, tuple[str, Path, int]] = {}
+        pending: dict[str, tuple[str, Path, int, str]] = {}
         slots: dict[int, str] = {}
         if attach_starter and starter_src is not None:
-            pending["starter"] = (starter_src, base_dir, arch.default_seed)
+            pending["starter"] = (
+                starter_src,
+                base_dir,
+                arch.default_seed,
+                starter_canonical or starter_src,
+            )
             slots[1] = "starter"
         if attach_turn1:
-            pending["turn1"] = (target_src, base_dir, arch.default_seed)
+            pending["turn1"] = (target_src, base_dir, arch.default_seed, target_canonical)
             slots[3] = "turn1"
 
         payload = {
@@ -1370,6 +1468,7 @@ def _build_critique_candidate(
     starter_src = None
     starter_stats = None
     turn1_src: str | None = None
+    turn1_canonical: str | None = None
     turn1_stats: dict[str, Any] | None = None
     target_src_ref: str | None = None
     target_stats_ref: dict[str, Any] | None = None
@@ -1399,6 +1498,7 @@ def _build_critique_candidate(
                 except (KeyError, ValueError, RpSyntaxScanError):
                     t1_cand = None
                 if t1_cand is not None:
+                    t1_canon_cand = t1_cand
                     # Optional consistent alpha-rename across starter, turn1, and target
                     ops_used = [_OP_PROVENANCE_NAME[op_p]]
                     if rng.random() < 0.50:
@@ -1434,15 +1534,51 @@ def _build_critique_candidate(
                         and t1s is not None
                         and as_ is not None
                         and analyze_param_deltas(bs, as_, min_rel_delta=0.12).meaningful
+                        and analyze_param_deltas(t1s, as_, min_rel_delta=0.06).meaningful
                     ):
-                        refine_mode = "param_undershoot"
-                        starter_src, starter_stats = b_src, bs
-                        turn1_src, turn1_stats = t1_cand, t1s
-                        target_src_ref, target_stats_ref = a_src, as_
-                        instruction_ref, _ = build_param_edit_instruction(
+                        instr_cand, assertions_cand = build_param_edit_instruction(
                             arch, op_p, meta, bs, as_, rng, override=override
                         )
-                        detail_hint = ", ".join(f"`{n}`" for n in changed_names[:3])
+                        try:
+                            parsed_a = _ASSERTIONS_ADAPTER.validate_python(assertions_cand)
+                        except Exception:
+                            parsed_a = []
+                        if parsed_a:
+                            tview = _GrpoEvalTask(assertions=parsed_a, seed=arch.default_seed)
+                            t1_outcomes = evaluate_assertions(
+                                tview,  # type: ignore[arg-type]
+                                candidate_source=t1_cand,
+                                candidate_stats=t1s,
+                                base_dir=base_dir,
+                                cli=worker,
+                                viewer=None,
+                                budget=budget,
+                                starter_source=b_src,
+                                starter_stats=bs,
+                            )
+                            a_outcomes = evaluate_assertions(
+                                tview,  # type: ignore[arg-type]
+                                candidate_source=a_src,
+                                candidate_stats=as_,
+                                base_dir=base_dir,
+                                cli=worker,
+                                viewer=None,
+                                budget=budget,
+                                starter_source=b_src,
+                                starter_stats=bs,
+                            )
+                            t1_target_failed = any(
+                                (not o.passed) for o in t1_outcomes if o.role == "target"
+                            )
+                            a_all_passed = bool(a_outcomes) and all(o.passed for o in a_outcomes)
+                            if t1_target_failed and a_all_passed:
+                                refine_mode = "param_undershoot"
+                                starter_src, starter_stats = b_src, bs
+                                turn1_src, turn1_stats = t1_cand, t1s
+                                turn1_canonical = t1_canon_cand
+                                target_src_ref, target_stats_ref = a_src, as_
+                                instruction_ref = instr_cand
+                                detail_hint = ", ".join(f"`{n}`" for n in changed_names[:3])
 
     # Strategy B: generation Critique refine from reverse-ablated starter -> full hero target
     if not refine_mode:
@@ -1463,34 +1599,65 @@ def _build_critique_candidate(
             if ren.ok and ren.after:
                 working = ren.after
                 ops_used.append("AlphaRename")
+        req_hint_map = {
+            "struct_strip_gc_organs": "StartGC_organs",
+            "struct_truncate_order": "multi_order",
+            "struct_strip_weight": "weight",
+            "struct_strip_query_p": "?P",
+            "struct_poly_gc_swap": "sculpted_gc",
+        }
         for s_op in ablation_ops:
             s_res = worker.mutate(working, s_op, seed=job_seed)
             if not (s_res.ok and s_res.before and s_res.after):
                 continue
             t1_cand = s_res.before
             a_cand = s_res.after
+            # Never invert foliage upgrade: for `gc_to_poly`, flip so Turn 1 has flat polygons
+            # and Turn 2 upgrades to sculpted generalized-cylinder blades!
+            if s_op == "struct_poly_gc_swap" and s_res.metadata.get("swap_direction") == (
+                "gc_to_poly"
+            ):
+                t1_cand, a_cand = s_res.after, s_res.before
             t1s = _eval_clean_stats(
                 worker, t1_cand, base_dir=base_dir, seed=arch.default_seed, budget=budget
             )
             as_ = _eval_clean_stats(
                 worker, a_cand, base_dir=base_dir, seed=arch.default_seed, budget=budget
             )
-            if t1s is not None and as_ is not None:
-                refine_mode = "gen_underdeveloped"
-                ops_used.append(_OP_PROVENANCE_NAME[s_op])
-                turn1_src, turn1_stats = t1_cand, t1s
-                target_src_ref, target_stats_ref = a_cand, as_
-                instruction_ref, _ = build_generation_instruction_and_assertions(
-                    arch, as_, a_cand, rng, banned_tokens=banned_tokens, override=override
-                )
-                detail_hint = {
-                    "struct_strip_gc_organs": "pinched `StartGC` + `ContourCircle` organs",
-                    "struct_truncate_order": "higher-order secondary twig branching",
-                    "struct_strip_weight": "stochastic `weight` branching variation",
-                    "struct_strip_query_p": "environmental `?P` boundary pruning",
-                    "struct_poly_gc_swap": "sculpted foliage geometry",
-                }.get(s_op, "botanical detail")
-                break
+            if t1s is None or as_ is None:
+                continue
+            if (
+                s_op == "struct_poly_gc_swap"
+                and extract_geom_metrics(as_)["gc_count"]
+                <= extract_geom_metrics(t1s)["gc_count"]
+            ):
+                continue
+            refine_mode = (
+                "gen_query_p_overshoot"
+                if s_op == "struct_strip_query_p"
+                else "gen_underdeveloped"
+            )
+            ops_used.append(_OP_PROVENANCE_NAME[s_op])
+            turn1_src, turn1_stats = t1_cand, t1s
+            turn1_canonical = t1_cand
+            target_src_ref, target_stats_ref = a_cand, as_
+            instruction_ref, _ = build_generation_instruction_and_assertions(
+                arch,
+                as_,
+                a_cand,
+                rng,
+                banned_tokens=banned_tokens,
+                override=override,
+                required_feature_hint=req_hint_map.get(s_op),
+            )
+            detail_hint = {
+                "struct_strip_gc_organs": "pinched `StartGC` + `ContourCircle` organs",
+                "struct_truncate_order": "higher-order secondary twig branching",
+                "struct_strip_weight": "stochastic `weight` branching variation",
+                "struct_strip_query_p": "environmental `?P` boundary pruning",
+                "struct_poly_gc_swap": "sculpted 3D generalized-cylinder foliage blades",
+            }.get(s_op, "botanical detail")
+            break
 
     if (
         not refine_mode
@@ -1507,21 +1674,17 @@ def _build_critique_candidate(
     )
     attach_turn1 = render
 
-    def _assemble_refine(
-        with_turn1_img: bool, drop_starter_context: bool = False
-    ) -> list[dict[str, Any]]:
-        eff_s_src = None if drop_starter_context else starter_src
-        eff_s_stats = None if drop_starter_context else starter_stats
-        if eff_s_src is not None and eff_s_stats is not None:
+    def _assemble_refine(with_turn1_img: bool) -> list[dict[str, Any]]:
+        if starter_src is not None and starter_stats is not None:
             t1_user = build_edit_user_prompt(
-                eff_s_src,
+                starter_src,
                 instruction_ref,
-                starter_stats_summary=format_stats_summary(eff_s_stats),
+                starter_stats_summary=format_stats_summary(starter_stats),
                 has_starter_image=False,
             )
         else:
             t1_user = build_generate_user_prompt(instruction_ref)
-        crit_summary = format_stats_summary(turn1_stats, starter_stats=eff_s_stats)
+        crit_summary = format_stats_summary(turn1_stats, starter_stats=starter_stats)
         t2_user = build_critique_user_prompt(
             instruction=instruction_ref,
             current_source=turn1_src,
@@ -1533,7 +1696,7 @@ def _build_critique_candidate(
             turn1_stats,
             target_stats_ref,
             target_src_ref,
-            starter_stats=eff_s_stats,
+            starter_stats=starter_stats,
             detail_hint=detail_hint,
             has_image=with_turn1_img,
             override=override,
@@ -1550,26 +1713,17 @@ def _build_critique_candidate(
             {"role": "assistant", "train": True, "parts": [{"type": "text", "text": t2_asst}]},
         ]
 
-    messages = _assemble_refine(attach_turn1, drop_starter_context=False)
+    messages = _assemble_refine(attach_turn1)
     ok, est, reason = _check_sft_record_valid(messages, num_pending_images=1 if attach_turn1 else 0)
-    if not ok and starter_src is not None and reason == "total_token_overflow":
-        # Convert to generation-mode Critique refine so it fits under 11,500 tokens with turn1.png
-        instruction_ref, _ = build_generation_instruction_and_assertions(
-            arch,
-            target_stats_ref,
-            target_src_ref,
-            rng,
-            banned_tokens=banned_tokens,
-            override=override,
-        )
-        messages = _assemble_refine(attach_turn1, drop_starter_context=True)
-        ok, est, reason = _check_sft_record_valid(
-            messages, num_pending_images=1 if attach_turn1 else 0
-        )
     if not ok:
+        # Never convert an edit `param_undershoot` into a generation Turn 1 on token overflow!
         return None, reason
 
-    pending = {"turn1": (turn1_src, base_dir, arch.default_seed)} if attach_turn1 else {}
+    pending = (
+        {"turn1": (turn1_src, base_dir, arch.default_seed, turn1_canonical or turn1_src)}
+        if attach_turn1
+        else {}
+    )
     slots = {3: "turn1"} if attach_turn1 else {}
     payload = {
         "id": "",
@@ -1598,7 +1752,7 @@ def _load_extra_repair_traces(
     path: Path | None,
     *,
     pack: PromptPack,
-    allowed_train_family_ids: set[str],
+    allowed_train_family_origins: Mapping[str, str],
     banned_tokens: frozenset[str],
     gate_ctx: HeldoutGateContext,
 ) -> list[_DraftRecord]:
@@ -1618,7 +1772,9 @@ def _load_extra_repair_traces(
             fids = item.get("source_family_ids")
             if origin not in ALLOWED_SOURCE_ORIGINS or not isinstance(fids, list) or not fids:
                 continue
-            if not all(isinstance(f, str) and f in allowed_train_family_ids for f in fids):
+            if not all(
+                isinstance(f, str) and allowed_train_family_origins.get(f) == origin for f in fids
+            ):
                 continue
             instruction = str(item.get("instruction", "")).strip()
             broken_src = str(item.get("broken_source", "")).strip()
@@ -1763,20 +1919,29 @@ def _build_sft_split(
             return collected
 
         attempt_cursor = 0
+        accepted_new = 0
         max_rounds = 14
-        for _ in range(max_rounds):
+
+        def _safe_exec(w: CliWorker, job: tuple[Any, ...]) -> tuple[_DraftRecord | None, str]:
+            try:
+                return exec_job(w, job)
+            except BridgeError:
+                return None, "bridge_error"
+
+        for round_idx in range(max_rounds):
             remaining = target_n - len(collected)
             if remaining <= 0:
                 break
-            oversample = max(remaining * 2, min(remaining + 8, remaining * 3))
+            oversample = _adaptive_batch_size(remaining, round_idx, accepted_new, attempt_cursor)
             jobs = [make_job(attempt_cursor + k) for k in range(oversample)]
             attempt_cursor += oversample
-            results = cli_pool.map(exec_job, jobs)
+            results = cli_pool.map(_safe_exec, jobs)
             for rec, reason in results:
                 if rec is None:
                     skipped[f"{slice_name}:{reason}"] += 1
                     continue
                 collected.append(rec)
+                accepted_new += 1
                 if len(collected) >= target_n:
                     break
         return collected
@@ -1838,9 +2003,11 @@ def _build_sft_split(
 
     # Build a stratified source schedule matching §5.2 mix
     gen_rounds = 0
+    gen_attempted = 0
     while len(gen_collected) < gen_target and gen_rounds < 16:
-        gen_rounds += 1
         need = gen_target - len(gen_collected)
+        batch_n = _adaptive_batch_size(need, gen_rounds, len(gen_collected), gen_attempted)
+        gen_rounds += 1
         jobs: list[tuple[PreparedSource, int, int]] = []
         avail_corpus = [
             s
@@ -1849,7 +2016,7 @@ def _build_sft_split(
         ]
         # Reserve quota greedily in deterministic order so batch never exceeds 12/family
         pending_corpus_add: Counter[str] = Counter()
-        for _k in range(max(need * 2, need + 4)):
+        for _k in range(batch_n):
             # Pick origin pool (§5.2: ~37% corpus_train, ~55% synth_corpus, ~8% abop_example)
             eligible_pools: list[tuple[list[PreparedSource], float]] = []
             c_ok = [
@@ -1888,21 +2055,28 @@ def _build_sft_split(
 
         if not jobs:
             break
-        results = cli_pool.map(
-            lambda w, job: _build_generation_candidate(
-                w,
-                prep=job[0],
-                variant_idx=job[1],
-                job_seed=job[2],
-                pack=pack,
-                repo_root=repo_root,
-                budget=budget,
-                for_grpo=False,
-                banned_tokens=banned_tokens,
-                captions=captions,
-            ),
-            jobs,
-        )
+        gen_attempted += len(jobs)
+
+        def _safe_gen(
+            w: CliWorker, job: tuple[PreparedSource, int, int]
+        ) -> tuple[_DraftRecord | None, str]:
+            try:
+                return _build_generation_candidate(
+                    w,
+                    prep=job[0],
+                    variant_idx=job[1],
+                    job_seed=job[2],
+                    pack=pack,
+                    repo_root=repo_root,
+                    budget=budget,
+                    for_grpo=False,
+                    banned_tokens=banned_tokens,
+                    captions=captions,
+                )
+            except BridgeError:
+                return None, "bridge_error"
+
+        results = cli_pool.map(_safe_gen, jobs)
         for rec, reason in results:
             if rec is None:
                 skipped[f"generation:{reason}"] += 1
@@ -2034,14 +2208,21 @@ def _build_grpo_split(
     ) -> list[_DraftRecord]:
         collected: list[_DraftRecord] = []
         cursor = 0
-        for _ in range(14):
+
+        def _safe_cat(w: CliWorker, job: tuple[Any, ...]) -> tuple[_DraftRecord | None, str]:
+            try:
+                return exec_job(w, job)
+            except BridgeError:
+                return None, "bridge_error"
+
+        for round_idx in range(14):
             rem = target_n - len(collected)
             if rem <= 0:
                 break
-            batch_n = max(rem * 2, min(rem + 8, rem * 3))
+            batch_n = _adaptive_batch_size(rem, round_idx, len(collected), cursor)
             jobs = [make_job(cursor + k) for k in range(batch_n)]
             cursor += batch_n
-            for rec, reason in cli_pool.map(exec_job, jobs):
+            for rec, reason in cli_pool.map(_safe_cat, jobs):
                 if rec is None:
                     skipped[f"grpo_{cat_name}:{reason}"] += 1
                     continue
@@ -2142,90 +2323,116 @@ def _assign_ids_and_render_images(
     budget: ExecutionBudget,
     skipped: Counter[str] | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
-    """Assign sequential IDs, render & deduplicate PNG contact sheets, and finalize records."""
+    """Assign sequential IDs, stream deduplicated PNGs to disk (zero RAM buffer, zero orphans)."""
     images_dir = out_dir / "images"
     kind_counters: Counter[str] = Counter()
 
-    # Step 1: Deduplicate unique (source_sha, base_dir, seed) contact-sheet renders
-    png_cache: dict[tuple[str, str, int], bytes | None] = {}
-    unique_jobs: list[tuple[tuple[str, str, int], str, Path, int]] = []
+    def _slot_key(bdir: Path, rseed: int, canonical_src: str) -> tuple[str, str, int]:
+        return (compute_text_sha256(canonical_src), str(bdir), int(rseed))
+
+    # Step 1: Pre-check SFT token budget BEFORE rendering or writing ANY PNG (zero orphan files!)
+    eligible_records: list[_DraftRecord] = []
+    for rec in records:
+        payload = rec.payload
+        if render and rec.pending_images and "messages" in payload:
+            base_toks = estimate_sft_record_tokens(payload["messages"])
+            est_total = base_toks["total"] + len(rec.image_slots_by_msg) * VISION_TOKENS_PER_IMAGE
+            if est_total > MAX_SFT_TOTAL_TOKENS:
+                if skipped is not None:
+                    skipped[f"{rec.kind}:total_token_overflow"] += 1
+                continue
+        eligible_records.append(rec)
+
+    # Step 2: Deduplicate unique canonical geometry renders and stream PNGs directly to disk
+    rendered_rel_paths: dict[tuple[str, str, int], str | None] = {}
+    unique_jobs: list[tuple[tuple[str, str, int], str, Path, int, str]] = []
     if render:
-        for rec in records:
-            for src, bdir, rseed in rec.pending_images.values():
-                key = (compute_text_sha256(src), str(bdir), int(rseed))
-                if key not in png_cache:
-                    png_cache[key] = None
-                    unique_jobs.append((key, src, bdir, int(rseed)))
+        for rec in eligible_records:
+            for src, bdir, rseed, canon_src in rec.pending_images.values():
+                key = _slot_key(bdir, rseed, canon_src)
+                if key not in rendered_rel_paths:
+                    rendered_rel_paths[key] = None
+                    key_digest = compute_text_sha256(f"{key[0]}|{key[1]}|{key[2]}")[:16]
+                    rel_path = f"images/sheet_{id_prefix}_{key_digest}.png"
+                    unique_jobs.append((key, src, bdir, int(rseed), rel_path))
 
         if unique_jobs:
+            images_dir.mkdir(parents=True, exist_ok=True)
             if render_fn is not None:
-                for key, src, bdir, rseed in unique_jobs:
-                    png_cache[key] = render_fn(src, bdir, rseed, contact_sheet_size)
+                for key, src, bdir, rseed, rel_path in unique_jobs:
+                    try:
+                        png_bytes = render_fn(src, bdir, rseed, contact_sheet_size)
+                    except BridgeError:
+                        png_bytes = None
+                    if png_bytes:
+                        (out_dir / rel_path).write_bytes(png_bytes)
+                        rendered_rel_paths[key] = rel_path
             elif viewer_pool is not None:
                 def _render_one(
-                    vw: ViewerWorker, job: tuple[tuple[str, str, int], str, Path, int]
-                ) -> tuple[tuple[str, str, int], bytes | None]:
-                    key, src, bdir, rseed = job
-                    load_resp, sheet_resp = vw.load_and_contact_sheet(
-                        source=src,
-                        base_dir=bdir,
-                        load_args=["--seed", str(rseed)],
-                        budget=budget,
-                        inline_png=True,
-                        size=contact_sheet_size,
-                        stats=False,
-                    )
+                    vw: ViewerWorker,
+                    job: tuple[tuple[str, str, int], str, Path, int, str],
+                ) -> tuple[tuple[str, str, int], str | None]:
+                    key, src, bdir, rseed, rel_path = job
+                    try:
+                        load_resp, sheet_resp = vw.load_and_contact_sheet(
+                            source=src,
+                            base_dir=bdir,
+                            load_args=["--seed", str(rseed)],
+                            budget=budget,
+                            inline_png=True,
+                            size=contact_sheet_size,
+                            stats=False,
+                        )
+                    except BridgeError:
+                        return key, None
                     if (
                         load_resp.ok
                         and sheet_resp is not None
                         and sheet_resp.ok
                         and sheet_resp.png_bytes
                     ):
-                        return key, sheet_resp.png_bytes
+                        (out_dir / rel_path).write_bytes(sheet_resp.png_bytes)
+                        return key, rel_path
                     return key, None
 
-                for key, png_bytes in viewer_pool.map(_render_one, unique_jobs):
-                    png_cache[key] = png_bytes
+                for key, ok_rel in viewer_pool.map(_render_one, unique_jobs):
+                    rendered_rel_paths[key] = ok_rel
 
-    # Step 2: Assign sequential IDs, write PNG files, and attach ImagePartSpec atomically
-    images_written = 0
+    # Step 3: Assign sequential IDs and attach deduplicated ImagePartSpec atomically
+    used_rel_paths: set[str] = set()
     final_payloads: list[dict[str, Any]] = []
-    for rec in records:
+    short_kind_map = {
+        "param_edit": "param",
+        "struct_edit": "struct",
+        "generation": "gen",
+        "repair": "repair",
+        "critique": "critique",
+    }
+    for rec in eligible_records:
         payload = rec.payload
         if render and rec.pending_images and "messages" in payload:
-            # Verify every required contact sheet succeeded before emitting
-            slot_bytes: list[tuple[int, str, bytes]] = []
+            slot_rels: list[tuple[int, str]] = []
             render_ok = True
             for msg_idx, slot_name in sorted(rec.image_slots_by_msg.items()):
-                src, bdir, rseed = rec.pending_images[slot_name]
-                key = (compute_text_sha256(src), str(bdir), int(rseed))
-                png_bytes = png_cache.get(key)
-                if not png_bytes:
+                _src, bdir, rseed, canon_src = rec.pending_images[slot_name]
+                key = _slot_key(bdir, rseed, canon_src)
+                rel_path = rendered_rel_paths.get(key)
+                if not rel_path:
                     render_ok = False
                     break
-                slot_bytes.append((msg_idx, slot_name, png_bytes))
+                slot_rels.append((msg_idx, rel_path))
             if not render_ok:
                 if skipped is not None:
                     skipped[f"{rec.kind}:render_failed"] += 1
                 continue
 
             kind_counters[rec.kind] += 1
-            short_kind = {
-                "param_edit": "param",
-                "struct_edit": "struct",
-                "generation": "gen",
-                "repair": "repair",
-                "critique": "critique",
-            }.get(rec.kind, rec.kind)
-            rec_id = f"{id_prefix}_{short_kind}_{kind_counters[rec.kind]:06d}"
-            payload["id"] = rec_id
+            short_kind = short_kind_map.get(rec.kind, rec.kind)
+            payload["id"] = f"{id_prefix}_{short_kind}_{kind_counters[rec.kind]:06d}"
 
-            images_dir.mkdir(parents=True, exist_ok=True)
-            for msg_idx, slot_name, png_bytes in slot_bytes:
-                rel_path = f"images/{rec_id}_{slot_name}.png"
-                (out_dir / rel_path).write_bytes(png_bytes)
-                images_written += 1
+            for msg_idx, rel_path in slot_rels:
                 payload["messages"][msg_idx]["parts"].append({"type": "image", "path": rel_path})
+                used_rel_paths.add(rel_path)
 
             toks = estimate_sft_record_tokens(payload["messages"])
             payload["estimated_tokens"] = {
@@ -2233,24 +2440,21 @@ def _assign_ids_and_render_images(
                 "vision": toks["vision"],
                 "assistant_trained": toks["assistant_trained"],
             }
-            if toks["total"] > MAX_SFT_TOTAL_TOKENS:
-                if skipped is not None:
-                    skipped[f"{rec.kind}:total_token_overflow"] += 1
-                continue
         else:
             kind_counters[rec.kind] += 1
-            short_kind = {
-                "param_edit": "param",
-                "struct_edit": "struct",
-                "generation": "gen",
-                "repair": "repair",
-                "critique": "critique",
-            }.get(rec.kind, rec.kind)
+            short_kind = short_kind_map.get(rec.kind, rec.kind)
             payload["id"] = f"{id_prefix}_{short_kind}_{kind_counters[rec.kind]:06d}"
 
         final_payloads.append(payload)
 
-    return final_payloads, images_written
+    # Step 4: Prune any rendered PNG that ended up unreferenced (e.g., partial 2-image failure)
+    for rel_path in rendered_rel_paths.values():
+        if rel_path and rel_path not in used_rel_paths:
+            orphan = out_dir / rel_path
+            if orphan.is_file():
+                orphan.unlink()
+
+    return final_payloads, len(used_rel_paths)
 
 
 def _write_jsonl_lf(path: Path, records: Sequence[dict[str, Any]]) -> None:
@@ -2332,6 +2536,7 @@ def build_synth_dataset(
         CliWorkerPool(
             max_workers=eff_workers,
             binary=config.cli_binary,
+            timeout_s=config.cli_timeout_s,
             default_budget=config.budget,
             repo_root=root,
         )
@@ -2371,11 +2576,13 @@ def build_synth_dataset(
         if not train_prepped:
             raise RuntimeError("all train sources failed baseline verification")
 
-        train_fam_set = {p.archetype.family_id for p in train_prepped}
+        train_fam_origins = {
+            p.archetype.family_id: p.archetype.origin for p in train_prepped
+        }
         extra_repairs = _load_extra_repair_traces(
             config.extra_repair_traces,
             pack=pack,
-            allowed_train_family_ids=train_fam_set,
+            allowed_train_family_origins=train_fam_origins,
             banned_tokens=banned_tokens,
             gate_ctx=gate_ctx,
         )

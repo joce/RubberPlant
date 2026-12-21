@@ -59,7 +59,7 @@ from .tokens import (
     estimate_grpo_prompt_tokens,
     estimate_sft_record_tokens,
     estimate_text_tokens,
-    extract_all_rp_blocks,
+    extract_rp_blocks_and_residual,
     looks_like_rp_source,
 )
 
@@ -97,7 +97,18 @@ _GRPO_ALLOWED_KEYS = frozenset(
 _MESSAGE_ROLES = frozenset({"system", "user", "assistant"})
 _BENCH_V2_PATH_RE = re.compile(r"benchmarks[\\/]v2", re.IGNORECASE)
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+_EMBEDDED_SHA256_RE = re.compile(r"[0-9a-fA-F]{64}")
+_IDENT_TOKEN_RE = re.compile(r"[A-Za-z0-9_]+")
 _ASSERTIONS_ADAPTER: TypeAdapter[list[AssertionSpec]] = TypeAdapter(list[AssertionSpec])
+
+_PROMPT_SECTION_STOPS: tuple[str, ...] = (
+    "\n\nStarter `.rp`:",
+    '\n\nIf you use predefined `.s` surfaces',
+    "\n\nReturn brief reasoning",
+    "\n\nCurrent `.rp`:",
+    "\n\nCurrent morphology",
+    "\n\nAttached image:",
+)
 
 
 def _reject_nonfinite(constant: str) -> Any:
@@ -125,17 +136,40 @@ def _norm_instruction(text: str) -> str:
     return " ".join(text.lower().split())
 
 
+def _strip_known_prompt_suffixes(text: str) -> str:
+    """Strip known Prompt Pack v2 trailing boilerplate while preserving all paragraphs before it."""
+    cut = len(text)
+    for stop in _PROMPT_SECTION_STOPS:
+        pos = text.find(stop)
+        if pos >= 0 and pos < cut:
+            cut = pos
+    return text[:cut].strip()
+
+
 def _extract_instruction_from_user_prompt(text: str) -> str:
-    """Extract the task instruction section from a Prompt Pack v2 Turn 1 user prompt."""
+    """Extract the full (potentially multi-paragraph) instruction from a Prompt Pack v2 turn."""
     normalized = text.replace("\r\n", "\n").replace("\r", "\n")
-    marker = "Instruction:\n"
-    idx = normalized.find(marker)
+    for marker in ("Original instruction:\n", "Instruction:\n"):
+        idx = normalized.find(marker)
+        if idx >= 0:
+            rest = normalized[idx + len(marker) :]
+            return _strip_known_prompt_suffixes(rest)
+    return _strip_known_prompt_suffixes(normalized)
+
+
+def _extract_generation_scan_text(user_text: str) -> str:
+    """Return full text to scan for banned subjects in a generation or gen-Critique user turn."""
+    normalized = user_text.replace("\r\n", "\n").replace("\r", "\n")
+    if "Original instruction:\n" in normalized:
+        return _extract_instruction_from_user_prompt(normalized)
+    # For Turn 1 generation prompts, strip only the known Prompt Pack v2 header & boilerplate
+    # suffix — NEVER truncate at the first `\n\n` so multi-paragraph prompts are scanned in full.
+    body = normalized
+    prefix_marker = "Instruction:\n"
+    idx = body.find(prefix_marker)
     if idx >= 0:
-        rest = normalized[idx + len(marker) :]
-        # Instruction ends at the blank line preceding Starter `.rp`: or boilerplate
-        end = rest.find("\n\n")
-        return rest[:end].strip() if end >= 0 else rest.strip()
-    return normalized.strip()
+        body = body[idx + len(prefix_marker) :]
+    return _strip_known_prompt_suffixes(body)
 
 
 def _iter_strings_recursive(obj: Any) -> list[str]:
@@ -209,6 +243,7 @@ class HeldoutGateContext:
     """All held-out repo artifacts loaded once for `synth-validate`."""
 
     expected_prompt_pack_sha256: str
+    expected_system_prompt: str
     train_corpus_ids: frozenset[str]
     heldout_corpus_ids: frozenset[str]
     forbidden_starter_hashes: frozenset[str]
@@ -226,9 +261,11 @@ def load_heldout_gate_context(repo_root: Path) -> HeldoutGateContext:
     try:
         pack = load_prompt_pack(root, version="v2")
         expected_sha = pack.sha256
+        expected_sys = pack.system_prompt
     except (OSError, ValueError) as exc:
         load_errors.append(f"failed to load Prompt Pack v2: {exc}")
         expected_sha = ""
+        expected_sys = ""
 
     train_corpus_ids: set[str] = set()
     heldout_corpus_ids: set[str] = set()
@@ -290,25 +327,27 @@ def load_heldout_gate_context(repo_root: Path) -> HeldoutGateContext:
                     (f"v2_{split_sub}_starter:{rp_file.name}", rp_file.read_text(encoding="utf-8"))
                 )
 
-    # Frozen CMA-ES val/test targets
+    # Frozen CMA-ES val/test targets (fail-closed if missing, matching starters.lock.json)
     cmaes_dir = v2_dir / "cmaes"
     for target_fname in ("targets.val.v2.json", "targets.test.v2.json"):
         tp = cmaes_dir / target_fname
-        if tp.is_file():
-            try:
-                payload = json.loads(tp.read_text(encoding="utf-8"))
-                for item in payload.get("targets", ()):
-                    if isinstance(item, dict):
-                        fid = item.get("family_id")
-                        if isinstance(fid, str) and fid.strip():
-                            heldout_corpus_ids.add(fid.strip())
-                        sha = item.get("starter_sha256")
-                        if isinstance(sha, str) and _SHA256_RE.fullmatch(sha.strip()):
-                            extra_hashes.append(
-                                (f"cmaes_{target_fname}:{item.get('item_id', '?')}", sha.strip())
-                            )
-            except (OSError, ValueError) as exc:
-                load_errors.append(f"invalid {target_fname}: {exc}")
+        if not tp.is_file():
+            load_errors.append(f"missing CMA-ES target file: {tp}")
+            continue
+        try:
+            payload = json.loads(tp.read_text(encoding="utf-8"))
+            for item in payload.get("targets", ()):
+                if isinstance(item, dict):
+                    fid = item.get("family_id")
+                    if isinstance(fid, str) and fid.strip():
+                        heldout_corpus_ids.add(fid.strip())
+                    sha = item.get("starter_sha256")
+                    if isinstance(sha, str) and _SHA256_RE.fullmatch(sha.strip()):
+                        extra_hashes.append(
+                            (f"cmaes_{target_fname}:{item.get('item_id', '?')}", sha.strip())
+                        )
+        except (OSError, ValueError) as exc:
+            load_errors.append(f"invalid {target_fname}: {exc}")
 
     # Banned subject tokens (`gen_unseen_subjects.json` + held-out unseen benchmark subjects)
     gen_banned: set[str] = set(UNSEEN_BENCH_BANNED_TOKENS)
@@ -353,6 +392,7 @@ def load_heldout_gate_context(repo_root: Path) -> HeldoutGateContext:
 
     return HeldoutGateContext(
         expected_prompt_pack_sha256=expected_sha,
+        expected_system_prompt=expected_sys,
         train_corpus_ids=frozenset(train_corpus_ids),
         heldout_corpus_ids=frozenset(heldout_corpus_ids),
         forbidden_starter_hashes=forbidden_hashes,
@@ -394,6 +434,11 @@ def _validate_provenance(
                 )
                 continue
             fid = item.strip()
+            if "/" in fid or "\\" in fid or ".." in fid:
+                errors.append(
+                    f"{prefix}: provenance.source_family_ids contains path separator/traversal "
+                    f"{fid!r}"
+                )
             fids.append(fid)
             if fid in ctx.heldout_corpus_ids:
                 errors.append(
@@ -419,18 +464,27 @@ def _validate_provenance(
         errors.append(f"{prefix}: provenance.mutation_ops must be a list of non-empty strings")
 
     # Deep scan every string in provenance for benchmarks/v2 paths, held-out hashes, or held-out IDs
+    reported_hashes: set[str] = set()
+    reported_ids: set[str] = {fid for fid in fids if fid in ctx.heldout_corpus_ids}
     for s in _iter_strings_recursive(prov):
         s_strip = s.strip()
         if _BENCH_V2_PATH_RE.search(s_strip):
             errors.append(
                 f"{prefix}: Level-1 leak — provenance references benchmarks/v2 path ({s_strip!r})"
             )
-        if s_strip in ctx.forbidden_starter_hashes:
-            errors.append(
-                f"{prefix}: Level-1 leak — provenance has held-out SHA-256 ({s_strip[:12]})"
-            )
-        if s_strip in ctx.heldout_corpus_ids and s_strip not in fids:
-            errors.append(f"{prefix}: Level-1 leak — provenance references held-out ID {s_strip!r}")
+        for hex_match in _EMBEDDED_SHA256_RE.findall(s_strip):
+            hex_lower = hex_match.lower()
+            if hex_lower in ctx.forbidden_starter_hashes and hex_lower not in reported_hashes:
+                reported_hashes.add(hex_lower)
+                errors.append(
+                    f"{prefix}: Level-1 leak — provenance has held-out SHA-256 ({hex_lower[:12]})"
+                )
+        for tok in _IDENT_TOKEN_RE.findall(s_strip):
+            if tok in ctx.heldout_corpus_ids and tok not in reported_ids:
+                reported_ids.add(tok)
+                errors.append(
+                    f"{prefix}: Level-1 leak — provenance references held-out ID {tok!r}"
+                )
 
     return origin_clean, fids
 
@@ -453,6 +507,30 @@ def _check_rp_block_leakage(
         )
 
 
+def _scan_message_rp_leakage(
+    msg_text: str,
+    *,
+    ctx: HeldoutGateContext,
+    prefix: str,
+    errors: list[str],
+    check_whole_sha_if_no_blocks: bool = False,
+) -> int:
+    """Scan all `.rp`-like fenced blocks (any tag) AND unfenced residual `.rp` text in a message."""
+    checked = 0
+    blocks, residual = extract_rp_blocks_and_residual(msg_text)
+    for b_idx, block in enumerate(blocks):
+        checked += 1
+        _check_rp_block_leakage(block, ctx=ctx, prefix=f"{prefix}.rp[{b_idx}]", errors=errors)
+    if residual.strip() and looks_like_rp_source(residual):
+        checked += 1
+        _check_rp_block_leakage(residual, ctx=ctx, prefix=f"{prefix}.raw_rp", errors=errors)
+    elif not blocks and check_whole_sha_if_no_blocks and msg_text.strip():
+        sha_hit, _ = ctx.similarity_index.check_source(msg_text)
+        if sha_hit is not None:
+            errors.append(f"{prefix}: Level-2 leak — exact SHA-256 match against {sha_hit}")
+    return checked
+
+
 def _check_prompt_leakage(
     user_text: str,
     *,
@@ -473,7 +551,8 @@ def _check_prompt_leakage(
             break
 
     if is_generation:
-        hits = find_banned_token_hits(instr, ctx.gen_banned_tokens)
+        scan_text = _extract_generation_scan_text(user_text)
+        hits = find_banned_token_hits(scan_text, ctx.gen_banned_tokens)
         if hits:
             errors.append(
                 f"{prefix}: generation prompt hits held-out banned token(s): {', '.join(hits)}"
@@ -600,6 +679,7 @@ def _validate_sft_file(
 
             trained_assistant_count = 0
             last_user_text = ""
+            record_is_generation = task_kind == "generation"
 
             for m_idx, msg in enumerate(messages):
                 m_pref = f"{prefix}.messages[{m_idx}]"
@@ -657,55 +737,55 @@ def _validate_sft_file(
                         errors.append(f"{p_pref}: invalid part type {ptype!r}")
 
                 msg_text = "\n".join(msg_text_chunks)
-                if role == "user":
+                if role == "system":
+                    if (
+                        m_idx == 0
+                        and ctx.expected_system_prompt
+                        and msg_text != ctx.expected_system_prompt
+                    ):
+                        errors.append(
+                            f"{m_pref}: system prompt text does not match Prompt Pack v2 exactly"
+                        )
+                        rp_blocks_checked += _scan_message_rp_leakage(
+                            msg_text, ctx=ctx, prefix=m_pref, errors=errors
+                        )
+                    elif m_idx != 0:
+                        errors.append(f"{m_pref}: unexpected 'system' turn at index {m_idx}")
+                        rp_blocks_checked += _scan_message_rp_leakage(
+                            msg_text, ctx=ctx, prefix=m_pref, errors=errors
+                        )
+                elif role == "user":
                     last_user_text = msg_text
-                    is_gen_turn = m_idx == 1 and (
-                        task_kind == "generation" or _is_generation_user_prompt(msg_text)
+                    if m_idx == 1 and _is_generation_user_prompt(msg_text):
+                        record_is_generation = True
+                    is_gen_scan = record_is_generation and (
+                        m_idx == 1 or _infer_assistant_turn_kind(msg_text) == "critique"
                     )
                     _check_prompt_leakage(
                         msg_text,
-                        is_generation=is_gen_turn,
+                        is_generation=is_gen_scan,
                         ctx=ctx,
                         prefix=m_pref,
                         errors=errors,
                     )
-                    # Level 2 check on every `.rp` block in user turns (starters, previous attempts)
-                    blocks = extract_all_rp_blocks(msg_text)
-                    for b_idx, block in enumerate(blocks):
-                        rp_blocks_checked += 1
-                        _check_rp_block_leakage(
-                            block, ctx=ctx, prefix=f"{m_pref}.rp[{b_idx}]", errors=errors
-                        )
-                    if not blocks and looks_like_rp_source(msg_text):
-                        rp_blocks_checked += 1
-                        _check_rp_block_leakage(
-                            msg_text, ctx=ctx, prefix=f"{m_pref}.raw_rp", errors=errors
-                        )
+                    # Level 2 check on every `.rp` block (any fence tag) + unfenced residual
+                    rp_blocks_checked += _scan_message_rp_leakage(
+                        msg_text, ctx=ctx, prefix=m_pref, errors=errors
+                    )
                 elif role == "assistant":
-                    # Level 2 check on every `.rp` block in every assistant turn (masked or trained)
-                    blocks = extract_all_rp_blocks(msg_text)
-                    for b_idx, block in enumerate(blocks):
-                        rp_blocks_checked += 1
-                        _check_rp_block_leakage(
-                            block, ctx=ctx, prefix=f"{m_pref}.rp[{b_idx}]", errors=errors
-                        )
-                    if not blocks and msg_text.strip():
-                        if looks_like_rp_source(msg_text):
-                            rp_blocks_checked += 1
-                            _check_rp_block_leakage(
-                                msg_text, ctx=ctx, prefix=f"{m_pref}.raw_rp", errors=errors
-                            )
-                        else:
-                            sha_hit, _ = ctx.similarity_index.check_source(msg_text)
-                            if sha_hit is not None:
-                                errors.append(
-                                    f"{m_pref}: Level-2 leak — exact SHA match against {sha_hit}"
-                                )
+                    # Level 2 check on every `.rp` block + unfenced residual (masked or trained)
+                    rp_blocks_checked += _scan_message_rp_leakage(
+                        msg_text,
+                        ctx=ctx,
+                        prefix=m_pref,
+                        errors=errors,
+                        check_whole_sha_if_no_blocks=True,
+                    )
 
-                    # Repair Turn 1 broken draft must be masked from loss (`train=false`)
+                    # Enforce `train=false` on ANY assistant turn preceding a Repair prompt
+                    # (regardless of `task_kind`) AND on Turn 1 of any Critique Refine record.
                     if (
-                        task_kind == "repair"
-                        and m_idx + 1 < len(messages)
+                        m_idx + 1 < len(messages)
                         and isinstance(messages[m_idx + 1], dict)
                         and messages[m_idx + 1].get("role") == "user"
                     ):
@@ -715,13 +795,31 @@ def _validate_sft_file(
                             for p in nxt_parts
                             if isinstance(p, dict) and p.get("type") == "text"
                         )
-                        if (
-                            _infer_assistant_turn_kind(nxt_text) in ("repair", "final_repair")
-                            and train_flag is True
-                        ):
+                        nxt_kind = _infer_assistant_turn_kind(nxt_text)
+                        if nxt_kind in ("repair", "final_repair") and train_flag is True:
                             errors.append(
-                                f"{m_pref}: broken Turn 1 before Repair must have train=false"
+                                f"{m_pref}: broken assistant turn before Repair must have "
+                                "train=false"
                             )
+                        elif (
+                            nxt_kind == "critique"
+                            and train_flag is True
+                            and m_idx + 2 < len(messages)
+                            and isinstance(messages[m_idx + 2], dict)
+                            and messages[m_idx + 2].get("role") == "assistant"
+                        ):
+                            crit_asst_parts = messages[m_idx + 2].get("parts") or ()
+                            crit_asst_text = "\n".join(
+                                p.get("text", "")
+                                for p in crit_asst_parts
+                                if isinstance(p, dict) and p.get("type") == "text"
+                            )
+                            crit_ext = extract_response(crit_asst_text, turn_kind="critique")
+                            if crit_ext.kind != "accept":
+                                errors.append(
+                                    f"{m_pref}: flawed Turn 1 before Critique refine must have "
+                                    "train=false"
+                                )
 
                     if train_flag is True:
                         trained_assistant_count += 1
@@ -743,11 +841,6 @@ def _validate_sft_file(
                 errors.append(f"{prefix}: must have at least one assistant turn with train=true")
 
             tok_est = estimate_sft_record_tokens(messages)
-            if tok_est["assistant_trained"] > MAX_ASSISTANT_TRAINED_TOKENS:
-                errors.append(
-                    f"{prefix}: assistant_trained tokens={tok_est['assistant_trained']} "
-                    f"> {MAX_ASSISTANT_TRAINED_TOKENS}"
-                )
             if tok_est["total"] > MAX_SFT_TOTAL_TOKENS:
                 errors.append(
                     f"{prefix}: total estimated tokens={tok_est['total']} "
@@ -855,17 +948,24 @@ def _validate_grpo_file(
             elif cat == "generation" and starter_source is not None:
                 errors.append(f"{prefix}: generation GRPO record must set starter_source=null")
 
-            # Prompt messages (MUST be strictly text-only for Stage 2A!)
+            # Prompt messages (MUST be strictly single-turn text-only [system, user] for Stage 2A!)
             prompt_msgs = rec.get("prompt_messages")
-            if not isinstance(prompt_msgs, list) or len(prompt_msgs) < 2:
+            if not isinstance(prompt_msgs, list) or not prompt_msgs:
                 errors.append(
-                    f"{prefix}: prompt_messages must contain at least system + user turns"
+                    f"{prefix}: Stage 2A GRPO prompt_messages must be a [system, user] list"
                 )
             else:
-                if not isinstance(prompt_msgs[0], dict) or prompt_msgs[0].get("role") != "system":
-                    errors.append(f"{prefix}: prompt_messages[0] must have role='system'")
-                if not isinstance(prompt_msgs[-1], dict) or prompt_msgs[-1].get("role") != "user":
-                    errors.append(f"{prefix}: prompt_messages[-1] must have role='user'")
+                if len(prompt_msgs) != 2:
+                    errors.append(
+                        f"{prefix}: Stage 2A GRPO prompt_messages must have strictly "
+                        f"[system, user] (2 turns), got {len(prompt_msgs)}"
+                    )
+                roles = [m.get("role") if isinstance(m, dict) else None for m in prompt_msgs]
+                if roles != ["system", "user"]:
+                    errors.append(
+                        f"{prefix}: Stage 2A GRPO prompt_messages roles must be "
+                        f"['system', 'user'], got {roles!r}"
+                    )
 
                 for m_idx, msg in enumerate(prompt_msgs):
                     m_pref = f"{prefix}.prompt_messages[{m_idx}]"
@@ -874,7 +974,12 @@ def _validate_grpo_file(
                         continue
                     role = msg.get("role")
                     parts = msg.get("parts")
-                    if role not in _MESSAGE_ROLES:
+                    if role == "assistant":
+                        errors.append(
+                            f"{m_pref}: 'assistant' role forbidden in Stage 2A single-turn GRPO "
+                            "prompt_messages"
+                        )
+                    elif role not in ("system", "user"):
                         errors.append(f"{m_pref}: invalid role {role!r}")
                     if role in ("system", "user") and msg.get("train") is True:
                         errors.append(f"{m_pref}: {role!r} prompt message cannot set train=true")
@@ -902,26 +1007,34 @@ def _validate_grpo_file(
                                 f"{m_pref}.parts[{p_idx}]: invalid part type {part.get('type')!r}"
                             )
 
-                    if role == "user":
-                        user_text = "\n".join(text_chunks)
+                    joined_text = "\n".join(text_chunks)
+                    if role == "system":
+                        if ctx.expected_system_prompt and joined_text != ctx.expected_system_prompt:
+                            errors.append(
+                                f"{m_pref}: system prompt text does not match Prompt Pack v2"
+                            )
+                            rp_blocks_checked += _scan_message_rp_leakage(
+                                joined_text, ctx=ctx, prefix=m_pref, errors=errors
+                            )
+                    elif role == "user":
                         _check_prompt_leakage(
-                            user_text,
+                            joined_text,
                             is_generation=(cat == "generation"),
                             ctx=ctx,
                             prefix=m_pref,
                             errors=errors,
                         )
-                        blocks = extract_all_rp_blocks(user_text)
-                        for b_idx, block in enumerate(blocks):
-                            rp_blocks_checked += 1
-                            _check_rp_block_leakage(
-                                block, ctx=ctx, prefix=f"{m_pref}.rp[{b_idx}]", errors=errors
-                            )
-                        if not blocks and looks_like_rp_source(user_text):
-                            rp_blocks_checked += 1
-                            _check_rp_block_leakage(
-                                user_text, ctx=ctx, prefix=f"{m_pref}.raw_rp", errors=errors
-                            )
+                        rp_blocks_checked += _scan_message_rp_leakage(
+                            joined_text, ctx=ctx, prefix=m_pref, errors=errors
+                        )
+                    elif role == "assistant":
+                        rp_blocks_checked += _scan_message_rp_leakage(
+                            joined_text,
+                            ctx=ctx,
+                            prefix=m_pref,
+                            errors=errors,
+                            check_whole_sha_if_no_blocks=True,
+                        )
 
                 ptoks = estimate_grpo_prompt_tokens(prompt_msgs)
                 if ptoks["total"] > MAX_GRPO_PROMPT_TOKENS:

@@ -6,6 +6,7 @@ import difflib
 import hashlib
 import re
 from collections.abc import Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import Any
 
@@ -26,7 +27,8 @@ _MESSAGE_FRAMING_TOKENS = 6
 _OPEN_FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 _RP_TAGS = frozenset({"rp", "rubberplant"})
 _RP_HEURISTIC_RE = re.compile(
-    r"(?:\baxiom\s*:|\bsettings\s*\{|\blet\s+[A-Za-z_][A-Za-z0-9_]*\s*=|->|\bas\b)"
+    r"(?:\baxiom\s*:|\bsettings\s*\{|\blet\s+[A-Za-z_][A-Za-z0-9_]*\s*=|->"
+    r"|\b[A-Za-z_][A-Za-z0-9_]*\s*(?:\([^)]*\))?\s+as\s+[^;\n]+;)"
 )
 _FALLBACK_TOKEN_RE = re.compile(
     r"\?[PH]\b|->|[A-Za-z_][A-Za-z0-9_]*|(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+\-]?\d+)?|[^\s]"
@@ -106,14 +108,17 @@ def estimate_grpo_prompt_tokens(prompt_messages: Sequence[dict[str, Any]]) -> di
     }
 
 
-def extract_all_rp_blocks(text: str) -> list[str]:
-    """Extract EVERY `.rp` fenced block from a message (`rp`/`rubberplant` or `.rp`-like untagged).
+def extract_rp_blocks_and_residual(text: str) -> tuple[list[str], str]:
+    """Extract EVERY `.rp`-like fenced block (regardless of fence tag) plus non-fenced residual.
 
-    Also handles unclosed trailing ```` ```rp ```` fences defensively so broken/truncated
-    code blocks cannot slip past Level 2 leakage inspection.
+    Handles unclosed trailing fences defensively and captures ANY fenced block whose tag is in
+    `_RP_TAGS` OR whose body matches `_RP_HEURISTIC_RE` (e.g. `l-system`, `txt`, etc.).
+    Non-fenced lines outside all code blocks are returned as the residual string so callers can
+    also scan for unfenced `.rp` leaks alongside clean fenced blocks.
     """
     normalized = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
     blocks: list[str] = []
+    outside_lines: list[str] = []
     open_char: str | None = None
     open_len = 0
     open_tag = ""
@@ -123,16 +128,18 @@ def extract_all_rp_blocks(text: str) -> list[str]:
         content = "\n".join(lines).strip("\n")
         if not content.strip():
             return
-        if tag in _RP_TAGS or (tag == "" and _RP_HEURISTIC_RE.search(content)):
+        if tag in _RP_TAGS or _RP_HEURISTIC_RE.search(content):
             blocks.append(content + "\n")
 
     for line in normalized.split("\n"):
         if open_char is None:
             m = _OPEN_FENCE_RE.match(line)
             if m is None:
+                outside_lines.append(line)
                 continue
             fence, info = m.group(1), m.group(2)
             if fence[0] == "`" and "`" in info:
+                outside_lines.append(line)
                 continue
             info_stripped = info.strip()
             tag = info_stripped.split(None, 1)[0].lower() if info_stripped else ""
@@ -157,7 +164,12 @@ def extract_all_rp_blocks(text: str) -> list[str]:
     if open_char is not None:
         _maybe_append(open_tag, body_lines)
 
-    return blocks
+    return blocks, "\n".join(outside_lines)
+
+
+def extract_all_rp_blocks(text: str) -> list[str]:
+    """Extract EVERY `.rp`-like fenced block from a message regardless of fence language tag."""
+    return extract_rp_blocks_and_residual(text)[0]
 
 
 def looks_like_rp_source(text: str) -> bool:
@@ -196,7 +208,9 @@ def _trigram_set(tokens: tuple[str, ...]) -> set[tuple[str, str, str]]:
     return {(tokens[i], tokens[i + 1], tokens[i + 2]) for i in range(len(tokens) - 2)}
 
 
-def _jaccard(a: set[tuple[str, str, str]], b: set[tuple[str, str, str]]) -> float:
+def _jaccard(
+    a: AbstractSet[tuple[str, str, str]], b: AbstractSet[tuple[str, str, str]]
+) -> float:
     if not a and not b:
         return 1.0
     if not a or not b:
@@ -314,7 +328,7 @@ class HeldoutSimilarityIndex:
         violation: tuple[str, float, float] | None = None
 
         for ref in self._refs:
-            jac = _jaccard(grams, set(ref.trigrams))
+            jac = _jaccard(grams, ref.trigrams)
             if jac >= thresh:
                 seq = difflib.SequenceMatcher(None, toks, ref.tokens, autojunk=False).ratio()
                 violation = (ref.label, round(jac, 4), round(seq, 4))
@@ -387,6 +401,7 @@ __all__ = [
     "estimate_sft_record_tokens",
     "estimate_text_tokens",
     "extract_all_rp_blocks",
+    "extract_rp_blocks_and_residual",
     "looks_like_rp_source",
     "normalize_rules_tokens_safe",
 ]
