@@ -11,7 +11,7 @@ let tuft_w      = 0.022;
 let fork_ang    = 34.0;
 let spike_prob  = 0.72;
 
-settings { derivations = 16; elasticity = 0; width_scale = 1; }
+settings { derivations = 28; elasticity = 0; width_scale = 1; }
 
 fn hash1(i) = sin(i * 127.1 + 31.7);
 fn arch_tilt(ring, total) = lerp(18.0, 68.0, ring / max(1.0, total - 1.0));

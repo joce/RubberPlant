@@ -15,8 +15,12 @@ settings { derivations = 58; elasticity = 0; width_scale = 1; }
 let rhiz_segs  = 14;
 let blade_segs = 11;
 let total_f    = max(5, round(frond_n));
+let b0_cnt     = max(2, round(total_f * 0.45));
+let b1_cnt     = max(2, round(total_f * 0.30));
+let b2_cnt     = max(1, total_f - b0_cnt - b1_cnt);
 
 fn frac(x)         = x - floor(x);
+fn emit_node(k, c) = floor((k + 1) * c / rhiz_segs) > floor(k * c / rhiz_segs);
 fn frond_env(t)    = lerp(0.92, 1.00, smoothstep(0.0, 0.14, clamp(t, 0, 1))) * lerp(1.00, 0.22, smoothstep(0.18, 1.0, clamp(t, 0, 1)) ^ 1.05);
 fn rhiz_sway(k)    = 18.0 * sin(k * 52.0);
 fn blade_curve(t)  = lerp(0.65, 1.38, clamp(t, 0, 1));
@@ -53,7 +57,7 @@ CreepRhizome(k, branch, draw_gc) :
   else -> empty;
 
 RhizomeNode(k, branch) :
-  when (branch == 0 && (k % 2 == 0) && k < total_f * 2) || (branch == 1 && (k == 2 || k == 5 || k == 8 || k == 11)) || (branch == 2 && (k == 3 || k == 6 || k == 9 || k == 12)) ->
+  when (branch == 0 && emit_node(k, b0_cnt)) || (branch == 1 && emit_node(k, b1_cnt)) || (branch == 2 && emit_node(k, b2_cnt)) ->
     [ ^(88) $ +(lerp(-28, 28, frac((k + branch * 5) * 0.618)))
       &(lerp(18, 42, frac((k + branch * 3) * 0.371))) $
       '(2) ContourSides(6) ContourCircle !(0.064) StartGC
