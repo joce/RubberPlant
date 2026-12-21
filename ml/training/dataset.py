@@ -1517,18 +1517,45 @@ def verify_grpo_prompt_lengths(
 
 
 class SftRecordDataset(list[dict[str, Any]]):
-    """Lightweight map-style dataset for TRL `SFTTrainer` without redundant dict round-trips.
+    """Lightweight map-style dataset for offline tests and list-accepting trainers.
 
-    Subclasses `list` so TRL >= 1.20's `isinstance(train_dataset, (Dataset, list, tuple))`
-    check passes without requiring `datasets` to be imported, exposes `column_names`, and
-    stores mapping-shaped entries (`{"id": ..., "record": SftRecord}`) so constructor-level
-    `is_conversational(sample)` inspection (`sample.keys()`) succeeds without triggering
-    dict re-validation in `PerMessageTrainCollator`.
+    Subclasses `list`, exposes `column_names`, and stores mapping-shaped entries
+    (`{"id": ..., "record": SftRecord}`) so constructor-level `is_conversational(sample)`
+    inspection (`sample.keys()`) succeeds without triggering dict re-validation in
+    `PerMessageTrainCollator`. For vanilla `trl.SFTTrainer` (which strictly checks
+    `isinstance(train_dataset, datasets.Dataset)`), prefer `build_trl_sft_dataset()`.
     """
 
     def __init__(self, records: Sequence[SftRecord]) -> None:
         self.column_names: list[str] = ["id", "record"]
         super().__init__({"id": rec.id, "record": rec} for rec in records)
+
+
+def build_trl_sft_dataset(
+    records: Sequence[SftRecord],
+    *,
+    split_prefix: str = "train",
+) -> tuple[Any, dict[str, SftRecord]]:
+    """Build a genuine `datasets.Dataset` (when installed) + O(1) lookup table for TRL `SFTTrainer`.
+
+    Arrow stores only lightweight `("row_key", "id")` strings — avoiding Pydantic dict
+    re-validation and image-path serialization overhead — while passing strict vanilla
+    `trl >= 1.20` `isinstance(train_dataset, datasets.Dataset)` and Unsloth checks alike.
+    Falls back to `SftRecordDataset` when `datasets` is not installed (offline CPU CI).
+    """
+    lookup: dict[str, SftRecord] = {}
+    rows: list[dict[str, str]] = []
+    for idx, rec in enumerate(records):
+        row_key = f"{split_prefix}:{idx}:{rec.id}"
+        lookup[row_key] = rec
+        rows.append({"row_key": row_key, "id": rec.id})
+
+    try:
+        from datasets import Dataset  # type: ignore[import-not-found]
+    except ImportError:
+        return SftRecordDataset(records), lookup
+
+    return Dataset.from_list(rows), lookup
 
 
 def _normalize_vision_value_to_tensors(
@@ -1566,6 +1593,7 @@ class PerMessageTrainCollator:
     enable_thinking: bool = False
     return_tensors: Literal["pt", "list"] = "pt"
     on_batch_reports: Callable[[list[LossMaskReport]], None] | None = None
+    records_by_key: Mapping[str, SftRecord] | None = None
     _pad_token_id: int = field(init=False)
 
     def __post_init__(self) -> None:
@@ -1581,6 +1609,13 @@ class PerMessageTrainCollator:
         wrapped = item.get("record")
         if isinstance(wrapped, SftRecord):
             return wrapped
+        if self.records_by_key is not None:
+            row_key = item.get("row_key")
+            if isinstance(row_key, str) and row_key in self.records_by_key:
+                return self.records_by_key[row_key]
+            rec_id = item.get("id")
+            if isinstance(rec_id, str) and rec_id in self.records_by_key:
+                return self.records_by_key[rec_id]
         return SftRecord.model_validate(item)
 
     def __call__(self, features: Sequence[SftRecord | Mapping[str, Any]]) -> dict[str, Any]:

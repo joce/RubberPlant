@@ -34,6 +34,7 @@ from training.dataset import (  # noqa: E402
     SftRecordDataset,
     TruncationError,
     build_sft_labels,
+    build_trl_sft_dataset,
     load_grpo_jsonl,
     load_sft_jsonl,
     verify_grpo_prompt_lengths,
@@ -2068,6 +2069,121 @@ def test_sft_record_dataset_is_trl_list_subclass_and_resume_helper(tmp_path: Pat
     assert ds2.column_names == ["id", "record"]
 
 
+def test_sft_trainer_construction_contract_and_optional_live_trl(tmp_path: Path) -> None:
+    """PR #73 Codex P1 integration test: exercise TRL SFTTrainer construction & dataloader."""
+    import importlib.util
+    import inspect
+
+    recs = [
+        SftRecord.model_validate(_base_sft_dict(record_id=f"trl_int_{i:02d}")) for i in range(4)
+    ]
+    ds, records_by_key = build_trl_sft_dataset(recs, split_prefix="train")
+    eval_ds, eval_lookup = build_trl_sft_dataset(recs[:2], split_prefix="dev")
+    records_by_key.update(eval_lookup)
+
+    proc = DeterministicMockProcessor(image_tokens_per_image=16, think_mode="gen_only")
+    list_collator = PerMessageTrainCollator(
+        processor=proc,
+        max_seq_length=4096,
+        enable_thinking=False,
+        return_tensors="list",
+        records_by_key=records_by_key,
+    )
+
+    # Verify mapping-shaped samples and O(1) lookup collation cleanly in offline CI:
+    sample = ds[0]
+    assert isinstance(sample, dict)
+    sample_keys = set(sample.keys())
+    assert "id" in sample_keys
+    assert "messages" not in sample_keys
+    assert "prompt" not in sample_keys
+    batch = list_collator([ds[0], eval_ds[1]])
+    assert len(batch["input_ids"]) == 2
+    assert len(batch["labels"]) == 2
+
+    # When real `trl` + `torch` + `transformers` + `tokenizers` + `datasets` are installed
+    # (GPU/training venv), construct actual vanilla `trl.SFTTrainer` with a real offline
+    # `PreTrainedTokenizerFast` and pull a real PyTorch tensor batch through `get_train_dataloader`.
+    for mod_name in ("trl", "torch", "transformers", "tokenizers", "datasets"):
+        if importlib.util.find_spec(mod_name) is None:
+            return
+
+    import torch  # type: ignore[import-not-found]
+    from tokenizers import Tokenizer  # type: ignore[import-not-found]
+    from tokenizers.models import WordLevel  # type: ignore[import-not-found]
+    from tokenizers.pre_tokenizers import Whitespace  # type: ignore[import-not-found]
+    from transformers import (  # type: ignore[import-not-found]
+        AutoConfig,
+        AutoModelForCausalLM,
+        PreTrainedTokenizerFast,
+    )
+    from trl import SFTConfig, SFTTrainer  # type: ignore[import-not-found]
+
+    vocab = {"<|endoftext|>": 0, "<|im_start|>": 1, "<|im_end|>": 2, "hello": 3}
+    tok_backend = Tokenizer(WordLevel(vocab=vocab, unk_token="<|endoftext|>"))
+    tok_backend.pre_tokenizer = Whitespace()
+    real_tok = PreTrainedTokenizerFast(
+        tokenizer_object=tok_backend,
+        eos_token="<|im_end|>",
+        pad_token="<|endoftext|>",
+    )
+
+    tiny_cfg = AutoConfig.for_model(
+        "gpt2",
+        vocab_size=256,
+        n_positions=128,
+        n_embd=32,
+        n_layer=1,
+        n_head=2,
+        bos_token_id=None,
+        eos_token_id=2,
+        pad_token_id=0,
+    )
+    tiny_model = AutoModelForCausalLM.from_config(tiny_cfg)
+    pt_collator = PerMessageTrainCollator(
+        processor=proc,
+        max_seq_length=4096,
+        enable_thinking=False,
+        return_tensors="pt",
+        records_by_key=records_by_key,
+    )
+    sft_args = SFTConfig(
+        **prepare_trainer_config_kwargs(
+            SFTConfig,
+            {
+                "output_dir": str(tmp_path / "trl_out"),
+                "per_device_train_batch_size": 2,
+                "max_steps": 1,
+                "bf16": False,
+                "fp16": False,
+                "use_cpu": True,
+                "remove_unused_columns": False,
+                "packing": False,
+                "dataset_text_field": "",
+                "dataset_kwargs": {"skip_prepare_dataset": True},
+                "report_to": "none",
+            },
+            max_seq_length=4096,
+        )
+    )
+    trainer_kwargs: dict[str, Any] = {
+        "model": tiny_model,
+        "args": sft_args,
+        "train_dataset": ds,
+        "eval_dataset": eval_ds,
+        "data_collator": pt_collator,
+    }
+    if "processing_class" in inspect.signature(SFTTrainer.__init__).parameters:
+        trainer_kwargs["processing_class"] = real_tok
+    else:
+        trainer_kwargs["tokenizer"] = real_tok
+    trainer = SFTTrainer(**trainer_kwargs)
+    pt_batch = next(iter(trainer.get_train_dataloader()))
+    assert isinstance(pt_batch["input_ids"], torch.Tensor)
+    assert isinstance(pt_batch["labels"], torch.Tensor)
+    assert pt_batch["input_ids"].shape[0] == 2
+
+
 def test_verify_zero_truncation_fast_path_and_nonadditive_fallback(tmp_path: Path) -> None:
     """Fast `(w, h)` image-delta audit matches exact lengths and falls back when non-additive."""
     img_dir = tmp_path / "images"
@@ -2137,6 +2253,7 @@ def test_verify_zero_truncation_fast_path_and_nonadditive_fallback(tmp_path: Pat
             add_special_tokens: bool = False,
             padding: bool = False,
             truncation: bool = False,
+            return_tensors: str | None = None,
         ) -> dict[str, Any]:
             out = super().__call__(
                 text,
@@ -2144,6 +2261,7 @@ def test_verify_zero_truncation_fast_path_and_nonadditive_fallback(tmp_path: Pat
                 add_special_tokens=add_special_tokens,
                 padding=padding,
                 truncation=truncation,
+                return_tensors=return_tensors,
             )
             if images and len(images) >= 2:
                 ids = out["input_ids"]
@@ -2174,6 +2292,7 @@ def test_verify_zero_truncation_fast_path_and_nonadditive_fallback(tmp_path: Pat
             add_special_tokens: bool = False,
             padding: bool = False,
             truncation: bool = False,
+            return_tensors: str | None = None,
         ) -> dict[str, Any]:
             out = super().__call__(
                 text,
@@ -2181,6 +2300,7 @@ def test_verify_zero_truncation_fast_path_and_nonadditive_fallback(tmp_path: Pat
                 add_special_tokens=add_special_tokens,
                 padding=padding,
                 truncation=truncation,
+                return_tensors=return_tensors,
             )
             ids = out["input_ids"]
             if ids and isinstance(ids[0], list):

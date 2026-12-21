@@ -159,8 +159,9 @@ class DeterministicMockProcessor:
         add_special_tokens: bool = False,
         padding: bool = False,
         truncation: bool = False,
+        return_tensors: str | None = None,
     ) -> dict[str, Any]:
-        del add_special_tokens, padding, truncation
+        del add_special_tokens, padding, truncation, return_tensors
         single = isinstance(text, str)
         texts = [text] if single else list(text)
         encoded_batch: list[list[int]] = []
@@ -770,7 +771,7 @@ def run_smoke_test(args: argparse.Namespace) -> dict[str, Any]:
 
     from training.dataset import (
         PerMessageTrainCollator,
-        SftRecordDataset,
+        build_trl_sft_dataset,
         load_sft_jsonl,
         verify_loss_masking,
         verify_zero_truncation,
@@ -934,12 +935,14 @@ def run_smoke_test(args: argparse.Namespace) -> dict[str, Any]:
             if logs and "loss" in logs:
                 step_losses.append(float(logs["loss"]))
 
+    train_dataset, records_by_key = build_trl_sft_dataset(records, split_prefix="smoke")
     collator = PerMessageTrainCollator(
         processor=processor,
         dataset_dir=dataset_dir,
         max_seq_length=args.max_seq_length,
         enable_thinking=False,
         return_tensors="pt",
+        records_by_key=records_by_key,
     )
 
     train_out = work_dir / "trainer_out"
@@ -974,7 +977,7 @@ def run_smoke_test(args: argparse.Namespace) -> dict[str, Any]:
     trainer_kwargs: dict[str, Any] = {
         "model": model,
         "args": sft_args,
-        "train_dataset": SftRecordDataset(records),
+        "train_dataset": train_dataset,
         "data_collator": collator,
         "callbacks": [_SmokeMonitorCallback()],
     }

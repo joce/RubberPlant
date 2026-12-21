@@ -49,8 +49,8 @@ let deriveWithTrace (limits: Limits) (model: Model) : Result<LString * Derivatio
                 if not (byName.ContainsKey r.Name) then
                     byName[r.Name] <- (i, r))
 
-            let counts = Array.zeroCreate<int> model.TimedProductions.Length
-            let mutable totalDivisions = 0
+            let counts = Array.zeroCreate<int64> model.TimedProductions.Length
+            let mutable totalDivisions = 0L
 
             let initialCapacity =
                 match limits.MaxModules with
@@ -77,10 +77,10 @@ let deriveWithTrace (limits: Limits) (model: Model) : Result<LString * Derivatio
                 out.Add sym
 
             let recordDivision (ruleIdx: int) =
-                totalDivisions <- totalDivisions + 1
+                totalDivisions <- totalDivisions + 1L
 
                 match limits.MaxModules with
-                | Some limit when totalDivisions > limit ->
+                | Some limit when totalDivisions > int64 limit ->
                     raise (
                         TimedError(
                             Diagnostic.error
@@ -91,7 +91,7 @@ let deriveWithTrace (limits: Limits) (model: Model) : Result<LString * Derivatio
                     )
                 | _ -> ()
 
-                counts[ruleIdx] <- counts[ruleIdx] + 1
+                counts[ruleIdx] <- counts[ruleIdx] + 1L
 
             let stack = Stack<struct (LString * int * float * float)>()
 

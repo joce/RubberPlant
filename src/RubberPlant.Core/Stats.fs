@@ -31,7 +31,7 @@ type DerivationStats =
       DrawingModules: int
       MaxBracketDepth: int
       FixedPointReached: bool
-      TotalRuleFirings: int
+      TotalRuleFirings: int64
       RuleFirings: RuleFiring list }
 
 type GeometryStats =

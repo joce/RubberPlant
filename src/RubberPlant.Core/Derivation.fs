@@ -14,13 +14,13 @@ type RuleFiring =
       /// Strict predecessor parameter count.
       Arity: int
       /// Total times this production rule fired across all derivation steps.
-      Count: int }
+      Count: int64 }
 
 type DerivationTrace =
     { Steps: int
       Time: float option
       FixedPointReached: bool
-      TotalRuleFirings: int
+      TotalRuleFirings: int64
       RuleFirings: RuleFiring list }
 
 type private IndexedRule = { Index: int; Rule: CRule }
@@ -481,7 +481,7 @@ let private rewrite
     (context: ContextFilter)
     (cut: bool)
     (trackQueries: bool)
-    (counts: int[] voption)
+    (counts: int64[] voption)
     (maxModules: int option)
     (stage: string)
     (what: string)
@@ -589,7 +589,7 @@ let private rewrite
                                 anyChanged <- true
 
                                 match counts with
-                                | ValueSome cs -> cs[indexed.Index] <- cs[indexed.Index] + 1
+                                | ValueSome cs -> cs[indexed.Index] <- cs[indexed.Index] + 1L
                                 | ValueNone -> ()
                             | None -> ()
                     with Eval.EvalError(code, msg) ->
@@ -615,7 +615,7 @@ let private rewrite
 let private deriveCore
     (limits: Limits)
     (model: Model)
-    (counts: int[] voption)
+    (counts: int64[] voption)
     (onStep: (LString -> unit) voption)
     : Result<LString * bool, Diagnostic list> =
     let index = buildIndex model.Productions
@@ -717,7 +717,7 @@ let deriveSteps (model: Model) : Result<LString list, Diagnostic list> = deriveS
 /// The derived string and telemetry trace after `derivations` steps under `limits`,
 /// without retaining intermediate strings.
 let deriveWithTrace (limits: Limits) (model: Model) : Result<LString * DerivationTrace, Diagnostic list> =
-    let counts = Array.zeroCreate<int> model.Productions.Length
+    let counts = Array.zeroCreate<int64> model.Productions.Length
 
     deriveCore limits model (ValueSome counts) ValueNone
     |> Result.map (fun (current, fixedPointReached) ->

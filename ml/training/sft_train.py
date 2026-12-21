@@ -543,7 +543,7 @@ def run_sft(args: argparse.Namespace) -> dict[str, Any]:
 
     from training.dataset import (
         PerMessageTrainCollator,
-        SftRecordDataset,
+        build_trl_sft_dataset,
         load_sft_jsonl,
         verify_loss_masking,
         verify_zero_truncation,
@@ -670,12 +670,19 @@ def run_sft(args: argparse.Namespace) -> dict[str, Any]:
         flush=True,
     )
 
+    train_dataset, records_by_key = build_trl_sft_dataset(train_records, split_prefix="train")
+    eval_dataset = None
+    if dev_records is not None:
+        eval_dataset, dev_lookup = build_trl_sft_dataset(dev_records, split_prefix="dev")
+        records_by_key.update(dev_lookup)
+
     collator = PerMessageTrainCollator(
         processor=processor,
         dataset_dir=dataset_dir,
         max_seq_length=args.max_seq_length,
         enable_thinking=False,
         return_tensors="pt",
+        records_by_key=records_by_key,
     )
 
     callbacks: list[Any] = []
@@ -730,8 +737,6 @@ def run_sft(args: argparse.Namespace) -> dict[str, Any]:
         )
     )
 
-    train_dataset = SftRecordDataset(train_records)
-    eval_dataset = SftRecordDataset(dev_records) if dev_records is not None else None
     trainer_kwargs: dict[str, Any] = {
         "model": model,
         "args": training_args,
