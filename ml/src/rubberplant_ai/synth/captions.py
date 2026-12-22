@@ -513,9 +513,21 @@ def build_param_edit_assistant_turn(
     *,
     override: CaptionOverride | None = None,
 ) -> str:
-    """Generate a concise 2–3 sentence grounded assistant response + fenced ```rp block."""
-    bm = extract_geom_metrics(before_stats)
-    am = extract_geom_metrics(after_stats)
+    """Generate a concise 2–3 sentence grounded assistant response + fenced ```rp block.
+
+    Describes the exact symbol/value edits and intended morphological direction without
+    fabricating exact post-compile `stats` telemetry before the compiler has run.
+    """
+    delta = analyze_param_deltas(before_stats, after_stats, min_rel_delta=0.06)
+    dir_notes: list[str] = []
+    for key, _bv, _av, ratio in delta.primary_axes[:2]:
+        _, inc_phrase, dec_phrase = _AXIS_PHRASES[key]
+        dir_notes.append(inc_phrase if ratio > 1.0 else dec_phrase)
+    goal_clause = (
+        f" to {' and '.join(dir_notes)}"
+        if dir_notes
+        else " to match the requested proportions"
+    )
 
     if override and override.assistant_rationale:
         rationale = override.assistant_rationale
@@ -528,35 +540,28 @@ def build_param_edit_assistant_turn(
         ]
         joined = ", ".join(change_strs) if change_strs else "the prelude `let` constants"
         rationale = (
-            f"I updated {joined} in the prelude while keeping the rule structure unchanged. "
-            f"This shifts `height` from {_fmt_num(bm['height'])} to {_fmt_num(am['height'])}, "
-            f"`crown_width` from {_fmt_num(bm['crown_width'])} to {_fmt_num(am['crown_width'])}, "
-            f"and `width_max` from {_fmt_num(bm['width_max'])} to {_fmt_num(am['width_max'])}."
+            f"I updated {joined} in the prelude{goal_clause} while keeping the existing "
+            "branching productions and rule topology unchanged."
         )
     elif op == "param_settings":
         setting = str(metadata.get("setting", "settings"))
         old_v = metadata.get("old")
         new_v = metadata.get("new")
         rationale = (
-            f"I adjusted `{setting}` in the `settings` block from `{old_v}` to `{new_v}` while "
-            f"leaving the branching productions intact. The updated geometry moves `height` from "
-            f"{_fmt_num(bm['height'])} to {_fmt_num(am['height'])} and `crown_width` from "
-            f"{_fmt_num(bm['crown_width'])} to {_fmt_num(am['crown_width'])}."
+            f"I adjusted `{setting}` in the `settings` block from `{old_v}` to `{new_v}`"
+            f"{goal_clause} while leaving the branching productions intact."
         )
     elif op == "param_fn_const":
         fn_name = str(metadata.get("fn", "helper"))
         old_v = _fmt_num(float(metadata.get("old", 0.0)))
         new_v = _fmt_num(float(metadata.get("new", 0.0)))
         rationale = (
-            f"I tuned the shaping constant in `fn {fn_name}` from `{old_v}` to `{new_v}` without "
-            f"altering the production topology. That brings `height` to {_fmt_num(am['height'])} "
-            f"(from {_fmt_num(bm['height'])}) and `crown_width` to {_fmt_num(am['crown_width'])} "
-            f"(from {_fmt_num(bm['crown_width'])})."
+            f"I tuned the shaping constant in `fn {fn_name}` from `{old_v}` to `{new_v}`"
+            f"{goal_clause} without altering the production topology."
         )
     else:
         rationale = (
-            f"I updated the parameters to achieve `height={_fmt_num(am['height'])}` and "
-            f"`crown_width={_fmt_num(am['crown_width'])}` while preserving the branching rules."
+            f"I updated the prelude parameters{goal_clause} while preserving the branching rules."
         )
 
     return f"{rationale}\n\n```rp\n{after_source.rstrip()}\n```"
@@ -959,9 +964,12 @@ def build_struct_edit_assistant_turn(
     *,
     override: CaptionOverride | None = None,
 ) -> str:
-    """Generate concise 2–3 sentence grounded assistant response for `struct_edit`."""
-    bm = extract_geom_metrics(before_stats)
-    am = extract_geom_metrics(after_stats)
+    """Generate concise 2–3 sentence grounded assistant response for `struct_edit`.
+
+    Focuses on the concrete grammar edit without fabricating exact post-compile `stats`
+    telemetry before compilation.
+    """
+    del before_stats, after_stats
 
     if override and override.assistant_rationale:
         rationale = override.assistant_rationale
@@ -973,80 +981,67 @@ def build_struct_edit_assistant_turn(
         ]
         rtxt = ", ".join(f"`{r}`" for r in rules[:3]) or "the branching productions"
         rationale = (
-            f"I introduced stochastic `weight` alternatives on {rtxt} so each RNG seed explores "
-            f"natural branching variations. The height ({_fmt_num(am['height'])}) and crown width "
-            f"({_fmt_num(am['crown_width'])}) stay aligned with the starter."
+            f"I introduced stochastic `weight` alternatives on {rtxt} so different RNG seeds "
+            "produce distinct organic branching silhouettes while keeping the overall scaffold "
+            "and proportions aligned with the starter."
         )
     elif op == "struct_add_weight":
         target_rule = str(metadata.get("target_rule", "branch"))
         rationale = (
-            f"I split `{target_rule}` into `weight` alternatives (0.55 / 0.45) to add controlled "
-            f"multi-seed asymmetry without destabilizing the scaffold. Overall dimensions remain "
-            f"at `height={_fmt_num(am['height'])}` and `crown_width={_fmt_num(am['crown_width'])}`."
+            f"I split `{target_rule}` into stochastic `weight` alternatives (0.55 / 0.45) to add "
+            "controlled multi-seed asymmetry while preserving the starter scale and structure."
         )
     elif op == "struct_inline_fn":
         fn_name = str(metadata.get("inlined_fn", "helper"))
         sites = metadata.get("call_sites", 1)
         rationale = (
-            f"I factored the repeated expression across {sites} call site(s) into prelude helper "
-            f"`fn {fn_name}`. The refactored L-system reproduces identical geometry (`height="
-            f"{_fmt_num(am['height'])}`, `total_primitives={int(am['total_primitives'])}`)."
+            f"I factored the repeated shaping expression across {sites} call site(s) into a "
+            f"reusable prelude helper `fn {fn_name}`, keeping the resulting geometry unchanged."
         )
     elif op == "struct_inline_as":
         as_name = str(metadata.get("inlined_as", "Organ"))
         sites = metadata.get("call_sites", 1)
         rationale = (
             f"I extracted the repeated drawing body from {sites} site(s) into a dedicated "
-            f"`{as_name} as ...` homomorphism rule. All geometric outputs remain identical "
-            f"(`height={_fmt_num(am['height'])}`, `crown_width={_fmt_num(am['crown_width'])}`)."
+            f"`{as_name} as ...` homomorphism rule while preserving identical 3D geometry."
         )
     elif op == "struct_strip_query_p":
         rules = [str(r) for r in (metadata.get("stripped_rules") or [])][:3]
         rtxt = ", ".join(f"`{r}`" for r in rules) or "the active growth rules"
         rationale = (
             f"I added `?P(0, 0, 0)` query emitters and left-context `?P` boundary guards on {rtxt} "
-            f"(with a `?P(_, _, _) -> empty;` cleanup rule). This clips out-of-bounds shoots, "
-            f"shifting `min_y` from {_fmt_num(bm['min_y'])} to {_fmt_num(am['min_y'])} and "
-            f"`total_segment_length` from {_fmt_num(bm['total_segment_length'])} to "
-            f"{_fmt_num(am['total_segment_length'])}."
+            "(with a `?P(_, _, _) -> empty;` cleanup rule) so out-of-bounds shoots prune cleanly "
+            "while keeping the interior canopy intact."
         )
     elif op == "struct_truncate_order":
         target_rule = str(metadata.get("target_rule", "twig"))
         rationale = (
-            f"I extended `{target_rule}` with an additional branching tier so `max_branch_order` "
-            f"grows from {int(bm['max_branch_order'])} to {int(am['max_branch_order'])}. "
-            f"Axial segments rise from {int(bm['axial_segment_count'])} to "
-            f"{int(am['axial_segment_count'])} while preserving the trunk and main boughs."
+            f"I extended `{target_rule}` with an additional higher-order lateral twig tier to "
+            "populate finer axial branches while preserving the trunk and primary scaffold."
         )
     elif op == "struct_strip_gc_organs":
         organs = [str(o) for o in (metadata.get("stripped_organs") or [])][:3]
         otxt = ", ".join(f"`{o}`" for o in organs) or "the terminal organ rules"
         rationale = (
             f"I added closed pinched `StartGC` + `ContourCircle` organ rules ({otxt}) onto the "
-            f"fruiting/terminal nodes. That raises `gc_count` from {int(bm['gc_count'])} to "
-            f"{int(am['gc_count'])} while keeping `height={_fmt_num(am['height'])}`."
+            "terminal branch nodes while leaving the woody skeleton and proportions intact."
         )
     elif op == "struct_poly_gc_swap":
         target_rule = str(metadata.get("target_rule", "leaf"))
         contour = str(metadata.get("contour", "ContourCup"))
         if metadata.get("swap_direction") == "poly_to_gc":
             rationale = (
-                f"I replaced the `{target_rule}` polygon leaves with swept `StartGC` + `{contour}` "
-                f"generalized-cylinder blades. `gc_count` rises from {int(bm['gc_count'])} to "
-                f"{int(am['gc_count'])} and `polygon_count` drops from {int(bm['polygon_count'])} "
-                f"to {int(am['polygon_count'])}."
+                f"I upgraded the `{target_rule}` flat polygon leaves to swept `StartGC` + "
+                f"`{contour}` generalized-cylinder blades while preserving the branching frame."
             )
         else:
             rationale = (
-                f"I simplified the swept GC blades in `{target_rule}` into lightweight `{{ . }}` "
-                f"polygon leaves. `polygon_count` rises from {int(bm['polygon_count'])} to "
-                f"{int(am['polygon_count'])} and `gc_count` drops from {int(bm['gc_count'])} to "
-                f"{int(am['gc_count'])}."
+                f"I simplified the swept generalized-cylinder blades in `{target_rule}` into "
+                "lightweight `{ . }` polygon leaves while keeping the canopy proportions intact."
             )
     else:
         rationale = (
-            f"I applied the structural edit, producing `height={_fmt_num(am['height'])}` and "
-            f"`crown_width={_fmt_num(am['crown_width'])}`."
+            "I applied the requested structural grammar edit while preserving core proportions."
         )
 
     return f"{rationale}\n\n```rp\n{after_source.rstrip()}\n```"
@@ -1302,12 +1297,11 @@ def build_generation_assistant_turn(
         rationale = override.assistant_rationale
     else:
         feat_clause = f" using {feat_list}" if feat_list else ""
+        orders = int(m["max_branch_order"]) + 1
         rationale = (
-            f"I designed a complete 3D {source.title} L-system{feat_clause} with clean prelude "
-            f"parameters and balanced 3D branching across {int(m['max_branch_order']) + 1} "
-            f"order(s). It produces `height={_fmt_num(m['height'])}`, "
-            f"`crown_width={_fmt_num(m['crown_width'])}`, and {int(m['total_primitives'])} "
-            "primitives with zero warnings."
+            f"I designed a complete 3D {source.title} L-system{feat_clause} with semantic prelude "
+            f"parameters, tapered woody/stem proportions, and balanced 3D structure across "
+            f"{orders} branching order(s) matching the requested dimensions and features."
         )
     return f"{rationale}\n\n```rp\n{source_text.rstrip()}\n```"
 
@@ -1335,7 +1329,7 @@ def build_repair_fix_turn(
     override: CaptionOverride | None = None,
 ) -> str:
     """Build concise (`train=True`) Turn 2 repair explanation + fixed `.rp` block."""
-    m = extract_geom_metrics(clean_stats)
+    del clean_stats
     if override and override.assistant_rationale:
         rationale = override.assistant_rationale
     else:
@@ -1391,9 +1385,8 @@ def build_repair_fix_turn(
         )
         rationale = (
             f"The previous attempt failed with {code_str} (`{fault_kind}`). "
-            f"I {fix_desc} so the `.rp` compiles cleanly with 0 warnings and produces "
-            f"`height={_fmt_num(m['height'])}`, `crown_width={_fmt_num(m['crown_width'])}`, "
-            f"and {int(m['total_primitives'])} primitives."
+            f"I {fix_desc} so the `.rp` compiles cleanly with 0 warnings and stays within "
+            "the derivation and primitive budgets."
         )
     return f"{rationale}\n\n```rp\n{clean_source.rstrip()}\n```"
 
@@ -1415,33 +1408,72 @@ def build_critique_accept_turn(
             body = f"{body}\n<ACCEPT/>"
         return body
 
-    visual_note = (
-        "The 2x2 contact sheet shows balanced 3D silhouette spread from all four views "
-        "with clean proportions."
+    visual_choices = (
+        [
+            "The 2x2 renders show a cohesive 3D silhouette across front, side, iso, and top views.",
+            "All four contact-sheet views show clean branching proportions and visible foliage.",
+            "Visual check of the contact sheet confirms balanced 3D spread with no artifacts.",
+            "The multi-view renders match the requested silhouette and proportion shifts cleanly.",
+        ]
         if has_image
-        else "The morphology telemetry confirms balanced 3D extent and clean proportions."
+        else [
+            "The morphology metrics confirm balanced 3D extent and clean proportions.",
+            "The reported dimensions and primitive counts confirm the target morphology.",
+            "Geometry stats verify clean grounding, branching spread, and zero warnings.",
+        ]
     )
+    visual_note = rng.choice(visual_choices)
+
     if starter_stats is not None:
         sm = extract_geom_metrics(starter_stats)
-        delta_line = (
-            f"Compared to the starter, `height` moved from {_fmt_num(sm['height'])} to "
-            f"{_fmt_num(m['height'])} and `crown_width` moved from {_fmt_num(sm['crown_width'])} "
-            f"to {_fmt_num(m['crown_width'])}, with {int(m['total_primitives'])} primitives "
-            "and 0 warnings."
-        )
+        h_ratio = (m["height"] / sm["height"]) if sm["height"] > 1e-6 else 1.0
+        cw_ratio = (m["crown_width"] / sm["crown_width"]) if sm["crown_width"] > 1e-6 else 1.0
+        delta_choices = [
+            (
+                f"Verified against the starter: `height` moved {_fmt_num(sm['height'])} -> "
+                f"{_fmt_num(m['height'])} ({h_ratio:.2f}x) and `crown_width` moved "
+                f"{_fmt_num(sm['crown_width'])} -> {_fmt_num(m['crown_width'])} ({cw_ratio:.2f}x), "
+                f"with {int(m['total_primitives'])} primitives and 0 warnings."
+            ),
+            (
+                f"Telemetry confirms the requested edit landed cleanly (`height` {h_ratio:.2f}x "
+                f"at {_fmt_num(m['height'])}, `crown_width` {cw_ratio:.2f}x at "
+                f"{_fmt_num(m['crown_width'])}, `width_max={_fmt_num(m['width_max'])}`, 0 warn)."
+            ),
+            (
+                f"Stats show `height={_fmt_num(m['height'])}` (vs {_fmt_num(sm['height'])} base), "
+                f"`crown_width={_fmt_num(m['crown_width'])}` (vs {_fmt_num(sm['crown_width'])}), "
+                f"`gc_count={int(m['gc_count'])}`, and 0 warnings."
+            ),
+        ]
+        delta_line = rng.choice(delta_choices)
     else:
-        delta_line = (
-            f"Telemetry confirms `height={_fmt_num(m['height'])}`, "
-            f"`crown_width={_fmt_num(m['crown_width'])}`, "
-            f"`aspect_ratio={_fmt_num(m['aspect_ratio'])}`, "
-            f"and {int(m['total_primitives'])} primitives with 0 warnings."
-        )
+        delta_choices = [
+            (
+                f"Verified telemetry: `height={_fmt_num(m['height'])}`, "
+                f"`crown_width={_fmt_num(m['crown_width'])}`, "
+                f"`aspect_ratio={_fmt_num(m['aspect_ratio'])}`, "
+                f"{int(m['total_primitives'])} primitives, 0 warnings."
+            ),
+            (
+                f"Stats fall squarely inside the target bounds (`height={_fmt_num(m['height'])}`, "
+                f"`crown_width={_fmt_num(m['crown_width'])}`, `min_y={_fmt_num(m['min_y'])}`, "
+                f"`max_branch_order={int(m['max_branch_order'])}`, 0 warnings)."
+            ),
+            (
+                f"Measured geometry (`height={_fmt_num(m['height'])}`, "
+                f"`aspect_ratio={_fmt_num(m['aspect_ratio'])}`, `gc_count={int(m['gc_count'])}`, "
+                f"`total_primitives={int(m['total_primitives'])}`) satisfies every constraint."
+            ),
+        ]
+        delta_line = rng.choice(delta_choices)
 
     closing = rng.choice(
         [
-            "All requested constraints and botanical proportions are satisfied.",
-            "Every geometric and structural requirement is met cleanly.",
-            "The model satisfies the instruction with no warnings or artifacts.",
+            "Every target metric and preservation constraint is satisfied.",
+            "No further refinement is needed; all requested features and bounds are met.",
+            "All geometric, structural, and visual requirements pass with zero warnings.",
+            "The model meets every quantitative target and botanical proportion cleanly.",
         ]
     )
     return f"{delta_line} {visual_note} {closing}\n<ACCEPT/>"
@@ -1455,37 +1487,63 @@ def build_critique_refine_turn(
     *,
     starter_stats: Mapping[str, Any] | None = None,
     detail_hint: str = "",
+    failed_metrics: Sequence[str] = (),
+    geometry_invariant: bool = False,
     has_image: bool = False,
     override: CaptionOverride | None = None,
 ) -> str:
-    """Generate a concise grounded Critique refinement turn (`train=True`) fixing Turn 1."""
+    """Generate a concise grounded Critique refinement turn (`train=True`) fixing Turn 1.
+
+    References ONLY Turn 1's actual observed `stats` (and starter baseline when editing)
+    plus the concrete parameter/grammar adjustment — never fabricating post-Turn-2 `stats`.
+    """
+    del target_stats
     m1 = extract_geom_metrics(turn1_stats)
-    mt = extract_geom_metrics(target_stats)
 
     if override and override.critique_rationale:
         rationale = override.critique_rationale
     else:
         obs_src = "contact sheet and stats telemetry" if has_image else "stats telemetry"
-        if kind == "param_undershoot":
+        if kind == "param_noop":
+            rationale = (
+                f"Checking the {obs_src}, Turn 1 left the starter unchanged and under-shot the "
+                f"target edit (`height={_fmt_num(m1['height'])}`, "
+                f"`crown_width={_fmt_num(m1['crown_width'])}`, "
+                f"`width_max={_fmt_num(m1['width_max'])}` are still at 1.00x starter). "
+                f"I applied the required adjustments to {detail_hint or 'the prelude parameters'} "
+                "so every requested target metric moves into range while keeping the rules intact."
+            )
+        elif kind == "param_undershoot":
             rationale = (
                 f"Checking the {obs_src}, Turn 1 under-shot the target edit "
                 f"(`height={_fmt_num(m1['height'])}`, `crown_width={_fmt_num(m1['crown_width'])}`, "
                 f"`width_max={_fmt_num(m1['width_max'])}`). "
-                f"I pushed {detail_hint or 'the prelude parameters'} the rest of the way so the "
-                f"refined model reaches `height={_fmt_num(mt['height'])}`, "
-                f"`crown_width={_fmt_num(mt['crown_width'])}`, "
-                f"and `width_max={_fmt_num(mt['width_max'])}`."
+                f"I pushed {detail_hint or 'the prelude parameters'} further so all requested "
+                "target proportions land cleanly without altering the branching topology."
             )
         elif kind == "struct_incomplete":
             rationale = (
-                f"Reviewing the {obs_src}, Turn 1 did not yet complete the requested structural "
-                f"change ({detail_hint or 'missing target feature'}; "
-                f"`gc_count={int(m1['gc_count'])}`, "
+                f"Reviewing the {obs_src} alongside the current `.rp`, Turn 1 did not yet "
+                f"complete the requested structural change "
+                f"({detail_hint or 'missing target feature'}; "
+                f"observed `gc_count={int(m1['gc_count'])}`, "
+                f"`polygon_count={int(m1['polygon_count'])}`, "
                 f"`max_branch_order={int(m1['max_branch_order'])}`, "
                 f"`min_y={_fmt_num(m1['min_y'])}`). "
-                f"I updated the grammar to achieve `gc_count={int(mt['gc_count'])}`, "
-                f"`max_branch_order={int(mt['max_branch_order'])}`, "
-                f"and `min_y={_fmt_num(mt['min_y'])}`."
+                "I updated the `.rp` grammar to implement the missing structural feature cleanly "
+                "while preserving the core scaffold."
+            )
+        elif kind == "gen_scale_miss":
+            failed_clause = (
+                f" on {', '.join(f'`{fm}`' for fm in failed_metrics)}" if failed_metrics else ""
+            )
+            rationale = (
+                f"Comparing the {obs_src} against the requested bounds, Turn 1 missed the target "
+                f"scale{failed_clause} (`height={_fmt_num(m1['height'])}`, "
+                f"`crown_width={_fmt_num(m1['crown_width'])}`, "
+                f"`aspect_ratio={_fmt_num(m1['aspect_ratio'])}`). "
+                f"I rescaled {detail_hint or 'the prelude length and spread parameters'} so the "
+                "plant's dimensions land squarely inside every requested range."
             )
         elif kind == "gen_query_p_overshoot":
             rationale = (
@@ -1493,10 +1551,8 @@ def build_critique_refine_turn(
                 f"shoots overshoot the requested boundary (`min_y={_fmt_num(m1['min_y'])}`, "
                 f"`crown_width={_fmt_num(m1['crown_width'])}`, "
                 f"`total_primitives={int(m1['total_primitives'])}`). "
-                f"I restored {detail_hint or 'environmental `?P` boundary pruning'} so shoots "
-                f"clip cleanly (`min_y={_fmt_num(mt['min_y'])}`, "
-                f"`crown_width={_fmt_num(mt['crown_width'])}`, "
-                f"`total_primitives={int(mt['total_primitives'])}`)."
+                f"I added {detail_hint or 'environmental `?P` boundary pruning'} so shoots "
+                "clip cleanly at the boundary while preserving interior fullness."
             )
         else:
             rationale = (
@@ -1504,17 +1560,23 @@ def build_critique_refine_turn(
                 f"(`max_branch_order={int(m1['max_branch_order'])}`, "
                 f"`total_primitives={int(m1['total_primitives'])}`, "
                 f"`gc_count={int(m1['gc_count'])}`). "
-                f"I added the missing {detail_hint or 'structural detail'} to reach "
-                f"`max_branch_order={int(mt['max_branch_order'])}`, "
-                f"`total_primitives={int(mt['total_primitives'])}`, "
-                f"and `gc_count={int(mt['gc_count'])}`."
+                f"I added the missing {detail_hint or 'structural detail'} to complete the "
+                "requested botanical form and feature set."
             )
-        if starter_stats is not None and detail_hint and "starter" not in rationale:
+        if starter_stats is not None and "starter" not in rationale:
             sm = extract_geom_metrics(starter_stats)
-            rationale += (
-                f" Relative to starter (`height={_fmt_num(sm['height'])}`, "
-                f"`crown_width={_fmt_num(sm['crown_width'])}`), the edit lands on target."
-            )
+            if geometry_invariant:
+                rationale += (
+                    f" Overall dimensions remain invariant relative to starter "
+                    f"(`height={_fmt_num(sm['height'])}`, "
+                    f"`crown_width={_fmt_num(sm['crown_width'])}`)."
+                )
+            else:
+                rationale += (
+                    f" Relative to starter (`height={_fmt_num(sm['height'])}`, "
+                    f"`crown_width={_fmt_num(sm['crown_width'])}`), "
+                    "this moves the edit onto target."
+                )
 
     return f"{rationale}\n\n```rp\n{target_source.rstrip()}\n```"
 

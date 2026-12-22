@@ -21,7 +21,7 @@ Heavy ML packages (`unsloth`, `trl`, `transformers>=5.0`, `peft`, `bitsandbytes`
   content + closing `<|im_end|>` EOS tokens contribute to cross-entropy loss.
 - **Zero-truncation gate:** Training hard-fails before step 1 if *any* SFT example exceeds
   `max_seq_length` (`22528` for real Qwen3.5 BPE on Prompt Pack v2 + multi-turn `.rp`) or *any*
-  GRPO prompt exceeds `max_prompt_length` (`12800`).
+  GRPO prompt exceeds `max_prompt_length` (`14336`).
 
 ---
 
@@ -67,33 +67,34 @@ runtime), stage your validated dataset tarball from Google Drive to `/content/` 
 either ablation:
 
 - **`sft_v1a_45`:** 45 `corpus/` train families only (ablation baseline).
-- **`sft_v1b_210`:** Full ~200–250 species (`45` `corpus/` train + `synth_corpus/`).
+- **`sft_v1b_210`:** Initial full 210-species run (`45` `corpus/` train + `165` `synth_corpus/`, 2.0 epochs).
+- **`sft_v1c_210`:** Full 210-species run with Option A dataset, critique, and epoch (`1.25`) fixes.
 
 Direct CLI equivalent inside Colab:
 
 ```bash
 python ml/training/sft_train.py \
   --model unsloth/Qwen3.5-4B \
-  --train-jsonl /content/datasets/sft_v1b_210/train.jsonl \
-  --dev-jsonl /content/datasets/sft_v1b_210/sft_dev.jsonl \
-  --dataset-dir /content/datasets/sft_v1b_210 \
-  --output-dir /content/outputs/sft_v1b_210 \
-  --save-to-drive-dir /content/drive/MyDrive/RubberPlant_BP5/runs/sft_v1b_210/checkpoints \
+  --train-jsonl /content/datasets/sft_v1c_210/train.jsonl \
+  --dev-jsonl /content/datasets/sft_v1c_210/sft_dev.jsonl \
+  --dataset-dir /content/datasets/sft_v1c_210 \
+  --output-dir /content/outputs/sft_v1c_210 \
+  --save-to-drive-dir /content/drive/MyDrive/RubberPlant_BP5/runs/sft_v1c_210/checkpoints \
   --max-seq-length 22528 \
-  --epochs 2 \
+  --epochs 1.25 \
   --lr 1e-4 \
   --grad-accum 16 \
   --lora-r 32 \
   --lora-alpha 64 \
   --save-steps 100 \
   --seed 42 \
-  --run-name sft_v1b_210 \
+  --run-name sft_v1c_210 \
   --verify-prompt-pack \
   --resume-from-checkpoint auto \
-  --merge-bf16-dir /content/merged/sft_v1b_210_bf16
+  --merge-bf16-dir /content/merged/sft_v1c_210_bf16
 ```
 
-*(22528 covers 100% of `sft_v1b_210` and `sft_v1a_45` on both L4 24 GB and A100 40/80 GB.)*
+*(22528 covers 100% of `sft_v1c_210`, `sft_v1b_210`, and `sft_v1a_45` on both L4 24 GB and A100 40/80 GB.)*
 
 ---
 
@@ -126,7 +127,7 @@ python ml/training/grpo_train.py \
   --cli-workers 4 \
   --output-dir /content/outputs/grpo_v1 \
   --save-to-drive-dir /content/drive/MyDrive/RubberPlant_BP5/runs/grpo_v1/checkpoints \
-  --max-prompt-length 12800 \
+  --max-prompt-length 14336 \
   --max-completion-length 3072 \
   --num-generations 4 \
   --beta 0.04 \
