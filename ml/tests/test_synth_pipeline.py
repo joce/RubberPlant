@@ -1658,9 +1658,10 @@ def test_p0_4_and_p0_5_critique_refine_gc_direction_query_p_and_undershoot() -> 
             for cand in qp_candidates
             if worker.mutate(cand.source_text, "struct_strip_query_p", seed=1).ok
         )
-        # Pick a species whose `struct_poly_gc_swap` specifically runs `gc_to_poly`
+        # Pick a normal-length species whose `struct_poly_gc_swap` runs `gc_to_poly`
+        # (and fits the 11,500-token 2-turn Critique budget without AlphaRename).
         gc_blade_arch = gc_blade_candidates[0]
-        for cand in gc_blade_candidates:
+        for cand in sorted(gc_blade_candidates, key=lambda c: len(c.source_text)):
             probe = worker.mutate(cand.source_text, "struct_poly_gc_swap", seed=1)
             if probe.ok and probe.metadata.get("swap_direction") == "gc_to_poly":
                 gc_blade_arch = cand
@@ -1878,3 +1879,288 @@ def test_codex_extra_repair_verifies_fixed_source_and_rebuild_removes_stale_spli
     assert not stale_dev.exists(), "stale sft_dev.jsonl must be removed when sft_dev_count == 0"
     val_rep = validate_synth_dataset(out_dir, repo_root=REPO_ROOT)
     assert val_rep.ok, val_rep.errors
+
+
+def test_option_a_draft_prose_no_fabricated_stats_and_critique_diversity() -> None:
+    """Option A: Draft/repair prose never fabricates post-compile stats; critique accepts vary."""
+    from rubberplant_ai.synth.captions import (
+        build_generation_assistant_turn,
+        build_param_edit_assistant_turn,
+        build_repair_fix_turn,
+        build_struct_edit_assistant_turn,
+    )
+    from rubberplant_ai.synth.sources import SourceArchetype
+
+    arch = SourceArchetype(
+        family_id="conifer_test_spruce",
+        origin="synth_corpus",
+        category="conifers",
+        source_path=REPO_ROOT / "synth_corpus/archetypes/conifer_stone_pine.rp",
+        base_dir=".",
+        title="test spruce",
+        description="Conical evergreen conifer with tiered whorls.",
+        source_text=CLEAN_RP_A,
+        default_seed=0,
+        tunable_params={},
+    )
+    b_stats = {
+        "geometry": {
+            "height": 4.0,
+            "crown_width": 2.5,
+            "aspect_ratio": 1.6,
+            "segment_count": 60,
+            "polygon_count": 20,
+            "gc_count": 0,
+            "surface_count": 0,
+            "width_max": 0.2,
+            "total_segment_length": 15.0,
+            "bbox": {"min": [-1.25, 0.0, -1.25], "max": [1.25, 4.0, 1.25]},
+        }
+    }
+    a_stats = {
+        "geometry": {
+            "height": 5.4,
+            "crown_width": 2.6,
+            "aspect_ratio": 2.08,
+            "segment_count": 75,
+            "polygon_count": 20,
+            "gc_count": 12,
+            "surface_count": 0,
+            "width_max": 0.28,
+            "total_segment_length": 21.0,
+            "bbox": {"min": [-1.3, 0.0, -1.3], "max": [1.3, 5.4, 1.3]},
+        }
+    }
+
+    p_turn = build_param_edit_assistant_turn(
+        "param_let_single",
+        {"changes": [{"name": "trunk_h", "old": 4.0, "new": 5.4}]},
+        b_stats,
+        a_stats,
+        CLEAN_RP_A,
+    )
+    p_prose = p_turn.split("```rp")[0]
+    assert "trunk_h" in p_prose
+    assert "height=" not in p_prose and "from 4 to 5.4" not in p_prose
+
+    s_turn = build_struct_edit_assistant_turn(
+        "struct_add_weight", {"target_rule": "Branch"}, b_stats, a_stats, CLEAN_RP_A
+    )
+    s_prose = s_turn.split("```rp")[0]
+    assert "`Branch`" in s_prose and "weight" in s_prose
+    assert "height=" not in s_prose and "crown_width=" not in s_prose
+
+    g_turn = build_generation_assistant_turn(arch, a_stats, CLEAN_RP_A)
+    g_prose = g_turn.split("```rp")[0]
+    assert "height=" not in g_prose and "primitives" not in g_prose
+
+    r_turn = build_repair_fix_turn(
+        "fault_syntax",
+        {"fault_kind": "missing_semicolon", "error_codes": ["RP0002"]},
+        "compile_error",
+        ["error RP0002: expected ';'"],
+        a_stats,
+        CLEAN_RP_A,
+    )
+    r_prose = r_turn.split("```rp")[0]
+    assert "RP0002" in r_prose and "height=" not in r_prose
+
+    # Critique accept turns vary phrasing across seeds rather than one verbatim rubber-stamp
+    accepts = {
+        build_critique_accept_turn(
+            a_stats, starter_stats=b_stats, has_image=True, rng=random.Random(s)
+        )
+        for s in range(20)
+    }
+    assert len(accepts) >= 6
+
+    # New refine modes (`param_noop`, `struct_incomplete`, `gen_scale_miss`) cite Turn 1 telemetry
+    noop_turn = build_critique_refine_turn(
+        "param_noop", b_stats, a_stats, CLEAN_RP_A, starter_stats=b_stats, detail_hint="`trunk_h`"
+    )
+    assert "unchanged" in noop_turn and "under-shot" in noop_turn
+    assert "height=5.4" not in noop_turn.split("```rp")[0]
+
+    scale_turn = build_critique_refine_turn(
+        "gen_scale_miss",
+        b_stats,
+        a_stats,
+        CLEAN_RP_A,
+        detail_hint="`trunk_h`",
+        failed_metrics=["height", "aspect_ratio"],
+    )
+    assert "missed the target scale on `height`, `aspect_ratio`" in scale_turn
+    assert "height=5.4" not in scale_turn.split("```rp")[0]
+
+    struct_inv_turn = build_critique_refine_turn(
+        "struct_incomplete",
+        b_stats,
+        b_stats,
+        CLEAN_RP_A,
+        starter_stats=b_stats,
+        detail_hint="reusable prelude `fn` helper function",
+        geometry_invariant=True,
+        has_image=True,
+    )
+    struct_prose = struct_inv_turn.split("```rp")[0]
+    assert "and stats telemetry and current" not in struct_prose
+    assert "alongside the current `.rp`" in struct_prose
+    assert "remain invariant relative to starter" in struct_prose
+    assert "moves the edit onto target" not in struct_prose
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not _has_live_cli(), reason="rubberplant CLI binary not built")
+def test_option_a_generation_no_alpha_rename_and_critique_refine_modes(tmp_path: Path) -> None:
+    """Option A: no AlphaRename/abop_example on gen, clean refine modes, and P1 regressions."""
+    cli = resolve_cli_binary(repo_root=REPO_ROOT).argv
+    out_dir = tmp_path / "opt_a_check"
+    cfg = SynthBuildConfig(
+        out_dir=out_dir,
+        seed=901,
+        target_sft=40,
+        target_grpo=9,
+        target_sft_dev=5,
+        ablation_45_only=False,
+        workers=2,
+        render=False,
+        cli_binary=cli,
+        repo_root=REPO_ROOT,
+    )
+    build_synth_dataset(cfg)
+    val_rep = validate_synth_dataset(out_dir, repo_root=REPO_ROOT)
+    assert val_rep.ok, val_rep.errors
+
+    train_sft = load_sft_jsonl(
+        out_dir / "train.jsonl", verify_prompt_pack=True, repo_root=REPO_ROOT
+    )
+    gen_recs = [r for r in train_sft if r.task_kind == "generation"]
+    assert gen_recs
+    for rec in gen_recs:
+        assert "AlphaRename" not in rec.provenance.mutation_ops, (
+            f"generation record {rec.id} must not use AlphaRename"
+        )
+        assert rec.provenance.origin != "abop_example", (
+            f"generation record {rec.id} must prefer rich 3D species over abop_example"
+        )
+
+    # P2-2: generation-mode repair must never leak AlphaRename symbols
+    for rec in train_sft:
+        if rec.task_kind == "repair":
+            t1_user_text = next(p.text for p in rec.messages[1].parts if p.type == "text")
+            if t1_user_text.startswith("Task: Generate"):
+                assert "AlphaRename" not in rec.provenance.mutation_ops, (
+                    f"gen-mode repair {rec.id} leaked AlphaRename"
+                )
+
+    crit_recs = [r for r in train_sft if r.task_kind == "critique"]
+    assert len(crit_recs) >= 6
+    n_accept = sum(
+        1
+        for r in crit_recs
+        if any("<ACCEPT/>" in p.text for p in r.messages[-1].parts if p.type == "text")
+    )
+    n_refine = len(crit_recs) - n_accept
+    assert n_accept >= 1
+    assert n_refine > n_accept, (
+        f"expected refine-majority critique split (~75/25), got {n_refine} vs {n_accept}"
+    )
+
+    # Verify Strategy A1 (partial-axis truth), A2 (struct_incomplete + gc_to_poly contour),
+    # and B1 (gen_scale_miss yield & scale-metric truthfulness) directly against live CLI.
+    import re
+
+    from rubberplant_ai.corpus.let_params import parse_top_level_lets
+
+    pack = _pack_v2()
+    ctx = load_heldout_gate_context(REPO_ROOT)
+    banned = ctx.gen_banned_tokens | UNSEEN_BENCH_BANNED_TOKENS
+    inv = load_training_sources(repo_root=REPO_ROOT, ablation_45_only=False, seed=42)
+    with CliWorker(repo_root=REPO_ROOT, timeout_s=15.0) as worker:
+        prep = _prepare_single_source(
+            worker, inv.train_sources[0], repo_root=REPO_ROOT, budget=DEFAULT_BUDGET
+        )
+        assert prep is not None
+        found_struct_inc = False
+        found_gen_scale = False
+        found_param_ref = False
+        for seed in range(1, 60):
+            draft, _ = _build_critique_candidate(
+                worker,
+                prep=prep,
+                want_accept=False,
+                job_seed=seed,
+                pack=pack,
+                repo_root=REPO_ROOT,
+                budget=DEFAULT_BUDGET,
+                render=False,
+                banned_tokens=banned,
+                captions={},
+            )
+            if draft is None:
+                continue
+            t1_u = draft.payload["messages"][1]["parts"][0]["text"]
+            t1_a = draft.payload["messages"][2]["parts"][0]["text"]
+            t2_a = draft.payload["messages"][4]["parts"][0]["text"]
+            t2_prose = t2_a.split("```rp")[0]
+
+            # P1-1: never emit invalid `StartGC` + `polygon` instruction
+            assert "`StartGC` + `polygon`" not in t1_u
+            assert "`StartGC` and `polygon`" not in t1_u
+
+            if "did not yet complete the requested structural change" in t2_prose:
+                assert t1_u.startswith("Task: Edit the `.rp` L-system")
+                found_struct_inc = True
+            elif "missed the target scale on " in t2_prose:
+                assert any(
+                    m in t2_prose for m in ("`height`", "`crown_width`", "`aspect_ratio`")
+                )
+                assert draft.payload["provenance"]["mutation_ops"] == ["GenScaleMiss"]
+                found_gen_scale = True
+            elif "I pushed " in t2_prose:
+                # P1-3: every parameter claimed to be pushed must actually differ Turn 1 -> Turn 2
+                t1_rp = t1_a.split("```rp\n", 1)[1].rsplit("\n```", 1)[0]
+                t2_rp = t2_a.split("```rp\n", 1)[1].rsplit("\n```", 1)[0]
+                t1_lets = parse_top_level_lets(t1_rp)
+                t2_lets = parse_top_level_lets(t2_rp)
+                pushed_seg = t2_prose.split("I pushed ", 1)[1].split(" further", 1)[0]
+                for tok in re.findall(r"`([A-Za-z_][A-Za-z0-9_]*)`", pushed_seg):
+                    if tok in t1_lets and tok in t2_lets:
+                        assert t1_lets[tok].value != t2_lets[tok].value, (
+                            f"seed={seed}: claimed pushing `{tok}` which was unchanged Turn 1->2"
+                        )
+                found_param_ref = True
+
+            if found_struct_inc and found_gen_scale and found_param_ref:
+                break
+
+        assert found_struct_inc, "expected at least one struct_incomplete Critique Refine"
+        assert found_gen_scale, "expected at least one gen_scale_miss Critique Refine"
+        assert found_param_ref, "expected at least one param_undershoot Critique Refine"
+
+        # P1-1 direct check on a ContourCup/ContourV species (e.g. desert_opuntia_pads)
+        opuntia = next(
+            (s for s in inv.train_sources if s.family_id == "desert_opuntia_pads"), None
+        )
+        if opuntia is not None:
+            op_prep = _prepare_single_source(
+                worker, opuntia, repo_root=REPO_ROOT, budget=DEFAULT_BUDGET
+            )
+            assert op_prep is not None
+            for seed in range(1, 50):
+                draft, _ = _build_critique_candidate(
+                    worker,
+                    prep=op_prep,
+                    want_accept=False,
+                    job_seed=seed,
+                    pack=pack,
+                    repo_root=REPO_ROOT,
+                    budget=DEFAULT_BUDGET,
+                    render=False,
+                    banned_tokens=banned,
+                    captions={},
+                )
+                if draft is not None:
+                    t1_u = draft.payload["messages"][1]["parts"][0]["text"]
+                    assert "`StartGC` + `polygon`" not in t1_u
+                    assert "`StartGC` and `polygon`" not in t1_u

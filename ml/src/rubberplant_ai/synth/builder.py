@@ -48,7 +48,7 @@ from ..bridge import (
     default_cli_workers,
     find_repo_root,
 )
-from ..corpus.let_params import RpSyntaxScanError, rewrite_let_values
+from ..corpus.let_params import RpSyntaxScanError, parse_top_level_lets, rewrite_let_values
 from ..corpus.similarity import normalize_rules_tokens
 from .captions import (
     UNSEEN_BENCH_BANNED_TOKENS,
@@ -138,11 +138,11 @@ _OP_PROVENANCE_NAME: dict[str, str] = {
 }
 
 SFT_SLICE_WEIGHTS: dict[str, float] = {
-    "param_edit": 0.22,
+    "param_edit": 0.20,
     "struct_edit": 0.24,
-    "generation": 0.22,
-    "repair": 0.16,
-    "critique": 0.16,
+    "generation": 0.20,
+    "repair": 0.14,
+    "critique": 0.22,
 }
 
 GRPO_SLICE_WEIGHTS: dict[str, float] = {
@@ -437,28 +437,87 @@ def _prepare_single_source(
     )
 
 
+def _eligible_struct_ops(
+    prep: PreparedSource,
+    ops: Sequence[str] = STRUCT_OPS,
+) -> list[str]:
+    """Filter structural mutators to those applicable to `prep` to avoid wasted CLI RPCs."""
+    checks: dict[str, bool] = {
+        "struct_strip_weight": "weight" in prep.features,
+        "struct_add_weight": "weight" not in prep.features,
+        "struct_inline_fn": "fn" in prep.features,
+        "struct_inline_as": "as" in prep.features,
+        "struct_strip_query_p": "?P" in prep.features,
+        "struct_truncate_order": prep.max_branch_order >= 2,
+        "struct_strip_gc_organs": (
+            "StartGC" in prep.features and "ContourCircle" in prep.features
+        ),
+        "struct_poly_gc_swap": (
+            prep.has_polygon or "ContourCup" in prep.features or "ContourV" in prep.features
+        ),
+    }
+    return [op for op in ops if checks.get(op, False)]
+
+
+def _detect_blade_contour(source: str, target_rule: str = "") -> str | None:
+    """Detect the active swept-blade contour (`ContourCup` or `ContourV`) in `source`."""
+    feats = detect_rp_features(source)
+    has_cup = "ContourCup" in feats
+    has_v = "ContourV" in feats
+    if has_cup and has_v and target_rule:
+        # Prefer the contour mentioned closest to `target_rule` when both exist in the file
+        for line in source.splitlines():
+            if target_rule in line:
+                if "ContourCup" in line:
+                    return "ContourCup"
+                if "ContourV" in line:
+                    return "ContourV"
+    if has_cup:
+        return "ContourCup"
+    if has_v:
+        return "ContourV"
+    return None
+
+
+def _passes_multi_seed_distinct(
+    worker: CliWorker,
+    *,
+    assertions_raw: Sequence[Mapping[str, Any]],
+    after_source: str,
+    after_stats: Mapping[str, Any],
+    starter_source: str,
+    starter_stats: Mapping[str, Any],
+    base_dir: Path,
+    seed: int,
+    budget: ExecutionBudget,
+) -> bool:
+    """Verify any `multi_seed_distinct` assertion in `assertions_raw` passes via live CLI."""
+    ms_specs = [a for a in assertions_raw if a.get("kind") == "multi_seed_distinct"]
+    if not ms_specs:
+        return True
+    parsed_ms = _ASSERTIONS_ADAPTER.validate_python(ms_specs)
+    ms_outcomes = evaluate_assertions(
+        _GrpoEvalTask(assertions=parsed_ms, seed=seed),  # type: ignore[arg-type]
+        candidate_source=after_source,
+        candidate_stats=after_stats,
+        base_dir=base_dir,
+        cli=worker,
+        viewer=None,
+        budget=budget,
+        starter_source=starter_source,
+        starter_stats=starter_stats,
+    )
+    return bool(ms_outcomes) and all(o.passed for o in ms_outcomes)
+
+
 def _index_sources_by_struct_op(
     sources: Sequence[PreparedSource],
 ) -> dict[str, list[PreparedSource]]:
     """Pre-bucket prepared sources by structural op eligibility for fast, balanced yield."""
     buckets: dict[str, list[PreparedSource]] = {op: [] for op in STRUCT_OPS}
     for src in sources:
-        if "weight" in src.features:
-            buckets["struct_strip_weight"].append(src)
-        else:
-            buckets["struct_add_weight"].append(src)
-        if "fn" in src.features:
-            buckets["struct_inline_fn"].append(src)
-        if "as" in src.features:
-            buckets["struct_inline_as"].append(src)
-        if "?P" in src.features:
-            buckets["struct_strip_query_p"].append(src)
-        if src.max_branch_order >= 2:
-            buckets["struct_truncate_order"].append(src)
-        if "StartGC" in src.features and "ContourCircle" in src.features:
-            buckets["struct_strip_gc_organs"].append(src)
-        if src.has_polygon or "ContourCup" in src.features or "ContourV" in src.features:
-            buckets["struct_poly_gc_swap"].append(src)
+        for op in _eligible_struct_ops(src, STRUCT_OPS):
+            buckets[op].append(src)
     return buckets
 
 
@@ -639,7 +698,7 @@ def _build_param_edit_candidate(
     ops_used = [_OP_PROVENANCE_NAME[op]]
 
     # Composition order (§3.3): ParamMutate FIRST, then optional identical AlphaRename
-    if rng.random() < 0.60:
+    if rng.random() < 0.40:
         ren_seed = rng.randint(1, 2_000_000_000)
         b_ren, a_ren, m_ren, renamed_ok = _apply_alpha_rename_pair(
             worker, before_src, after_src, meta, ren_seed
@@ -800,7 +859,7 @@ def _build_struct_edit_candidate(
     ops_used: list[str] = []
 
     # For Struct*, apply optional AlphaRename FIRST so Before, After & MetadataJson align
-    if rng.random() < 0.60:
+    if rng.random() < 0.40:
         ren_seed = rng.randint(1, 2_000_000_000)
         ren_res = worker.mutate(working_src, "alpha_rename", seed=ren_seed)
         if ren_res.ok and ren_res.after:
@@ -834,23 +893,22 @@ def _build_struct_edit_candidate(
     )
 
     # For stochastic `weight` edits, verify genuine multi-seed variation in BOTH SFT and GRPO
-    if op in ("struct_add_weight", "struct_strip_weight") and not for_grpo:
-        ms_specs = [a for a in assertions_raw if a.get("kind") == "multi_seed_distinct"]
-        if ms_specs:
-            parsed_ms = _ASSERTIONS_ADAPTER.validate_python(ms_specs)
-            ms_outcomes = evaluate_assertions(
-                _GrpoEvalTask(assertions=parsed_ms, seed=arch.default_seed),  # type: ignore[arg-type]
-                candidate_source=after_src,
-                candidate_stats=after_stats,
-                base_dir=base_dir,
-                cli=worker,
-                viewer=None,
-                budget=budget,
-                starter_source=before_src,
-                starter_stats=before_stats,
-            )
-            if not ms_outcomes or not all(o.passed for o in ms_outcomes):
-                return None, "multi_seed_not_distinct"
+    if (
+        op in ("struct_add_weight", "struct_strip_weight")
+        and not for_grpo
+        and not _passes_multi_seed_distinct(
+            worker,
+            assertions_raw=assertions_raw,
+            after_source=after_src,
+            after_stats=after_stats,
+            starter_source=before_src,
+            starter_stats=before_stats,
+            base_dir=base_dir,
+            seed=arch.default_seed,
+            budget=budget,
+        )
+    ):
+        return None, "multi_seed_not_distinct"
 
     if for_grpo:
         verified_assertions = _verify_grpo_assertions_and_nontrivial(
@@ -1015,21 +1073,17 @@ def _build_generation_candidate(
     target_src = prep.formatted_source
     ops_used: list[str] = []
 
-    # Mild manifest-bounded parameter variation on higher variants for geometric diversity
-    if variant_idx >= 2 and arch.bounds_list and rng.random() < 0.50:
+    # Manifest-bounded parameter variation on variants >= 1 for geometric diversity.
+    # Deliberately NO AlphaRename on from-scratch generation targets: preserving clean
+    # semantic botanical identifiers (`trunk_h`, `petal_w`, `LeafBlade`) strongly improves
+    # 4B spatial planning and avoids opaque `_y_6` symbol leakage.
+    if variant_idx >= 1 and arch.bounds_list and rng.random() < 0.60:
         p_res = worker.mutate(
             target_src, "param_let_single", seed=job_seed, bounds=arch.bounds_list
         )
         if p_res.ok and p_res.after:
             target_src = p_res.after
             ops_used.append("ParamLetSingle")
-
-    # Alpha-rename variants > 0 (and 60% of variant 0) to prevent identifier memorization
-    if variant_idx > 0 or rng.random() < 0.60:
-        ren_res = worker.mutate(target_src, "alpha_rename", seed=job_seed + 17)
-        if ren_res.ok and ren_res.after:
-            target_src = ren_res.after
-            ops_used.append("AlphaRename")
 
     target_stats = _eval_clean_stats(
         worker, target_src, base_dir=base_dir, seed=arch.default_seed, budget=budget
@@ -1143,7 +1197,10 @@ def _build_repair_candidate(
     clean_src = prep.formatted_source
     ops_used: list[str] = []
 
-    if rng.random() < 0.50:
+    # 50% edit-mode repair (only edit-mode repair applies optional AlphaRename; generation-mode
+    # repair keeps clean semantic botanical names).
+    use_edit = bool(arch.bounds_list) and (rng.random() < 0.50)
+    if use_edit and rng.random() < 0.35:
         ren = worker.mutate(clean_src, "alpha_rename", seed=job_seed + 31)
         if ren.ok and ren.after:
             clean_src = ren.after
@@ -1175,8 +1232,6 @@ def _build_repair_candidate(
     cap_key = f"repair:{arch.family_id}:{fault_op}:{job_seed}"
     override = captions.get(cap_key)
 
-    # 50% edit-mode repair (if starter fits budget), 50% generation-mode repair
-    use_edit = rng.random() < 0.50
     starter_src: str | None = None
     starter_stats: dict[str, Any] | None = None
     turn1_user_text = ""
@@ -1206,6 +1261,9 @@ def _build_repair_candidate(
                     )
 
     if not turn1_user_text:
+        if "AlphaRename" in ops_used:
+            # Never leak AlphaRename symbols into generation-mode repair on starter fallback
+            return None, "edit_repair_starter_unavailable"
         instr, _ = build_generation_instruction_and_assertions(
             arch, clean_stats, fixed_src, rng, banned_tokens=banned_tokens
         )
@@ -1233,7 +1291,12 @@ def _build_repair_candidate(
     ok, est, reason = _check_sft_record_valid(
         messages, num_pending_images=1 if attach_starter_img else 0
     )
-    if not ok and starter_src is not None and reason == "total_token_overflow":
+    if (
+        not ok
+        and starter_src is not None
+        and reason == "total_token_overflow"
+        and "AlphaRename" not in ops_used
+    ):
         # Fall back to generation-style Turn 1 so 2-turn Repair fits under 11,500 tokens
         instr, _ = build_generation_instruction_and_assertions(
             arch, clean_stats, fixed_src, rng, banned_tokens=banned_tokens
@@ -1294,27 +1357,35 @@ def _build_critique_candidate(
     override = captions.get(cap_key)
 
     if want_accept:
-        # ~50% valid Turn 1 (train=True) -> Critique telemetry + turn1.png -> <ACCEPT/> (train=True)
-        use_edit = bool(arch.bounds_list) and (rng.random() < 0.50)
+        # ~25% of critique: valid Turn 1 (train=True) -> Critique telemetry + turn1.png -> <ACCEPT/>
+        # Cover all 3 modes (param_edit, struct_edit, generation) without AlphaRename on generation.
+        accept_roll = rng.random()
+        accept_mode = (
+            "param_edit"
+            if (arch.bounds_list and accept_roll < 0.35)
+            else ("struct_edit" if accept_roll < 0.70 else "generation")
+        )
         ops_used: list[str] = []
         starter_src: str | None = None
         starter_canonical: str | None = None
         starter_stats: dict[str, Any] | None = None
-        target_src: str
-        target_canonical: str
-        target_stats: dict[str, Any]
-        instruction: str
-        turn1_asst: str
+        target_src: str = ""
+        target_canonical: str = ""
+        target_stats: dict[str, Any] = {}
+        instruction: str = ""
+        turn1_asst: str = ""
+        built_accept = False
 
-        if use_edit:
+        if accept_mode == "param_edit":
+            op_acc = "param_let_multi" if rng.random() < 0.40 else "param_let_single"
             p_res = worker.mutate(
-                prep.formatted_source, "param_let_single", seed=job_seed, bounds=arch.bounds_list
+                prep.formatted_source, op_acc, seed=job_seed, bounds=arch.bounds_list
             )
             if p_res.ok and p_res.before and p_res.after:
                 b_src, a_src, meta = p_res.before, p_res.after, dict(p_res.metadata)
                 b_canon, a_canon = p_res.before, p_res.after
-                ops_used = ["ParamLetSingle"]
-                if rng.random() < 0.50:
+                ops_used = [_OP_PROVENANCE_NAME[op_acc]]
+                if rng.random() < 0.35:
                     b_r, a_r, m_r, ok_r = _apply_alpha_rename_pair(
                         worker, b_src, a_src, meta, job_seed + 41
                     )
@@ -1339,25 +1410,83 @@ def _build_critique_candidate(
                     target_canonical = a_canon
                     target_stats = as_
                     instruction, _ = build_param_edit_instruction(
-                        arch, "param_let_single", meta, bs, as_, rng, override=override
+                        arch, op_acc, meta, bs, as_, rng, override=override
                     )
                     turn1_asst = build_param_edit_assistant_turn(
-                        "param_let_single", meta, bs, as_, a_src, override=override
+                        op_acc, meta, bs, as_, a_src, override=override
                     )
-                else:
-                    use_edit = False
-            else:
-                use_edit = False
+                    built_accept = True
 
-        if not use_edit:
+        elif accept_mode == "struct_edit":
+            s_ops = _eligible_struct_ops(prep, STRUCT_OPS)
+            rng.shuffle(s_ops)
+            if s_ops:
+                work_s = prep.formatted_source
+                base_ops_acc: list[str] = []
+                if rng.random() < 0.35:
+                    rn = worker.mutate(work_s, "alpha_rename", seed=job_seed + 42)
+                    if rn.ok and rn.after:
+                        work_s = rn.after
+                        base_ops_acc.append("AlphaRename")
+                for s_op in s_ops:
+                    s_res = worker.mutate(work_s, s_op, seed=job_seed)
+                    if not (s_res.ok and s_res.before and s_res.after):
+                        continue
+                    b_src, a_src, meta = s_res.before, s_res.after, dict(s_res.metadata)
+                    if b_src == a_src:
+                        continue
+                    bs = _eval_clean_stats(
+                        worker, b_src, base_dir=base_dir, seed=arch.default_seed, budget=budget
+                    )
+                    as_ = _eval_clean_stats(
+                        worker, a_src, base_dir=base_dir, seed=arch.default_seed, budget=budget
+                    )
+                    if bs is None or as_ is None:
+                        continue
+                    instr_s, assertions_s = build_struct_edit_instruction_and_assertions(
+                        arch, s_op, meta, bs, as_, rng, override=override
+                    )
+                    if s_op in ("struct_add_weight", "struct_strip_weight") and not (
+                        _passes_multi_seed_distinct(
+                            worker,
+                            assertions_raw=assertions_s,
+                            after_source=a_src,
+                            after_stats=as_,
+                            starter_source=b_src,
+                            starter_stats=bs,
+                            base_dir=base_dir,
+                            seed=arch.default_seed,
+                            budget=budget,
+                        )
+                    ):
+                        continue
+                    ops_used = [*base_ops_acc, _OP_PROVENANCE_NAME[s_op]]
+                    starter_src = b_src
+                    starter_canonical = b_src
+                    starter_stats = bs
+                    target_src = a_src
+                    target_canonical = a_src
+                    target_stats = as_
+                    instruction = instr_s
+                    turn1_asst = build_struct_edit_assistant_turn(
+                        s_op, meta, bs, as_, a_src, override=override
+                    )
+                    built_accept = True
+                    break
+
+        if not built_accept:
+            # Generation-mode accept: NEVER apply AlphaRename!
             target_src = prep.formatted_source
             target_canonical = prep.formatted_source
             ops_used = []
-            if rng.random() < 0.65:
-                ren = worker.mutate(target_src, "alpha_rename", seed=job_seed + 43)
-                if ren.ok and ren.after:
-                    target_src = ren.after
-                    ops_used.append("AlphaRename")
+            if arch.bounds_list and rng.random() < 0.45:
+                p_gen = worker.mutate(
+                    target_src, "param_let_single", seed=job_seed + 43, bounds=arch.bounds_list
+                )
+                if p_gen.ok and p_gen.after:
+                    target_src = p_gen.after
+                    target_canonical = p_gen.after
+                    ops_used.append("ParamLetSingle")
             ts = _eval_clean_stats(
                 worker, target_src, base_dir=base_dir, seed=arch.default_seed, budget=budget
             )
@@ -1462,7 +1591,12 @@ def _build_critique_candidate(
             "",
         )
 
-    # ~50% Refine: under-shot Turn 1 (`train=False`) -> Critique -> refined Turn 2 (`train=True`)
+    # ~75% Refine: missed/incomplete Turn 1 (`train=False`) -> Critique -> fixed Turn 2
+    # Stratified across 4 failure modes observed on smoke/dev:
+    #   A1 (~25%): `param_undershoot` / `param_noop` (35% interp, 1-of-2 axis, or no-op)
+    #   A2 (~30%): `struct_incomplete` (Turn 1 omits requested weight/fn/as/?P/GC/twig edit)
+    #   B1 (~20%): `gen_scale_miss` (Turn 1 compiles cleanly but misses requested stats_range)
+    #   B2 (~25%): `gen_underdeveloped` / `gen_query_p_overshoot` (reverse-ablated gen refine)
     refine_mode: str = ""
     ops_used = []
     starter_src = None
@@ -1474,34 +1608,85 @@ def _build_critique_candidate(
     target_stats_ref: dict[str, Any] | None = None
     instruction_ref = ""
     detail_hint = ""
+    failed_metrics_ref: list[str] = []
+    geometry_invariant_ref = False
 
-    # Strategy A: under-shot parameter edit (interpolate 35% from old -> new via rewrite_let_values)
-    if arch.bounds_list and rng.random() < 0.55:
-        op_p = "param_let_multi" if rng.random() < 0.45 else "param_let_single"
-        p_res = worker.mutate(prep.formatted_source, op_p, seed=job_seed, bounds=arch.bounds_list)
-        if p_res.ok and p_res.before and p_res.after:
-            b_src, a_src, meta = p_res.before, p_res.after, dict(p_res.metadata)
-            changes = meta.get("changes") or []
-            overrides_35: dict[str, float] = {}
-            changed_names: list[str] = []
-            for ch in changes:
-                if isinstance(ch, Mapping) and "name" in ch and "old" in ch and "new" in ch:
-                    old_v = float(ch["old"])
-                    new_v = float(ch["new"])
-                    mid_v = old_v + 0.35 * (new_v - old_v)
-                    if abs(mid_v - old_v) > 1e-6 and abs(mid_v - new_v) > 1e-6:
-                        overrides_35[str(ch["name"])] = round(mid_v, 4)
-                        changed_names.append(str(ch["name"]))
-            if overrides_35:
-                try:
-                    t1_cand = rewrite_let_values(b_src, overrides_35)
-                except (KeyError, ValueError, RpSyntaxScanError):
-                    t1_cand = None
+    strategy_roll = rng.random()
+    if strategy_roll < 0.25:
+        strategy_order = ("param", "struct", "gen_scale", "gen_ablate")
+    elif strategy_roll < 0.55:
+        strategy_order = ("struct", "param", "gen_ablate", "gen_scale")
+    elif strategy_roll < 0.75:
+        strategy_order = ("gen_scale", "gen_ablate", "param", "struct")
+    else:
+        strategy_order = ("gen_ablate", "struct", "param", "gen_scale")
+
+    struct_detail_hints = {
+        "struct_strip_weight": "stochastic `weight` branching alternatives",
+        "struct_add_weight": "stochastic `weight` branching alternatives",
+        "struct_inline_fn": "reusable prelude `fn` helper function",
+        "struct_inline_as": "dedicated `as` homomorphism interpretation rule",
+        "struct_strip_query_p": "environmental `?P` boundary pruning queries",
+        "struct_truncate_order": "higher-order secondary twig branching tier",
+        "struct_strip_gc_organs": "pinched `StartGC` + `ContourCircle` organs",
+        "struct_poly_gc_swap": "sculpted `StartGC` generalized-cylinder foliage blades",
+    }
+
+    for strat in strategy_order:
+        if refine_mode:
+            break
+
+        # Strategy A1: under-shot, partial-axis, or no-op parameter edit
+        if strat == "param" and arch.bounds_list:
+            op_p = "param_let_multi" if rng.random() < 0.55 else "param_let_single"
+            p_res = worker.mutate(
+                prep.formatted_source, op_p, seed=job_seed, bounds=arch.bounds_list
+            )
+            if p_res.ok and p_res.before and p_res.after:
+                b_src, a_src, meta = p_res.before, p_res.after, dict(p_res.metadata)
+                changes = [
+                    ch
+                    for ch in (meta.get("changes") or [])
+                    if isinstance(ch, Mapping) and "name" in ch and "old" in ch and "new" in ch
+                ]
+                t1_cand: str | None = None
+                is_noop = False
+                changed_names = [str(ch["name"]) for ch in changes]
+                if changes:
+                    miss_roll = rng.random()
+                    if miss_roll < 0.20:
+                        # No-op Turn 1: verbatim starter (catches rubber-stamp <ACCEPT/>!)
+                        t1_cand = b_src
+                        is_noop = True
+                    elif len(changes) >= 2 and miss_roll < 0.65:
+                        # Partial-axis miss: apply only 1 of >=2 changes on Turn 1
+                        partial_overrides = {
+                            str(changes[0]["name"]): round(float(changes[0]["new"]), 4)
+                        }
+                        try:
+                            t1_cand = rewrite_let_values(b_src, partial_overrides)
+                            changed_names = [str(ch["name"]) for ch in changes[1:]]
+                        except (KeyError, ValueError, RpSyntaxScanError):
+                            t1_cand = None
+                    if t1_cand is None:
+                        # 35% interpolation under-shot toward target
+                        overrides_35: dict[str, float] = {}
+                        for ch in changes:
+                            old_v = float(ch["old"])
+                            new_v = float(ch["new"])
+                            mid_v = old_v + 0.35 * (new_v - old_v)
+                            if abs(mid_v - old_v) > 1e-6 and abs(mid_v - new_v) > 1e-6:
+                                overrides_35[str(ch["name"])] = round(mid_v, 4)
+                        if overrides_35:
+                            try:
+                                t1_cand = rewrite_let_values(b_src, overrides_35)
+                                changed_names = list(overrides_35.keys())
+                            except (KeyError, ValueError, RpSyntaxScanError):
+                                t1_cand = None
                 if t1_cand is not None:
                     t1_canon_cand = t1_cand
-                    # Optional consistent alpha-rename across starter, turn1, and target
                     ops_used = [_OP_PROVENANCE_NAME[op_p]]
-                    if rng.random() < 0.50:
+                    if rng.random() < 0.35:
                         r_seed = job_seed + 53
                         rb = worker.mutate(b_src, "alpha_rename", seed=r_seed)
                         rt = worker.mutate(t1_cand, "alpha_rename", seed=r_seed)
@@ -1523,8 +1708,16 @@ def _build_critique_candidate(
                     bs = _eval_clean_stats(
                         worker, b_src, base_dir=base_dir, seed=arch.default_seed, budget=budget
                     )
-                    t1s = _eval_clean_stats(
-                        worker, t1_cand, base_dir=base_dir, seed=arch.default_seed, budget=budget
+                    t1s = (
+                        bs
+                        if is_noop
+                        else _eval_clean_stats(
+                            worker,
+                            t1_cand,
+                            base_dir=base_dir,
+                            seed=arch.default_seed,
+                            budget=budget,
+                        )
                     )
                     as_ = _eval_clean_stats(
                         worker, a_src, base_dir=base_dir, seed=arch.default_seed, budget=budget
@@ -1572,7 +1765,7 @@ def _build_critique_candidate(
                             )
                             a_all_passed = bool(a_outcomes) and all(o.passed for o in a_outcomes)
                             if t1_target_failed and a_all_passed:
-                                refine_mode = "param_undershoot"
+                                refine_mode = "param_noop" if is_noop else "param_undershoot"
                                 starter_src, starter_stats = b_src, bs
                                 turn1_src, turn1_stats = t1_cand, t1s
                                 turn1_canonical = t1_canon_cand
@@ -1580,84 +1773,320 @@ def _build_critique_candidate(
                                 instruction_ref = instr_cand
                                 detail_hint = ", ".join(f"`{n}`" for n in changed_names[:3])
 
-    # Strategy B: generation Critique refine from reverse-ablated starter -> full hero target
-    if not refine_mode:
-        ablation_ops = list(
-            (
-                "struct_strip_gc_organs",
-                "struct_truncate_order",
-                "struct_strip_weight",
-                "struct_strip_query_p",
-                "struct_poly_gc_swap",
-            )
-        )
-        rng.shuffle(ablation_ops)
-        working = prep.formatted_source
-        ops_used = []
-        if rng.random() < 0.50:
-            ren = worker.mutate(working, "alpha_rename", seed=job_seed + 59)
-            if ren.ok and ren.after:
-                working = ren.after
-                ops_used.append("AlphaRename")
-        req_hint_map = {
-            "struct_strip_gc_organs": "StartGC_organs",
-            "struct_truncate_order": "multi_order",
-            "struct_strip_weight": "weight",
-            "struct_strip_query_p": "?P",
-            "struct_poly_gc_swap": "sculpted_gc",
-        }
-        for s_op in ablation_ops:
-            s_res = worker.mutate(working, s_op, seed=job_seed)
-            if not (s_res.ok and s_res.before and s_res.after):
-                continue
-            t1_cand = s_res.before
-            a_cand = s_res.after
-            # Never invert foliage upgrade: for `gc_to_poly`, flip so Turn 1 has flat polygons
-            # and Turn 2 upgrades to sculpted generalized-cylinder blades!
-            if s_op == "struct_poly_gc_swap" and s_res.metadata.get("swap_direction") == (
-                "gc_to_poly"
-            ):
-                t1_cand, a_cand = s_res.after, s_res.before
-            t1s = _eval_clean_stats(
-                worker, t1_cand, base_dir=base_dir, seed=arch.default_seed, budget=budget
-            )
+        # Strategy A2: incomplete structural edit (Turn 1 omits weight/fn/as/?P/GC/twig)
+        elif strat == "struct":
+            s_ops = _eligible_struct_ops(prep, STRUCT_OPS)
+            rng.shuffle(s_ops)
+            if s_ops:
+                work_s = prep.formatted_source
+                base_ops: list[str] = []
+                if rng.random() < 0.35:
+                    rn = worker.mutate(work_s, "alpha_rename", seed=job_seed + 57)
+                    if rn.ok and rn.after:
+                        work_s = rn.after
+                        base_ops.append("AlphaRename")
+                for s_op in s_ops:
+                    s_res = worker.mutate(work_s, s_op, seed=job_seed)
+                    if not (s_res.ok and s_res.before and s_res.after):
+                        continue
+                    b_src = s_res.before
+                    a_src = s_res.after
+                    meta = dict(s_res.metadata)
+                    # Keep poly -> GC upgrade direction consistent (never invert gc_to_poly)
+                    if s_op == "struct_poly_gc_swap" and meta.get("swap_direction") == "gc_to_poly":
+                        b_src, a_src = a_src, b_src
+                        meta["swap_direction"] = "poly_to_gc"
+                        blade_contour = _detect_blade_contour(
+                            a_src, str(meta.get("target_rule", ""))
+                        )
+                        if blade_contour is None:
+                            continue
+                        meta["contour"] = blade_contour
+                    if b_src == a_src:
+                        continue
+                    bs = _eval_clean_stats(
+                        worker, b_src, base_dir=base_dir, seed=arch.default_seed, budget=budget
+                    )
+                    as_ = _eval_clean_stats(
+                        worker, a_src, base_dir=base_dir, seed=arch.default_seed, budget=budget
+                    )
+                    if bs is None or as_ is None:
+                        continue
+                    if (
+                        s_op == "struct_poly_gc_swap"
+                        and extract_geom_metrics(as_)["gc_count"]
+                        <= extract_geom_metrics(bs)["gc_count"]
+                    ):
+                        continue
+                    instr_s, assertions_s = build_struct_edit_instruction_and_assertions(
+                        arch, s_op, meta, bs, as_, rng, override=override
+                    )
+                    if s_op in ("struct_add_weight", "struct_strip_weight") and not (
+                        _passes_multi_seed_distinct(
+                            worker,
+                            assertions_raw=assertions_s,
+                            after_source=a_src,
+                            after_stats=as_,
+                            starter_source=b_src,
+                            starter_stats=bs,
+                            base_dir=base_dir,
+                            seed=arch.default_seed,
+                            budget=budget,
+                        )
+                    ):
+                        continue
+                    refine_mode = "struct_incomplete"
+                    ops_used = [*base_ops, _OP_PROVENANCE_NAME[s_op]]
+                    starter_src, starter_stats = b_src, bs
+                    turn1_src, turn1_stats = b_src, bs
+                    turn1_canonical = b_src
+                    target_src_ref, target_stats_ref = a_src, as_
+                    instruction_ref = instr_s
+                    detail_hint = struct_detail_hints.get(s_op, "the requested structural edit")
+                    geometry_invariant_ref = s_op in ("struct_inline_fn", "struct_inline_as")
+                    break
+
+        # Strategy B1: gen scale miss (Turn 1 compiles cleanly, fails height/crown_width/aspect)
+        elif strat == "gen_scale" and arch.bounds_list:
+            a_src = prep.formatted_source
             as_ = _eval_clean_stats(
-                worker, a_cand, base_dir=base_dir, seed=arch.default_seed, budget=budget
+                worker, a_src, base_dir=base_dir, seed=arch.default_seed, budget=budget
             )
-            if t1s is None or as_ is None:
-                continue
-            if (
-                s_op == "struct_poly_gc_swap"
-                and extract_geom_metrics(as_)["gc_count"]
-                <= extract_geom_metrics(t1s)["gc_count"]
-            ):
-                continue
-            refine_mode = (
-                "gen_query_p_overshoot"
-                if s_op == "struct_strip_query_p"
-                else "gen_underdeveloped"
+            if as_ is not None:
+                instr_g, assertions_g = build_generation_instruction_and_assertions(
+                    arch, as_, a_src, rng, banned_tokens=banned_tokens, override=override
+                )
+                try:
+                    parsed_g = _ASSERTIONS_ADAPTER.validate_python(assertions_g)
+                except Exception:
+                    parsed_g = []
+                scale_metric_labels = {
+                    "geometry.height": "height",
+                    "geometry.crown_width": "crown_width",
+                    "geometry.aspect_ratio": "aspect_ratio",
+                }
+                scale_specs = [
+                    spec
+                    for spec in parsed_g
+                    if spec.kind == "stats_range" and spec.metric in scale_metric_labels
+                ]
+                if parsed_g and scale_specs:
+                    lets_map = parse_top_level_lets(a_src)
+                    float_bounds = [
+                        b
+                        for b in arch.bounds_list
+                        if str(b.get("scale", "linear")) != "int"
+                        and str(b.get("name", "")) in lets_map
+                        and lets_map[str(b["name"])].is_numeric_literal
+                        and (lets_map[str(b["name"])].value or 0.0) > 1e-4
+                    ]
+                    scale_kw = (
+                        "len",
+                        "height",
+                        "trunk",
+                        "stem",
+                        "scale",
+                        "size",
+                        "span",
+                        "frond",
+                        "blade",
+                        "stalk",
+                        "cane",
+                        "culm",
+                        "rad",
+                        "spread",
+                        "ang",
+                        "width",
+                        "reach",
+                        "arch",
+                        "crown",
+                    )
+                    scale_bounds = [
+                        b
+                        for b in float_bounds
+                        if any(
+                            kw in f"{b.get('name', '')} {b.get('description', '')}".lower()
+                            for kw in scale_kw
+                        )
+                    ]
+                    pool_b = scale_bounds if scale_bounds else float_bounds
+                    rng.shuffle(pool_b)
+
+                    factors = [0.40, 0.48, 1.95, 2.25]
+                    rng.shuffle(factors)
+                    scale_view = _GrpoEvalTask(assertions=scale_specs, seed=arch.default_seed)
+                    gview = _GrpoEvalTask(assertions=parsed_g, seed=arch.default_seed)
+                    a_all_ok: bool | None = None
+
+                    for attempt_idx in range(min(4, len(pool_b) * 2)):
+                        if not pool_b:
+                            break
+                        k = 2 if (len(pool_b) >= 2 and attempt_idx % 2 == 0) else 1
+                        chosen = [pool_b[(attempt_idx + j) % len(pool_b)] for j in range(k)]
+                        fac = factors[attempt_idx % len(factors)]
+                        overrides_scale: dict[str, float] = {}
+                        for b in chosen:
+                            bname = str(b["name"])
+                            bdesc = str(b.get("description", ""))
+                            cur_v = float(lets_map[bname].value or 0.0)
+                            bmin = float(b.get("min", 0.0))
+                            bmax = float(b.get("max", cur_v * 3.0))
+                            label_lc = f"{bname} {bdesc}".lower()
+                            is_angle = any(
+                                kw in label_lc for kw in ("ang", "pitch", "droop", "lean", "tilt")
+                            )
+                            is_ratio = (not is_angle) and (0.0 < bmax <= 1.0)
+                            if is_ratio and fac > 1.0:
+                                # Keep contraction ratios safely below 1.0 so Turn 1 cannot diverge
+                                new_v = min(0.96, max(cur_v * 1.15, bmax * 1.08))
+                            elif is_angle:
+                                new_v = max(4.0, min(85.0, cur_v * fac))
+                            else:
+                                new_v = max(
+                                    max(0.01, bmin * 0.35),
+                                    min(max(bmax * 1.85, cur_v * 2.5), cur_v * fac),
+                                )
+                            if abs(new_v - cur_v) > 1e-4:
+                                overrides_scale[bname] = round(new_v, 4)
+                        if not overrides_scale:
+                            continue
+                        try:
+                            t1_cand = rewrite_let_values(a_src, overrides_scale)
+                        except (KeyError, ValueError, RpSyntaxScanError):
+                            continue
+                        if t1_cand == a_src:
+                            continue
+                        t1s = _eval_clean_stats(
+                            worker,
+                            t1_cand,
+                            base_dir=base_dir,
+                            seed=arch.default_seed,
+                            budget=budget,
+                        )
+                        if t1s is None:
+                            continue
+                        m1_cand = extract_geom_metrics(t1s)
+                        if (
+                            m1_cand["total_primitives"] < 20
+                            or m1_cand["height"] <= 0.05
+                            or m1_cand["crown_width"] <= 0.02
+                        ):
+                            continue
+                        t1_scale_out = evaluate_assertions(
+                            scale_view,  # type: ignore[arg-type]
+                            candidate_source=t1_cand,
+                            candidate_stats=t1s,
+                            base_dir=base_dir,
+                            cli=worker,
+                            viewer=None,
+                            budget=budget,
+                        )
+                        failed_scale: list[str] = []
+                        for spec, out in zip(scale_specs, t1_scale_out, strict=True):
+                            if not out.passed:
+                                lbl = scale_metric_labels[spec.metric]
+                                if lbl not in failed_scale:
+                                    failed_scale.append(lbl)
+                        if not failed_scale:
+                            continue
+                        if a_all_ok is None:
+                            a_out = evaluate_assertions(
+                                gview,  # type: ignore[arg-type]
+                                candidate_source=a_src,
+                                candidate_stats=as_,
+                                base_dir=base_dir,
+                                cli=worker,
+                                viewer=None,
+                                budget=budget,
+                            )
+                            a_all_ok = bool(a_out) and all(o.passed for o in a_out)
+                        if not a_all_ok:
+                            break
+                        refine_mode = "gen_scale_miss"
+                        ops_used = ["GenScaleMiss"]
+                        turn1_src, turn1_stats = t1_cand, t1s
+                        turn1_canonical = t1_cand
+                        target_src_ref, target_stats_ref = a_src, as_
+                        instruction_ref = instr_g
+                        detail_hint = ", ".join(f"`{n}`" for n in list(overrides_scale.keys())[:3])
+                        failed_metrics_ref = failed_scale
+                        break
+
+        # Strategy B2: generation Critique refine from reverse-ablated starter -> full hero target
+        # Deliberately NO AlphaRename on generation targets!
+        elif strat == "gen_ablate":
+            ablation_ops = _eligible_struct_ops(
+                prep,
+                (
+                    "struct_strip_gc_organs",
+                    "struct_truncate_order",
+                    "struct_strip_weight",
+                    "struct_strip_query_p",
+                    "struct_poly_gc_swap",
+                ),
             )
-            ops_used.append(_OP_PROVENANCE_NAME[s_op])
-            turn1_src, turn1_stats = t1_cand, t1s
-            turn1_canonical = t1_cand
-            target_src_ref, target_stats_ref = a_cand, as_
-            instruction_ref, _ = build_generation_instruction_and_assertions(
-                arch,
-                as_,
-                a_cand,
-                rng,
-                banned_tokens=banned_tokens,
-                override=override,
-                required_feature_hint=req_hint_map.get(s_op),
-            )
-            detail_hint = {
-                "struct_strip_gc_organs": "pinched `StartGC` + `ContourCircle` organs",
-                "struct_truncate_order": "higher-order secondary twig branching",
-                "struct_strip_weight": "stochastic `weight` branching variation",
-                "struct_strip_query_p": "environmental `?P` boundary pruning",
-                "struct_poly_gc_swap": "sculpted 3D generalized-cylinder foliage blades",
-            }.get(s_op, "botanical detail")
-            break
+            rng.shuffle(ablation_ops)
+            working = prep.formatted_source
+            ops_used = []
+            req_hint_map = {
+                "struct_strip_gc_organs": "StartGC_organs",
+                "struct_truncate_order": "multi_order",
+                "struct_strip_weight": "weight",
+                "struct_strip_query_p": "?P",
+                "struct_poly_gc_swap": "sculpted_gc",
+            }
+            for s_op in ablation_ops:
+                s_res = worker.mutate(working, s_op, seed=job_seed)
+                if not (s_res.ok and s_res.before and s_res.after):
+                    continue
+                t1_cand = s_res.before
+                a_cand = s_res.after
+                # Never invert foliage upgrade: for `gc_to_poly`, flip so Turn 1 has flat polygons
+                # and Turn 2 upgrades to sculpted generalized-cylinder blades!
+                if s_op == "struct_poly_gc_swap" and s_res.metadata.get("swap_direction") == (
+                    "gc_to_poly"
+                ):
+                    t1_cand, a_cand = s_res.after, s_res.before
+                t1s = _eval_clean_stats(
+                    worker, t1_cand, base_dir=base_dir, seed=arch.default_seed, budget=budget
+                )
+                as_ = _eval_clean_stats(
+                    worker, a_cand, base_dir=base_dir, seed=arch.default_seed, budget=budget
+                )
+                if t1s is None or as_ is None:
+                    continue
+                if (
+                    s_op == "struct_poly_gc_swap"
+                    and extract_geom_metrics(as_)["gc_count"]
+                    <= extract_geom_metrics(t1s)["gc_count"]
+                ):
+                    continue
+                refine_mode = (
+                    "gen_query_p_overshoot"
+                    if s_op == "struct_strip_query_p"
+                    else "gen_underdeveloped"
+                )
+                ops_used.append(_OP_PROVENANCE_NAME[s_op])
+                turn1_src, turn1_stats = t1_cand, t1s
+                turn1_canonical = t1_cand
+                target_src_ref, target_stats_ref = a_cand, as_
+                instruction_ref, _ = build_generation_instruction_and_assertions(
+                    arch,
+                    as_,
+                    a_cand,
+                    rng,
+                    banned_tokens=banned_tokens,
+                    override=override,
+                    required_feature_hint=req_hint_map.get(s_op),
+                )
+                detail_hint = {
+                    "struct_strip_gc_organs": "pinched `StartGC` + `ContourCircle` organs",
+                    "struct_truncate_order": "higher-order secondary twig branching",
+                    "struct_strip_weight": "stochastic `weight` branching variation",
+                    "struct_strip_query_p": "environmental `?P` boundary pruning",
+                    "struct_poly_gc_swap": "sculpted 3D generalized-cylinder foliage blades",
+                }.get(s_op, "botanical detail")
+                break
 
     if (
         not refine_mode
@@ -1698,6 +2127,8 @@ def _build_critique_candidate(
             target_src_ref,
             starter_stats=starter_stats,
             detail_hint=detail_hint,
+            failed_metrics=failed_metrics_ref,
+            geometry_invariant=geometry_invariant_ref,
             has_image=with_turn1_img,
             override=override,
         )
@@ -2051,7 +2482,9 @@ def _build_sft_split(
         # Reserve quota greedily in deterministic order so batch never exceeds 12/family
         pending_corpus_add: Counter[str] = Counter()
         for _k in range(batch_n):
-            # Pick origin pool (§5.2: ~37% corpus_train, ~55% synth_corpus, ~8% abop_example)
+            # Dedicate 100% of from-scratch generation to rich 3D species (`corpus_train` +
+            # `synth_corpus`) whenever available, avoiding bare 1990s ABOP stick figures and
+            # external `.s` includes in generation targets.
             eligible_pools: list[tuple[list[PreparedSource], float]] = []
             c_ok = [
                 s
@@ -2063,11 +2496,11 @@ def _build_sft_split(
                 )
             ]
             if c_ok:
-                eligible_pools.append((c_ok, 0.37))
+                eligible_pools.append((c_ok, 0.38))
             if synth_sources:
-                eligible_pools.append((synth_sources, 0.55))
-            if example_sources:
-                eligible_pools.append((example_sources, 0.08))
+                eligible_pools.append((synth_sources, 0.62))
+            if not eligible_pools and example_sources:
+                eligible_pools.append((example_sources, 1.0))
             if not eligible_pools:
                 break
             pool_idx = rng.choices(
@@ -2152,16 +2585,18 @@ def _build_sft_split(
     )
     all_records.extend(repair_records)
 
-    # 5. `critique` (~50% <ACCEPT/>, ~50% refine)
+    # 5. `critique` (~25% <ACCEPT/>, ~75% refine across param/struct/gen modes)
+    # Prefer rich 3D botanical species (`corpus_train` + `synth_corpus`) over ABOP stick figures.
+    crit_sources = (corpus_sources + synth_sources) or list(sources)
     crit_target = slice_targets["critique"]
-    accept_target = crit_target // 2
+    accept_target = max(1, crit_target // 4) if crit_target >= 2 else 0
     refine_target = crit_target - accept_target
 
     crit_accept = _run_slice_batches(
         "critique_accept",
         accept_target,
         lambda idx: (
-            sources[(idx + rng.randrange(len(sources))) % len(sources)],
+            crit_sources[(idx + rng.randrange(len(crit_sources))) % len(crit_sources)],
             True,
             rng.randint(1, 2_000_000_000),
         ),
@@ -2182,7 +2617,7 @@ def _build_sft_split(
         "critique_refine",
         refine_target,
         lambda idx: (
-            sources[(idx + rng.randrange(len(sources))) % len(sources)],
+            crit_sources[(idx + rng.randrange(len(crit_sources))) % len(crit_sources)],
             False,
             rng.randint(1, 2_000_000_000),
         ),
@@ -2316,13 +2751,16 @@ def _build_grpo_split(
             )
         )
 
-    # 3. GRPO `generation`
+    # 3. GRPO `generation` (prefer rich 3D species over bare ABOP stick figures)
+    grpo_gen_sources = [s for s in eligible if s.archetype.origin != "abop_example"] or eligible
     all_records.extend(
         _run_cat(
             "generation",
             cat_targets["generation"],
             lambda idx: (
-                eligible[(idx + rng.randrange(len(eligible))) % len(eligible)],
+                grpo_gen_sources[
+                    (idx + rng.randrange(len(grpo_gen_sources))) % len(grpo_gen_sources)
+                ],
                 idx % 4,
                 rng.randint(1, 2_000_000_000),
             ),

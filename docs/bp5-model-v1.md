@@ -350,11 +350,11 @@ Rather than `5,000–20,000` repetitive tweaks of 45 files, build a balanced, pl
 
 | Slice | Share | Target Count | Construction | Vision Attached? |
 |---|---:|---:|---|---|
-| **1. `param_edit` (fwd + rev)** | ~22% | ~1,300 | Manifest-bounded 1–3-axis `let`, `settings`, and `fn` perturbations (applied *before* optional `AlphaRename`); filtered for meaningful delta (`>= 10%` on target axis) and `edit_preservation` on untouched axes | `starter.png` (`768×768`) on ~75%; text-only on ~25% |
-| **2. `struct_edit` (Reverse Ablation + Fwd)** | ~24% | ~1,450 | `StructStripWeight`, `StructAddWeight`, `StructInlineFn`, `StructInlineAs`, `StructStripQueryP`, `StructTruncateOrder`, `StructStripGcOrgans`, `StructPolyGcSwap` + `AlphaRename`; verified with task assertions (`multi_seed`, `?P` boundary shift, `branch_order_growth`, `require_used`) | `starter.png` (`768×768`) on ~75% |
-| **3. From-scratch `generation`** | ~22% | ~1,350 | `45` `corpus/` train families (**capped at `<= 12` α-renamed variants each** ≈ 500 to prevent memorization) + `~150–200` `synth_corpus/` species (~4–5 variants each ≈ 750) + ~100 **3D botanical** non-timed ABOP `examples/*.rp` variants (explicitly excluding 2D/3D abstract fractals like `dragon.rp`, `hilbert-3d.rp`, `koch-island.rp`, `sierpinski.rp`, `lsystem-1-7.rp`, `fig1-30a.rp`, `fig1-31a.rp`, `fig4-11-cylinder.rp`; preserving `base_dir="examples"` for `.s` files) | Text-only Turn 1; `turn1.png` on Critique turns |
-| **4. Multi-turn `Repair`** | ~16% | ~1,000 | `FaultInject` pairs + real failed→fixed traces collected strictly from `synth_corpus/` authoring and dedicated **train-only** zero-shot rollouts over `corpus/` `train` + `synth_corpus/` (explicitly excluding `smoke.json`, `tasks.json`, and `gen_unseen.json`), using real `rubberplant check`/`stats` stderr diagnostics; **Turn 1 broken draft has `"train": false`**, Turn 2 fix has `"train": true` | Matches Turn 1 |
-| **5. Multi-turn `Critique` (`<ACCEPT/>` + refine)** | ~16% | ~1,000 | ~50% valid Turn 1 (`"train": true`) → grounded `stats` cross-check + `<ACCEPT/>` (`"train": true`); ~50% under-shot/flawed Turn 1 (`"train": false`) + real `turn1.png` + `format_stats_summary(..., starter_stats=starter_stats)` → refined Turn 2 (`"train": true`) | **`turn1.png` (`768×768`) + `format_stats_summary`** |
+| **1. `param_edit` (fwd + rev)** | ~20% | ~1,200 | Manifest-bounded 1–3-axis `let`, `settings`, and `fn` perturbations (applied *before* optional `AlphaRename` at 40% rate); filtered for meaningful delta (`>= 10%` on target axis) and `edit_preservation` on untouched axes | `starter.png` (`768×768`) on ~75%; text-only on ~25% |
+| **2. `struct_edit` (Reverse Ablation + Fwd)** | ~24% | ~1,440 | `StructStripWeight`, `StructAddWeight`, `StructInlineFn`, `StructInlineAs`, `StructStripQueryP`, `StructTruncateOrder`, `StructStripGcOrgans`, `StructPolyGcSwap` + optional `AlphaRename` (40%); verified with task assertions (`multi_seed`, `?P` boundary shift, `branch_order_growth`, `require_used`) | `starter.png` (`768×768`) on ~75% |
+| **3. From-scratch `generation`** | ~20% | ~1,200 | `45` `corpus/` train families (~38%, capped at `<= 12` variants each) + `~160–200` `synth_corpus/` species (~62%), with optional `ParamLetSingle` variants and **zero `AlphaRename` / zero bare 1990s `abop_example` stick figures** so from-scratch generation preserves clean semantic botanical identifiers and rich 3D geometry | Text-only Turn 1; `turn1.png` on Critique turns |
+| **4. Multi-turn `Repair`** | ~14% | ~840 | `FaultInject` pairs (50% edit-mode with optional 35% `AlphaRename`, 50% generation-mode with zero `AlphaRename`), using real `rubberplant check`/`stats` stderr diagnostics; **Turn 1 broken draft has `"train": false`**, Turn 2 fix has `"train": true` | Matches Turn 1 |
+| **5. Multi-turn `Critique` (`<ACCEPT/>` + refine)** | ~22% | ~1,320 | ~25% valid Turn 1 (`"train": true`) across `param_edit`/`struct_edit`/`generation` → diverse grounded `stats` cross-check + `<ACCEPT/>` (`"train": true`); ~75% flawed Turn 1 (`"train": false`) stratified across `param_undershoot`/`param_noop` (~25%), `struct_incomplete` (~30%), `gen_scale_miss` (~20%), and `gen_underdeveloped`/`gen_query_p_overshoot` (~25%) + real `turn1.png` + `format_stats_summary(..., starter_stats=starter_stats)` → refined Turn 2 (`"train": true`) | **`turn1.png` (`768×768`) + `format_stats_summary`** |
 
 - **Instruction & caption authoring (\$0):**
   - Primary generator: deterministic `stats`-grounded + `MetadataJson`-grounded template bank with diverse phrasing (both quantitative constraints like `"widen crown_width by at least 30% while keeping height within 15%"` and botanical phrasing).
@@ -429,7 +429,7 @@ Dataset serialization **must** call [`load_prompt_pack(version="v2")`](../ml/src
 }
 ```
 
-- **Concise assistant turn contract:** Every `train=true` assistant turn contains **2–4 crisp sentences (~80–150 tokens)** referencing exact `let` constants / `stats` numbers, followed by one fenced ```` ```rp ```` block (`<= 3,500` tokens total) or `<ACCEPT/>` alone on the final line (~80–120 tokens).
+- **Concise assistant turn contract:** Every `train=true` assistant turn contains **1–3 crisp sentences (~50–120 tokens)** describing exact `let`/grammar changes (on Draft/Repair) or grounded against actually observed Turn-1 `stats` (on Critique — never fabricating post-compile `stats` before compilation), followed by one fenced ```` ```rp ```` block (`<= 3,500` tokens total) or `<ACCEPT/>` alone on the final line (~60–110 tokens).
 - **Internal `sft_dev.jsonl` hygiene:** Hold out `~5%` of `train` topologies (e.g., `10` `synth_corpus/` species + `3` `corpus/` train families) exclusively for training loss / overfitting monitoring—**never** use `corpus/val` or `smoke.json` for SFT loss.
 
 ---
@@ -452,12 +452,13 @@ Before spending any Colab compute units, `ml/training/smoke_test_local.py` runs 
 - **Base & LoRA config (`Qwen/Qwen3.5-4B`):**
   - `FastVisionModel.from_pretrained("unsloth/Qwen3.5-4B", max_seq_length=12288, load_in_4bit=False)` (`bf16=True`, `use_gradient_checkpointing="unsloth"`).
   - **Freeze both vision encoder AND multimodal projector** (`finetune_vision_layers=False`, `finetune_multimodal_projector=False`, `finetune_language_layers=True`, `r=32`, `lora_alpha=64`, `lora_dropout=0.0`, all language attention + MLP + GDN linear projections). Freezing the projector guarantees exact bit-level compatibility when pairing the merged language GGUF (`Q5_K_M` / `Q8_0`) with the untouched base `mmproj-BF16.gguf` in `llama-server`. *(Unfreezing the projector is a clean v1.1 option if ever needed, and requires re-exporting `mmproj-BF16.gguf` via `convert_hf_to_gguf.py --mmproj`.)*
-  - Effective batch size `16` (`per_device_train_batch_size=1`, `gradient_accumulation_steps=16`), `adamw_8bit`, cosine LR `1e-4` (`5%` warmup), `2` epochs (~750 steps ≈ 2.5–4 h on Colab L4).
-  - Assert zero truncated examples at dataset tokenization (`max_seq_length=12288` on L4, or `16384` on A100).
+  - Effective batch size `16` (`per_device_train_batch_size=1`, `gradient_accumulation_steps=16`), `adamw_8bit`, cosine LR `1e-4` (`5%` warmup), `1.25` epochs (~470 steps near the `sft_dev` eval-loss minimum, avoiding the 2-epoch over-memorization observed in `sft_v1b_210`).
+  - Assert zero truncated examples at dataset tokenization (`max_seq_length=22528` on Colab L4/A100 for real Qwen3.5 BPE on Prompt Pack v2 + multi-turn `.rp`).
   - Copy dataset from Google Drive / private HF repo to `/content/` SSD at session start; save checkpoints every `100` steps to Drive (`save_total_limit=3`).
-- **Controlled ablation:**
+- **Controlled ablation & Option A iteration:**
   - **SFT v1a:** `45` `corpus/` train families only (baseline ablation).
-  - **SFT v1b:** Full `~200–250` species (`45` `corpus/` train + `~150–200` `synth_corpus/`).
+  - **SFT v1b:** Initial full `210` species (`45` `corpus/` train + `165` `synth_corpus/`, 2.0 epochs).
+  - **SFT v1c (`sft_v1c_210`):** Full `210` species with Option A dataset & epoch fixes (zero `AlphaRename`/`abop_example` on generation, 25/75 `<ACCEPT/>`/refine critique split covering `param_noop`/`param_undershoot`/`struct_incomplete`/`gen_scale_miss`/`gen_ablate`, no fabricated pre-compile `stats` prose, `1.25` epochs).
   - Merge LoRA → convert to GGUF (`Q5_K_M` and `Q8_0`) paired with base `mmproj-BF16.gguf` for local RTX 4070 eval.
 
 ### 6.3 Stage 2 — Gated Single-Turn GRPO / RLVR (`linux-x64` Native AOT)
