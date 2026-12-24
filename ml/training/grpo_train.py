@@ -8,11 +8,15 @@ and a persistent `CliWorkerPool` (zero OpenGL viewer calls inside GRPO).
 from __future__ import annotations
 
 import argparse
+import gc
+import hashlib
 import inspect
 import json
+import os
+import shutil
 import sys
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -141,6 +145,24 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional output directory for merged bf16 weights after GRPO.",
     )
     parser.add_argument(
+        "--merged-sft-dir",
+        default=None,
+        help=(
+            "Optional local SSD cache dir for merging a Stage 1 LoRA SFT adapter into bf16 "
+            "before attaching fresh GRPO LoRA (so KL disable_adapter anchors to Stage 1 SFT, "
+            "not zero-shot base). Defaults to `<output-dir>/_sft_merged_bf16`."
+        ),
+    )
+    parser.add_argument(
+        "--starter-token-margin",
+        type=int,
+        default=400,
+        help=(
+            "Minimum completion token headroom above `starter_source` tokens; edit tasks whose "
+            "starter exceeds `max_completion_length - margin` are skipped (default: 400)."
+        ),
+    )
+    parser.add_argument(
         "--resume-from-checkpoint",
         default=None,
         help=(
@@ -155,18 +177,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional cap on GRPO records for debugging.",
     )
     return parser
-
-
-def _ensure_language_lora_trainable(model: Any) -> None:
-    """Ensure loaded PEFT LoRA language adapters have `requires_grad=True` (never vision)."""
-    from training.sft_train import is_vision_or_projector_param
-
-    has_trainable = any(p.requires_grad for _, p in model.named_parameters())
-    if has_trainable:
-        return
-    for name, param in model.named_parameters():
-        if "lora_" in name and not is_vision_or_projector_param(name):
-            param.requires_grad = True
 
 
 def _probe_cli_pool(engine: Any) -> None:
@@ -221,9 +231,257 @@ def validate_grpo_text_only_prompts(records: Sequence[Any]) -> None:
         )
 
 
+def resolve_grpo_trainer_tokenizer_kwarg(trainer_cls: Any) -> str:
+    """Return `'processing_class'` for TRL >= 0.12 (handling Unsloth `**kwargs` wrappers)."""
+    has_var_kw = False
+    for cls in getattr(trainer_cls, "__mro__", (trainer_cls,)):
+        if cls is object:
+            continue
+        try:
+            params = inspect.signature(cls.__init__).parameters
+        except (TypeError, ValueError):
+            continue
+        if "processing_class" in params:
+            return "processing_class"
+        if "tokenizer" in params:
+            return "tokenizer"
+        if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
+            has_var_kw = True
+    return "processing_class" if has_var_kw else "tokenizer"
+
+
+def _extract_tokenizer(processor: Any) -> Any:
+    tok = getattr(processor, "tokenizer", None)
+    return tok if tok is not None else processor
+
+
+def _to_flat_int_ids(raw: Any) -> list[int]:
+    if hasattr(raw, "tolist"):
+        raw = raw.tolist()
+    if isinstance(raw, list) and raw and isinstance(raw[0], list):
+        raw = raw[0]
+    if not isinstance(raw, (list, tuple)):
+        return []
+    return [int(x) for x in raw]
+
+
+def _count_text_tokens(processor_or_tok: Any, text: str) -> int:
+    tok_obj = _extract_tokenizer(processor_or_tok)
+    if hasattr(tok_obj, "encode"):
+        try:
+            ids = tok_obj.encode(text, add_special_tokens=False)
+            return len(_to_flat_int_ids(ids))
+        except TypeError:
+            ids = tok_obj.encode(text)
+            return len(_to_flat_int_ids(ids))
+    try:
+        encoded = tok_obj(text, add_special_tokens=False)
+    except TypeError:
+        encoded = tok_obj(text)
+    raw_ids = encoded["input_ids"] if isinstance(encoded, Mapping) else encoded.input_ids
+    return len(_to_flat_int_ids(raw_ids))
+
+
+def filter_grpo_records_by_starter_length(
+    records: Sequence[Any],
+    processor: Any,
+    *,
+    max_completion_length: int,
+    safety_margin: int = 400,
+) -> tuple[list[Any], list[str]]:
+    """Drop edit records whose `starter_source` cannot fit inside `max_completion_length`."""
+    if not isinstance(max_completion_length, int) or isinstance(max_completion_length, bool):
+        raise ValueError(
+            f"max_completion_length must be an int, got {max_completion_length!r}"
+        )
+    if not isinstance(safety_margin, int) or isinstance(safety_margin, bool):
+        raise ValueError(f"safety_margin must be an int, got {safety_margin!r}")
+    if safety_margin < 0:
+        raise ValueError(f"safety_margin must be >= 0, got {safety_margin}")
+    max_starter_tokens = max_completion_length - safety_margin
+    if max_starter_tokens <= 0:
+        raise ValueError(
+            f"max_completion_length ({max_completion_length}) must exceed "
+            f"safety_margin ({safety_margin})"
+        )
+    if not records:
+        raise ValueError("GRPO records must be non-empty")
+    tok_obj = _extract_tokenizer(processor)
+    kept: list[Any] = []
+    dropped: list[str] = []
+    for rec in records:
+        starter = getattr(rec, "starter_source", None)
+        if starter and _count_text_tokens(tok_obj, str(starter)) > max_starter_tokens:
+            dropped.append(str(rec.id))
+            continue
+        kept.append(rec)
+    if not kept:
+        raise ValueError(
+            f"All {len(records)} GRPO record(s) exceeded starter token limit "
+            f"({max_starter_tokens}); raise --max-completion-length"
+        )
+    return kept, dropped
+
+
+MERGE_MARKER_FILENAME = ".merge_complete.json"
+
+
+def compute_adapter_fingerprint(adapter_dir: Path) -> dict[str, Any]:
+    """Compute a deterministic SHA-256 + byte-size fingerprint of a PEFT LoRA adapter dir."""
+    files: dict[str, dict[str, Any]] = {}
+    candidates: list[Path] = []
+    cfg = adapter_dir / "adapter_config.json"
+    if cfg.is_file():
+        candidates.append(cfg)
+    for pattern in ("adapter_model*.safetensors", "adapter_model*.bin"):
+        candidates.extend(sorted(adapter_dir.glob(pattern)))
+    seen: set[str] = set()
+    for p in candidates:
+        if p.name in seen or not p.is_file():
+            continue
+        seen.add(p.name)
+        h = hashlib.sha256()
+        with p.open("rb") as fh:
+            for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                h.update(chunk)
+        files[p.name] = {"size": p.stat().st_size, "sha256": h.hexdigest()}
+    return {"files": files}
+
+
+def validate_merged_model_shards(merged_dir: Path) -> bool:
+    """Return True iff `merged_dir` contains `config.json` and all non-empty model shards."""
+    if not (merged_dir / "config.json").is_file():
+        return False
+    index_path = merged_dir / "model.safetensors.index.json"
+    if index_path.is_file():
+        try:
+            index_data = json.loads(index_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+        weight_map = index_data.get("weight_map")
+        if not isinstance(weight_map, Mapping) or not weight_map:
+            return False
+        shards = sorted({str(v) for v in weight_map.values()})
+        return all(
+            (merged_dir / shard).is_file() and (merged_dir / shard).stat().st_size > 0
+            for shard in shards
+        )
+    shards = [p for p in merged_dir.glob("*.safetensors") if p.is_file() and p.stat().st_size > 0]
+    return bool(shards)
+
+
+def is_valid_merged_sft_cache(merged_dir: Path, sft_adapter: Path) -> bool:
+    """Return True iff `merged_dir` is a complete bf16 merge matching `sft_adapter`."""
+    marker_path = merged_dir / MERGE_MARKER_FILENAME
+    if not marker_path.is_file() or not validate_merged_model_shards(merged_dir):
+        return False
+    try:
+        marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    expected = compute_adapter_fingerprint(sft_adapter)
+    return bool(expected["files"]) and marker.get("adapter_fingerprint") == expected
+
+
+def validate_grpo_paths(
+    *,
+    sft_adapter: Path,
+    merged_sft_dir: Path | None,
+    merge_bf16_dir: Path | None,
+) -> None:
+    """Reject colliding input/cache/output model directories before loading any weights."""
+    resolved_sft = sft_adapter.resolve()
+    if merged_sft_dir is not None:
+        resolved_merged = merged_sft_dir.resolve()
+        if resolved_merged == resolved_sft:
+            raise ValueError("--merged-sft-dir must differ from --sft-adapter")
+        if merge_bf16_dir is not None and resolved_merged == merge_bf16_dir.resolve():
+            raise ValueError("--merged-sft-dir must differ from --merge-bf16-dir")
+    if merge_bf16_dir is not None and merge_bf16_dir.resolve() == resolved_sft:
+        raise ValueError("--merge-bf16-dir must differ from --sft-adapter")
+
+
+def resolve_reward_log_drive_path(
+    drive_dir: Path,
+    filename: str = "grpo_reward_log.jsonl",
+) -> Path:
+    """Place Drive reward log in run root when `drive_dir` is `.../checkpoints`, else inside it."""
+    target_dir = drive_dir.parent if drive_dir.name == "checkpoints" else drive_dir
+    return target_dir / filename
+
+
+def resolve_final_adapter_drive_parent(drive_dir: Path) -> Path:
+    """Sync `final_grpo_adapter` to run root when `drive_dir` is `.../checkpoints`."""
+    return drive_dir.parent if drive_dir.name == "checkpoints" else drive_dir
+
+
+def atomic_copy_file(src: Path, dst: Path) -> None:
+    """Copy `src` to `dst` atomically via a sibling temp file + `os.replace`."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.parent / f".{dst.name}.tmp"
+    shutil.copy2(src, tmp)
+    os.replace(tmp, dst)
+
+
+def restore_reward_log_on_resume(local_log: Path, drive_log: Path | None) -> int:
+    """Restore Drive reward log on resume when newer/missing and return next batch base count."""
+    if drive_log is not None and drive_log.is_file():
+        local_lines = (
+            sum(1 for ln in local_log.read_text(encoding="utf-8").splitlines() if ln.strip())
+            if local_log.is_file()
+            else 0
+        )
+        drive_lines = sum(
+            1 for ln in drive_log.read_text(encoding="utf-8").splitlines() if ln.strip()
+        )
+        if drive_lines > local_lines:
+            local_log.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(drive_log, local_log)
+    if not local_log.is_file():
+        return 0
+    last_batch = 0
+    non_empty = 0
+    for ln in local_log.read_text(encoding="utf-8").splitlines():
+        if not ln.strip():
+            continue
+        non_empty += 1
+        try:
+            row = json.loads(ln)
+            b = int(row.get("batch", 0))
+            if b > last_batch:
+                last_batch = b
+        except (ValueError, TypeError):
+            pass
+    return max(last_batch, non_empty)
+
+
+def verify_resume_adapter_config(
+    resume_ckpt: Path,
+    *,
+    lora_r: int,
+    lora_alpha: int,
+) -> None:
+    """Verify resume checkpoint LoRA rank/alpha match the configured Stage 2 LoRA."""
+    cfg_path = resume_ckpt / "adapter_config.json"
+    if not cfg_path.is_file():
+        return
+    cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+    ckpt_r = cfg.get("r")
+    ckpt_alpha = cfg.get("lora_alpha")
+    if ckpt_r is not None and int(ckpt_r) != int(lora_r):
+        raise ValueError(
+            f"resume checkpoint {resume_ckpt} has lora r={ckpt_r}, expected --lora-r={lora_r}"
+        )
+    if ckpt_alpha is not None and int(ckpt_alpha) != int(lora_alpha):
+        raise ValueError(
+            f"resume checkpoint {resume_ckpt} has lora_alpha={ckpt_alpha}, "
+            f"expected --lora-alpha={lora_alpha}"
+        )
+
+
 def configure_grpo_tokenizer(processor: Any) -> Any:
     """Ensure left-padding and a defined pad token on the tokenizer passed to `GRPOTrainer`."""
-    tok_obj = getattr(processor, "tokenizer", processor)
+    tok_obj = _extract_tokenizer(processor)
     tok_obj.padding_side = "left"
     if (
         getattr(tok_obj, "pad_token", None) is None
@@ -253,15 +511,31 @@ def run_grpo(args: argparse.Namespace) -> dict[str, Any]:
         render_chat_template,
         verify_grpo_prompt_lengths,
     )
-    from training.grpo_reward import GrpoRewardEngine, RewardBreakdown, make_trl_reward_func
+    from training.grpo_reward import (
+        CONCISE_ZERO_TOKENS,
+        GrpoRewardEngine,
+        RewardBreakdown,
+        make_trl_reward_func,
+    )
     from training.sft_train import (
         apply_language_only_lora,
-        audit_language_only_lora,
+        audit_reloaded_lora_model,
         build_gguf_commands,
         prepare_trainer_config_kwargs,
         resolve_resume_checkpoint,
         sync_checkpoint_to_drive,
     )
+
+    if args.max_completion_length <= CONCISE_ZERO_TOKENS:
+        raise ValueError(
+            f"--max-completion-length ({args.max_completion_length}) must be > "
+            f"{CONCISE_ZERO_TOKENS}"
+        )
+    if args.starter_token_margin < 0 or args.max_completion_length <= args.starter_token_margin:
+        raise ValueError(
+            f"--starter-token-margin ({args.starter_token_margin}) must be in "
+            f"[0, max_completion_length={args.max_completion_length})"
+        )
 
     grpo_path = Path(args.grpo_jsonl).resolve()
     base_dir = Path(args.base_dir).resolve()
@@ -273,10 +547,30 @@ def run_grpo(args: argparse.Namespace) -> dict[str, Any]:
     output_dir.mkdir(parents=True, exist_ok=True)
     drive_dir = Path(args.save_to_drive_dir).resolve() if args.save_to_drive_dir else None
     sft_adapter = Path(args.sft_adapter).resolve()
+    if not sft_adapter.is_dir():
+        raise FileNotFoundError(f"--sft-adapter directory does not exist: {sft_adapter}")
+    is_sft_lora = (sft_adapter / "adapter_config.json").is_file()
+    merged_sft_dir = (
+        (
+            Path(args.merged_sft_dir).resolve()
+            if args.merged_sft_dir
+            else (output_dir / "_sft_merged_bf16").resolve()
+        )
+        if is_sft_lora
+        else None
+    )
+    merge_bf16_dir = Path(args.merge_bf16_dir).resolve() if args.merge_bf16_dir else None
+    validate_grpo_paths(
+        sft_adapter=sft_adapter,
+        merged_sft_dir=merged_sft_dir,
+        merge_bf16_dir=merge_bf16_dir,
+    )
+
     resume_ckpt = resolve_resume_checkpoint(
         args.resume_from_checkpoint, output_dir=output_dir, drive_dir=drive_dir
     )
     if resume_ckpt is not None:
+        verify_resume_adapter_config(resume_ckpt, lora_r=args.lora_r, lora_alpha=args.lora_alpha)
         print(f"[grpo] Will resume training from checkpoint: {resume_ckpt}", flush=True)
 
     print(f"[grpo] Loading GRPO task dataset: {grpo_path}", flush=True)
@@ -287,7 +581,6 @@ def run_grpo(args: argparse.Namespace) -> dict[str, Any]:
         max_records=args.max_samples,
     )
     validate_grpo_text_only_prompts(records)
-    records_by_id = {rec.id: rec for rec in records}
     print(
         f"[grpo] Loaded {len(records)} text-only verifiable GRPO task(s) (0 silhouette_*).",
         flush=True,
@@ -309,12 +602,87 @@ def run_grpo(args: argparse.Namespace) -> dict[str, Any]:
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA GPU is required for Stage 2 GRPO training")
 
+    # If starting from a Stage 1 LoRA adapter, audit it for vision/projector leaks and atomically
+    # merge it into a fingerprinted local bf16 base first so that attaching a fresh Stage 2 GRPO
+    # LoRA makes `model.disable_adapter()` anchor KL (`beta`) to Stage 1 SFT, not zero-shot base!
+    sft_base_path = sft_adapter
+    sft_adapter_fingerprint: dict[str, Any] | None = None
+    sft_base_model_name: str | None = None
+    if is_sft_lora and merged_sft_dir is not None:
+        sft_adapter_fingerprint = compute_adapter_fingerprint(sft_adapter)
+        cfg_data = json.loads((sft_adapter / "adapter_config.json").read_text(encoding="utf-8"))
+        sft_base_model_name = cfg_data.get("base_model_name_or_path")
+        if is_valid_merged_sft_cache(merged_sft_dir, sft_adapter):
+            print(
+                f"[grpo] Reusing verified merged Stage 1 SFT bf16 base: {merged_sft_dir}",
+                flush=True,
+            )
+        else:
+            print(
+                f"[grpo] Auditing & merging Stage 1 SFT LoRA into bf16 KL reference base: "
+                f"{merged_sft_dir}",
+                flush=True,
+            )
+            tmp_merge_dir = merged_sft_dir.parent / f".{merged_sft_dir.name}.tmp"
+            if tmp_merge_dir.exists():
+                shutil.rmtree(tmp_merge_dir)
+            tmp_merge_dir.mkdir(parents=True, exist_ok=True)
+            base_model, base_proc = FastVisionModel.from_pretrained(
+                model_name=str(sft_adapter),
+                max_seq_length=max_total_len,
+                load_in_4bit=False,
+            )
+            sft_audit = audit_reloaded_lora_model(base_model, strict=True)
+            print(
+                f"[grpo] Stage 1 SFT adapter audit passed: "
+                f"lora_params={sft_audit.trainable_params:,}, 0 vision/projector LoRA tensors.",
+                flush=True,
+            )
+            base_model.save_pretrained_merged(
+                str(tmp_merge_dir), base_proc, save_method="merged_16bit"
+            )
+            del base_model, base_proc
+            gc.collect()
+            torch.cuda.empty_cache()
+            if not validate_merged_model_shards(tmp_merge_dir):
+                raise RuntimeError(
+                    f"Stage 1 SFT merge produced incomplete shards in {tmp_merge_dir}"
+                )
+            marker = {
+                "sft_adapter": str(sft_adapter),
+                "base_model_name_or_path": sft_base_model_name,
+                "adapter_fingerprint": sft_adapter_fingerprint,
+            }
+            (tmp_merge_dir / MERGE_MARKER_FILENAME).write_text(
+                json.dumps(marker, indent=2) + "\n", encoding="utf-8"
+            )
+            if merged_sft_dir.exists():
+                shutil.rmtree(merged_sft_dir)
+            os.replace(tmp_merge_dir, merged_sft_dir)
+        sft_base_path = merged_sft_dir
+
     model, processor = FastVisionModel.from_pretrained(
-        model_name=str(sft_adapter),
+        model_name=str(sft_base_path),
         max_seq_length=max_total_len,
         load_in_4bit=False,
         use_gradient_checkpointing="unsloth",
     )
+
+    # Filter out edit tasks whose starter `.rp` alone cannot fit under `max_completion_length`.
+    records, dropped_long_starters = filter_grpo_records_by_starter_length(
+        records,
+        processor,
+        max_completion_length=args.max_completion_length,
+        safety_margin=args.starter_token_margin,
+    )
+    records_by_id = {rec.id: rec for rec in records}
+    if dropped_long_starters:
+        print(
+            f"[grpo] Filtered {len(dropped_long_starters)} record(s) whose starter_source "
+            f"exceeded {args.max_completion_length - args.starter_token_margin} tokens "
+            f"(kept {len(records)}): {', '.join(dropped_long_starters[:8])}",
+            flush=True,
+        )
 
     # --- Pre-flight Gate 1: Zero-truncation check on all GRPO prompts ---
     print(
@@ -335,21 +703,16 @@ def run_grpo(args: argparse.Namespace) -> dict[str, Any]:
         flush=True,
     )
 
-    # Attach or resume language-only bf16 LoRA & audit frozen vision/projector params.
-    if (sft_adapter / "adapter_config.json").is_file():
-        FastVisionModel.for_training(model)
-        _ensure_language_lora_trainable(model)
-        lora_audit = audit_language_only_lora(model, strict=True)
-    else:
-        model, lora_audit = apply_language_only_lora(
-            FastVisionModel,
-            model,
-            lora_r=args.lora_r,
-            lora_alpha=args.lora_alpha,
-            lora_dropout=0.0,
-            seed=args.seed,
-        )
-        FastVisionModel.for_training(model)
+    # Attach fresh language-only bf16 LoRA on top of the merged Stage 1 SFT base & audit freeze.
+    model, lora_audit = apply_language_only_lora(
+        FastVisionModel,
+        model,
+        lora_r=args.lora_r,
+        lora_alpha=args.lora_alpha,
+        lora_dropout=0.0,
+        seed=args.seed,
+    )
+    FastVisionModel.for_training(model)
     print(
         f"[grpo] Language-only LoRA audit passed: trainable={lora_audit.trainable_params:,} / "
         f"{lora_audit.total_params:,} ({lora_audit.trainable_ratio:.2%}), "
@@ -372,7 +735,17 @@ def run_grpo(args: argparse.Namespace) -> dict[str, Any]:
     train_dataset = Dataset.from_list(ds_rows)
 
     batch_log_path = output_dir / "grpo_reward_log.jsonl"
-    batch_counter = [0]
+    drive_log_path = (
+        resolve_reward_log_drive_path(drive_dir, batch_log_path.name)
+        if drive_dir is not None
+        else None
+    )
+    initial_batch_count = (
+        restore_reward_log_on_resume(batch_log_path, drive_log_path)
+        if resume_ckpt is not None
+        else 0
+    )
+    batch_counter = [initial_batch_count]
 
     def _log_batch(breakdowns: list[RewardBreakdown]) -> None:
         batch_counter[0] += 1
@@ -405,15 +778,19 @@ def run_grpo(args: argparse.Namespace) -> dict[str, Any]:
                         ckpt, drive_dir, save_total_limit=args.save_total_limit
                     )
                     print(f"[grpo] Synced checkpoint to Drive: {dst}", flush=True)
+                if batch_log_path.is_file() and drive_log_path is not None:
+                    atomic_copy_file(batch_log_path, drive_log_path)
 
         callbacks.append(_DriveSyncCallback())
 
+    tok_obj = configure_grpo_tokenizer(processor)
     with GrpoRewardEngine(
         cli_binary=args.cli_binary,
         workers=args.cli_workers,
         timeout_s=args.cli_timeout_s,
         base_dir=base_dir,
         max_completion_length=args.max_completion_length,
+        token_counter=lambda txt: _count_text_tokens(tok_obj, txt),
     ) as engine:
         _probe_cli_pool(engine)
         print(
@@ -444,6 +821,7 @@ def run_grpo(args: argparse.Namespace) -> dict[str, Any]:
             "generation_batch_size": args.num_generations,
             "max_prompt_length": args.max_prompt_length,
             "max_completion_length": args.max_completion_length,
+            "mask_truncated_completions": True,
             "max_steps": args.max_steps,
             "logging_steps": args.logging_steps,
             "save_strategy": "steps",
@@ -462,35 +840,54 @@ def run_grpo(args: argparse.Namespace) -> dict[str, Any]:
             )
         )
 
-        tok_obj = configure_grpo_tokenizer(processor)
+        tok_kwarg = resolve_grpo_trainer_tokenizer_kwarg(GRPOTrainer)
         trainer_kwargs: dict[str, Any] = {
             "model": model,
             "reward_funcs": [reward_func],
             "args": grpo_args,
             "train_dataset": train_dataset,
             "callbacks": callbacks,
+            tok_kwarg: tok_obj,
         }
-        if "processing_class" in inspect.signature(GRPOTrainer.__init__).parameters:
-            trainer_kwargs["processing_class"] = tok_obj
-        else:
-            trainer_kwargs["tokenizer"] = tok_obj
 
         trainer = GRPOTrainer(**trainer_kwargs)
         train_result = trainer.train(
             resume_from_checkpoint=str(resume_ckpt) if resume_ckpt is not None else None
         )
 
+    if batch_log_path.is_file() and drive_log_path is not None:
+        atomic_copy_file(batch_log_path, drive_log_path)
+
     final_adapter_dir = output_dir / "final_grpo_adapter"
     model.save_pretrained(str(final_adapter_dir))
     processor.save_pretrained(str(final_adapter_dir))
+    base_manifest = {
+        "note": (
+            "Stage 2 GRPO LoRA was trained on top of the merged Stage 1 SFT bf16 base. "
+            "Do NOT load this adapter directly onto the unfine-tuned base model; merge the "
+            "Stage 1 SFT adapter first or use the exported merged bf16 / GGUF weights."
+        ),
+        "stage1_base_model": sft_base_model_name,
+        "stage1_sft_adapter": str(sft_adapter),
+        "stage1_sft_fingerprint": sft_adapter_fingerprint,
+        "lora_r": args.lora_r,
+        "lora_alpha": args.lora_alpha,
+    }
+    (final_adapter_dir / "grpo_base_manifest.json").write_text(
+        json.dumps(base_manifest, indent=2) + "\n", encoding="utf-8"
+    )
     print(f"[grpo] Saved final GRPO LoRA adapter to {final_adapter_dir}", flush=True)
 
     if drive_dir is not None:
-        sync_checkpoint_to_drive(final_adapter_dir, drive_dir, save_total_limit=0)
+        sync_checkpoint_to_drive(
+            final_adapter_dir,
+            resolve_final_adapter_drive_parent(drive_dir),
+            save_total_limit=0,
+        )
 
     gguf_cmds: list[str] = []
-    if args.merge_bf16_dir:
-        merge_dir = Path(args.merge_bf16_dir).resolve()
+    if merge_bf16_dir is not None:
+        merge_dir = merge_bf16_dir
         merge_dir.mkdir(parents=True, exist_ok=True)
         model.save_pretrained_merged(str(merge_dir), processor, save_method="merged_16bit")
         gguf_cmds = build_gguf_commands(merge_bf16_dir=merge_dir, run_name=args.run_name)
@@ -501,7 +898,9 @@ def run_grpo(args: argparse.Namespace) -> dict[str, Any]:
     summary = {
         "run_name": args.run_name,
         "sft_adapter": str(sft_adapter),
+        "sft_merged_base_dir": str(sft_base_path),
         "grpo_tasks": len(records),
+        "filtered_long_starter_count": len(dropped_long_starters),
         "prompt_max_tokens": prompt_audit.max_tokens,
         "max_prompt_length": args.max_prompt_length,
         "max_completion_length": args.max_completion_length,

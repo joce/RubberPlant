@@ -134,6 +134,54 @@ def audit_language_only_lora(
     return report
 
 
+def audit_reloaded_lora_model(
+    model_or_params: Any,
+    *,
+    strict: bool = True,
+) -> LoraAuditReport:
+    """Audit all loaded `lora_` adapter tensors (even when frozen) for vision/projector leaks."""
+    named_params: Iterable[tuple[str, Any]] = (
+        model_or_params.named_parameters()
+        if hasattr(model_or_params, "named_parameters")
+        else model_or_params
+    )
+    total = 0
+    lora_params = 0
+    lora_tensors = 0
+    offending: list[str] = []
+
+    for name, param in named_params:
+        numel = int(param.numel()) if hasattr(param, "numel") else int(getattr(param, "size", 1))
+        total += numel
+        if "lora_" in name:
+            lora_params += numel
+            lora_tensors += 1
+            if is_vision_or_projector_param(name):
+                offending.append(name)
+
+    ratio = (lora_params / total) if total > 0 else 0.0
+    report = LoraAuditReport(
+        total_params=total,
+        trainable_params=lora_params,
+        trainable_ratio=ratio,
+        trainable_tensor_count=lora_tensors,
+        offending_params=tuple(offending),
+    )
+    if strict:
+        if offending:
+            preview = ", ".join(offending[:10])
+            more = f" (+{len(offending) - 10} more)" if len(offending) > 10 else ""
+            raise RuntimeError(
+                f"reloaded LoRA adapter audit failed: {len(offending)} vision/projector LoRA "
+                f"tensor(s) would break base mmproj compatibility: {preview}{more}"
+            )
+        if lora_params == 0:
+            raise RuntimeError(
+                "reloaded LoRA adapter audit failed: 0 `lora_` adapter parameters found"
+            )
+    return report
+
+
 def apply_language_only_lora(
     fast_vision_model_cls: Any,
     model: Any,
