@@ -383,22 +383,33 @@ def is_valid_merged_sft_cache(merged_dir: Path, sft_adapter: Path) -> bool:
     return bool(expected["files"]) and marker.get("adapter_fingerprint") == expected
 
 
+def _paths_overlap(a: Path, b: Path) -> bool:
+    """Return True if `a` and `b` are equal or one is an ancestor directory of the other."""
+    ra = a.resolve()
+    rb = b.resolve()
+    return ra == rb or ra in rb.parents or rb in ra.parents
+
+
 def validate_grpo_paths(
     *,
     sft_adapter: Path,
     merged_sft_dir: Path | None,
     merge_bf16_dir: Path | None,
+    output_dir: Path | None = None,
 ) -> None:
-    """Reject colliding input/cache/output model directories before loading any weights."""
-    resolved_sft = sft_adapter.resolve()
+    """Reject equal or nested input/cache/output directories before loading or deleting files."""
     if merged_sft_dir is not None:
-        resolved_merged = merged_sft_dir.resolve()
-        if resolved_merged == resolved_sft:
-            raise ValueError("--merged-sft-dir must differ from --sft-adapter")
-        if merge_bf16_dir is not None and resolved_merged == merge_bf16_dir.resolve():
-            raise ValueError("--merged-sft-dir must differ from --merge-bf16-dir")
-    if merge_bf16_dir is not None and merge_bf16_dir.resolve() == resolved_sft:
-        raise ValueError("--merge-bf16-dir must differ from --sft-adapter")
+        if _paths_overlap(merged_sft_dir, sft_adapter):
+            raise ValueError("--merged-sft-dir must not equal or overlap --sft-adapter")
+        if merge_bf16_dir is not None and _paths_overlap(merged_sft_dir, merge_bf16_dir):
+            raise ValueError("--merged-sft-dir must not equal or overlap --merge-bf16-dir")
+        if output_dir is not None:
+            rm = merged_sft_dir.resolve()
+            ro = output_dir.resolve()
+            if rm == ro or rm in ro.parents:
+                raise ValueError("--merged-sft-dir must not equal or contain --output-dir")
+    if merge_bf16_dir is not None and _paths_overlap(merge_bf16_dir, sft_adapter):
+        raise ValueError("--merge-bf16-dir must not equal or overlap --sft-adapter")
 
 
 def resolve_reward_log_drive_path(
@@ -564,6 +575,7 @@ def run_grpo(args: argparse.Namespace) -> dict[str, Any]:
         sft_adapter=sft_adapter,
         merged_sft_dir=merged_sft_dir,
         merge_bf16_dir=merge_bf16_dir,
+        output_dir=output_dir,
     )
 
     resume_ckpt = resolve_resume_checkpoint(

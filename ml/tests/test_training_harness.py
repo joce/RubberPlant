@@ -2481,11 +2481,33 @@ def test_grpo_preflight_helpers_and_colab_auto_aot(tmp_path: Path) -> None:
     (sft_dir / "adapter_model.safetensors").write_bytes(b"weights_v1d_different")
     assert is_valid_merged_sft_cache(merged_dir, sft_dir) is False
 
-    with pytest.raises(ValueError, match="must differ from --sft-adapter"):
+    with pytest.raises(ValueError, match="must not equal or overlap --sft-adapter"):
         validate_grpo_paths(sft_adapter=sft_dir, merged_sft_dir=sft_dir, merge_bf16_dir=None)
-    with pytest.raises(ValueError, match="must differ from --merge-bf16-dir"):
+    # Ancestor / descendant overlap must also be rejected so rmtree never deletes --sft-adapter!
+    with pytest.raises(ValueError, match="must not equal or overlap --sft-adapter"):
+        validate_grpo_paths(sft_adapter=sft_dir, merged_sft_dir=tmp_path, merge_bf16_dir=None)
+    with pytest.raises(ValueError, match="must not equal or overlap --sft-adapter"):
         validate_grpo_paths(
-            sft_adapter=sft_dir, merged_sft_dir=merged_dir, merge_bf16_dir=merged_dir
+            sft_adapter=sft_dir, merged_sft_dir=sft_dir / "nested", merge_bf16_dir=None
+        )
+    with pytest.raises(ValueError, match="must not equal or overlap --merge-bf16-dir"):
+        validate_grpo_paths(
+            sft_adapter=sft_dir, merged_sft_dir=merged_dir, merge_bf16_dir=merged_dir / "sub"
+        )
+    # Default `<output_dir>/_sft_merged_bf16` is allowed, but ancestor `--merged-sft-dir` is not
+    out_dir = tmp_path / "grpo_out"
+    validate_grpo_paths(
+        sft_adapter=sft_dir,
+        merged_sft_dir=out_dir / "_sft_merged_bf16",
+        merge_bf16_dir=tmp_path / "final_merged",
+        output_dir=out_dir,
+    )
+    with pytest.raises(ValueError, match="must not equal or contain --output-dir"):
+        validate_grpo_paths(
+            sft_adapter=sft_dir,
+            merged_sft_dir=tmp_path / "grpo_parent",
+            merge_bf16_dir=None,
+            output_dir=tmp_path / "grpo_parent/run",
         )
 
     # 4. Reloaded Stage 1 LoRA audit (catches frozen vision/projector LoRA tensors)
@@ -2545,12 +2567,15 @@ def test_grpo_preflight_helpers_and_colab_auto_aot(tmp_path: Path) -> None:
     assert bonus_ov == pytest.approx(0.0)
     assert pen_ov < -0.10
 
-    # 7. Programmatic parity check on colab_grpo_qwen35.ipynb CLI flags
+    # 7. Programmatic parity check on colab_grpo_qwen35.ipynb CLI flags & batch --json probe
     grpo_nb_text = (REPO_ROOT / "ml/training/colab_grpo_qwen35.ipynb").read_text(encoding="utf-8")
     assert "MAX_COMPLETION_LENGTH = 4096" in grpo_nb_text
     assert "--merged-sft-dir" in grpo_nb_text
     assert "dotnet-install.sh" in grpo_nb_text
     assert "libicu-dev" in grpo_nb_text
+    assert "derivations = 1;" in grpo_nb_text
+    assert '"exit"' in grpo_nb_text or '\\"exit\\"' in grpo_nb_text
+    assert "exitCode" not in grpo_nb_text
     parsed_nb = build_grpo_parser().parse_args(
         [
             "--sft-adapter", "sft",
