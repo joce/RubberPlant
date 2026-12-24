@@ -15,6 +15,7 @@ from typing import Any
 
 from .agent import (
     DEFAULT_PROMPT_PACK_VERSION,
+    MAX_DRAFT_CANDIDATES,
     AgentConfig,
     AgentResult,
     AgentRunner,
@@ -230,6 +231,40 @@ def _parse_positive_timeout(raw: str) -> float:
     return val
 
 
+def _parse_draft_candidates(raw: str) -> int:
+    try:
+        val = int(raw)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(
+            f"expected integer in 1..{MAX_DRAFT_CANDIDATES}, got {raw!r}"
+        ) from exc
+    if not 1 <= val <= MAX_DRAFT_CANDIDATES:
+        raise argparse.ArgumentTypeError(
+            f"expected integer in 1..{MAX_DRAFT_CANDIDATES}, got {val}"
+        )
+    return val
+
+
+def _parse_non_negative_temp(raw: str) -> float:
+    try:
+        val = float(raw)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"expected finite number >= 0, got {raw!r}") from exc
+    if not math.isfinite(val) or val < 0.0:
+        raise argparse.ArgumentTypeError(f"expected finite number >= 0, got {raw!r}")
+    return 0.0 if val == 0.0 else val
+
+
+def _parse_non_negative_int(raw: str) -> int:
+    try:
+        val = int(raw)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"expected non-negative integer, got {raw!r}") from exc
+    if val < 0:
+        raise argparse.ArgumentTypeError(f"expected non-negative integer, got {val}")
+    return val
+
+
 def _add_agent_common_args(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--model",
@@ -243,10 +278,15 @@ def _add_agent_common_args(p: argparse.ArgumentParser) -> None:
         help="Base directory for relative `.s` includes (default: input dir or examples/).",
     )
     p.add_argument("--seed", type=int, default=0, help="RubberPlant RNG seed (default: 0).")
-    p.add_argument("--model-seed", type=int, default=None, help="Optional LLM sampling seed.")
+    p.add_argument(
+        "--model-seed",
+        type=_parse_non_negative_int,
+        default=None,
+        help="Optional non-negative LLM sampling seed.",
+    )
     p.add_argument(
         "--temperature",
-        type=float,
+        type=_parse_non_negative_temp,
         default=0.2,
         help="Sampling temperature (default: 0.2).",
     )
@@ -260,6 +300,24 @@ def _add_agent_common_args(p: argparse.ArgumentParser) -> None:
         "--thinking-level",
         default=None,
         help="Optional thinking level passed to provider adapter (e.g. low, medium, high, xhigh).",
+    )
+    p.add_argument(
+        "--draft-candidates",
+        type=_parse_draft_candidates,
+        default=1,
+        help=(
+            f"Turn-1 early-exit best-of-K draft candidates in 1..{MAX_DRAFT_CANDIDATES} "
+            "(default: 1)."
+        ),
+    )
+    p.add_argument(
+        "--draft-retry-temperature",
+        type=_parse_non_negative_temp,
+        default=None,
+        help=(
+            "Optional sampling temperature for Turn-1 retry candidates 2..K "
+            "(default: max(temperature, 0.6))."
+        ),
     )
     p.add_argument(
         "--prompt-pack",
@@ -329,6 +387,11 @@ def _emit_agent_result(args: argparse.Namespace, result: AgentResult) -> int:
         wrote_output = True
 
     if args.json:
+        draft_candidates_tried = (
+            len(result.turns[0].draft_candidates)
+            if result.turns and result.turns[0].draft_candidates is not None
+            else 1
+        )
         payload = {
             "task_id": result.task_id,
             "mode": result.mode,
@@ -342,6 +405,8 @@ def _emit_agent_result(args: argparse.Namespace, result: AgentResult) -> int:
             "final_rp": result.final_rp,
             "output_path": str(out_path) if wrote_output else None,
             "turns": len(result.turns),
+            "draft_candidates": result.draft_candidates,
+            "draft_candidates_tried": draft_candidates_tried,
             "total_usage": {
                 "input_tokens": result.total_usage.input_tokens,
                 "output_tokens": result.total_usage.output_tokens,
@@ -387,6 +452,8 @@ def _run_agent_cli(args: argparse.Namespace, *, mode: str) -> int:
         model_seed=args.model_seed,
         thinking_level=args.thinking_level,
         budget=budget,
+        draft_candidates=args.draft_candidates,
+        draft_retry_temperature=args.draft_retry_temperature,
     )
     supports_vision: bool | None = False if args.no_vision else None
     client = create_client(
@@ -824,6 +891,8 @@ def _cmd_bench(args: argparse.Namespace) -> int:
         model_seed=args.model_seed,
         thinking_level=args.thinking_level,
         budget=budget,
+        draft_candidates=args.draft_candidates,
+        draft_retry_temperature=args.draft_retry_temperature,
     )
     supports_vision: bool | None = False if args.no_vision else None
 
@@ -846,9 +915,14 @@ def _cmd_bench(args: argparse.Namespace) -> int:
         passed = sum(1 for a in res.assertions if a.passed)
         total_a = len(res.assertions)
         usd = f"${res.estimated_usd:.4f}" if res.estimated_usd is not None else "n/a"
+        cands_note = (
+            f" cands={res.draft_candidates_tried}/{args.draft_candidates}"
+            if args.draft_candidates > 1
+            else ""
+        )
         print(
             f"[{idx}/{total}] {res.task_id} ({res.category}) status={res.final_status} "
-            f"assert={passed}/{total_a} cost={usd} time={res.wall_time_s:.1f}s",
+            f"assert={passed}/{total_a}{cands_note} cost={usd} time={res.wall_time_s:.1f}s",
             file=sys.stderr,
             flush=True,
         )
@@ -1767,10 +1841,38 @@ def build_parser() -> argparse.ArgumentParser:
         help="Number of exclusive (CliWorker, ViewerWorker) slots in 1..4 (default: 2).",
     )
     p_b.add_argument("--seed", type=int, default=0, help="Default engine seed (default: 0).")
-    p_b.add_argument("--model-seed", type=int, default=None, help="Optional LLM sampling seed.")
-    p_b.add_argument("--temperature", type=float, default=0.2, help="Sampling temperature.")
+    p_b.add_argument(
+        "--model-seed",
+        type=_parse_non_negative_int,
+        default=None,
+        help="Optional non-negative LLM sampling seed.",
+    )
+    p_b.add_argument(
+        "--temperature",
+        type=_parse_non_negative_temp,
+        default=0.2,
+        help="Sampling temperature.",
+    )
     p_b.add_argument("--max-tokens", type=int, default=4096, help="Max output tokens.")
     p_b.add_argument("--thinking-level", default=None, help="Optional thinking level.")
+    p_b.add_argument(
+        "--draft-candidates",
+        type=_parse_draft_candidates,
+        default=1,
+        help=(
+            f"Turn-1 early-exit best-of-K draft candidates in 1..{MAX_DRAFT_CANDIDATES} "
+            "(default: 1)."
+        ),
+    )
+    p_b.add_argument(
+        "--draft-retry-temperature",
+        type=_parse_non_negative_temp,
+        default=None,
+        help=(
+            "Optional sampling temperature for Turn-1 retry candidates 2..K "
+            "(default: max(temperature, 0.6))."
+        ),
+    )
     p_b.add_argument("--no-vision", action="store_true", help="Disable image attachments.")
     p_b.add_argument("--no-gallery", action="store_true", help="Skip generating gallery.html.")
     p_b.add_argument(

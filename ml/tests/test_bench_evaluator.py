@@ -1425,6 +1425,49 @@ def test_end_to_end_bench_runner_manifest_stage_metrics_and_gallery(tmp_path: Pa
             resume=True,
             repo_root=repo_root,
         )
+    with pytest.raises(ValueError, match="generation"):
+        run_benchmark(
+            suite_path=suite_path,
+            client_factory=lambda: MockModelClient(
+                responder=_fail_if_called,
+                profile=ModelProfile(
+                    provider="mock",
+                    provider_alias="mock",
+                    model="mock-no-vision",
+                    supports_vision=False,
+                ),
+            ),
+            run_dir=run_dir,
+            agent_config=AgentConfig(temperature=0.1, max_tokens=2048, draft_candidates=3),
+            workers=1,
+            resume=True,
+            repo_root=repo_root,
+        )
+    # Legacy manifest lacking draft_candidates keys must still resume cleanly with K=1
+    legacy_manifest = json.loads((run_dir / "run_manifest.json").read_text(encoding="utf-8"))
+    legacy_manifest["generation"].pop("draft_candidates", None)
+    legacy_manifest["generation"].pop("draft_retry_temperature", None)
+    (run_dir / "run_manifest.json").write_text(
+        json.dumps(legacy_manifest, indent=2) + "\n", encoding="utf-8"
+    )
+    legacy_resumed = run_benchmark(
+        suite_path=suite_path,
+        client_factory=lambda: MockModelClient(
+            responder=_fail_if_called,
+            profile=ModelProfile(
+                provider="mock",
+                provider_alias="mock",
+                model="mock-no-vision",
+                supports_vision=False,
+            ),
+        ),
+        run_dir=run_dir,
+        agent_config=AgentConfig(temperature=0.1, max_tokens=2048),
+        workers=1,
+        resume=True,
+        repo_root=repo_root,
+    )
+    assert legacy_resumed.overall["task_count"] == 3
     with pytest.raises(ValueError, match="filters.category"):
         run_benchmark(
             suite_path=suite_path,
@@ -1590,6 +1633,90 @@ def test_end_to_end_bench_runner_manifest_stage_metrics_and_gallery(tmp_path: Pa
     assert v2_manifest["prompt_pack"]["version"] == "v2"
     assert v2_manifest["prompt_pack"]["sha256"] == load_prompt_pack(repo_root, version="v2").sha256
     assert (cli_run_dir_v2 / "gallery.html").is_file()
+
+    # `--draft-candidates 3` recovers from a bad Turn-1 draft before Turn-2 Critique
+    cli_run_dir_k3 = tmp_path / "cli_bench_run_k3"
+    proc_bench_k3 = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "rubberplant_ai.cli",
+            "bench",
+            "--suite",
+            "smoke",
+            "--task",
+            "smoke_param_larch_wider",
+            "--model",
+            "mock:cli-smoke-k3",
+            "--draft-candidates",
+            "3",
+            "--draft-retry-temperature",
+            "0.7",
+            "--mock-response",
+            "```rp\naxiom: ???;\n```",
+            "--mock-response",
+            f"```rp\n{v2_larch_wider}\n```",
+            "--mock-response",
+            "<ACCEPT/>",
+            "--out-dir",
+            str(cli_run_dir_k3),
+            "--workers",
+            "1",
+            "--no-gallery",
+            "--json",
+        ],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+        timeout=30.0,
+        check=False,
+    )
+    assert proc_bench_k3.returncode == 0, proc_bench_k3.stderr
+    k3_summary = json.loads(proc_bench_k3.stdout)
+    assert k3_summary["overall"]["compile@1"] == 1.0
+    assert k3_summary["overall"]["constraint_pass_all"] == 1.0
+    assert k3_summary["overall"]["avg_draft_candidates"] == 2.0
+    assert k3_summary["tasks"][0]["draft_candidates_tried"] == 2
+    k3_manifest = json.loads((cli_run_dir_k3 / "run_manifest.json").read_text(encoding="utf-8"))
+    assert k3_manifest["generation"]["draft_candidates"] == 3
+    assert k3_manifest["generation"]["draft_retry_temperature"] == 0.7
+
+    # Resume with matching K=3 preserves draft_candidates_tried=2; differing retry temp fails
+    k3_profile = ModelProfile(provider="mock", provider_alias="mock", model="cli-smoke-k3")
+    resumed_k3 = run_benchmark(
+        suite_path=repo_root / "benchmarks" / "v2" / "smoke.json",
+        client_factory=lambda: MockModelClient([], profile=k3_profile),
+        run_dir=cli_run_dir_k3,
+        agent_config=AgentConfig(
+            temperature=0.2,
+            max_tokens=4096,
+            draft_candidates=3,
+            draft_retry_temperature=0.7,
+        ),
+        task_ids=["smoke_param_larch_wider"],
+        workers=1,
+        resume=True,
+        repo_root=repo_root,
+    )
+    assert resumed_k3.overall["avg_draft_candidates"] == 2.0
+    assert resumed_k3.tasks[0].draft_candidates_tried == 2
+
+    with pytest.raises(ValueError, match="generation"):
+        run_benchmark(
+            suite_path=repo_root / "benchmarks" / "v2" / "smoke.json",
+            client_factory=lambda: MockModelClient([], profile=k3_profile),
+            run_dir=cli_run_dir_k3,
+            agent_config=AgentConfig(
+                temperature=0.2,
+                max_tokens=4096,
+                draft_candidates=3,
+                draft_retry_temperature=0.8,
+            ),
+            task_ids=["smoke_param_larch_wider"],
+            workers=1,
+            resume=True,
+            repo_root=repo_root,
+        )
 
 
 @pytest.mark.integration

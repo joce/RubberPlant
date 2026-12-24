@@ -843,3 +843,513 @@ def test_format_stats_summary_includes_axial_segments_and_width_max_delta() -> N
     assert "segments=0, axial_segments=18" in summary
     assert "axial_segments: 10 -> 18 (+8, +80.0%)" in summary
     assert "width_max: 0.5 -> 0.75 (+0.25, +50.0%)" in summary
+
+
+def test_agent_config_validates_draft_candidates_and_retry_temperature() -> None:
+    import math
+
+    import pytest
+
+    for bad_k in (0, -1, 17, True, False):
+        with pytest.raises(ValueError, match="draft_candidates"):
+            AgentConfig(draft_candidates=bad_k)  # type: ignore[arg-type]
+
+    for bad_temp in (-0.1, float("nan"), float("inf"), True, 10**400):
+        with pytest.raises(ValueError, match="draft_retry_temperature"):
+            AgentConfig(draft_retry_temperature=bad_temp)  # type: ignore[arg-type]
+        with pytest.raises(ValueError, match="temperature"):
+            AgentConfig(temperature=bad_temp)  # type: ignore[arg-type]
+
+    for bad_seed in (-1, -2, True, False, 1.5):
+        with pytest.raises(ValueError, match="model_seed"):
+            AgentConfig(model_seed=bad_seed)  # type: ignore[arg-type]
+
+    # Canonicalizes -0.0 -> +0.0 and int -> float
+    valid = AgentConfig(
+        temperature=-0.0,
+        draft_candidates=3,
+        draft_retry_temperature=1,  # type: ignore[arg-type]
+        model_seed=0,
+    )
+    assert valid.temperature == 0.0 and not math.copysign(1.0, valid.temperature) < 0
+    assert type(valid.temperature) is float
+    assert valid.draft_retry_temperature == 1.0 and type(valid.draft_retry_temperature) is float
+    assert valid.draft_candidates == 3
+    assert valid.model_seed == 0
+
+
+def test_draft_candidates_early_exit_retry_diversity_and_honest_accounting(
+    tmp_path: Path,
+) -> None:
+    bad1 = "axiom: BAD;"
+    good2 = "axiom: F(2);"
+    verifier = _ScriptedVerifier({
+        bad1: _err_verif("compile_error", "RP0001"),
+        good2: _ok_verif(height=2.0),
+    })
+    c0 = CompletionResult(
+        text=f"```rp\n{bad1}\n```",
+        usage=Usage(input_tokens=100, output_tokens=40, cached_tokens=10),
+        latency_ms=11.0,
+        model="mock-v1",
+        finish_reason="stop",
+    )
+    c1 = CompletionResult(
+        text=f"```rp\n{good2}\n```",
+        usage=Usage(input_tokens=100, output_tokens=50, cached_tokens=95),
+        latency_ms=14.0,
+        model="mock-v1",
+        finish_reason="stop",
+        thinking="recovered on cand 1",
+    )
+    c_accept = CompletionResult(
+        text="<ACCEPT/>",
+        usage=Usage(input_tokens=150, output_tokens=5, cached_tokens=120),
+        latency_ms=4.0,
+        model="mock-v1",
+        finish_reason="stop",
+    )
+    client = MockModelClient([c0, c1, c_accept])
+    cfg = AgentConfig(
+        temperature=0.2,
+        model_seed=42,
+        draft_candidates=3,
+    )
+    trace_path = tmp_path / "draft_k.jsonl"
+    artifacts_dir = tmp_path / "arts"
+
+    res = AgentRunner(client, verifier, config=cfg).run_generate(
+        "Tall stem",
+        task_id="k3_recover",
+        artifacts_dir=artifacts_dir,
+        trace_jsonl=trace_path,
+    )
+
+    # Early exit after candidate 1 (never drew candidate 2), then Turn 2 <ACCEPT/>
+    assert res.final_status == "accepted"
+    assert res.final_ok is True
+    assert res.final_rp == f"{good2}\n"
+    assert len(res.turns) == 2
+    assert len(client.calls) == 3
+
+    # Retry diversity: cand 0 uses (0.2, seed=42), cand 1 bumps to (0.6, seed=43)
+    assert client.calls[0].temperature == 0.2
+    assert client.calls[0].seed == 42
+    assert client.calls[1].temperature == 0.6
+    assert client.calls[1].seed == 43
+    assert client.calls[2].temperature == 0.2
+    assert client.calls[2].seed == 42
+
+    # Turn 2 history only contains winning candidate 1, never rejected candidate 0
+    turn2_roles = [m.role for m in client.calls[2].messages]
+    assert turn2_roles == ["system", "user", "assistant", "user"]
+    turn2_assistant_text = client.calls[2].messages[2].parts[0].text  # type: ignore[union-attr]
+    assert good2 in turn2_assistant_text
+    assert bad1 not in turn2_assistant_text
+
+    # Honest accounting: Turn 1 usage & latency sum both candidate calls
+    t1 = res.turns[0]
+    assert t1.usage == Usage(input_tokens=200, output_tokens=90, cached_tokens=105)
+    assert t1.latency_ms == 25.0
+    assert t1.thinking == "recovered on cand 1"
+    assert t1.draft_candidates is not None
+    assert len(t1.draft_candidates) == 2
+    assert t1.draft_candidates[0]["selected"] is False
+    assert t1.draft_candidates[0]["verification_status"] == "compile_error"
+    assert t1.draft_candidates[1]["selected"] is True
+    assert t1.draft_candidates[1]["verification_status"] == "ok"
+
+    # Total usage includes Turn 1 (both candidates) + Turn 2
+    assert res.total_usage == Usage(input_tokens=350, output_tokens=95, cached_tokens=225)
+    assert res.total_latency_ms == 29.0
+
+    # Only one turn1.png artifact was persisted for the selected winner
+    pngs = list(artifacts_dir.rglob("*.png"))
+    assert len(pngs) == 1
+    assert pngs[0].name == "turn1.png"
+
+    row = json.loads(trace_path.read_text(encoding="utf-8").strip())
+    assert row["draft_candidates"] == 3
+    assert row["draft_retry_temperature"] is None
+    assert len(row["turns"][0]["draft_candidates"]) == 2
+    assert "draft_candidates" not in row["turns"][1]
+
+    # Early exit on candidate 0 draws only 1 Turn-1 LLM call; explicit retry temp honored
+    c_fast = MockModelClient([f"```rp\n{good2}\n```", "<ACCEPT/>"])
+    r_fast = AgentRunner(
+        c_fast,
+        verifier,
+        config=AgentConfig(temperature=0.8, draft_candidates=3),
+    ).run_generate("Fast stem")
+    assert r_fast.final_status == "accepted"
+    assert len(c_fast.calls) == 2
+    assert r_fast.turns[0].draft_candidates is not None
+    assert len(r_fast.turns[0].draft_candidates) == 1
+
+    # Explicit retry temp override and high base temperature preservation
+    c_override = MockModelClient([f"```rp\n{bad1}\n```", f"```rp\n{good2}\n```", "<ACCEPT/>"])
+    AgentRunner(
+        c_override,
+        verifier,
+        config=AgentConfig(temperature=0.2, draft_candidates=3, draft_retry_temperature=0.9),
+    ).run_generate("Override temp")
+    assert c_override.calls[0].temperature == 0.2
+    assert c_override.calls[1].temperature == 0.9
+
+    c_high_base = MockModelClient([f"```rp\n{bad1}\n```", f"```rp\n{good2}\n```", "<ACCEPT/>"])
+    AgentRunner(
+        c_high_base,
+        verifier,
+        config=AgentConfig(temperature=0.85, draft_candidates=3),
+    ).run_generate("High base temp")
+    assert c_high_base.calls[0].temperature == 0.85
+    assert c_high_base.calls[1].temperature == 0.85
+
+
+def test_draft_candidates_all_fail_picks_least_broken_candidate() -> None:
+    v_compile = "axiom: BAD;"
+    v_budget = "axiom: HUGE;"
+    v_warn = "axiom: WARN;"
+    v_fixed = "axiom: F(3);"
+    verifier = _ScriptedVerifier({
+        v_compile: _err_verif("compile_error", "RP0001"),
+        v_budget: _err_verif("budget_exceeded", "RP0206", check_ok=True, stats_ok=False),
+        v_warn: VerificationResult(
+            ok=False,
+            status="warning",
+            warnings=("warning RP0305: width clamped",),
+            diagnostics=("warning RP0305: width clamped",),
+            stats=_make_stats(),
+            check_ok=True,
+            stats_ok=True,
+            render_ok=False,
+        ),
+        v_fixed: _ok_verif(height=3.0),
+    })
+
+    # Candidate 0: extract_error, Candidate 1: compile_error, Candidate 2: warning (stats_ok=True)
+    # Candidate 2 must be selected to feed Turn 2 Repair.
+    client = MockModelClient([
+        "not fenced",
+        f"```rp\n{v_compile}\n```",
+        f"```rp\n{v_warn}\n```",
+        f"```rp\n{v_fixed}\n```",
+        "<ACCEPT/>",
+    ])
+    res = AgentRunner(client, verifier, config=AgentConfig(draft_candidates=3)).run_generate(
+        "Tree"
+    )
+    assert res.final_status == "accepted"
+    assert res.turns[0].verification_status == "warning"
+    assert res.turns[0].extracted_rp == f"{v_warn}\n"
+    assert res.turns[0].draft_candidates is not None
+    assert [c["selected"] for c in res.turns[0].draft_candidates] == [False, False, True]
+    repair_prompt = client.calls[3].messages[-1].parts[0].text  # type: ignore[union-attr]
+    assert "RP0305" in repair_prompt
+
+    # Also verify budget_exceeded (check_ok=True) beats compile_error (check_ok=False)
+    client2 = MockModelClient([
+        f"```rp\n{v_compile}\n```",
+        f"```rp\n{v_budget}\n```",
+        f"```rp\n{v_fixed}\n```",
+        "<ACCEPT/>",
+    ])
+    res2 = AgentRunner(client2, verifier, config=AgentConfig(draft_candidates=2)).run_generate(
+        "Tree"
+    )
+    assert res2.turns[0].verification_status == "budget_exceeded"
+    assert res2.turns[0].extracted_rp == f"{v_budget}\n"
+
+
+def test_draft_candidates_edit_mode_skips_and_lazily_verifies_noop_starter() -> None:
+    starter = "axiom: F(1);"
+    edited = "axiom: F(2);"
+    bad = "axiom: BAD;"
+    verifier = _ScriptedVerifier({
+        starter: _ok_verif(height=1.0),
+        edited: _ok_verif(height=2.0),
+        bad: _err_verif("compile_error", "RP0001"),
+    })
+
+    # Case A: Candidate 0 is a literal no-op copy -> skipped without verifying, Candidate 1 wins
+    c_skip = MockModelClient([
+        f"```rp\n{starter}\r\n```",
+        f"```rp\n{edited}\n```",
+        "<ACCEPT/>",
+    ])
+    res_skip = AgentRunner(c_skip, verifier, config=AgentConfig(draft_candidates=3)).run_edit(
+        starter, "Make it taller."
+    )
+    assert res_skip.final_status == "accepted"
+    assert res_skip.final_rp == f"{edited}\n"
+    assert res_skip.turns[0].draft_candidates is not None
+    assert res_skip.turns[0].draft_candidates[0]["verification_status"] == "noop_starter"
+    assert res_skip.turns[0].draft_candidates[0]["noop_starter"] is True
+    assert res_skip.turns[0].draft_candidates[1]["selected"] is True
+    # Verifier called only twice: once for starter pre-check, once for edited cand 1 (never cand 0)
+    assert [call[0] for call in verifier.calls] == [starter, edited]
+
+    # Case B: Candidate 0 is no-op, Candidates 1 & 2 fail compile -> lazy verify of no-op beats bad
+    verifier.calls.clear()
+    c_fallback = MockModelClient([
+        f"```rp\n{starter}\n```",
+        f"```rp\n{bad}\n```",
+        f"```rp\n{bad}\n```",
+        f"```rp\n{edited}\n```",
+    ])
+    res_fb = AgentRunner(c_fallback, verifier, config=AgentConfig(draft_candidates=3)).run_edit(
+        starter, "Make it taller."
+    )
+    assert res_fb.final_status == "refined"
+    assert res_fb.final_rp == f"{edited}\n"
+    assert res_fb.turns[0].verification_status == "ok"
+    assert res_fb.turns[0].draft_candidates is not None
+    assert res_fb.turns[0].draft_candidates[0]["selected"] is True
+    assert res_fb.turns[0].draft_candidates[0]["verification_status"] == "ok"
+    assert res_fb.turns[1].kind == "critique"
+
+    # Case C: All K candidates are no-op copies -> reuses starter_verif (0 extra verifies)
+    verifier.calls.clear()
+    c_all_noop = MockModelClient([
+        f"```rp\n{starter}\n```",
+        f"```rp\n{starter}\n```",
+        "<ACCEPT/>",
+    ])
+    res_all = AgentRunner(c_all_noop, verifier, config=AgentConfig(draft_candidates=2)).run_edit(
+        starter, "Make it taller."
+    )
+    assert res_all.final_status == "accepted"
+    assert res_all.turns[0].draft_candidates is not None
+    assert [c["selected"] for c in res_all.turns[0].draft_candidates] == [True, False]
+    assert len(verifier.calls) == 1
+
+    # Case D: UTF-8 BOM-prefixed starter is still detected as no-op and skipped
+    verifier.calls.clear()
+    bom_starter = f"\ufeff{starter}\n"
+    verifier.outcomes[bom_starter.strip()] = _ok_verif(height=1.0)
+    c_bom = MockModelClient([f"```rp\n{starter}\n```", f"```rp\n{edited}\n```", "<ACCEPT/>"])
+    res_bom = AgentRunner(c_bom, verifier, config=AgentConfig(draft_candidates=2)).run_edit(
+        bom_starter, "Make it taller."
+    )
+    assert res_bom.final_status == "accepted"
+    assert res_bom.final_rp == f"{edited}\n"
+    assert res_bom.turns[0].draft_candidates is not None
+    assert res_bom.turns[0].draft_candidates[0]["noop_starter"] is True
+    assert res_bom.turns[0].draft_candidates[1]["selected"] is True
+
+
+def test_draft_candidates_rank_statuses_broken_starter_seed_wrap_and_k1_parity(
+    tmp_path: Path,
+) -> None:
+    # 1. Tier-5 actionable warning strictly beats viewer-stage bridge_error/viewer_error
+    v_bridge_vis = "axiom: BRIDGE_V;"
+    v_viewer_err = "axiom: VIEWER_E;"
+    v_warn = "axiom: WARN_OK;"
+    v_blank = "axiom: BLANK;"
+    v_fixed = "axiom: F(4);"
+    verifier = _ScriptedVerifier({
+        v_bridge_vis: _err_verif("bridge_error", "gl timeout", check_ok=True, stats_ok=True),
+        v_viewer_err: _err_verif("viewer_error", "gl crash", check_ok=True, stats_ok=True),
+        v_warn: VerificationResult(
+            ok=False,
+            status="warning",
+            warnings=("warning RP0305: width clamped",),
+            diagnostics=("warning RP0305: width clamped",),
+            stats=_make_stats(),
+            check_ok=True,
+            stats_ok=True,
+            render_ok=False,
+        ),
+        v_blank: _err_verif("blank_render", "0 fg pixels", check_ok=True, stats_ok=True),
+        v_fixed: _ok_verif(height=4.0),
+    })
+
+    c_t5 = MockModelClient([
+        f"```rp\n{v_bridge_vis}\n```",
+        f"```rp\n{v_viewer_err}\n```",
+        f"```rp\n{v_warn}\n```",
+        f"```rp\n{v_fixed}\n```",
+        "<ACCEPT/>",
+    ])
+    res_t5 = AgentRunner(
+        c_t5,
+        verifier,
+        config=AgentConfig(draft_candidates=3, model_seed=2_147_483_647),
+    ).run_generate("Tree")
+    assert res_t5.turns[0].verification_status == "warning"
+    assert res_t5.turns[0].extracted_rp == f"{v_warn}\n"
+    # INT32_MAX wraps cleanly into non-negative int32 across retries (2147483647 -> 0 -> 1)
+    assert [call.seed for call in c_t5.calls[:3]] == [2_147_483_647, 0, 1]
+
+    # blank_render beats warning in tier 5
+    c_blank = MockModelClient([
+        f"```rp\n{v_warn}\n```",
+        f"```rp\n{v_blank}\n```",
+        f"```rp\n{v_fixed}\n```",
+        "<ACCEPT/>",
+    ])
+    res_blank = AgentRunner(c_blank, verifier, config=AgentConfig(draft_candidates=2)).run_generate(
+        "Tree"
+    )
+    assert res_blank.turns[0].verification_status == "blank_render"
+
+    # 2. Tier-4 ordering: empty_geometry > runtime_error > stats-stage bridge_error
+    v_bridge_s = "axiom: BRIDGE_S;"
+    v_runtime = "axiom: RUNTIME;"
+    v_empty = "axiom: EMPTY;"
+    verifier_t4 = _ScriptedVerifier({
+        v_bridge_s: _err_verif("bridge_error", "cli crash", check_ok=True, stats_ok=False),
+        v_runtime: _err_verif("runtime_error", "div0", check_ok=True, stats_ok=False),
+        v_empty: _err_verif("empty_geometry", "0 prims", check_ok=True, stats_ok=False),
+        v_fixed: _ok_verif(),
+    })
+    c_t4 = MockModelClient([
+        f"```rp\n{v_bridge_s}\n```",
+        f"```rp\n{v_runtime}\n```",
+        f"```rp\n{v_empty}\n```",
+        f"```rp\n{v_fixed}\n```",
+        "<ACCEPT/>",
+    ])
+    res_t4 = AgentRunner(c_t4, verifier_t4, config=AgentConfig(draft_candidates=3)).run_generate(
+        "Tree"
+    )
+    assert res_t4.turns[0].verification_status == "empty_geometry"
+
+    # 3. Broken starter: genuine edit attempt beats unchanged no-op copy of same error tier
+    broken_starter = "axiom: ;"
+    broken_edit = "axiom: ???;"
+    verifier_brk = _ScriptedVerifier({
+        broken_starter: _err_verif("compile_error", "RP0019"),
+        broken_edit: _err_verif("compile_error", "RP0004"),
+        v_fixed: _ok_verif(),
+    })
+    c_brk = MockModelClient([
+        f"```rp\n{broken_starter}\n```",
+        f"```rp\n{broken_edit}\n```",
+        f"```rp\n{v_fixed}\n```",
+        "<ACCEPT/>",
+    ])
+    res_brk = AgentRunner(
+        c_brk, verifier_brk, config=AgentConfig(draft_candidates=2)
+    ).run_edit(broken_starter, "Fix empty axiom.")
+    assert res_brk.turns[0].extracted_rp == f"{broken_edit}\n"
+    assert res_brk.final_status == "accepted"
+
+    # 4. All-extract_error Turn 1 falls back cleanly to Turn 2 Repair
+    c_ext = MockModelClient(["no fence 1", "<ACCEPT/>", f"```rp\n{v_fixed}\n```", "<ACCEPT/>"])
+    res_ext = AgentRunner(c_ext, verifier, config=AgentConfig(draft_candidates=2)).run_generate(
+        "Tree"
+    )
+    assert res_ext.turns[0].extract_kind == "extract_error"
+    assert res_ext.turns[1].kind == "repair"
+    assert res_ext.final_status == "accepted"
+
+    # 5. K=1 parity: draft_candidates omitted from TurnRecord JSON, edit no-op not retried
+    k1_trace = tmp_path / "k1_parity.jsonl"
+    starter = "axiom: F(1);"
+    v_k1 = _ScriptedVerifier({starter: _ok_verif(height=1.0)})
+    c_k1 = MockModelClient([f"```rp\n{starter}\n```", "<ACCEPT/>"])
+    res_k1 = AgentRunner(c_k1, v_k1, config=AgentConfig(draft_candidates=1)).run_edit(
+        starter, "Edit", trace_jsonl=k1_trace
+    )
+    assert res_k1.final_status == "accepted"
+    assert res_k1.turns[0].draft_candidates is None
+    assert len(c_k1.calls) == 2
+    row_k1 = json.loads(k1_trace.read_text(encoding="utf-8").strip())
+    assert "draft_candidates" not in row_k1["turns"][0]
+
+
+def test_cli_draft_candidates_edit_generate_and_invalid_flags(
+    tmp_path: Path,
+    monkeypatch: Any,
+    capsys: Any,
+) -> None:
+    import pytest
+
+    import rubberplant_ai.cli as cli_mod
+
+    class _DummyCtx:
+        def __enter__(self) -> _DummyCtx:
+            return self
+
+        def __exit__(self, *_: Any) -> None:
+            pass
+
+    class _FakeVerifier:
+        def __init__(self, _cli: Any, _viewer: Any) -> None:
+            pass
+
+        def verify(self, source: str, **_kwargs: Any) -> VerificationResult:
+            if "GOOD" in source or "F(1);" in source:
+                return _ok_verif()
+            return _err_verif("compile_error", "RP0001")
+
+    monkeypatch.setattr(cli_mod, "CliWorker", lambda *_a, **_kw: _DummyCtx())
+    monkeypatch.setattr(cli_mod, "ViewerWorker", lambda *_a, **_kw: _DummyCtx())
+    monkeypatch.setattr(cli_mod, "BatchVerificationBackend", _FakeVerifier)
+
+    # rp-ai generate with --draft-candidates 3 emits telemetry in --json
+    rc_gen = cli_mod.main([
+        "generate",
+        "Good plant",
+        "--model",
+        "mock:smoke",
+        "--draft-candidates",
+        "3",
+        "--draft-retry-temperature",
+        "0.75",
+        "--mock-response",
+        "```rp\nBAD\n```",
+        "--mock-response",
+        "```rp\nGOOD\n```",
+        "--mock-response",
+        "<ACCEPT/>",
+        "--json",
+    ])
+    assert rc_gen == 0
+    gen_json = json.loads(capsys.readouterr().out)
+    assert gen_json["draft_candidates"] == 3
+    assert gen_json["draft_candidates_tried"] == 2
+    assert gen_json["final_status"] == "accepted"
+
+    # rp-ai edit with --draft-candidates 2 skips no-op starter copy
+    starter_file = tmp_path / "starter.rp"
+    starter_file.write_text("axiom: F(1);\n", encoding="utf-8", newline="\n")
+    rc_edit = cli_mod.main([
+        "edit",
+        str(starter_file),
+        "Change it",
+        "--model",
+        "mock:smoke",
+        "--no-vision",
+        "--draft-candidates",
+        "2",
+        "--mock-response",
+        "```rp\naxiom: F(1);\n```",
+        "--mock-response",
+        "```rp\nGOOD\n```",
+        "--mock-response",
+        "<ACCEPT/>",
+        "--json",
+    ])
+    assert rc_edit == 0
+    edit_json = json.loads(capsys.readouterr().out)
+    assert edit_json["draft_candidates"] == 2
+    assert edit_json["draft_candidates_tried"] == 2
+
+    # Invalid CLI flag values exit 2 across generate/edit/bench
+    for bad_argv in (
+        ["generate", "x", "--draft-candidates", "0"],
+        ["generate", "x", "--draft-candidates", "17"],
+        ["generate", "x", "--temperature", "-0.1"],
+        ["generate", "x", "--temperature", "nan"],
+        ["generate", "x", "--draft-retry-temperature", "inf"],
+        ["generate", "x", "--model-seed", "-1"],
+        ["edit", str(starter_file), "x", "--draft-candidates", "0"],
+        ["bench", "--draft-candidates", "99"],
+        ["bench", "--temperature", "-1"],
+        ["bench", "--model-seed", "-2"],
+    ):
+        with pytest.raises(SystemExit) as exc_info:
+            cli_mod.main(bad_argv)
+        assert exc_info.value.code == 2

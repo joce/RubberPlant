@@ -133,6 +133,7 @@ class TaskRunResult:
     final_stats: dict[str, Any] | None = None
     final_rp: str | None = None
     diagnostics: tuple[str, ...] = field(default_factory=tuple)
+    draft_candidates_tried: int = 1
 
     def to_dict(self) -> dict[str, Any]:
         return _json_safe(
@@ -165,6 +166,7 @@ class TaskRunResult:
                 "final_stats": self.final_stats,
                 "final_rp": self.final_rp,
                 "diagnostics": list(self.diagnostics),
+                "draft_candidates_tried": self.draft_candidates_tried,
             }
         )
 
@@ -203,6 +205,7 @@ class TaskRunResult:
             final_stats=data.get("final_stats"),
             final_rp=data.get("final_rp"),
             diagnostics=tuple(str(d) for d in (data.get("diagnostics") or ())),
+            draft_candidates_tried=int(data.get("draft_candidates_tried") or 1),
         )
 
 
@@ -223,6 +226,7 @@ def _aggregate_group(items: Sequence[TaskRunResult]) -> dict[str, Any]:
                 "avg_unexercised_rules": 0.0,
             },
             "avg_turns": 0.0,
+            "avg_draft_candidates": 0.0,
             "total_input_tokens": 0,
             "total_output_tokens": 0,
             "total_cached_tokens": 0,
@@ -256,6 +260,7 @@ def _aggregate_group(items: Sequence[TaskRunResult]) -> dict[str, Any]:
             "avg_unexercised_rules": round(avg_unex, 3),
         },
         "avg_turns": round(sum(t.turns_count for t in items) / n, 3),
+        "avg_draft_candidates": round(sum(t.draft_candidates_tried for t in items) / n, 3),
         "total_input_tokens": sum(t.input_tokens for t in items),
         "total_output_tokens": sum(t.output_tokens for t in items),
         "total_cached_tokens": sum(t.cached_tokens for t in items),
@@ -294,6 +299,8 @@ def _evaluate_one_task(
         budget=agent_config.budget,
         contact_sheet_size=agent_config.contact_sheet_size,
         attach_starter_image=agent_config.attach_starter_image,
+        draft_candidates=agent_config.draft_candidates,
+        draft_retry_temperature=agent_config.draft_retry_temperature,
     )
     runner = AgentRunner(
         client,
@@ -424,6 +431,12 @@ def _evaluate_one_task(
     if not diags and final_turn is not None and final_turn.extract_error:
         diags = (final_turn.extract_error,)
 
+    draft_candidates_tried = (
+        len(agent_res.turns[0].draft_candidates)
+        if agent_res.turns and agent_res.turns[0].draft_candidates is not None
+        else 1
+    )
+
     return TaskRunResult(
         task_id=task.id,
         category=task.category,
@@ -453,6 +466,7 @@ def _evaluate_one_task(
         final_stats=agent_res.final_stats,
         final_rp=agent_res.final_rp,
         diagnostics=diags,
+        draft_candidates_tried=draft_candidates_tried,
     )
 
 
@@ -504,6 +518,7 @@ class BenchmarkRunReport:
                 "constraint_pass_rate": round(t.constraint_pass_rate, 4),
                 "unexercised_rules_count": t.unexercised_rules_count,
                 "turns_count": t.turns_count,
+                "draft_candidates_tried": t.draft_candidates_tried,
                 "estimated_usd": t.estimated_usd,
             }
             for t in self.tasks
@@ -614,6 +629,8 @@ def run_benchmark(
                     "thinking_level": eff_cfg.thinking_level,
                     "model_seed": eff_cfg.model_seed,
                     "attach_starter_image": eff_cfg.attach_starter_image,
+                    "draft_candidates": eff_cfg.draft_candidates,
+                    "draft_retry_temperature": eff_cfg.draft_retry_temperature,
                 },
                 "engine": {
                     "cli_source": cli_spec.source,
@@ -648,6 +665,13 @@ def run_benchmark(
             prev_filters = prev_manifest.get("filters") or {}
             prev_tids = prev_filters.get("task_ids")
             cur_tids = manifest_payload["filters"]["task_ids"]
+            prev_gen = prev_manifest.get("generation")
+            if isinstance(prev_gen, dict):
+                prev_gen = {
+                    "draft_candidates": 1,
+                    "draft_retry_temperature": None,
+                    **prev_gen,
+                }
             checks = (
                 (
                     "benchmark.sha256",
@@ -679,7 +703,7 @@ def run_benchmark(
                     (prev_manifest.get("model") or {}).get("supports_vision"),
                     manifest_payload["model"]["supports_vision"],
                 ),
-                ("generation", prev_manifest.get("generation"), manifest_payload["generation"]),
+                ("generation", prev_gen, manifest_payload["generation"]),
                 (
                     "engine.default_seed",
                     (prev_manifest.get("engine") or {}).get("default_seed"),

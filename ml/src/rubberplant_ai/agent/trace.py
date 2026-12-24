@@ -102,9 +102,10 @@ class TurnRecord:
     check_ok: bool = False
     stats_ok: bool = False
     render_ok: bool = False
+    draft_candidates: list[dict[str, Any]] | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "turn": self.turn,
             "kind": self.kind,
             "messages": self.messages,
@@ -125,6 +126,9 @@ class TurnRecord:
             "usage": _usage_to_dict(self.usage),
             "latency_ms": self.latency_ms,
         }
+        if self.draft_candidates is not None:
+            payload["draft_candidates"] = self.draft_candidates
+        return payload
 
 
 @dataclass(frozen=True, slots=True)
@@ -158,6 +162,8 @@ class AgentResult:
     budget: ExecutionBudget | None = None
     contact_sheet_size: int | None = None
     prompt_pack_hash: str | None = None
+    draft_candidates: int = 1
+    draft_retry_temperature: float | None = None
 
     def selected_rp(self, *, best_valid: bool = False) -> str | None:
         """Return `final_rp` by default, or fallback to `best_valid_rp` when opt-in."""
@@ -194,6 +200,8 @@ class AgentResult:
             "budget": _budget_to_dict(self.budget),
             "contact_sheet_size": self.contact_sheet_size,
             "prompt_pack_hash": self.prompt_pack_hash,
+            "draft_candidates": self.draft_candidates,
+            "draft_retry_temperature": self.draft_retry_temperature,
         }
 
 
