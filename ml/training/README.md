@@ -104,23 +104,28 @@ Run Stage 2 **only if** Stage 1 SFT already achieves strong visual plausibility 
 `benchmarks/v2/smoke.json` (e.g., VLM composite `>= 3.4`) while leaving measurable headroom on
 `compile@1`/`compile@3`, `zero_warning`, `budget_pass`, or `constraint_pass_all`.
 
-### 1. Build the Ubuntu 22.04 `linux-x64` Native AOT Binary Locally
+### 1. Native AOT `linux-x64` Binary (Auto-Built on Colab or Local Docker)
+
+`colab_grpo_qwen35.ipynb` automatically compiles `src/RubberPlant.Cli` natively on Colab (~90 s)
+and caches it to `RubberPlant_BP5/bin/linux-x64/rubberplant` if not already present on Drive. You
+can also pre-build it locally with Docker:
 
 ```bash
 bash scripts/build-linux-aot.sh out/aot-linux-x64
 ```
 
-Upload `out/aot-linux-x64/rubberplant` to Drive (`RubberPlant_BP5/bin/linux-x64/rubberplant`).
-No `.NET` SDK is needed inside Colab, and `examples/surfaces/*.s` from the cloned repo resolves
-all `.s` includes cleanly.
+`examples/surfaces/*.s` from the cloned repo resolves all `.s` includes cleanly.
 
 ### 2. Launch Colab GRPO
 
-Open [`colab_grpo_qwen35.ipynb`](colab_grpo_qwen35.ipynb) or invoke directly:
+Open [`colab_grpo_qwen35.ipynb`](colab_grpo_qwen35.ipynb) or invoke directly (when `--sft-adapter`
+is a Stage 1 LoRA adapter, `grpo_train.py` merges it into `--merged-sft-dir` first so TRL's KL
+`disable_adapter()` reference anchors directly to Stage 1 SFT instead of the zero-shot base):
 
 ```bash
 python ml/training/grpo_train.py \
   --sft-adapter /content/sft_adapter \
+  --merged-sft-dir /content/sft_merged_bf16 \
   --grpo-jsonl /content/grpo_train.jsonl \
   --cli-binary /content/bin/rubberplant \
   --base-dir /content/RubberPlant/examples \
@@ -128,12 +133,12 @@ python ml/training/grpo_train.py \
   --output-dir /content/outputs/grpo_v1 \
   --save-to-drive-dir /content/drive/MyDrive/RubberPlant_BP5/runs/grpo_v1/checkpoints \
   --max-prompt-length 14336 \
-  --max-completion-length 3072 \
+  --max-completion-length 4096 \
   --num-generations 4 \
   --beta 0.04 \
   --lr 5e-6 \
-  --max-steps 300 \
-  --save-steps 100 \
+  --max-steps 200 \
+  --save-steps 50 \
   --seed 42 \
   --run-name grpo_v1 \
   --verify-prompt-pack \
@@ -141,8 +146,10 @@ python ml/training/grpo_train.py \
   --merge-bf16-dir /content/merged/grpo_v1_bf16
 ```
 
-*(On A100, increase `--num-generations 8 --cli-workers 8`. Inspect `smoke.json` contact sheets
-locally every 100 steps to catch visual drift early.)*
+*(On A100, you can increase `--num-generations 8 --cli-workers 8`. Because Stage 2 GRPO LoRA is
+trained on top of the merged Stage 1 SFT bf16 base, use the exported merged bf16/GGUF weights—or
+re-merge Stage 1 SFT first as documented in `grpo_base_manifest.json`—when evaluating standalone
+checkpoints locally.)*
 
 ---
 

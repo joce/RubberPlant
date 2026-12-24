@@ -2329,3 +2329,277 @@ def test_verify_zero_truncation_fast_path_and_nonadditive_fallback(tmp_path: Pat
         assert "https://github.com/joce/RubberPlant.git" in joined
         assert "--resume-from-checkpoint" in joined
     assert "--kv-unified" in build_gguf_commands(merge_bf16_dir="/m", run_name="r")[3]
+
+
+def test_grpo_preflight_helpers_and_colab_auto_aot(tmp_path: Path) -> None:
+    """Verify TRL/Unsloth kwarg detection, SFT cache safety, starter filter, reward, and Colab."""
+    from training.grpo_train import (
+        MERGE_MARKER_FILENAME,
+        compute_adapter_fingerprint,
+        filter_grpo_records_by_starter_length,
+        is_valid_merged_sft_cache,
+        resolve_final_adapter_drive_parent,
+        resolve_grpo_trainer_tokenizer_kwarg,
+        resolve_reward_log_drive_path,
+        restore_reward_log_on_resume,
+        validate_grpo_paths,
+        validate_merged_model_shards,
+        verify_resume_adapter_config,
+    )
+    from training.sft_train import audit_reloaded_lora_model
+
+    # 1. MRO-aware GRPOTrainer tokenizer kwarg detection
+    class _ModernTrainer:
+        def __init__(self, model: Any, processing_class: Any = None) -> None:
+            del model, processing_class
+
+    class _UnslothWrappedModern(_ModernTrainer):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            del args, kwargs
+
+    class _LegacyWithKwargs:
+        def __init__(self, model: Any, tokenizer: Any = None, **kwargs: Any) -> None:
+            del model, tokenizer, kwargs
+
+    class _GenericVarKwOnly:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            del args, kwargs
+
+    assert resolve_grpo_trainer_tokenizer_kwarg(_ModernTrainer) == "processing_class"
+    assert resolve_grpo_trainer_tokenizer_kwarg(_UnslothWrappedModern) == "processing_class"
+    assert resolve_grpo_trainer_tokenizer_kwarg(_LegacyWithKwargs) == "tokenizer"
+    assert resolve_grpo_trainer_tokenizer_kwarg(_GenericVarKwOnly) == "processing_class"
+
+    # 2. filter_grpo_records_by_starter_length edge cases (NaN, bool, empty, exact boundary, None)
+    proc = DeterministicMockProcessor()
+    short_edit = _base_grpo_record(record_id="grpo_short_edit")
+    long_edit = _base_grpo_record(
+        record_id="grpo_long_edit",
+        starter_source=("let x = 1;\n" * 600),
+    )
+    gen_rec = _base_grpo_record(
+        record_id="grpo_gen_none",
+        category="generation",
+        starter_source=None,
+    )
+    from types import SimpleNamespace
+
+    empty_starter = SimpleNamespace(id="grpo_empty_starter", starter_source="")
+    kept, dropped = filter_grpo_records_by_starter_length(
+        [short_edit, long_edit, gen_rec, empty_starter],
+        proc,
+        max_completion_length=1200,
+        safety_margin=400,
+    )
+    assert [r.id for r in kept] == ["grpo_short_edit", "grpo_gen_none", "grpo_empty_starter"]
+    assert dropped == ["grpo_long_edit"]
+
+    # Exact boundary: `tokens == max_starter_tokens` kept, `max_starter_tokens + 1` dropped
+    exact_ok = SimpleNamespace(id="exact_ok", starter_source=" ".join(["w"] * 800))
+    exact_over = SimpleNamespace(id="exact_over", starter_source=" ".join(["w"] * 801))
+
+    class _WordProc:
+        tokenizer = None
+
+        def encode(self, text: str, add_special_tokens: bool = False) -> list[int]:
+            del add_special_tokens
+            return [1] * len(text.split())
+
+    kept_b, dropped_b = filter_grpo_records_by_starter_length(
+        [exact_ok, exact_over], _WordProc(), max_completion_length=1200, safety_margin=400
+    )
+    assert [r.id for r in kept_b] == ["exact_ok"]
+    assert dropped_b == ["exact_over"]
+
+    # Handles processor with `.tokenizer = None` and Mapping/2D-tensor tokenizer output
+    class _NullTokAttrProc:
+        tokenizer = None
+
+        def __call__(self, text: str, add_special_tokens: bool = False) -> dict[str, Any]:
+            del add_special_tokens
+            return {"input_ids": [[1] * len(text.split())]}
+
+    kept2, dropped2 = filter_grpo_records_by_starter_length(
+        [short_edit, long_edit], _NullTokAttrProc(), max_completion_length=1200, safety_margin=400
+    )
+    assert [r.id for r in kept2] == ["grpo_short_edit"]
+    assert dropped2 == ["grpo_long_edit"]
+
+    with pytest.raises(ValueError, match="non-empty"):
+        filter_grpo_records_by_starter_length([], proc, max_completion_length=1200)
+    with pytest.raises(ValueError, match="must be an int"):
+        filter_grpo_records_by_starter_length(
+            [short_edit], proc, max_completion_length=1200, safety_margin=float("nan")  # type: ignore[arg-type]
+        )
+    with pytest.raises(ValueError, match="must be an int"):
+        filter_grpo_records_by_starter_length(
+            [short_edit], proc, max_completion_length=True  # type: ignore[arg-type]
+        )
+    with pytest.raises(ValueError, match="safety_margin must be >= 0"):
+        filter_grpo_records_by_starter_length(
+            [short_edit], proc, max_completion_length=1200, safety_margin=-1
+        )
+    with pytest.raises(ValueError, match="must exceed"):
+        filter_grpo_records_by_starter_length(
+            [short_edit], proc, max_completion_length=400, safety_margin=400
+        )
+    with pytest.raises(ValueError, match="exceeded starter token limit"):
+        filter_grpo_records_by_starter_length(
+            [long_edit], proc, max_completion_length=1200, safety_margin=400
+        )
+
+    # 3. Fingerprinted merged SFT cache validation + path collision checks
+    sft_dir = tmp_path / "sft_v1c"
+    sft_dir.mkdir()
+    (sft_dir / "adapter_config.json").write_text('{"r": 32, "lora_alpha": 64}\n', encoding="utf-8")
+    (sft_dir / "adapter_model.safetensors").write_bytes(b"weights_v1c")
+
+    merged_dir = tmp_path / "merged_sft"
+    merged_dir.mkdir()
+    (merged_dir / "config.json").write_text("{}\n", encoding="utf-8")
+    (merged_dir / "model.safetensors.index.json").write_text(
+        json.dumps(
+            {"weight_map": {"a": "model-00001.safetensors", "b": "model-00002.safetensors"}}
+        ),
+        encoding="utf-8",
+    )
+    (merged_dir / "model-00001.safetensors").write_bytes(b"shard1")
+    # Missing shard 2 -> invalid!
+    assert validate_merged_model_shards(merged_dir) is False
+    assert is_valid_merged_sft_cache(merged_dir, sft_dir) is False
+
+    (merged_dir / "model-00002.safetensors").write_bytes(b"shard2")
+    assert validate_merged_model_shards(merged_dir) is True
+    # Still invalid without matching marker!
+    assert is_valid_merged_sft_cache(merged_dir, sft_dir) is False
+
+    marker = {"adapter_fingerprint": compute_adapter_fingerprint(sft_dir)}
+    (merged_dir / MERGE_MARKER_FILENAME).write_text(json.dumps(marker), encoding="utf-8")
+    assert is_valid_merged_sft_cache(merged_dir, sft_dir) is True
+
+    # Mutating SFT adapter invalidates cache immediately
+    (sft_dir / "adapter_model.safetensors").write_bytes(b"weights_v1d_different")
+    assert is_valid_merged_sft_cache(merged_dir, sft_dir) is False
+
+    with pytest.raises(ValueError, match="must not equal or overlap --sft-adapter"):
+        validate_grpo_paths(sft_adapter=sft_dir, merged_sft_dir=sft_dir, merge_bf16_dir=None)
+    # Ancestor / descendant overlap must also be rejected so rmtree never deletes --sft-adapter!
+    with pytest.raises(ValueError, match="must not equal or overlap --sft-adapter"):
+        validate_grpo_paths(sft_adapter=sft_dir, merged_sft_dir=tmp_path, merge_bf16_dir=None)
+    with pytest.raises(ValueError, match="must not equal or overlap --sft-adapter"):
+        validate_grpo_paths(
+            sft_adapter=sft_dir, merged_sft_dir=sft_dir / "nested", merge_bf16_dir=None
+        )
+    with pytest.raises(ValueError, match="must not equal or overlap --merge-bf16-dir"):
+        validate_grpo_paths(
+            sft_adapter=sft_dir, merged_sft_dir=merged_dir, merge_bf16_dir=merged_dir / "sub"
+        )
+    # Default `<output_dir>/_sft_merged_bf16` is allowed, but ancestor `--merged-sft-dir` is not
+    out_dir = tmp_path / "grpo_out"
+    validate_grpo_paths(
+        sft_adapter=sft_dir,
+        merged_sft_dir=out_dir / "_sft_merged_bf16",
+        merge_bf16_dir=tmp_path / "final_merged",
+        output_dir=out_dir,
+    )
+    with pytest.raises(ValueError, match="must not equal or contain --output-dir"):
+        validate_grpo_paths(
+            sft_adapter=sft_dir,
+            merged_sft_dir=tmp_path / "grpo_parent",
+            merge_bf16_dir=None,
+            output_dir=tmp_path / "grpo_parent/run",
+        )
+
+    # 4. Reloaded Stage 1 LoRA audit (catches frozen vision/projector LoRA tensors)
+    class _FakeParam:
+        def __init__(self, size: int, requires_grad: bool = False) -> None:
+            self.size = size
+            self.requires_grad = requires_grad
+
+    clean_reloaded = [
+        ("model.language_model.layers.0.q_proj.lora_A.default.weight", _FakeParam(100, False)),
+        ("model.visual.blocks.0.attn.weight", _FakeParam(500, False)),
+    ]
+    rep_ok = audit_reloaded_lora_model(clean_reloaded, strict=True)
+    assert rep_ok.trainable_params == 100 and not rep_ok.offending_params
+
+    leaked_reloaded = [
+        *clean_reloaded,
+        ("model.visual.blocks.0.attn.lora_A.default.weight", _FakeParam(64, False)),
+    ]
+    with pytest.raises(RuntimeError, match="vision/projector LoRA"):
+        audit_reloaded_lora_model(leaked_reloaded, strict=True)
+
+    # 5. Drive reward-log path resolution, resume restore, and resume LoRA rank check
+    assert resolve_reward_log_drive_path(tmp_path / "run/checkpoints") == (
+        tmp_path / "run/grpo_reward_log.jsonl"
+    )
+    assert resolve_reward_log_drive_path(tmp_path / "run") == (
+        tmp_path / "run/grpo_reward_log.jsonl"
+    )
+    assert resolve_final_adapter_drive_parent(tmp_path / "run/checkpoints") == tmp_path / "run"
+
+    drive_log = tmp_path / "drive_log.jsonl"
+    drive_log.write_text('{"batch": 1}\n{"batch": 42}\n', encoding="utf-8")
+    local_log = tmp_path / "local_log.jsonl"
+    assert restore_reward_log_on_resume(local_log, drive_log) == 42
+    assert local_log.read_text(encoding="utf-8") == drive_log.read_text(encoding="utf-8")
+
+    verify_resume_adapter_config(sft_dir, lora_r=32, lora_alpha=64)
+    with pytest.raises(ValueError, match="lora r=32"):
+        verify_resume_adapter_config(sft_dir, lora_r=16, lora_alpha=64)
+
+    # 6. Starter-aware concise shaping at max_completion_length=4096
+    bonus_lg, pen_lg = compute_concise_shaping(
+        completion_tokens=3350,
+        p_target=1.0,
+        max_completion_length=4096,
+        starter_tokens=3200,
+    )
+    assert bonus_lg == pytest.approx(0.15)
+    assert pen_lg == pytest.approx(0.0)
+    bonus_ov, pen_ov = compute_concise_shaping(
+        completion_tokens=3950,
+        p_target=1.0,
+        max_completion_length=4096,
+        starter_tokens=3200,
+    )
+    assert bonus_ov == pytest.approx(0.0)
+    assert pen_ov < -0.10
+
+    # 7. Programmatic parity check on colab_grpo_qwen35.ipynb CLI flags & batch --json probe
+    grpo_nb_text = (REPO_ROOT / "ml/training/colab_grpo_qwen35.ipynb").read_text(encoding="utf-8")
+    assert "MAX_COMPLETION_LENGTH = 4096" in grpo_nb_text
+    assert "--merged-sft-dir" in grpo_nb_text
+    assert "dotnet-install.sh" in grpo_nb_text
+    assert "libicu-dev" in grpo_nb_text
+    assert "derivations = 1;" in grpo_nb_text
+    assert '"exit"' in grpo_nb_text or '\\"exit\\"' in grpo_nb_text
+    assert "exitCode" not in grpo_nb_text
+    parsed_nb = build_grpo_parser().parse_args(
+        [
+            "--sft-adapter", "sft",
+            "--merged-sft-dir", "merged_sft",
+            "--grpo-jsonl", "grpo.jsonl",
+            "--cli-binary", "bin/rubberplant",
+            "--base-dir", "examples",
+            "--cli-workers", "4",
+            "--output-dir", "out",
+            "--save-to-drive-dir", "drive/checkpoints",
+            "--max-prompt-length", "14336",
+            "--max-completion-length", "4096",
+            "--num-generations", "4",
+            "--beta", "0.04",
+            "--lr", "5e-6",
+            "--max-steps", "200",
+            "--save-steps", "50",
+            "--seed", "42",
+            "--run-name", "grpo_v1",
+            "--verify-prompt-pack",
+            "--resume-from-checkpoint", "auto",
+            "--merge-bf16-dir", "merged",
+        ]
+    )
+    assert parsed_nb.max_completion_length == 4096
+    assert parsed_nb.merged_sft_dir == "merged_sft"
+    assert parsed_nb.starter_token_margin == 400

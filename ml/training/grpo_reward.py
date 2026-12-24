@@ -364,30 +364,48 @@ def compute_concise_shaping(
     full_tokens: int = CONCISE_FULL_TOKENS,
     zero_tokens: int = CONCISE_ZERO_TOKENS,
     max_completion_length: int = DEFAULT_MAX_COMPLETION_LENGTH,
+    starter_tokens: int | None = None,
 ) -> tuple[float, float]:
     """Compute `(concise_bonus, overlong_penalty)` per BP.5 §6.3.
 
-    - `concise_bonus` is gated on `p_target`: `+0.15 * p_target` for `tok <= 2200`,
-      linearly decaying to `0.0` at `2800`, and `0.0` above `2800`.
+    - `concise_bonus` is gated on `p_target`: `+0.15 * p_target` for `tok <= eff_full`,
+      linearly decaying to `0.0` at `eff_zero`, and `0.0` above `eff_zero`.
     - `overlong_penalty` is UNCONDITIONAL (never multiplied by `p_target`): `0.0` for
-      `tok <= 2800`, linearly ramping to `-0.25` at `max_completion_length` (`3072`),
+      `tok <= eff_zero`, linearly ramping to `-0.25` at `max_completion_length`,
       clamped at `-0.25` above `max_completion_length`.
+    - When `max_completion_length > 3072` and an edit task has a large `starter_tokens`,
+      `eff_full` / `eff_zero` shift upward to preserve headroom for minimal edits without
+      incentivizing rule stripping while keeping a pre-truncation ramp near the ceiling.
     """
+    eff_full = full_tokens
+    eff_zero = zero_tokens
+    if (
+        starter_tokens is not None
+        and starter_tokens > 0
+        and max_completion_length > DEFAULT_MAX_COMPLETION_LENGTH
+    ):
+        ramp_floor = max(
+            zero_tokens,
+            max_completion_length - (DEFAULT_MAX_COMPLETION_LENGTH - CONCISE_ZERO_TOKENS),
+        )
+        eff_zero = max(zero_tokens, min(ramp_floor, starter_tokens + 450))
+        eff_full = max(full_tokens, min(eff_zero - 200, starter_tokens + 250))
+
     tok = max(0, int(completion_tokens))
-    if tok <= full_tokens:
+    if tok <= eff_full:
         bonus = CONCISE_BONUS_MAX * p_target
-    elif tok < zero_tokens:
-        frac = (zero_tokens - tok) / float(zero_tokens - full_tokens)
+    elif tok < eff_zero:
+        frac = (eff_zero - tok) / float(eff_zero - eff_full)
         bonus = CONCISE_BONUS_MAX * p_target * frac
     else:
         bonus = 0.0
 
-    if tok <= zero_tokens:
+    if tok <= eff_zero:
         penalty = 0.0
-    elif max_completion_length <= zero_tokens or tok >= max_completion_length:
+    elif max_completion_length <= eff_zero or tok >= max_completion_length:
         penalty = OVERLONG_PENALTY_MAX
     else:
-        frac = (tok - zero_tokens) / float(max_completion_length - zero_tokens)
+        frac = (tok - eff_zero) / float(max_completion_length - eff_zero)
         penalty = OVERLONG_PENALTY_MAX * frac
 
     return bonus, penalty
@@ -742,10 +760,16 @@ class GrpoRewardEngine:
                 anti_cheat = PARAM_EDIT_ANTICHEAT_PENALTY
 
         # --- Concise-Output Shaping ---
+        starter_tok = (
+            self._count_tokens(record.starter_source, None)
+            if record.starter_source is not None
+            else None
+        )
         concise_bonus, overlong_penalty = compute_concise_shaping(
             completion_tokens=tok,
             p_target=p_target,
             max_completion_length=self.max_completion_length,
+            starter_tokens=starter_tok,
         )
 
         raw_total = gate1 + gate2 + gate3 + gate4 + anti_cheat + concise_bonus + overlong_penalty
