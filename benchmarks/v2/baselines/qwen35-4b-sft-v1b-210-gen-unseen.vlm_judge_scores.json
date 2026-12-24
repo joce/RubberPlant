@@ -1,0 +1,322 @@
+{
+  "schema_version": 1,
+  "judged_at_utc": "2026-12-22T03:37:11.717872+00:00",
+  "suite": "custom",
+  "model": "Qwen3.5-4B-sft_v1b_210-Q5_K_M",
+  "provider": "openai_compat",
+  "git_sha": "f4cb03144c6334bb4a64aefa6a7fe6f392805e2c",
+  "prompt_pack_sha256": "d6f9078a6d831ac0d2797efea0f9ecb6792e292f64688fa15ab3bead59dd0fa4",
+  "benchmark_sha256": "02f7c1bd5fe67037d1ace97a4dbbba083c4c9f36987d2d805581059983e7a1a3",
+  "candidate_config_sha256": "c1a25499c1088f985b8cd8910eead14f95c78276ec0f7f73415f2e5346a8d95c",
+  "judge_model": "gemini-4-hydrogen",
+  "judge_provider": "gemini",
+  "judge_thinking_level": "medium",
+  "judge_temperature": 0.0,
+  "judge_max_tokens": 4096,
+  "judge_prompt_sha256": "7d530034d0c5dcf78b092c557b8e9cd2679a496519c5a719c42817610c82525e",
+  "visual_anchors_sha256": "3f22b2b93c0d78956a098726fa88556c57261dc63172f15c359d11bbae4702d0",
+  "summary": {
+    "overall": {
+      "judged_count": 15,
+      "rendered_count": 10,
+      "skipped_failed_count": 5,
+      "botanical_plausibility": 2.2,
+      "instruction_fidelity": 2.1333,
+      "fullness_and_organs": 2.1333,
+      "composite": 2.1556,
+      "rendered_composite": 2.7333,
+      "total_input_tokens": 38194,
+      "total_output_tokens": 7593,
+      "total_cached_tokens": 0,
+      "estimated_usd": 0.114238
+    },
+    "by_category": {
+      "generation": {
+        "judged_count": 15,
+        "rendered_count": 10,
+        "skipped_failed_count": 5,
+        "botanical_plausibility": 2.2,
+        "instruction_fidelity": 2.1333,
+        "fullness_and_organs": 2.1333,
+        "composite": 2.1556,
+        "rendered_composite": 2.7333,
+        "total_input_tokens": 38194,
+        "total_output_tokens": 7593,
+        "total_cached_tokens": 0,
+        "estimated_usd": 0.114238
+      }
+    }
+  },
+  "scores": {
+    "unseen_gen_pyramidal_fir": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 3,
+      "composite": 2.6667,
+      "rationale": "The specimen has a V-shaped crown with 4-way symmetry in TOP view rather than a tall conical fir, missing the height and aspect ratio targets despite having readable needle clusters and GC cones.",
+      "specimen_sha256": "3a0121dc20bd6827e2828c841a306ed382b4ed6690f67b370e2d9991c973a907",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3829,
+        "output_tokens": 917,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.012621,
+      "latency_ms": 11015.0
+    },
+    "unseen_gen_orchard_apple": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "composite": 1.0,
+      "rationale": "failed compile/budget/render gate",
+      "specimen_sha256": "cd698cb320732ebf8ed01668ab494a95c72591a7efed3e04d547112c635857ed",
+      "final_ok": false,
+      "skipped_api": true,
+      "attempts": 0,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.0,
+      "latency_ms": 0.0
+    },
+    "unseen_gen_pergola_wisteria": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 2,
+      "composite": 2.0,
+      "rationale": "Disconnected floating crown, severe 2D planar collapse in side and top views, and missing pergola arbor, foliage, and pendulous racemes.",
+      "specimen_sha256": "e1dffbbeb1cf4ddf89f60da70e238b4ce898f467a83b694fe2eae95b9880e79a",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3827,
+        "output_tokens": 803,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.011763,
+      "latency_ms": 7890.0
+    },
+    "unseen_gen_banana_clump": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "composite": 1.0,
+      "rationale": "failed compile/budget/render gate",
+      "specimen_sha256": "63856e6cd541bb4f36b852d5ff64283c8f91fb4a59ff6670a87e91f68d36d06d",
+      "final_ok": false,
+      "skipped_api": true,
+      "attempts": 0,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.0,
+      "latency_ms": 0.0
+    },
+    "unseen_gen_hartstongue_fern": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 2,
+      "composite": 2.0,
+      "rationale": "Fronds are disconnected and float vertically around the central ring rather than forming an arching, grounded fountain rosette.",
+      "specimen_sha256": "f3b22c42a9d2c11e3d149481fe25e7f491c1e400f1aeed49da027c65d07aab32",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3811,
+        "output_tokens": 683,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.010839,
+      "latency_ms": 8797.0
+    },
+    "unseen_gen_compound_umbel": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 2,
+      "composite": 2.3333,
+      "rationale": "Upright stalk and radial rays form a basic umbel silhouette, but it lacks the requested 3+ branching orders and its floret clusters are nearly invisible.",
+      "specimen_sha256": "bb82c2f178c72ad4d8831a07f3633bd7475664c0d8cb863f6dc71469a4b712b9",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3812,
+        "output_tokens": 869,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.012235,
+      "latency_ms": 9531.0
+    },
+    "unseen_gen_trailing_gourd": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "composite": 1.0,
+      "rationale": "failed compile/budget/render gate",
+      "specimen_sha256": "de1af02cbb04bb6b7b84d0c4b54cd5504ab2bfba95e2bc7c38a85a548fdeccc3",
+      "final_ok": false,
+      "skipped_api": true,
+      "attempts": 0,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.0,
+      "latency_ms": 0.0
+    },
+    "unseen_gen_papyrus_clump": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3,
+      "composite": 3.6667,
+      "rationale": "Grounded clump of upright stems with radial umbels meets all constraints, though the rays are slightly stiff and sparse.",
+      "specimen_sha256": "cb9c9fcef7ff411001aa6b31f2ed7fe4e99ba1d51d35a10df6e8ba1bf792fbea",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3799,
+        "output_tokens": 712,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.011038,
+      "latency_ms": 7953.0
+    },
+    "unseen_gen_mangrove_props": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 2,
+      "composite": 2.0,
+      "rationale": "Lacks aerial prop roots below y=0, multi-order branching, and all foliage, resulting in bare sticks atop a stump.",
+      "specimen_sha256": "1110e6b08f5de1f737a522ee9c7667031535d6fdd0e47815e4145586c5bce938",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3822,
+        "output_tokens": 605,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.010271,
+      "latency_ms": 6515.0
+    },
+    "unseen_gen_gnarled_olive": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 2,
+      "composite": 2.3333,
+      "rationale": "Meets size and branching metrics with a stout trunk, but the crown is skeletal with radial symmetry and sparse tip-only foliage lacking visible olives.",
+      "specimen_sha256": "6e5d1aa7bf4b3b9320db9ce71d7752031ce1fff6d83494aca88acfc2beb349e6",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3821,
+        "output_tokens": 761,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.011439,
+      "latency_ms": 7875.0
+    },
+    "unseen_gen_hydrangea_shrub": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "composite": 1.0,
+      "rationale": "failed compile/budget/render gate",
+      "specimen_sha256": "55b2d77932b7ae05f6f4a4b1abe266c6e9adf2f1496bcc9f0368132956cc3210",
+      "final_ok": false,
+      "skipped_api": true,
+      "attempts": 0,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.0,
+      "latency_ms": 0.0
+    },
+    "unseen_gen_ginkgo_tree": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 4,
+      "composite": 3.6667,
+      "rationale": "Lush 3D crown with recognizable golden fan-shaped leaves and natural branching, though it is too short and wide relative to the tall height constraint.",
+      "specimen_sha256": "826dee59c900c56c109eca77cc944fc4a910fc19e4ad5ee26696cc7fefe48896",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3813,
+        "output_tokens": 720,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.011119,
+      "latency_ms": 7250.0
+    },
+    "unseen_gen_giant_sequoia": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "composite": 1.0,
+      "rationale": "failed compile/budget/render gate",
+      "specimen_sha256": "45da5f1d95eb765aa8d14d9df597c0d445eafc81a27ce8c7cbbe8399b1ec66b0",
+      "final_ok": false,
+      "skipped_api": true,
+      "attempts": 0,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.0,
+      "latency_ms": 0.0
+    },
+    "unseen_gen_monstera_clump": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 4,
+      "composite": 3.3333,
+      "rationale": "Lush 3D foliage clump with arching petioles, cupped leaves, and aerial roots, though slightly short of the target height and resting on a somewhat artificial central base.",
+      "specimen_sha256": "abd0665f433cc4fb94bc5a9fe445b26fa2305c9fdf1a8f1f415dc8551261c19f",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3831,
+        "output_tokens": 804,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.011777,
+      "latency_ms": 8282.0
+    },
+    "unseen_gen_joshua_tree": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3,
+      "composite": 3.3333,
+      "rationale": "Meets structural and scale requirements with Y-forked branching and spiky foliage, though the TOP view shows repetitive radial symmetry and oversized leaf tufts.",
+      "specimen_sha256": "c797f272de4bd7dcaf13bffc4d09d2a030e5fa9a6f51f089aa91ff6ae9a820e0",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3829,
+        "output_tokens": 719,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.011136,
+      "latency_ms": 7344.0
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # Synthetic Dataset Generation & Model v1 Fine-Tuning (BP.5)
 
-Status: **spec draft** (Phase 5 of [`battle-plan.md`](battle-plan.md), following the `BP.4` closeout in [`bp4-benchmark-v2.md`](bp4-benchmark-v2.md) and [`bp4-v2-baseline-report.md`](bp4-v2-baseline-report.md)).
+Status: **implemented** (Phase 5 of [`battle-plan.md`](battle-plan.md), following the `BP.4` closeout in [`bp4-benchmark-v2.md`](bp4-benchmark-v2.md) and [`bp4-v2-baseline-report.md`](bp4-v2-baseline-report.md); empirical Model v1 results and gap analysis live in [`bp5-v1-eval-report.md`](bp5-v1-eval-report.md)).
 
 This specification defines **BP.5**:
 1. **Base model selection, local serving fixes & \$0 zero-shot baseline** (`Qwen/Qwen3.5-4B` primary VLM; `Qwen/Qwen3.5-9B` zero-shot capacity check; symmetric `chat_template_kwargs.enable_thinking` fix in `openai_compat.py`; frozen `benchmarks/v2/gen_unseen.json`),

@@ -1,0 +1,322 @@
+{
+  "schema_version": 1,
+  "judged_at_utc": "2026-12-24T18:08:13.801247+00:00",
+  "suite": "custom",
+  "model": "Qwen3.5-4B-grpo_v1-Q5_K_M",
+  "provider": "openai_compat",
+  "git_sha": "1183c8ba4d7f2f8b9b576d7240f751ee9a32bc62",
+  "prompt_pack_sha256": "d6f9078a6d831ac0d2797efea0f9ecb6792e292f64688fa15ab3bead59dd0fa4",
+  "benchmark_sha256": "02f7c1bd5fe67037d1ace97a4dbbba083c4c9f36987d2d805581059983e7a1a3",
+  "candidate_config_sha256": "7ae6ad5848b76b174fa6de2b5b8a279bec668ea32192669ad30e6865035fccc6",
+  "judge_model": "gemini-4-hydrogen",
+  "judge_provider": "gemini",
+  "judge_thinking_level": "medium",
+  "judge_temperature": 0.0,
+  "judge_max_tokens": 4096,
+  "judge_prompt_sha256": "7d530034d0c5dcf78b092c557b8e9cd2679a496519c5a719c42817610c82525e",
+  "visual_anchors_sha256": "3f22b2b93c0d78956a098726fa88556c57261dc63172f15c359d11bbae4702d0",
+  "summary": {
+    "overall": {
+      "judged_count": 15,
+      "rendered_count": 4,
+      "skipped_failed_count": 11,
+      "botanical_plausibility": 1.4667,
+      "instruction_fidelity": 1.6,
+      "fullness_and_organs": 1.2667,
+      "composite": 1.4444,
+      "rendered_composite": 2.6667,
+      "total_input_tokens": 15304,
+      "total_output_tokens": 3108,
+      "total_cached_tokens": 0,
+      "estimated_usd": 0.046266
+    },
+    "by_category": {
+      "generation": {
+        "judged_count": 15,
+        "rendered_count": 4,
+        "skipped_failed_count": 11,
+        "botanical_plausibility": 1.4667,
+        "instruction_fidelity": 1.6,
+        "fullness_and_organs": 1.2667,
+        "composite": 1.4444,
+        "rendered_composite": 2.6667,
+        "total_input_tokens": 15304,
+        "total_output_tokens": 3108,
+        "total_cached_tokens": 0,
+        "estimated_usd": 0.046266
+      }
+    }
+  },
+  "scores": {
+    "unseen_gen_pyramidal_fir": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "composite": 1.0,
+      "rationale": "failed compile/budget/render gate",
+      "specimen_sha256": "b735f69909a56e40bdc9756daa5548363e3dbf5b379227c389e8ad776193e3c1",
+      "final_ok": false,
+      "skipped_api": true,
+      "attempts": 0,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.0,
+      "latency_ms": 0.0
+    },
+    "unseen_gen_orchard_apple": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 2,
+      "composite": 3.0,
+      "rationale": "The tree achieves a natural vase-shaped branching structure and clear hanging apples, but the trunk-to-limb transition is slightly abrupt and the foliage is far too sparse for a leafy canopy.",
+      "specimen_sha256": "94b233904fbf75dc79c9e6658ad3b4d6029e0aa331b7756331e1abe1ebb87502",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3845,
+        "output_tokens": 650,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.010642,
+      "latency_ms": 8344.0
+    },
+    "unseen_gen_pergola_wisteria": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "composite": 1.0,
+      "rationale": "failed compile/budget/render gate",
+      "specimen_sha256": "91145742b6145d0c8419812a22c536e5d1235c44f2e59bb3a898c3470b46b714",
+      "final_ok": false,
+      "skipped_api": true,
+      "attempts": 0,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.0,
+      "latency_ms": 0.0
+    },
+    "unseen_gen_banana_clump": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "composite": 1.0,
+      "rationale": "failed compile/budget/render gate",
+      "specimen_sha256": "63856e6cd541bb4f36b852d5ff64283c8f91fb4a59ff6670a87e91f68d36d06d",
+      "final_ok": false,
+      "skipped_api": true,
+      "attempts": 0,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.0,
+      "latency_ms": 0.0
+    },
+    "unseen_gen_hartstongue_fern": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "composite": 1.0,
+      "rationale": "failed compile/budget/render gate",
+      "specimen_sha256": "f6e8c7dbef08546e6cb055ed451781aa64cd64af291ad2ec5fa975273be543b7",
+      "final_ok": false,
+      "skipped_api": true,
+      "attempts": 0,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.0,
+      "latency_ms": 0.0
+    },
+    "unseen_gen_compound_umbel": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "composite": 1.0,
+      "rationale": "failed compile/budget/render gate",
+      "specimen_sha256": "8cd11f2dd27e1c437286e54938837657b039ab181a5f828bc52d0ecbbf45804f",
+      "final_ok": false,
+      "skipped_api": true,
+      "attempts": 0,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.0,
+      "latency_ms": 0.0
+    },
+    "unseen_gen_trailing_gourd": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "composite": 1.0,
+      "rationale": "failed compile/budget/render gate",
+      "specimen_sha256": "de1af02cbb04bb6b7b84d0c4b54cd5504ab2bfba95e2bc7c38a85a548fdeccc3",
+      "final_ok": false,
+      "skipped_api": true,
+      "attempts": 0,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.0,
+      "latency_ms": 0.0
+    },
+    "unseen_gen_papyrus_clump": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "composite": 1.0,
+      "rationale": "failed compile/budget/render gate",
+      "specimen_sha256": "d03d81cc2cb163782dc7ec7f5f38476b8e3b236ad4c1522ab98cf6fcaf459c4f",
+      "final_ok": false,
+      "skipped_api": true,
+      "attempts": 0,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.0,
+      "latency_ms": 0.0
+    },
+    "unseen_gen_mangrove_props": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "composite": 1.0,
+      "rationale": "failed compile/budget/render gate",
+      "specimen_sha256": "fe34badab1ee7b417052bfe147cd286fa66500412502a0cdeb5e5f4b0a8c1f0e",
+      "final_ok": false,
+      "skipped_api": true,
+      "attempts": 0,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.0,
+      "latency_ms": 0.0
+    },
+    "unseen_gen_gnarled_olive": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 2,
+      "composite": 2.6667,
+      "rationale": "Decent 3D branching structure, but the trunk lacks gnarled twist and the canopy is overly sparse with red fruits instead of lush olive foliage.",
+      "specimen_sha256": "b038f44f2bbe338adc7aec65bd6ddaf5c7778c0aa81665943affb4b688e383cf",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3810,
+        "output_tokens": 900,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.012465,
+      "latency_ms": 8953.0
+    },
+    "unseen_gen_hydrangea_shrub": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "composite": 1.0,
+      "rationale": "failed compile/budget/render gate",
+      "specimen_sha256": "55b2d77932b7ae05f6f4a4b1abe266c6e9adf2f1496bcc9f0368132956cc3210",
+      "final_ok": false,
+      "skipped_api": true,
+      "attempts": 0,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.0,
+      "latency_ms": 0.0
+    },
+    "unseen_gen_ginkgo_tree": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 2,
+      "composite": 2.6667,
+      "rationale": "Tall straight trunk and ascending branches match the requested Ginkgo form with good 3D spread, though abrupt taper steps and sparse segment-based foliage tufts limit realism.",
+      "specimen_sha256": "a3a91b196d0e864fb9e53dc01c4f6685b4ffe7779b561f3b71da44f07a7c3ca1",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3812,
+        "output_tokens": 882,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.012333,
+      "latency_ms": 8671.0
+    },
+    "unseen_gen_giant_sequoia": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 2,
+      "composite": 2.3333,
+      "rationale": "Overly narrow, pole-like proportions with minimal root flare and sparse, repetitive foliage tufts rather than stout rounded crown boughs.",
+      "specimen_sha256": "7857518da05450551b5130ea814d27b7b658992f400ef22f5a3883ba9f0c92d1",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3837,
+        "output_tokens": 676,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.010826,
+      "latency_ms": 8093.0
+    },
+    "unseen_gen_monstera_clump": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "composite": 1.0,
+      "rationale": "failed compile/budget/render gate",
+      "specimen_sha256": "ca869c3115afe81fab3e08a68619608e3708ed9115d2b7fed54af46a9214bd46",
+      "final_ok": false,
+      "skipped_api": true,
+      "attempts": 0,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.0,
+      "latency_ms": 0.0
+    },
+    "unseen_gen_joshua_tree": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "composite": 1.0,
+      "rationale": "failed compile/budget/render gate",
+      "specimen_sha256": "b881aecc81974cbd164f165776d37df726df1b433e863453ca757a2315937f94",
+      "final_ok": false,
+      "skipped_api": true,
+      "attempts": 0,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.0,
+      "latency_ms": 0.0
+    }
+  }
+}
