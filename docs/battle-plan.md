@@ -1,7 +1,7 @@
 # RubberPlant → AI/ML L-System Battle Plan
 
-> **Current state:** `BP.1`–`BP.4` are **implemented** on `master` (through `#65`): ABOP string L-system coverage (`v0.3`) and `BP.3.5` post-ABOP polish are complete, `RubberPlant.Viewer` and `batch --json` are live, and **`BP.4`** is closed out with the `ml/` harness, **67 hero botanical archetypes** (`corpus/splits.v2.lock.json`: `45 train / 11 val / 11 test`), frozen **`benchmarks/v2/`** (`45` full / `9` smoke + SHA-256 `starters.lock.json`), calibrated VLM visual judge, peak-thinking Gemini 4 baselines, and Stage `4C` VLM + CMA-ES baselines ([`bp4-v2-baseline-report.md`](bp4-v2-baseline-report.md)).
-> **Next up:** `BP.5` (Synthetic data + Model v1 training).
+> **Current state:** `BP.1`–`BP.5` are **implemented** on `master`: ABOP string L-system coverage (`v0.3`) and `BP.3.5` post-ABOP polish are complete, `RubberPlant.Viewer` and `batch --json` are live, **`BP.4`** established frozen `benchmarks/v2/` and frontier baselines ([`bp4-v2-baseline-report.md`](bp4-v2-baseline-report.md)), and **`BP.5`** landed `RubberPlant.Synth`, `165` new `train`-only `synth_corpus/` species (`210` total train topologies), frozen `gen_unseen.json`, the leakage-proof SFT/GRPO training harness, and local `Qwen3.5-4B` Model v1 evaluations ([`bp5-v1-eval-report.md`](bp5-v1-eval-report.md)).
+> **Next up:** Model v2 follow-ups (bounded reasoning scratchpad, best-of-$K$ Native AOT test-time verification, `Qwen3.5-9B` scale check, `G=8` GRPO) and `v1.0` scripting.
 > **Hardware split:** Local **RTX 4070 Laptop (8 GB VRAM, 64 GB RAM)** for fast 3D rendering, synthetic dataset generation, local small-model inference, and training-script smoke tests; **Google Colab compute units (L4 24 GB / A100 40–80 GB)** (or rented 24–48 GB cloud GPU, ~USD 20–50 fallback) for real fine-tuning runs.
 
 ---
@@ -103,9 +103,9 @@ flowchart LR
 
 ---
 
-## Phase 5 (`BP.5`): Synthetic Dataset & Model Fine-Tuning (Model v1)
+## Phase 5 (`BP.5`): Synthetic Dataset & Model Fine-Tuning (Model v1) ✅
 
-**Status:** Spec drafted ([`bp5-model-v1.md`](bp5-model-v1.md)).
+**Status:** Implemented ([`bp5-model-v1.md`](bp5-model-v1.md); results & gap analysis in [`bp5-v1-eval-report.md`](bp5-v1-eval-report.md)).
 **Goal:** Train a compact native VLM (**`Qwen/Qwen3.5-4B`**, bf16 LoRA; `Qwen/Qwen3.5-9B` zero-shot capacity check) that genuinely understands `.rp` L-systems, runs locally on an RTX 4070 Laptop (`8 GB` VRAM, `< 10 min / 45 tasks`, \$0 inference cost), and decisively beats unfine-tuned baselines on **unseen grammar families** (`benchmarks/v2/tasks.json` edits + `benchmarks/v2/gen_unseen.json`).
 
 ### 5A. `train`-Only Archetype Expansion (`synth_corpus/`), `gen_unseen.json` & Zero-Shot Baseline *(Up Front)*
@@ -154,4 +154,4 @@ flowchart LR
 | **Ch 8** | ✅ Done | `v0.3` (ABOP closeout) | Finish ABOP | `fig8-5a`/`fig8-5b` examples + Eq (8.1)↔(8.2) & Eq (8.4) tests *(Ch 7 `Mapl` & Ch 8 `Ifsg` out of scope)* | No | No | Direct 1-PR closeout |
 | **BP.3.5** | ✅ Done | Pre-ML polish | Post-ABOP gains | `clamp`/`lerp`/`smoothstep`, pure `fn` helpers, pinched `!(0)` pole welding, `?P`/`?H` queries | **Yes** *(interleaved `?P`/`?H` semantics & `fn` scoping)* | No *(tight core PRs)* | `/grill-me` or `/boost` (spec) → `/plan` |
 | **BP.4** | ✅ Done | AI/ML track | Zero-training AI | `ml/` agent harness, 67 hero families, frozen `benchmarks/v2/`, calibrated VLM judge, peak Gemini 4 & `4C` CMA-ES baselines | Yes | Yes | `/boost` + `/teamwork` |
-| **BP.5** | Next | AI/ML track | Model v1 training | F# AST mutator, RTX 4070 synthetic data, Colab LoRA (+ Native AOT GRPO) | **Yes** (family splits, leakage prevention, GRPO rewards) | **Yes** (mutator, dataset builder, eval harness) | `/boost` (design) → `/teamwork` (pipeline) |
+| **BP.5** | ✅ Done | AI/ML track | Model v1 training | F# AST mutator (`RubberPlant.Synth`), `165` `synth_corpus/` species, leakage-proof SFT/GRPO harness, local `Qwen3.5-4B` v1 eval ([`bp5-v1-eval-report.md`](bp5-v1-eval-report.md)) | **Yes** (family splits, leakage prevention, GRPO rewards) | **Yes** (mutator, dataset builder, eval harness) | `/boost` (design) → `/teamwork` (pipeline) |

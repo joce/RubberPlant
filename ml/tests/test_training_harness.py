@@ -2314,16 +2314,132 @@ def test_verify_zero_truncation_fast_path_and_nonadditive_fallback(tmp_path: Pat
     bos_grpo = verify_grpo_prompt_lengths([grpo_rec], _TextOnlyBosProc(), max_prompt_length=4096)
     assert bos_grpo.max_tokens == plain_grpo.max_tokens + 2
 
-    # Verify Colab notebooks parse cleanly, compile all code cells, carry concrete repo URL & flags.
-    for nb_name in ("colab_sft_qwen35.ipynb", "colab_grpo_qwen35.ipynb"):
+    # Verify Colab notebooks parse cleanly, compile all code cells, preserve restart-safe ordering,
+    # satisfy per-cell symbol closure from `*-config` onward, and execute `run_streaming` safely.
+    import builtins
+    import os
+    import subprocess
+
+    def _defined_and_loaded(tree: ast.AST) -> tuple[set[str], set[str]]:
+        defined: set[str] = set()
+        loaded: set[str] = set()
+
+        def _visit(node: ast.AST, local_scope: set[str]) -> None:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                defined.add(node.name)
+                local_scope.add(node.name)
+                fn_locals = set(local_scope) | {
+                    a.arg
+                    for a in (
+                        *node.args.posonlyargs,
+                        *node.args.args,
+                        *node.args.kwonlyargs,
+                    )
+                }
+                if node.args.vararg:
+                    fn_locals.add(node.args.vararg.arg)
+                if node.args.kwarg:
+                    fn_locals.add(node.args.kwarg.arg)
+                for stmt in node.body:
+                    _visit(stmt, fn_locals)
+                return
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                for alias in node.names:
+                    local_scope.add(alias.asname or alias.name.split(".")[0])
+                return
+            if isinstance(node, ast.ExceptHandler) and node.name:
+                local_scope.add(node.name)
+            if isinstance(node, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
+                comp_locals = set(local_scope)
+                for gen in node.generators:
+                    for sub in ast.walk(gen.target):
+                        if isinstance(sub, ast.Name) and isinstance(sub.ctx, ast.Store):
+                            comp_locals.add(sub.id)
+                for child in ast.iter_child_nodes(node):
+                    _visit(child, comp_locals)
+                return
+            if isinstance(node, ast.Name):
+                if isinstance(node.ctx, ast.Store):
+                    local_scope.add(node.id)
+                elif isinstance(node.ctx, ast.Load) and node.id not in local_scope:
+                    loaded.add(node.id)
+                return
+            for child in ast.iter_child_nodes(node):
+                _visit(child, local_scope)
+
+        top_locals: set[str] = set()
+        _visit(tree, top_locals)
+        return defined | top_locals, loaded
+
+    builtin_names = set(dir(builtins))
+    for nb_name, expected_order in (
+        (
+            "colab_sft_qwen35.ipynb",
+            [
+                "sft-install",
+                "sft-config",
+                "sft-stage-repo-data",
+                "sft-train",
+                "sft-gguf-export",
+                "sft-copy-drive",
+            ],
+        ),
+        (
+            "colab_grpo_qwen35.ipynb",
+            ["grpo-install", "grpo-config", "grpo-stage", "grpo-train", "grpo-gguf-export"],
+        ),
+    ):
         raw = (REPO_ROOT / "ml/training" / nb_name).read_text(encoding="utf-8")
         nb = json.loads(raw)
+        cells_by_id = {c.get("id"): c for c in nb["cells"]}
+        cell_ids = [c.get("id") for c in nb["cells"]]
+        trees_by_id: dict[str, ast.Module] = {}
         for cell in nb["cells"]:
             if cell.get("cell_type") == "code":
                 src_lines = [
                     ln for ln in cell.get("source", []) if not ln.lstrip().startswith("!")
                 ]
-                ast.parse("".join(src_lines))
+                trees_by_id[cell["id"]] = ast.parse("".join(src_lines))
+
+        # Full execution ordering: install precedes config so a Colab pip restart wipes no config.
+        order_positions = [cell_ids.index(cid) for cid in expected_order]
+        assert order_positions == sorted(order_positions), f"bad cell order in {nb_name}"
+
+        cfg_id = expected_order[1]
+        cfg_src = "".join(cells_by_id[cfg_id]["source"])
+        assert "def run_streaming(" in cfg_src
+        assert 'encoding="utf-8"' in cfg_src
+        assert 'errors="replace"' in cfg_src
+        assert "subprocess.Popen" in cfg_src
+        assert "PYTHONUNBUFFERED" in cfg_src
+
+        # Every cell after `*-config` must resolve all symbols from `*-config` alone (re-run safe!).
+        cfg_defs, cfg_loads = _defined_and_loaded(trees_by_id[cfg_id])
+        assert not (cfg_loads - builtin_names), f"undef in {nb_name}:{cfg_id}: {cfg_loads}"
+        for cid in expected_order[2:]:
+            _, cell_loads = _defined_and_loaded(trees_by_id[cid])
+            missing = cell_loads - cfg_defs - builtin_names
+            assert not missing, f"{nb_name}:{cid} missing symbols after {cfg_id}: {missing}"
+
+        # Runtime check of `run_streaming` extracted from `*-config` (non-UTF8, non-zero rc, env).
+        fn_node = next(
+            n
+            for n in trees_by_id[cfg_id].body
+            if isinstance(n, ast.FunctionDef) and n.name == "run_streaming"
+        )
+        ns: dict[str, Any] = {"os": os, "subprocess": subprocess}
+        exec(compile(ast.Module(body=[fn_node], type_ignores=[]), nb_name, "exec"), ns)
+        run_streaming_fn = ns["run_streaming"]
+        env_before = dict(os.environ)
+        run_streaming_fn(
+            [sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'ok \\xff\\xfe\\n')"],
+            env={"RP_TEST_FLAG": "1"},
+        )
+        assert dict(os.environ) == env_before
+        with pytest.raises(subprocess.CalledProcessError) as exc_rc:
+            run_streaming_fn([sys.executable, "-c", "import sys; sys.exit(3)"])
+        assert exc_rc.value.returncode == 3
+
         joined = "\n".join("".join(c.get("source", [])) for c in nb["cells"])
         assert "<your-org>" not in joined
         assert "https://github.com/joce/RubberPlant.git" in joined
@@ -2573,6 +2689,7 @@ def test_grpo_preflight_helpers_and_colab_auto_aot(tmp_path: Path) -> None:
     assert "--merged-sft-dir" in grpo_nb_text
     assert "dotnet-install.sh" in grpo_nb_text
     assert "libicu-dev" in grpo_nb_text
+    assert "-p:NuGetAudit=false" in grpo_nb_text
     assert "derivations = 1;" in grpo_nb_text
     assert '"exit"' in grpo_nb_text or '\\"exit\\"' in grpo_nb_text
     assert "exitCode" not in grpo_nb_text

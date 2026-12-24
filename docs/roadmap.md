@@ -10,7 +10,7 @@ Version numbers below 1.0 are notional. What matters is the milestones and their
 | 0.2 | 3D output (OBJ, glTF); ABOP Chapters 2–3 | ✅ released |
 | 0.3 | ABOP Chapters 4–6 & Ch 8 L-system closeout; budgets/`stats`; 3D GPU viewer; `BP.3.5`; `batch --json` (**ABOP L-system coverage complete**) | ✅ released |
 | `BP.4` | Zero-training AI harness, 67-family botanical corpus, frozen `benchmarks/v2/`, calibrated VLM judge & `4C` CMA-ES baselines | ✅ complete ([`bp4-v2-baseline-report.md`](bp4-v2-baseline-report.md)) |
-| `BP.5` | Synthetic dataset generation (`RubberPlant.Synth`), `synth_corpus/` & Model v1 fine-tuning | spec drafted ([`bp5-model-v1.md`](bp5-model-v1.md)) |
+| `BP.5` | Synthetic dataset generation (`RubberPlant.Synth`), `165`-species `synth_corpus/`, and local `Qwen3.5-4B` Model v1 SFT + Native AOT GRPO | ✅ complete ([`bp5-v1-eval-report.md`](bp5-v1-eval-report.md)) |
 | 1.0 | L-Py / lpfg-level capability, including scripting (post-Model v1) | planned |
 
 ## 0.1: Chapter 1 ✅
@@ -69,9 +69,14 @@ With `v0.3` and the Chapter 8 closeout, **100% of ABOP's string L-system chapter
 - ✅ 67 hero-grade botanical archetypes (`corpus/`) with locked `45 train / 11 val / 11 test` splits (`corpus/splits.v2.lock.json`) and CI `corpus-validate` gate.
 - ✅ Truly frozen `benchmarks/v2/` suite (`45` full / `9` smoke + SHA-256 `starters.lock.json`), Prompt Pack `v2`, calibrated VLM judge, peak-thinking Gemini 4 baselines, and Stage `4C` hybrid VLM + CMA-ES baselines ([`bp4-benchmark-v2.md`](bp4-benchmark-v2.md), [`bp4-v2-baseline-report.md`](bp4-v2-baseline-report.md)).
 
-## Next: Model v1 (`BP.5`) → `1.0`
+## Synthetic Data & Local Model v1 (`BP.5`) ✅
 
-Next up is [`battle-plan.md`](battle-plan.md) Phase `BP.5` (F# AST mutator `RubberPlant.Synth`, synthetic dataset generation, and Model v1 fine-tuning evaluated against `benchmarks/v2/`), followed by `1.0`:
+- ✅ Pure F# `src/RubberPlant.Synth` (`PrettyPrint.fs`, 17 deterministic `SplitMix64` mutators, `fmt`/`mutate` CLI & `batch --json`, Linux Native AOT parity) and `165` new `train`-only `synth_corpus/` archetypes (`210` total train topologies) plus frozen 15-task `benchmarks/v2/gen_unseen.json`.
+- ✅ Leakage-proof multi-turn SFT/GRPO pipeline (`ml/src/rubberplant_ai/synth/`, `ml/training/`), local RTX 4070 `Qwen3.5-0.8B` smoke test, and Colab bf16 language-only LoRA SFT (`sft_v1b_210`, `sft_v1c_210`) + Native AOT GRPO (`grpo_v1`) on `Qwen3.5-4B` under \$3.51 total external API spend ([`bp5-v1-eval-report.md`](bp5-v1-eval-report.md)).
+
+## Next: Model v2 & `1.0`
+
+Next up are Model v2 improvements surfaced by [`bp5-v1-eval-report.md`](bp5-v1-eval-report.md) (bounded reasoning scratchpad, best-of-$K$ Native AOT test-time verification, `Qwen3.5-9B` capacity check, and `G=8` early-selected GRPO) and `1.0`:
 
 Feature parity with L-Py / lpfg, including scripting: an extension point where
 expression evaluation can call host functions, in the spirit of lpfg's
