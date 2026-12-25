@@ -6,6 +6,7 @@ unit tests execute cleanly inside the lightweight `ml/` UV environment.
 
 from __future__ import annotations
 
+import contextlib
 import inspect
 import json
 import re
@@ -24,6 +25,11 @@ from rubberplant_ai.bench.schema import (
     SilhouetteBandRatioAssertion,
     SilhouetteWidthRatioAssertion,
     TaskCategory,
+)
+from rubberplant_ai.synth.tokens import (
+    THINK_CLOSE_TAG,
+    THINK_OPEN_TAG,
+    parse_sft_thinking_message,
 )
 
 IGNORE_INDEX = -100
@@ -552,6 +558,68 @@ def _apply_chat_template_safe(
 _EMPTY_THINK_PREFILL_CACHE: weakref.WeakKeyDictionary[Any, dict[bool, str]] = (
     weakref.WeakKeyDictionary()
 )
+_THINK_OPEN_PREFILL_CACHE: weakref.WeakKeyDictionary[Any, str] = weakref.WeakKeyDictionary()
+
+
+def _detect_think_open_prefill(processor: Any) -> str:
+    """Detect prompt-injected `<think>\\n` opening prefix when `enable_thinking=True`.
+
+    Verified on Qwen3.5's Jinja `chat_template`:
+    - `add_generation_prompt=True, enable_thinking=True` emits `<|im_start|>assistant\\n<think>\\n`.
+    - `add_generation_prompt=False, enable_thinking=True` on a closed `<think>...\\n</think>`
+      assistant turn also emits `<|im_start|>assistant\\n<think>\\n` before the scratchpad body,
+      whereas omitting `</think>` triggers Jinja's empty-think injection.
+    Probing with a CLOSED thinking assistant message detects the exact prompt-injected opening
+    prefix (e.g. `"<think>\\n"`) so SFT masks it to `-100` while training `{think}\\n</think>...`.
+    """
+    try:
+        if processor in _THINK_OPEN_PREFILL_CACHE:
+            return _THINK_OPEN_PREFILL_CACHE[processor]
+    except TypeError:
+        pass
+
+    probe_u = [{"role": "user", "content": [{"type": "text", "text": "probe"}]}]
+    probe_ua = [
+        {"role": "user", "content": [{"type": "text", "text": "probe"}]},
+        {
+            "role": "assistant",
+            "content": [
+                {
+                    "type": "text",
+                    "text": f"{THINK_OPEN_TAG}\nTHINK_PROBE\n{THINK_CLOSE_TAG}\n\nANSWER_PROBE",
+                }
+            ],
+        },
+    ]
+    result = ""
+    try:
+        gen_str = _apply_chat_template_safe(
+            processor, probe_u, add_generation_prompt=True, enable_thinking=True
+        )
+        full_str = _apply_chat_template_safe(
+            processor, probe_ua, add_generation_prompt=False, enable_thinking=True
+        )
+    except Exception:
+        gen_str = ""
+        full_str = ""
+
+    think_pos = full_str.find("THINK_PROBE")
+    if think_pos >= 0:
+        open_pos = full_str.rfind(THINK_OPEN_TAG, 0, think_pos)
+        if open_pos >= 0:
+            full_prefix = full_str[:think_pos]
+            if (
+                gen_str.startswith(full_str[:open_pos])
+                and len(gen_str) > open_pos
+                and full_prefix.startswith(gen_str)
+            ):
+                candidate = gen_str[open_pos:]
+                if candidate.startswith(THINK_OPEN_TAG):
+                    result = candidate
+
+    with contextlib.suppress(TypeError):
+        _THINK_OPEN_PREFILL_CACHE[processor] = result
+    return result
 
 
 def _detect_empty_think_prefill(processor: Any, *, enable_thinking: bool) -> str:
@@ -653,11 +721,13 @@ def render_chat_template(
     enable_thinking: bool = False,
     load_images: bool = True,
 ) -> tuple[str, list[Image.Image], list[dict[str, Any]], str]:
-    """Render §5.3 messages with Qwen3.5 `enable_thinking=False` chat template."""
+    """Render §5.3 messages with Qwen3.5 `enable_thinking` chat template."""
+    # Never prepend empty-think prefill when `enable_thinking=True` (would corrupt train=False
+    # historical turns and conflict with closed `<think>...</think>` trained turns).
     assistant_prefill = (
         ""
-        if add_generation_prompt
-        else _detect_empty_think_prefill(processor, enable_thinking=enable_thinking)
+        if (add_generation_prompt or enable_thinking)
+        else _detect_empty_think_prefill(processor, enable_thinking=False)
     )
     hf_messages, images = messages_to_hf_format(
         messages,
@@ -883,8 +953,93 @@ def _find_char_span_by_sentinel(
     *,
     assistant_prefill: str,
     enable_thinking: bool,
+    is_trained_thinking: bool = False,
+    think_open_prefill: str = "",
 ) -> tuple[int, int, str]:
     """Locate exact `(content_char_start, content_char_end, closing_delim)` in `full_text`."""
+    if enable_thinking and is_trained_thinking:
+        # Paired closed sentinel forces Qwen3.5 Jinja into its `</think>` branch instead of
+        # unconditionally injecting `<think>\n\n</think>\n\n`.
+        sent_think = _unique_sentinel(full_text, msg_idx * 2)
+        sent_answer = _unique_sentinel(full_text + sent_think, msg_idx * 2 + 1)
+        probe_messages = list(hf_messages)
+        probe_messages[msg_idx] = {
+            "role": "assistant",
+            "content": [
+                {
+                    "type": "text",
+                    "text": (
+                        f"{THINK_OPEN_TAG}\n{sent_think}\n{THINK_CLOSE_TAG}\n\n{sent_answer}"
+                    ),
+                }
+            ],
+        }
+        probe_rendered = _apply_chat_template_safe(
+            processor,
+            probe_messages,
+            add_generation_prompt=False,
+            enable_thinking=True,
+        )
+        p_think = probe_rendered.find(sent_think)
+        p_ans = probe_rendered.find(sent_answer)
+        if (
+            p_think < 0
+            or probe_rendered.find(sent_think, p_think + 1) >= 0
+            or p_ans < 0
+            or probe_rendered.find(sent_answer, p_ans + 1) >= 0
+            or p_ans <= p_think
+        ):
+            raise LossMaskAlignmentError(
+                f"paired thinking sentinels for assistant message[{msg_idx}] did not occur "
+                "uniquely in rendered template"
+            )
+
+        prefix_before_think = probe_rendered[:p_think]
+        suffix_char = probe_rendered[p_ans + len(sent_answer) :]
+
+        if think_open_prefill:
+            if not prefix_before_think.endswith(think_open_prefill):
+                raise LossMaskAlignmentError(
+                    f"assistant message[{msg_idx}] rendered template prefix did not end with "
+                    f"detected think_open_prefill {think_open_prefill!r}"
+                )
+            prefix_char = prefix_before_think
+            if not expected_body.startswith(think_open_prefill):
+                raise LossMaskAlignmentError(
+                    f"assistant message[{msg_idx}] does not start with expected "
+                    f"{think_open_prefill!r}"
+                )
+            expected_effective = expected_body[len(think_open_prefill) :]
+        else:
+            open_tag_prefix = f"{THINK_OPEN_TAG}\n"
+            if not prefix_before_think.endswith(open_tag_prefix):
+                raise LossMaskAlignmentError(
+                    f"assistant message[{msg_idx}] rendered template prefix missing "
+                    f"{open_tag_prefix!r}"
+                )
+            prefix_char = prefix_before_think[: -len(open_tag_prefix)]
+            expected_effective = expected_body
+
+        if not full_text.startswith(prefix_char):
+            raise LossMaskAlignmentError(
+                f"assistant message[{msg_idx}] thinking prefix mismatch between full and sentinel"
+            )
+        if suffix_char and not full_text.endswith(suffix_char):
+            raise LossMaskAlignmentError(
+                f"assistant message[{msg_idx}] thinking suffix mismatch between full and sentinel"
+            )
+
+        content_start = len(prefix_char)
+        content_end = len(full_text) - len(suffix_char)
+        extracted_body = full_text[content_start:content_end]
+        if extracted_body != expected_effective:
+            raise LossMaskAlignmentError(
+                f"assistant message[{msg_idx}] thinking body mismatch: expected "
+                f"{len(expected_effective)} chars, aligned {len(extracted_body)} chars"
+            )
+        closing_delim = _detect_closing_delimiter(suffix_char, processor)
+        return content_start, content_end, closing_delim
+
     sentinel = _unique_sentinel(full_text, msg_idx)
     probe_messages = list(hf_messages)
     probe_text_val = f"{assistant_prefill}{sentinel}" if assistant_prefill else sentinel
@@ -930,13 +1085,14 @@ def _find_char_span_by_sentinel(
             )
 
     if extracted_body != expected_effective:
-        # Some Qwen3/Qwen3.5 templates call `content.lstrip('\n')` after `<think>\n\n</think>\n\n`.
-        stripped_expected = expected_effective.lstrip("\n")
+        # Real Qwen3.5 Jinja applies `|trim` (and some Qwen3 templates call `lstrip('\n')`).
+        stripped_leading = expected_effective.lstrip("\n")
+        stripped_both = expected_effective.strip()
         if (
-            stripped_expected
-            and extracted_body == stripped_expected
+            stripped_leading
+            and extracted_body == stripped_leading
             and (assistant_prefill or prefix_char.endswith("\n"))
-        ):
+        ) or (stripped_both and extracted_body == stripped_both):
             pass
         else:
             raise LossMaskAlignmentError(
@@ -992,7 +1148,7 @@ def _align_char_span_to_text_tokens(
             for idx, (c0, c1) in enumerate(offsets):
                 if start_tok < 0 and c1 > content_start:
                     start_tok = idx
-                if c0 < turn_close_end:
+                if c1 > c0 and c0 < turn_close_end:
                     end_tok = idx + 1
             if 0 <= start_tok < end_tok <= len(text_only_ids):
                 return start_tok, end_tok
@@ -1050,6 +1206,44 @@ def build_sft_labels(
     - 100% of content + closing turn/EOS tokens from assistant messages with `train == True`
       are unmasked (`labels[i] == input_ids[i]`).
     """
+    # BP.6 §3.1 thinking-mode pre-conditions:
+    # - Final message MUST be role='assistant' with train=True and canonical `<think>...</think>`.
+    # - All non-final assistant turns MUST have train=False and ZERO `<think>`/`</think>` tags
+    #   (matching Qwen3.5 Jinja's historical turn stripping and AgentRunner Turn-2 history).
+    if enable_thinking:
+        last_idx = len(record.messages) - 1
+        if record.messages[last_idx].role != "assistant" or not record.messages[last_idx].train:
+            raise LossMaskAlignmentError(
+                f"record {record.id!r}: enable_thinking=True requires the final message to be "
+                "a train=true assistant turn"
+            )
+        for idx, msg in enumerate(record.messages):
+            if msg.role != "assistant":
+                continue
+            body_text = _message_text(msg)
+            if idx != last_idx:
+                if msg.train:
+                    raise LossMaskAlignmentError(
+                        f"record {record.id!r} message[{idx}]: enable_thinking=True requires "
+                        "train=false on all non-final assistant turns"
+                    )
+                if THINK_OPEN_TAG in body_text or THINK_CLOSE_TAG in body_text:
+                    raise LossMaskAlignmentError(
+                        f"record {record.id!r} message[{idx}]: enable_thinking=True forbids "
+                        "<think>/</think> tags in non-final assistant turns"
+                    )
+            else:
+                _tb, _ab, think_err = parse_sft_thinking_message(
+                    body_text, max_think_tokens=1_000_000
+                )
+                if think_err is not None:
+                    raise LossMaskAlignmentError(
+                        f"record {record.id!r} message[{idx}]: invalid thinking message: "
+                        f"{think_err}"
+                    )
+
+    think_open_prefill = _detect_think_open_prefill(processor) if enable_thinking else ""
+
     full_text, images, hf_messages, assistant_prefill = render_chat_template(
         processor,
         record.messages,
@@ -1083,6 +1277,8 @@ def build_sft_labels(
             expected_body,
             assistant_prefill=assistant_prefill,
             enable_thinking=enable_thinking,
+            is_trained_thinking=(enable_thinking and msg.train),
+            think_open_prefill=think_open_prefill,
         )
         if msg.train and not closing_delim:
             suffix_preview = full_text[c_end : c_end + 32]

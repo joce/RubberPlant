@@ -74,6 +74,15 @@ CONCISE_ZERO_TOKENS = 2800
 OVERLONG_PENALTY_MAX = -0.25
 DEFAULT_MAX_COMPLETION_LENGTH = 3072
 
+# BP.6 §5.3 decoupled bounded-thinking GRPO constants
+THINK_BUDGET_FREE_TOKENS = 512
+THINK_BUDGET_MAX_TOKENS = 1024
+THINK_OVERLONG_PENALTY_MAX = -0.20
+TOTAL_PRETRUNC_MARGIN_TOKENS = 384
+DEFAULT_MAX_COMPLETION_LENGTH_THINKING = 4608
+
+_THINK_OPEN_TAG = "<think>"
+_THINK_CLOSE_TAG = "</think>"
 _WARNING_CODE_RE = re.compile(r"\bwarning\s+(RP03\d\d)\b")
 
 
@@ -101,10 +110,13 @@ class RewardBreakdown:
     anti_cheat_penalty: float = 0.0
     concise_bonus: float = 0.0
     overlong_penalty: float = 0.0
+    think_penalty: float = 0.0
     p_target: float = 0.0
     p_pres: float = 0.0
     rule_similarity: float | None = None
     completion_tokens: int = 0
+    think_tokens: int = 0
+    answer_tokens: int = 0
     warnings: tuple[str, ...] = ()
     assertion_outcomes: tuple[AssertionOutcome, ...] = field(default_factory=tuple)
 
@@ -122,12 +134,15 @@ class RewardBreakdown:
             "anti_cheat_penalty": round(self.anti_cheat_penalty, 6),
             "concise_bonus": round(self.concise_bonus, 6),
             "overlong_penalty": round(self.overlong_penalty, 6),
+            "think_penalty": round(self.think_penalty, 6),
             "p_target": round(self.p_target, 6),
             "p_pres": round(self.p_pres, 6),
             "rule_similarity": (
                 round(self.rule_similarity, 6) if self.rule_similarity is not None else None
             ),
             "completion_tokens": self.completion_tokens,
+            "think_tokens": self.think_tokens,
+            "answer_tokens": self.answer_tokens,
             "warnings": list(self.warnings),
             "assertion_outcomes": [o.to_dict() for o in self.assertion_outcomes],
         }
@@ -357,6 +372,85 @@ def _target_assertion_progress(
     return 0.0
 
 
+def parse_thinking_completion(completion_text: str) -> tuple[str | None, str | None, str | None]:
+    """Strictly split a bounded-thinking GRPO completion into `(think_body, answer_body, error)`.
+
+    Supports both:
+    - Prompt-prefilled completions (where the prompt ended with `<think>\\n` so the completion
+      starts directly inside the scratchpad and closes with `</think>`), and
+    - Standalone completions starting with `<think>...</think>`.
+
+    Rejects missing `</think>`, empty scratchpad/answer, or duplicate/stray `<think>`/`</think>`
+    tags as Gate 1 FAIL (`-1.00`).
+    """
+    if not completion_text or not completion_text.strip():
+        return None, None, "empty thinking completion"
+
+    normalized = completion_text.replace("\r\n", "\n").replace("\r", "\n")
+    stripped_lead = normalized.lstrip()
+    body = (
+        stripped_lead[len(_THINK_OPEN_TAG) :]
+        if stripped_lead.startswith(_THINK_OPEN_TAG)
+        else normalized
+    )
+
+    close_idx = body.find(_THINK_CLOSE_TAG)
+    if close_idx < 0:
+        return None, None, "missing closing </think> tag"
+
+    think_raw = body[:close_idx]
+    answer_raw = body[close_idx + len(_THINK_CLOSE_TAG) :]
+
+    if _THINK_OPEN_TAG in think_raw or _THINK_CLOSE_TAG in think_raw:
+        return None, None, "duplicate <think> or </think> tag inside thinking block"
+    if _THINK_OPEN_TAG in answer_raw or _THINK_CLOSE_TAG in answer_raw:
+        return None, None, "stray <think> or </think> tag in post-</think> answer"
+
+    think_clean = think_raw.strip()
+    answer_clean = answer_raw.strip()
+    if not think_clean:
+        return None, None, "empty <think> scratchpad"
+    if not answer_clean:
+        return None, None, "empty post-</think> answer"
+
+    return think_clean, answer_clean, None
+
+
+def compute_thinking_budget_penalty(
+    think_tokens: int,
+    *,
+    free_tokens: int = THINK_BUDGET_FREE_TOKENS,
+    max_tokens: int = THINK_BUDGET_MAX_TOKENS,
+    max_penalty: float = THINK_OVERLONG_PENALTY_MAX,
+) -> float:
+    """BP.6 §5.3 thinking-budget penalty: `0.0` <= 512, linear ramp to `-0.20` over 512..1024."""
+    tok = max(0, int(think_tokens))
+    if tok <= free_tokens:
+        return 0.0
+    if max_tokens <= free_tokens or tok >= max_tokens:
+        return max_penalty
+    frac = (tok - free_tokens) / float(max_tokens - free_tokens)
+    return max_penalty * frac
+
+
+def compute_total_pretrunc_penalty(
+    completion_tokens: int,
+    *,
+    max_completion_length: int,
+    margin: int = TOTAL_PRETRUNC_MARGIN_TOKENS,
+    max_penalty: float = OVERLONG_PENALTY_MAX,
+) -> float:
+    """BP.6 §5.3 pre-truncation ramp (`0.0 -> -0.25` over final `margin` tokens before ceiling)."""
+    tok = max(0, int(completion_tokens))
+    ramp_start = max(0, int(max_completion_length) - max(1, int(margin)))
+    if tok <= ramp_start:
+        return 0.0
+    if max_completion_length <= ramp_start or tok >= max_completion_length:
+        return max_penalty
+    frac = (tok - ramp_start) / float(max_completion_length - ramp_start)
+    return max_penalty * frac
+
+
 def compute_concise_shaping(
     *,
     completion_tokens: int,
@@ -448,6 +542,9 @@ class GrpoRewardEngine:
         repo_root: Path | None = None,
         max_completion_length: int = DEFAULT_MAX_COMPLETION_LENGTH,
         token_counter: Callable[[str], int] | None = None,
+        enable_thinking: bool = False,
+        think_free_tokens: int = THINK_BUDGET_FREE_TOKENS,
+        think_max_tokens: int = THINK_BUDGET_MAX_TOKENS,
     ) -> None:
         if max_completion_length <= CONCISE_ZERO_TOKENS:
             raise ValueError(
@@ -470,6 +567,9 @@ class GrpoRewardEngine:
         self.base_dir = Path(base_dir).resolve() if base_dir is not None else None
         self.max_completion_length = max_completion_length
         self._token_counter = token_counter
+        self.enable_thinking = enable_thinking
+        self.think_free_tokens = think_free_tokens
+        self.think_max_tokens = think_max_tokens
         self._starter_stats_cache: dict[tuple[str, int, str, str], dict[str, Any]] = {}
         self._cache_lock = threading.Lock()
 
@@ -544,8 +644,30 @@ class GrpoRewardEngine:
         tok = self._count_tokens(completion_text, completion_tokens)
         resolved_base_dir = _resolve_record_base_dir(record.base_dir, self.base_dir)
 
-        # --- Gate 1: Extraction ---
-        ext = extract_response(completion_text, turn_kind="draft")
+        # --- Gate 1: Extraction (and strict `<think>...</think>` parsing when enabled) ---
+        think_tok = 0
+        answer_tok = tok
+        extract_target = completion_text
+        if self.enable_thinking:
+            think_body, answer_body, think_err = parse_thinking_completion(completion_text)
+            if think_err is not None or think_body is None or answer_body is None:
+                # Attribute full token length to think_tokens on unclosed `<think>` so runaway
+                # thinking rollouts are never masked as `think_tokens=0` in reward logs.
+                unclosed_think = think_err == "missing closing </think> tag"
+                return RewardBreakdown(
+                    record_id=record.id,
+                    reward=GATE1_FAIL_REWARD,
+                    stopped_at="gate1_extract",
+                    reason=think_err or "invalid thinking completion",
+                    completion_tokens=tok,
+                    think_tokens=(tok if unclosed_think else 0),
+                    answer_tokens=0,
+                )
+            think_tok = self._count_tokens(think_body, None)
+            answer_tok = self._count_tokens(answer_body, None)
+            extract_target = answer_body
+
+        ext = extract_response(extract_target, turn_kind="draft")
         if ext.kind != "code" or ext.source is None:
             return RewardBreakdown(
                 record_id=record.id,
@@ -553,6 +675,8 @@ class GrpoRewardEngine:
                 stopped_at="gate1_extract",
                 reason=ext.error or "failed to extract ```rp block",
                 completion_tokens=tok,
+                think_tokens=think_tok,
+                answer_tokens=answer_tok,
             )
         candidate_source = ext.source
         gate1 = GATE1_PASS_BONUS
@@ -568,6 +692,8 @@ class GrpoRewardEngine:
                 reason=f"cli check bridge failure: {exc}",
                 gate1=gate1,
                 completion_tokens=tok,
+                think_tokens=think_tok,
+                answer_tokens=answer_tok,
             )
         if not check_resp.ok:
             return RewardBreakdown(
@@ -577,6 +703,8 @@ class GrpoRewardEngine:
                 reason=check_resp.stderr.strip() or "rubberplant check failed",
                 gate1=gate1,
                 completion_tokens=tok,
+                think_tokens=think_tok,
+                answer_tokens=answer_tok,
             )
 
         check_warnings = _extract_warnings(check_resp.stderr)
@@ -601,6 +729,8 @@ class GrpoRewardEngine:
                 gate1=gate1,
                 gate2=gate2_after_check,
                 completion_tokens=tok,
+                think_tokens=think_tok,
+                answer_tokens=answer_tok,
                 warnings=tuple(check_warnings),
             )
         if not stats_resp.ok:
@@ -612,6 +742,8 @@ class GrpoRewardEngine:
                 gate1=gate1,
                 gate2=gate2_after_check,
                 completion_tokens=tok,
+                think_tokens=think_tok,
+                answer_tokens=answer_tok,
                 warnings=tuple(check_warnings),
             )
         try:
@@ -625,6 +757,8 @@ class GrpoRewardEngine:
                 gate1=gate1,
                 gate2=gate2_after_check,
                 completion_tokens=tok,
+                think_tokens=think_tok,
+                answer_tokens=answer_tok,
                 warnings=tuple(check_warnings),
             )
 
@@ -645,6 +779,8 @@ class GrpoRewardEngine:
                 gate1=gate1,
                 gate2=gate2,
                 completion_tokens=tok,
+                think_tokens=think_tok,
+                answer_tokens=answer_tok,
                 warnings=tuple(all_warnings),
             )
         gate3 = GATE3_PASS_BONUS
@@ -666,6 +802,8 @@ class GrpoRewardEngine:
                 gate2=gate2,
                 gate3=gate3,
                 completion_tokens=tok,
+                think_tokens=think_tok,
+                answer_tokens=answer_tok,
                 warnings=tuple(all_warnings),
             )
 
@@ -694,6 +832,8 @@ class GrpoRewardEngine:
                 gate2=gate2,
                 gate3=gate3,
                 completion_tokens=tok,
+                think_tokens=think_tok,
+                answer_tokens=answer_tok,
                 warnings=tuple(all_warnings),
             )
 
@@ -727,6 +867,8 @@ class GrpoRewardEngine:
                 p_target=0.0,
                 p_pres=p_pres,
                 completion_tokens=tok,
+                think_tokens=think_tok,
+                answer_tokens=answer_tok,
                 warnings=tuple(all_warnings),
                 assertion_outcomes=tuple(outcomes),
             )
@@ -759,20 +901,50 @@ class GrpoRewardEngine:
             if rule_sim < PARAM_EDIT_SIMILARITY_FLOOR:
                 anti_cheat = PARAM_EDIT_ANTICHEAT_PENALTY
 
-        # --- Concise-Output Shaping ---
+        # --- Concise-Output & Bounded-Thinking Shaping ---
         starter_tok = (
             self._count_tokens(record.starter_source, None)
             if record.starter_source is not None
             else None
         )
-        concise_bonus, overlong_penalty = compute_concise_shaping(
-            completion_tokens=tok,
-            p_target=p_target,
-            max_completion_length=self.max_completion_length,
-            starter_tokens=starter_tok,
-        )
+        think_penalty = 0.0
+        if self.enable_thinking:
+            # Decouple answer conciseness from `<think>` tokens so healthy 200-512 tok traces
+            # keep full concise bonus (preventing thinking collapse), apply dedicated thinking
+            # budget penalty over 512..1024, and preserve total-length pre-truncation ramp.
+            concise_bonus, ans_overlong = compute_concise_shaping(
+                completion_tokens=answer_tok,
+                p_target=p_target,
+                max_completion_length=self.max_completion_length,
+                starter_tokens=starter_tok,
+            )
+            total_pretrunc = compute_total_pretrunc_penalty(
+                tok, max_completion_length=self.max_completion_length
+            )
+            overlong_penalty = min(ans_overlong, total_pretrunc)
+            think_penalty = compute_thinking_budget_penalty(
+                think_tok,
+                free_tokens=self.think_free_tokens,
+                max_tokens=self.think_max_tokens,
+            )
+        else:
+            concise_bonus, overlong_penalty = compute_concise_shaping(
+                completion_tokens=tok,
+                p_target=p_target,
+                max_completion_length=self.max_completion_length,
+                starter_tokens=starter_tok,
+            )
 
-        raw_total = gate1 + gate2 + gate3 + gate4 + anti_cheat + concise_bonus + overlong_penalty
+        raw_total = (
+            gate1
+            + gate2
+            + gate3
+            + gate4
+            + anti_cheat
+            + concise_bonus
+            + overlong_penalty
+            + think_penalty
+        )
         clamped = _clamp(raw_total, REWARD_MIN, REWARD_MAX)
 
         return RewardBreakdown(
@@ -788,10 +960,13 @@ class GrpoRewardEngine:
             anti_cheat_penalty=anti_cheat,
             concise_bonus=concise_bonus,
             overlong_penalty=overlong_penalty,
+            think_penalty=think_penalty,
             p_target=p_target,
             p_pres=p_pres,
             rule_similarity=rule_sim,
             completion_tokens=tok,
+            think_tokens=think_tok,
+            answer_tokens=answer_tok,
             warnings=tuple(all_warnings),
             assertion_outcomes=tuple(outcomes),
         )

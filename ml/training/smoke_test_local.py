@@ -51,7 +51,7 @@ class DeterministicMockProcessor:
         image_tokens_per_image: int = 16,
         think_mode: str = "none",
     ) -> None:
-        if think_mode not in ("none", "inline_all", "gen_only"):
+        if think_mode not in ("none", "inline_all", "gen_only", "qwen35"):
             raise ValueError(f"unsupported think_mode {think_mode!r}")
         self.image_tokens_per_image = image_tokens_per_image
         self.think_mode = think_mode
@@ -133,7 +133,28 @@ class DeterministicMockProcessor:
             role = str(msg["role"])
             body = self._render_content(msg["content"])
             if role == "assistant":
-                if self.think_mode == "inline_all" and not enable_thinking:
+                if self.think_mode == "qwen35":
+                    # Mirror real Qwen3.5 Jinja chat_template:
+                    # - Historical turns (idx <= last_user_idx) strip `<think>...</think>`.
+                    # - Final turn (idx > last_user_idx) checks `</think>` in content:
+                    #   when present & enable_thinking, emits trimmed `<think>...` + answer;
+                    #   when absent, unconditionally injects `<think>\n\n</think>\n\n`.
+                    if idx <= last_user_idx:
+                        body = re.sub(r"^<think>.*?</think>\s*", "", body, flags=re.DOTALL).strip()
+                    elif enable_thinking:
+                        close_idx = body.find("</think>")
+                        if close_idx >= 0:
+                            think_part = body[:close_idx]
+                            if think_part.lstrip().startswith("<think>"):
+                                think_part = think_part.lstrip()[len("<think>") :]
+                            ans_part = body[close_idx + len("</think>") :]
+                            body = f"<think>\n{think_part.strip()}\n</think>\n\n{ans_part.strip()}"
+                        else:
+                            body = f"<think>\n\n</think>\n\n{body.strip()}"
+                    else:
+                        if not body.startswith("<think>\n\n</think>\n\n"):
+                            body = f"<think>\n\n</think>\n\n{body}"
+                elif self.think_mode == "inline_all" and not enable_thinking:
                     if not body.startswith("<think>\n\n</think>\n\n"):
                         body = f"<think>\n\n</think>\n\n{body}"
                 elif self.think_mode == "gen_only" and idx < last_user_idx:
@@ -142,7 +163,12 @@ class DeterministicMockProcessor:
             parts.append(f"<|im_start|>{role}\n{body}<|im_end|>\n")
 
         if add_generation_prompt:
-            if self.think_mode in ("inline_all", "gen_only") and not enable_thinking:
+            if self.think_mode == "qwen35":
+                if enable_thinking:
+                    parts.append("<|im_start|>assistant\n<think>\n")
+                else:
+                    parts.append("<|im_start|>assistant\n<think>\n\n</think>\n\n")
+            elif self.think_mode in ("inline_all", "gen_only") and not enable_thinking:
                 parts.append("<|im_start|>assistant\n<think>\n\n</think>\n\n")
             else:
                 parts.append("<|im_start|>assistant\n")
@@ -325,6 +351,7 @@ def synthesize_smoke_dataset(
     image_size: int = DEFAULT_SMOKE_IMAGE_SIZE,
     seed: int = 42,
     repo_root: Path | None = None,
+    enable_thinking: bool = False,
 ) -> Path:
     """Create a deterministic multimodal §5.3 mini-dataset covering all 5 `task_kind`s."""
     _ensure_import_paths()
@@ -338,6 +365,7 @@ def synthesize_smoke_dataset(
         load_prompt_pack,
     )
     from rubberplant_ai.agent.stats_summary import format_stats_summary
+    from rubberplant_ai.synth.tokens import format_thinking_response
 
     if count < 5:
         raise ValueError(f"smoke dataset count must be >= 5 to cover all 5 task kinds, got {count}")
@@ -411,6 +439,14 @@ def synthesize_smoke_dataset(
                 f"from {base_ang:.1f} to {base_ang + 8.0:.1f} while keeping "
                 f"`base_w = {base_w:.3f}` unchanged.\n\n```rp\n{edited_rp.rstrip()}\n```"
             )
+            if enable_thinking:
+                think_body = (
+                    f"Target: +35% height via `trunk_h` ({base_h:.2f} -> {target_h:.2f}) and "
+                    f"wider `angle` ({base_ang:.1f} -> {base_ang + 8.0:.1f}).\n"
+                    f"Preservation: keep `base_w = {base_w:.3f}` and `Apex` topology unchanged.\n"
+                    "Budget check: derivations=4 stays far below 200k modules with 0 warnings."
+                )
+                asst_text = format_thinking_response(think_body, asst_text)
             messages.append(
                 {"role": "assistant", "train": True, "parts": [{"type": "text", "text": asst_text}]}
             )
@@ -445,6 +481,14 @@ def synthesize_smoke_dataset(
                 "(0.6 and 0.4) using distinct pitch/roll angles while keeping trunk dimensions.\n\n"
                 f"```rp\n{edited_rp.rstrip()}\n```"
             )
+            if enable_thinking:
+                think_body = (
+                    "Plan: convert `Apex(n)` into two stochastic `weight` clauses (0.6 and 0.4) "
+                    "after `:` and `when n > 0`, keeping `else` leaf polygon clause intact.\n"
+                    f"Preservation: retain `trunk_h = {base_h:.2f}` and `base_w = {base_w:.3f}`.\n"
+                    "Safety check: balanced brackets, explicit `weight` syntax, 0 warnings."
+                )
+                asst_text = format_thinking_response(think_body, asst_text)
             messages.append(
                 {"role": "assistant", "train": True, "parts": [{"type": "text", "text": asst_text}]}
             )
@@ -470,6 +514,15 @@ def synthesize_smoke_dataset(
                 "weighted 3D lateral forks, and terminal polygon leaves.\n\n"
                 f"```rp\n{gen_rp.rstrip()}\n```"
             )
+            if enable_thinking:
+                think_body = (
+                    f"Blueprint: compact sapling (~{base_h * 2.4:.1f} tall) with `trunk_h = "
+                    f"{base_h + 0.3:.2f}`, `base_w = {base_w:.3f}`, and 3D roll angles.\n"
+                    "Structure: 4 derivations of weighted `Apex(n)` forks ending in "
+                    "`{ . ... . }` polygon leaf clusters.\n"
+                    "Budget check: 2^4 = 16 tips << 200k module limit, balanced brackets."
+                )
+                asst_text = format_thinking_response(think_body, asst_text)
             messages.append(
                 {"role": "assistant", "train": True, "parts": [{"type": "text", "text": asst_text}]}
             )
@@ -536,6 +589,13 @@ def synthesize_smoke_dataset(
                 "complete `Apex(n)` production rule.\n\n"
                 f"```rp\n{fixed_rp.rstrip()}\n```"
             )
+            if enable_thinking:
+                think_body = (
+                    "Diagnostic triage: `RP0001` at line 3 indicates missing `;` after `axiom:`.\n"
+                    f"Fix: terminate `axiom:` with `;`, keep `trunk_h = {base_h * 1.25:.2f}` and "
+                    f"`base_w = {base_w:.3f}`, and restore the full `Apex(n)` rule with `else`."
+                )
+                fixed_text = format_thinking_response(think_body, fixed_text)
             messages.append(
                 {
                     "role": "assistant",
@@ -545,7 +605,7 @@ def synthesize_smoke_dataset(
             )
             mut_ops = ["FaultSyntax"]
 
-        else:  # critique (alternating <ACCEPT/> [Turn1=T, Turn2=T] and refine [Turn1=F, Turn2=T])
+        else:  # critique (BP.5: Accept [T, T]; BP.6 --enable-thinking: Turn 1 always train=False)
             is_accept = (i // len(task_kinds)) % 2 == 0
             target_h = base_h * 1.35
             undershot_rp = _sample_rp(trunk_h=base_h * 1.05, branch_ang=base_ang, width=base_w)
@@ -581,7 +641,7 @@ def synthesize_smoke_dataset(
             messages.append(
                 {
                     "role": "assistant",
-                    "train": is_accept,
+                    "train": (False if enable_thinking else is_accept),
                     "parts": [
                         {
                             "type": "text",
@@ -619,17 +679,37 @@ def synthesize_smoke_dataset(
             if is_accept:
                 h_start = starter_stats["geometry"]["height"]
                 h_turn1 = turn1_stats["geometry"]["height"]
-                turn2_text = (
-                    f"The contact sheet and deltas confirm height increased ~35% "
-                    f"({h_start} -> {h_turn1}) "
-                    "with clean 3D crown spread and zero warnings.\n<ACCEPT/>"
-                )
+                if enable_thinking:
+                    think_body = (
+                        f"Requested: grow canopy height by ~35% via `trunk_h = {target_h:.2f}`.\n"
+                        f"Telemetry check: height moved {h_start} -> {h_turn1} (+35.0%), "
+                        "0 warnings, balanced 3D crown across all four contact-sheet views.\n"
+                        "All targets satisfied -> accept."
+                    )
+                    turn2_text = format_thinking_response(think_body, "<ACCEPT/>")
+                else:
+                    turn2_text = (
+                        f"The contact sheet and deltas confirm height increased ~35% "
+                        f"({h_start} -> {h_turn1}) "
+                        "with clean 3D crown spread and zero warnings.\n<ACCEPT/>"
+                    )
             else:
                 turn2_text = (
                     f"Turn 1 only increased height by ~5%; raising `trunk_h` to {target_h:.2f} "
                     f"and `angle` to {base_ang + 6.0:.1f} reaches the requested +35% target.\n\n"
                     f"```rp\n{good_rp.rstrip()}\n```"
                 )
+                if enable_thinking:
+                    h_start = starter_stats["geometry"]["height"]
+                    h_turn1 = turn1_stats["geometry"]["height"]
+                    think_body = (
+                        f"Requested: grow canopy height by ~35% via `trunk_h = {target_h:.2f}`.\n"
+                        f"Telemetry check: height only moved {h_start} -> {h_turn1} (+5.0%), "
+                        "far short of +35%. Do NOT accept.\n"
+                        f"Fix: raise `trunk_h` from {base_h * 1.05:.2f} to {target_h:.2f} and "
+                        f"`angle` to {base_ang + 6.0:.1f} while preserving `base_w = {base_w:.3f}`."
+                    )
+                    turn2_text = format_thinking_response(think_body, turn2_text)
             messages.append(
                 {
                     "role": "assistant",
@@ -674,6 +754,19 @@ def synthesize_smoke_dataset(
         lines.append(json.dumps(record, ensure_ascii=False))
 
     jsonl_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (output_dir / "build_manifest.json").write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "thinking_mode": bool(enable_thinking),
+                "count": count,
+                "seed": seed,
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     return jsonl_path
 
 
@@ -743,6 +836,14 @@ def build_parser() -> argparse.ArgumentParser:
             "for 1 live `rp-ai edit` check."
         ),
     )
+    parser.add_argument(
+        "--enable-thinking",
+        action="store_true",
+        help=(
+            "Run BP.6 §5.1 Stage 0 smoke test in bounded-thinking mode "
+            "(enable_thinking=True with paired-sentinel loss masking)."
+        ),
+    )
     return parser
 
 
@@ -765,12 +866,41 @@ def audit_reloaded_lora_model(model: Any) -> list[str]:
     return offending
 
 
+def check_smoke_loss_convergence(
+    step_losses: Sequence[float],
+    *,
+    max_ratio: float = 0.7,
+) -> tuple[float, float]:
+    """Compare smoothed early vs late loss windows (`loss_end < max_ratio * loss_start`).
+
+    Using a small window (`k = min(5, max(1, len // 4))`) suppresses single-mini-batch task-mix
+    variance on heterogeneous 5-slice datasets while still requiring a >=30% overall drop.
+    """
+    if not step_losses:
+        raise RuntimeError("smoke training produced 0 logged loss values")
+    if any(not math.isfinite(x) for x in step_losses):
+        raise RuntimeError(f"smoke training hit NaN/Inf loss: {list(step_losses)}")
+    k = min(5, max(1, len(step_losses) // 4))
+    loss_start = sum(step_losses[:k]) / float(k)
+    loss_end = sum(step_losses[-k:]) / float(k)
+    if not (loss_end < max_ratio * loss_start):
+        raise RuntimeError(
+            f"smoke training loss did not drop below {max_ratio} * loss_start: "
+            f"loss_start={loss_start:.4f} (first {k}), loss_end={loss_end:.4f} (last {k}), "
+            f"threshold={max_ratio * loss_start:.4f}"
+        )
+    return loss_start, loss_end
+
+
 def run_smoke_test(args: argparse.Namespace) -> dict[str, Any]:
     """Execute Stage 0 local smoke test (or `--dry-run-schema-only` offline verification)."""
     _ensure_import_paths()
 
     from training.dataset import (
+        IGNORE_INDEX,
         PerMessageTrainCollator,
+        _detect_think_open_prefill,
+        build_sft_labels,
         build_trl_sft_dataset,
         load_sft_jsonl,
         verify_loss_masking,
@@ -784,6 +914,7 @@ def run_smoke_test(args: argparse.Namespace) -> dict[str, Any]:
 
     work_dir = Path(args.work_dir).resolve()
     work_dir.mkdir(parents=True, exist_ok=True)
+    enable_thinking = bool(getattr(args, "enable_thinking", False))
 
     if args.dataset_dir is not None:
         dataset_dir = Path(args.dataset_dir).resolve()
@@ -795,6 +926,7 @@ def run_smoke_test(args: argparse.Namespace) -> dict[str, Any]:
             count=args.count,
             image_size=args.image_size,
             seed=args.seed,
+            enable_thinking=enable_thinking,
         )
 
     records = load_sft_jsonl(
@@ -809,27 +941,31 @@ def run_smoke_test(args: argparse.Namespace) -> dict[str, Any]:
         )
 
     if args.dry_run_schema_only:
-        mock_proc = DeterministicMockProcessor(image_tokens_per_image=32, think_mode="gen_only")
+        mock_proc = DeterministicMockProcessor(
+            image_tokens_per_image=32,
+            think_mode=("qwen35" if enable_thinking else "gen_only"),
+        )
         mask_reports = verify_loss_masking(
-            records, mock_proc, dataset_dir=dataset_dir, enable_thinking=False
+            records, mock_proc, dataset_dir=dataset_dir, enable_thinking=enable_thinking
         )
         len_audit = verify_zero_truncation(
             records,
             mock_proc,
             dataset_dir=dataset_dir,
             max_seq_length=args.max_seq_length,
-            enable_thinking=False,
+            enable_thinking=enable_thinking,
         )
         collator = PerMessageTrainCollator(
             processor=mock_proc,
             dataset_dir=dataset_dir,
             max_seq_length=args.max_seq_length,
-            enable_thinking=False,
+            enable_thinking=enable_thinking,
             return_tensors="list",
         )
         sample_batch = collator(records[:4])
         report = {
             "mode": "dry_run_schema_only",
+            "enable_thinking": enable_thinking,
             "records": len(records),
             "task_kinds": kinds_present,
             "check1_loss_masking": {
@@ -874,18 +1010,47 @@ def run_smoke_test(args: argparse.Namespace) -> dict[str, Any]:
         use_gradient_checkpointing="unsloth",
     )
 
-    # Check 1: Per-message loss masking across all 64 examples
+    # Check 1: Per-message loss masking across all smoke examples
     print(
-        f"[smoke] Check 1/4: Verifying per-message loss masking on {len(records)} records...",
+        f"[smoke] Check 1/4: Verifying per-message loss masking on {len(records)} records "
+        f"(enable_thinking={enable_thinking})...",
         flush=True,
     )
     mask_reports = verify_loss_masking(
-        records, processor, dataset_dir=dataset_dir, enable_thinking=False
+        records, processor, dataset_dir=dataset_dir, enable_thinking=enable_thinking
     )
+    think_open_prefill = _detect_think_open_prefill(processor) if enable_thinking else ""
+    if enable_thinking:
+        # Verify Gate 1 BP.6 §5.1 directly on the real tokenizer: `<think>\n` prefill masked
+        # to `-100`, while `{think}\n</think>\n\n{answer}<|im_end|>` has active loss.
+        sample_enc = build_sft_labels(
+            records[0], processor, dataset_dir=dataset_dir, enable_thinking=True
+        )
+        unmasked_ids = [
+            tid
+            for tid, lbl in zip(sample_enc.input_ids, sample_enc.labels, strict=True)
+            if lbl != IGNORE_INDEX
+        ]
+        tok_obj = getattr(processor, "tokenizer", processor)
+        decoded_unmasked = tok_obj.decode(unmasked_ids, skip_special_tokens=False)
+        if "</think>" not in decoded_unmasked:
+            raise RuntimeError(
+                "Stage 0 Gate 1 failed: decoded unmasked thinking span does not contain </think>"
+            )
+        if think_open_prefill and decoded_unmasked.startswith("<think>"):
+            raise RuntimeError(
+                "Stage 0 Gate 1 failed: prompt-injected `<think>` prefill was not masked to -100"
+            )
+        print(
+            f"[smoke] Gate 1 thinking prefill audit passed: "
+            f"think_open_prefill={think_open_prefill!r}, unmasked_starts={decoded_unmasked[:40]!r}",
+            flush=True,
+        )
 
-    # Check 2: Zero-truncation gate across all 64 examples
+    # Check 2: Zero-truncation gate across all smoke examples
     print(
-        f"[smoke] Check 2/4: Verifying zero truncation (max_seq_length={args.max_seq_length})...",
+        f"[smoke] Check 2/4: Verifying zero truncation (max_seq_length={args.max_seq_length}, "
+        f"enable_thinking={enable_thinking})...",
         flush=True,
     )
     len_audit = verify_zero_truncation(
@@ -893,7 +1058,7 @@ def run_smoke_test(args: argparse.Namespace) -> dict[str, Any]:
         processor,
         dataset_dir=dataset_dir,
         max_seq_length=args.max_seq_length,
-        enable_thinking=False,
+        enable_thinking=enable_thinking,
     )
 
     # Check 3: 20-step bf16 language-only LoRA training check
@@ -940,7 +1105,7 @@ def run_smoke_test(args: argparse.Namespace) -> dict[str, Any]:
         processor=processor,
         dataset_dir=dataset_dir,
         max_seq_length=args.max_seq_length,
-        enable_thinking=False,
+        enable_thinking=enable_thinking,
         return_tensors="pt",
         records_by_key=records_by_key,
     )
@@ -989,23 +1154,12 @@ def run_smoke_test(args: argparse.Namespace) -> dict[str, Any]:
     trainer = SFTTrainer(**trainer_kwargs)
     trainer.train()
 
-    if not step_losses:
-        raise RuntimeError("smoke training produced 0 logged loss values")
-    if any(not math.isfinite(x) for x in step_losses):
-        raise RuntimeError(f"smoke training hit NaN/Inf loss: {step_losses}")
     if nan_grad_params:
         raise RuntimeError(
             f"smoke training hit NaN/Inf gradients in {len(nan_grad_params)} tensor(s): "
             f"{nan_grad_params[:5]}"
         )
-    loss_start = step_losses[0]
-    loss_end = step_losses[-1]
-    if not (loss_end < 0.7 * loss_start):
-        raise RuntimeError(
-            f"smoke training loss did not drop below 0.7 * loss_start: "
-            f"loss_start={loss_start:.4f}, loss_end={loss_end:.4f} "
-            f"(threshold={0.7 * loss_start:.4f})"
-        )
+    loss_start, loss_end = check_smoke_loss_convergence(step_losses, max_ratio=0.7)
 
     # Check 4: Save LoRA adapter -> reload -> merge bf16 -> GGUF commands (+ optional live server)
     print("[smoke] Check 4/4: Adapter save -> reload -> bf16 merge round-trip...", flush=True)
@@ -1032,6 +1186,8 @@ def run_smoke_test(args: argparse.Namespace) -> dict[str, Any]:
         merge_bf16_dir=merged_dir,
         run_name="Qwen3.5-0.8B-smoke",
         base_mmproj="mmproj-Qwen3.5-0.8B-BF16.gguf",
+        model_name=args.model,
+        enable_thinking=enable_thinking,
     )
     print(
         "[smoke] GGUF conversion & local llama-server commands (paired with base mmproj):",
@@ -1060,6 +1216,8 @@ def run_smoke_test(args: argparse.Namespace) -> dict[str, Any]:
             f"llamacpp:qwen3.5-0.8b-smoke@{args.live_server_url}",
             "--json",
         ]
+        if enable_thinking:
+            live_cmd.extend(["--thinking-level", "low"])
         print(f"[smoke] Running live server check: {' '.join(live_cmd)}", flush=True)
         proc = subprocess.run(live_cmd, cwd=str(repo_root), check=False)
         live_check_exit = proc.returncode
@@ -1070,6 +1228,8 @@ def run_smoke_test(args: argparse.Namespace) -> dict[str, Any]:
     report = {
         "mode": "gpu_smoke",
         "model": args.model,
+        "enable_thinking": enable_thinking,
+        "think_open_prefill": think_open_prefill,
         "records": len(records),
         "task_kinds": kinds_present,
         "check1_loss_masking_passed": True,
