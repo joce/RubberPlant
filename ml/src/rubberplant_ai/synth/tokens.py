@@ -21,6 +21,17 @@ MAX_GRPO_PROMPT_TOKENS = 7800
 HELDOUT_SIMILARITY_THRESHOLD = 0.72
 CORPUS_TRAIN_GEN_CAP = 12
 
+# BP.6 §4.3 bounded-thinking SFT token budgets (heuristic `ceil(chars/3.5)`)
+MAX_ASSISTANT_TRAINED_TOKENS_THINKING = 4096
+MAX_SFT_TOTAL_TOKENS_THINKING = 11800
+MAX_THINK_TOKENS = 480
+THINK_OPEN_TAG = "<think>"
+THINK_CLOSE_TAG = "</think>"
+_THINK_FENCE_LINE_RE = re.compile(r"^ {0,3}(?:`{3,}|~{3,})", re.MULTILINE)
+_THINK_ANY_FENCE_RE = re.compile(r"`{3,}|~{3,}")
+_THINK_BACKTICK_RUN_RE = re.compile(r"`{3,}")
+_THINK_TILDE_RUN_RE = re.compile(r"~{3,}")
+
 # Per-message chat template framing overhead (<|im_start|>role\n...<|im_end|>\n)
 _MESSAGE_FRAMING_TOKENS = 6
 
@@ -46,6 +57,84 @@ def estimate_text_tokens(text: str) -> int:
     if not text:
         return 0
     return (len(text) * 2 + 6) // 7
+
+
+def sanitize_think_body(raw_think: str) -> str:
+    """Idempotently clean scratchpad text: strip BOM/CR, `<think>`/`</think>`, and fences."""
+    cleaned = raw_think.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+    while THINK_OPEN_TAG in cleaned or THINK_CLOSE_TAG in cleaned:
+        cleaned = cleaned.replace(THINK_OPEN_TAG, "think").replace(THINK_CLOSE_TAG, "/think")
+    safe_lines: list[str] = []
+    for line in cleaned.split("\n"):
+        if _THINK_FENCE_LINE_RE.match(line):
+            continue
+        # Collapse any run of 3+ backticks/tildes anywhere on the line (idempotent).
+        line_clean = _THINK_BACKTICK_RUN_RE.sub("`", line)
+        line_clean = _THINK_TILDE_RUN_RE.sub("~", line_clean)
+        safe_lines.append(line_clean.rstrip())
+    return "\n".join(safe_lines).strip()
+
+
+def format_thinking_response(think_body: str, answer_body: str) -> str:
+    """Format trimmed canonical `<think>\\n{think}\\n</think>\\n\\n{answer}` matching Qwen3.5."""
+    clean_think = sanitize_think_body(think_body)
+    clean_answer = answer_body.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not clean_think:
+        raise ValueError("thinking scratchpad body must be non-empty")
+    if not clean_answer:
+        raise ValueError("post-</think> answer body must be non-empty")
+    return f"{THINK_OPEN_TAG}\n{clean_think}\n{THINK_CLOSE_TAG}\n\n{clean_answer}"
+
+
+def parse_sft_thinking_message(
+    text: str,
+    *,
+    max_think_tokens: int = MAX_THINK_TOKENS,
+) -> tuple[str | None, str, str | None]:
+    """Validate and split canonical `<think>\\n{think}\\n</think>\\n\\n{answer}`.
+
+    Returns `(think_body, answer_body, error)`. When `error` is not `None`, validation failed.
+    """
+    if text.startswith("\ufeff"):
+        return None, text, "train=true assistant message must not start with UTF-8 BOM"
+    if "\r" in text:
+        return None, text, "train=true assistant message must use LF line endings (no CR/CRLF)"
+
+    open_prefix = f"{THINK_OPEN_TAG}\n"
+    if not text.startswith(open_prefix):
+        return None, text, "train=true assistant message must start with '<think>\\n'"
+
+    close_sep = f"\n{THINK_CLOSE_TAG}\n\n"
+    sep_idx = text.find(close_sep, len(open_prefix))
+    if sep_idx < 0:
+        return (
+            None,
+            text,
+            "train=true assistant message missing canonical '\\n</think>\\n\\n' delimiter",
+        )
+
+    think_body = text[len(open_prefix) : sep_idx]
+    answer_body = text[sep_idx + len(close_sep) :]
+
+    if not think_body or think_body != think_body.strip():
+        return None, answer_body, "thinking block must be non-empty and trimmed"
+    if not answer_body or answer_body != answer_body.strip():
+        return None, answer_body, "post-</think> answer must be non-empty and trimmed"
+    if THINK_OPEN_TAG in think_body or THINK_CLOSE_TAG in think_body:
+        return None, answer_body, "duplicate <think> or </think> tag inside thinking block"
+    if THINK_OPEN_TAG in answer_body or THINK_CLOSE_TAG in answer_body:
+        return None, answer_body, "stray <think> or </think> tag in post-</think> answer"
+    if _THINK_ANY_FENCE_RE.search(think_body):
+        return None, answer_body, "fenced code block forbidden inside <think> scratchpad"
+
+    think_toks = estimate_text_tokens(think_body)
+    if think_toks > max_think_tokens:
+        return (
+            think_body,
+            answer_body,
+            f"thinking scratchpad estimated tokens={think_toks} > {max_think_tokens}",
+        )
+    return think_body, answer_body, None
 
 
 def estimate_message_tokens(parts: Sequence[dict[str, Any]]) -> tuple[int, int]:
@@ -389,8 +478,13 @@ __all__ = [
     "CORPUS_TRAIN_GEN_CAP",
     "HELDOUT_SIMILARITY_THRESHOLD",
     "MAX_ASSISTANT_TRAINED_TOKENS",
+    "MAX_ASSISTANT_TRAINED_TOKENS_THINKING",
     "MAX_GRPO_PROMPT_TOKENS",
     "MAX_SFT_TOTAL_TOKENS",
+    "MAX_SFT_TOTAL_TOKENS_THINKING",
+    "MAX_THINK_TOKENS",
+    "THINK_CLOSE_TAG",
+    "THINK_OPEN_TAG",
     "VISION_TOKENS_PER_IMAGE",
     "HeldoutRef",
     "HeldoutSimilarityIndex",
@@ -402,6 +496,9 @@ __all__ = [
     "estimate_text_tokens",
     "extract_all_rp_blocks",
     "extract_rp_blocks_and_residual",
+    "format_thinking_response",
     "looks_like_rp_source",
     "normalize_rules_tokens_safe",
+    "parse_sft_thinking_message",
+    "sanitize_think_body",
 ]

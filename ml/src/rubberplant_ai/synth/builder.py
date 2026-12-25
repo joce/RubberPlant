@@ -76,13 +76,20 @@ from .sources import (
 from .tokens import (
     CORPUS_TRAIN_GEN_CAP,
     MAX_ASSISTANT_TRAINED_TOKENS,
+    MAX_ASSISTANT_TRAINED_TOKENS_THINKING,
     MAX_GRPO_PROMPT_TOKENS,
     MAX_SFT_TOTAL_TOKENS,
+    MAX_SFT_TOTAL_TOKENS_THINKING,
+    THINK_CLOSE_TAG,
+    THINK_OPEN_TAG,
     VISION_TOKENS_PER_IMAGE,
     compute_text_sha256,
     detect_rp_features,
     estimate_grpo_prompt_tokens,
     estimate_sft_record_tokens,
+    estimate_text_tokens,
+    format_thinking_response,
+    parse_sft_thinking_message,
 )
 from .validate import HeldoutGateContext, load_heldout_gate_context
 
@@ -115,6 +122,8 @@ FAULT_OPS: tuple[str, ...] = (
     "fault_budget_or_domain",
     "fault_warning_or_blank",
 )
+# BP.6 §4.1: oversample BP.5/A3 top failures (RP0018/RP0019/RP0103 syntax, RP0206 budget, RP0305 GC)
+FAULT_OP_WEIGHTS_THINKING: tuple[float, ...] = (0.30, 0.15, 0.25, 0.30)
 
 # Canonical PascalCase op names for provenance readability (matching §5.1 docs)
 _OP_PROVENANCE_NAME: dict[str, str] = {
@@ -143,6 +152,15 @@ SFT_SLICE_WEIGHTS: dict[str, float] = {
     "generation": 0.20,
     "repair": 0.14,
     "critique": 0.22,
+}
+
+# BP.6 §4.1: slightly richer Critique slice (24%) for quantitative Turn-2 verification
+SFT_SLICE_WEIGHTS_THINKING: dict[str, float] = {
+    "param_edit": 0.20,
+    "struct_edit": 0.24,
+    "generation": 0.18,
+    "repair": 0.14,
+    "critique": 0.24,
 }
 
 GRPO_SLICE_WEIGHTS: dict[str, float] = {
@@ -188,6 +206,7 @@ class SynthBuildConfig:
     repo_root: Path | None = None
     budget: ExecutionBudget = DEFAULT_BUDGET
     cli_timeout_s: float = 15.0
+    thinking: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -213,6 +232,7 @@ class SynthBuildReport:
     sft_dev_family_ids: tuple[str, ...]
     token_summary: dict[str, Any]
     elapsed_s: float = 0.0
+    thinking_mode: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -221,6 +241,7 @@ class SynthBuildReport:
             "seed": self.seed,
             "ablation_45_only": self.ablation_45_only,
             "render_enabled": self.render_enabled,
+            "thinking_mode": self.thinking_mode,
             "prompt_pack_version": self.prompt_pack_version,
             "prompt_pack_sha256": self.prompt_pack_sha256,
             "counts": {
@@ -628,34 +649,60 @@ def _check_sft_record_valid(
     messages: list[dict[str, Any]],
     *,
     num_pending_images: int = 0,
+    thinking: bool = False,
 ) -> tuple[bool, dict[str, int], str]:
-    """Verify extractor compliance and token budgets before accepting an SFT candidate."""
+    """Verify extractor compliance, thinking contract, and token budgets before accepting."""
+    max_asst_toks = (
+        MAX_ASSISTANT_TRAINED_TOKENS_THINKING if thinking else MAX_ASSISTANT_TRAINED_TOKENS
+    )
+    max_total_toks = MAX_SFT_TOTAL_TOKENS_THINKING if thinking else MAX_SFT_TOTAL_TOKENS
+    last_asst_idx = max(
+        (idx for idx, m in enumerate(messages) if m["role"] == "assistant"),
+        default=-1,
+    )
+    if thinking and (last_asst_idx != len(messages) - 1 or not messages[last_asst_idx]["train"]):
+        return False, {}, "thinking_final_turn_not_trained_assistant"
+
     last_user_text = ""
-    for msg in messages:
+    for m_idx, msg in enumerate(messages):
         role = msg["role"]
         text = "\n".join(p["text"] for p in msg["parts"] if p["type"] == "text")
         if role == "user":
             last_user_text = text
-        elif role == "assistant" and msg["train"]:
-            s = last_user_text.lstrip()
-            if s.startswith(("Critique:", "First Visual Critique:")):
-                tkind: TurnKind = "critique"
-            elif s.startswith(("Repair required", "Final Repair required")):
-                tkind = "repair"
-            else:
-                tkind = "draft"
-            ext = extract_response(text, turn_kind=tkind)
-            if ext.kind == "extract_error":
-                return False, {}, f"extractor_error:{ext.error}"
+        elif role == "assistant":
+            if not thinking:
+                if THINK_OPEN_TAG in text or THINK_CLOSE_TAG in text:
+                    return False, {}, "unexpected_thinking_tag_in_non_thinking_mode"
+            elif m_idx != last_asst_idx:
+                if msg["train"]:
+                    return False, {}, "thinking_non_final_trained"
+                if THINK_OPEN_TAG in text or THINK_CLOSE_TAG in text:
+                    return False, {}, "thinking_tag_in_non_final"
+            if msg["train"]:
+                s = last_user_text.lstrip()
+                if s.startswith(("Critique:", "First Visual Critique:")):
+                    tkind: TurnKind = "critique"
+                elif s.startswith(("Repair required", "Final Repair required")):
+                    tkind = "repair"
+                else:
+                    tkind = "draft"
+                extract_body = text
+                if thinking:
+                    _tb, ans_body, think_err = parse_sft_thinking_message(text)
+                    if think_err is not None:
+                        return False, {}, f"thinking_error:{think_err}"
+                    extract_body = ans_body
+                ext = extract_response(extract_body, turn_kind=tkind)
+                if ext.kind == "extract_error":
+                    return False, {}, f"extractor_error:{ext.error}"
 
     toks = estimate_sft_record_tokens(messages)
     # Include planned images that will be attached right before serialization
     est_total = toks["total"] + num_pending_images * VISION_TOKENS_PER_IMAGE
     est_vision = toks["vision"] + num_pending_images * VISION_TOKENS_PER_IMAGE
-    # §5.1 literal gate: <= 3,500 estimated tokens per `train=true` assistant turn
-    if toks["max_assistant_turn"] > MAX_ASSISTANT_TRAINED_TOKENS:
+    if toks["max_assistant_turn"] > max_asst_toks:
         return False, {}, "assistant_turn_token_overflow"
-    if est_total > MAX_SFT_TOTAL_TOKENS:
+    if est_total > max_total_toks:
         return False, {}, "total_token_overflow"
 
     return (
@@ -681,6 +728,7 @@ def _build_param_edit_candidate(
     render: bool,
     for_grpo: bool,
     captions: Mapping[str, CaptionOverride],
+    thinking: bool = False,
 ) -> tuple[_DraftRecord | None, str]:
     rng = random.Random(job_seed)
     arch = prep.archetype
@@ -787,16 +835,26 @@ def _build_param_edit_candidate(
         has_starter_image=attach_img,
     )
     asst_text = build_param_edit_assistant_turn(
-        op, meta, before_stats, after_stats, after_src, override=override
+        op,
+        meta,
+        before_stats,
+        after_stats,
+        after_src,
+        override=override,
+        thinking=thinking,
+        rng=rng,
+        instruction=instruction,
     )
     messages = [
         {"role": "system", "train": False, "parts": [{"type": "text", "text": pack.system_prompt}]},
         {"role": "user", "train": False, "parts": [{"type": "text", "text": user_text}]},
         {"role": "assistant", "train": True, "parts": [{"type": "text", "text": asst_text}]},
     ]
-    ok, est, reason = _check_sft_record_valid(messages, num_pending_images=1 if attach_img else 0)
+    ok, est, reason = _check_sft_record_valid(
+        messages, num_pending_images=1 if attach_img else 0, thinking=thinking
+    )
     if not ok and attach_img and reason == "total_token_overflow":
-        # Retry text-only if image pushed over 11,500 budget
+        # Retry text-only if image pushed over token budget
         attach_img = False
         user_text = build_edit_user_prompt(
             before_src,
@@ -805,7 +863,9 @@ def _build_param_edit_candidate(
             has_starter_image=False,
         )
         messages[1]["parts"][0]["text"] = user_text
-        ok, est, reason = _check_sft_record_valid(messages, num_pending_images=0)
+        ok, est, reason = _check_sft_record_valid(
+            messages, num_pending_images=0, thinking=thinking
+        )
     if not ok:
         return None, reason
 
@@ -850,6 +910,7 @@ def _build_struct_edit_candidate(
     render: bool,
     for_grpo: bool,
     captions: Mapping[str, CaptionOverride],
+    thinking: bool = False,
 ) -> tuple[_DraftRecord | None, str]:
     rng = random.Random(job_seed)
     arch = prep.archetype
@@ -1003,14 +1064,23 @@ def _build_struct_edit_candidate(
         has_starter_image=attach_img,
     )
     asst_text = build_struct_edit_assistant_turn(
-        op, meta, before_stats, after_stats, after_src, override=override
+        op,
+        meta,
+        before_stats,
+        after_stats,
+        after_src,
+        override=override,
+        thinking=thinking,
+        rng=rng,
     )
     messages = [
         {"role": "system", "train": False, "parts": [{"type": "text", "text": pack.system_prompt}]},
         {"role": "user", "train": False, "parts": [{"type": "text", "text": user_text}]},
         {"role": "assistant", "train": True, "parts": [{"type": "text", "text": asst_text}]},
     ]
-    ok, est, reason = _check_sft_record_valid(messages, num_pending_images=1 if attach_img else 0)
+    ok, est, reason = _check_sft_record_valid(
+        messages, num_pending_images=1 if attach_img else 0, thinking=thinking
+    )
     if not ok and attach_img and reason == "total_token_overflow":
         attach_img = False
         user_text = build_edit_user_prompt(
@@ -1020,7 +1090,9 @@ def _build_struct_edit_candidate(
             has_starter_image=False,
         )
         messages[1]["parts"][0]["text"] = user_text
-        ok, est, reason = _check_sft_record_valid(messages, num_pending_images=0)
+        ok, est, reason = _check_sft_record_valid(
+            messages, num_pending_images=0, thinking=thinking
+        )
     if not ok:
         return None, reason
 
@@ -1065,6 +1137,7 @@ def _build_generation_candidate(
     for_grpo: bool,
     banned_tokens: frozenset[str],
     captions: Mapping[str, CaptionOverride],
+    thinking: bool = False,
 ) -> tuple[_DraftRecord | None, str]:
     rng = random.Random(job_seed)
     arch = prep.archetype
@@ -1149,13 +1222,22 @@ def _build_generation_candidate(
         }
         return _DraftRecord(kind="generation", payload=payload), ""
 
-    asst_text = build_generation_assistant_turn(arch, target_stats, target_src, override=override)
+    asst_text = build_generation_assistant_turn(
+        arch,
+        target_stats,
+        target_src,
+        override=override,
+        thinking=thinking,
+        rng=rng,
+        instruction=instruction,
+        banned_tokens=banned_tokens,
+    )
     messages = [
         {"role": "system", "train": False, "parts": [{"type": "text", "text": pack.system_prompt}]},
         {"role": "user", "train": False, "parts": [{"type": "text", "text": user_text}]},
         {"role": "assistant", "train": True, "parts": [{"type": "text", "text": asst_text}]},
     ]
-    ok, est, reason = _check_sft_record_valid(messages, num_pending_images=0)
+    ok, est, reason = _check_sft_record_valid(messages, num_pending_images=0, thinking=thinking)
     if not ok:
         return None, reason
 
@@ -1189,6 +1271,8 @@ def _build_repair_candidate(
     render: bool,
     banned_tokens: frozenset[str],
     captions: Mapping[str, CaptionOverride],
+    thinking: bool = False,
+    allowed_refine_strategies: Sequence[str] | None = None,
 ) -> tuple[_DraftRecord | None, str]:
     rng = random.Random(job_seed)
     arch = prep.archetype
@@ -1278,7 +1362,16 @@ def _build_repair_candidate(
         is_final_repair=False,
     )
     turn2_asst = build_repair_fix_turn(
-        fault_op, meta, status, diagnostics, clean_stats, fixed_src, override=override
+        fault_op,
+        meta,
+        status,
+        diagnostics,
+        clean_stats,
+        fixed_src,
+        override=override,
+        thinking=thinking,
+        rng=rng,
+        banned_tokens=banned_tokens if starter_src is None else None,
     )
 
     messages = [
@@ -1289,7 +1382,7 @@ def _build_repair_candidate(
         {"role": "assistant", "train": True, "parts": [{"type": "text", "text": turn2_asst}]},
     ]
     ok, est, reason = _check_sft_record_valid(
-        messages, num_pending_images=1 if attach_starter_img else 0
+        messages, num_pending_images=1 if attach_starter_img else 0, thinking=thinking
     )
     if (
         not ok
@@ -1297,14 +1390,30 @@ def _build_repair_candidate(
         and reason == "total_token_overflow"
         and "AlphaRename" not in ops_used
     ):
-        # Fall back to generation-style Turn 1 so 2-turn Repair fits under 11,500 tokens
+        # Fall back to generation-style Turn 1 so 2-turn Repair fits under token budget
         instr, _ = build_generation_instruction_and_assertions(
             arch, clean_stats, fixed_src, rng, banned_tokens=banned_tokens
         )
         messages[1]["parts"][0]["text"] = build_generate_user_prompt(instr)
+        if thinking:
+            # Re-build Turn 2 with generation-mode banned_tokens scrubbing
+            messages[4]["parts"][0]["text"] = build_repair_fix_turn(
+                fault_op,
+                meta,
+                status,
+                diagnostics,
+                clean_stats,
+                fixed_src,
+                override=override,
+                thinking=True,
+                rng=rng,
+                banned_tokens=banned_tokens,
+            )
         attach_starter_img = False
         starter_src = None
-        ok, est, reason = _check_sft_record_valid(messages, num_pending_images=0)
+        ok, est, reason = _check_sft_record_valid(
+            messages, num_pending_images=0, thinking=thinking
+        )
     if not ok:
         return None, reason
 
@@ -1349,6 +1458,8 @@ def _build_critique_candidate(
     render: bool,
     banned_tokens: frozenset[str],
     captions: Mapping[str, CaptionOverride],
+    thinking: bool = False,
+    allowed_refine_strategies: Sequence[str] | None = None,
 ) -> tuple[_DraftRecord | None, str]:
     rng = random.Random(job_seed)
     arch = prep.archetype
@@ -1497,7 +1608,11 @@ def _build_critique_candidate(
                 arch, target_stats, target_src, rng, banned_tokens=banned_tokens, override=override
             )
             turn1_asst = build_generation_assistant_turn(
-                arch, target_stats, target_src, override=override
+                arch,
+                target_stats,
+                target_src,
+                override=override,
+                banned_tokens=banned_tokens,
             )
 
         attach_starter = render and (starter_src is not None) and (rng.random() < 0.50)
@@ -1526,6 +1641,9 @@ def _build_critique_candidate(
                 has_image=with_turn1_img,
                 rng=rng,
                 override=override,
+                thinking=thinking,
+                instruction=instruction,
+                banned_tokens=banned_tokens,
             )
             return [
                 {
@@ -1536,7 +1654,8 @@ def _build_critique_candidate(
                 {"role": "user", "train": False, "parts": [{"type": "text", "text": t1_user}]},
                 {
                     "role": "assistant",
-                    "train": True,
+                    # BP.6 §3.1: non-final assistant turns have train=False & zero <think>
+                    "train": not thinking,
                     "parts": [{"type": "text", "text": turn1_asst}],
                 },
                 {"role": "user", "train": False, "parts": [{"type": "text", "text": t2_user}]},
@@ -1545,12 +1664,14 @@ def _build_critique_candidate(
 
         messages = _assemble_accept(attach_starter, attach_turn1)
         n_imgs = (1 if attach_starter else 0) + (1 if attach_turn1 else 0)
-        ok, est, reason = _check_sft_record_valid(messages, num_pending_images=n_imgs)
+        ok, est, reason = _check_sft_record_valid(
+            messages, num_pending_images=n_imgs, thinking=thinking
+        )
         if not ok and attach_starter and reason == "total_token_overflow":
             attach_starter = False
             messages = _assemble_accept(False, attach_turn1)
             ok, est, reason = _check_sft_record_valid(
-                messages, num_pending_images=1 if attach_turn1 else 0
+                messages, num_pending_images=1 if attach_turn1 else 0, thinking=thinking
             )
         if not ok:
             return None, reason
@@ -1610,9 +1731,34 @@ def _build_critique_candidate(
     detail_hint = ""
     failed_metrics_ref: list[str] = []
     geometry_invariant_ref = False
+    let_changes_hint_ref: list[tuple[str, float, float, float]] = []
 
     strategy_roll = rng.random()
-    if strategy_roll < 0.25:
+    if allowed_refine_strategies is not None:
+        allowed_set = set(allowed_refine_strategies)
+        if allowed_set == {"param"}:
+            strategy_order: tuple[str, ...] = ("param",)
+        elif allowed_set == {"struct", "gen_scale", "gen_ablate"}:
+            # Remaining ~50% after param quota: ~46% struct / 27% gen_scale / 27% gen_ablate
+            if strategy_roll < 0.46:
+                strategy_order = ("struct", "gen_ablate", "gen_scale")
+            elif strategy_roll < 0.73:
+                strategy_order = ("gen_scale", "gen_ablate", "struct")
+            else:
+                strategy_order = ("gen_ablate", "struct", "gen_scale")
+        else:
+            strategy_order = tuple(allowed_refine_strategies)
+    elif thinking:
+        # Fallback when caller calls _build_critique_candidate directly without sub-quotas
+        if strategy_roll < 0.52:
+            strategy_order = ("param", "struct", "gen_scale", "gen_ablate")
+        elif strategy_roll < 0.74:
+            strategy_order = ("struct", "param", "gen_ablate", "gen_scale")
+        elif strategy_roll < 0.87:
+            strategy_order = ("gen_scale", "gen_ablate", "param", "struct")
+        else:
+            strategy_order = ("gen_ablate", "struct", "param", "gen_scale")
+    elif strategy_roll < 0.25:
         strategy_order = ("param", "struct", "gen_scale", "gen_ablate")
     elif strategy_roll < 0.55:
         strategy_order = ("struct", "param", "gen_ablate", "gen_scale")
@@ -1652,12 +1798,23 @@ def _build_critique_candidate(
                 t1_cand: str | None = None
                 is_noop = False
                 changed_names = [str(ch["name"]) for ch in changes]
+                let_hint_cand: list[tuple[str, float, float, float]] = []
                 if changes:
                     miss_roll = rng.random()
-                    if miss_roll < 0.20:
+                    noop_cutoff = 0.25 if thinking else 0.20
+                    if miss_roll < noop_cutoff:
                         # No-op Turn 1: verbatim starter (catches rubber-stamp <ACCEPT/>!)
                         t1_cand = b_src
                         is_noop = True
+                        let_hint_cand = [
+                            (
+                                str(ch["name"]),
+                                float(ch["old"]),
+                                float(ch["old"]),
+                                float(ch["new"]),
+                            )
+                            for ch in changes
+                        ]
                     elif len(changes) >= 2 and miss_roll < 0.65:
                         # Partial-axis miss: apply only 1 of >=2 changes on Turn 1
                         partial_overrides = {
@@ -1666,6 +1823,15 @@ def _build_critique_candidate(
                         try:
                             t1_cand = rewrite_let_values(b_src, partial_overrides)
                             changed_names = [str(ch["name"]) for ch in changes[1:]]
+                            let_hint_cand = [
+                                (
+                                    str(ch["name"]),
+                                    float(ch["old"]),
+                                    float(partial_overrides.get(str(ch["name"]), float(ch["old"]))),
+                                    float(ch["new"]),
+                                )
+                                for ch in changes[1:]
+                            ]
                         except (KeyError, ValueError, RpSyntaxScanError):
                             t1_cand = None
                     if t1_cand is None:
@@ -1681,6 +1847,16 @@ def _build_critique_candidate(
                             try:
                                 t1_cand = rewrite_let_values(b_src, overrides_35)
                                 changed_names = list(overrides_35.keys())
+                                let_hint_cand = [
+                                    (
+                                        str(ch["name"]),
+                                        float(ch["old"]),
+                                        float(overrides_35[str(ch["name"])]),
+                                        float(ch["new"]),
+                                    )
+                                    for ch in changes
+                                    if str(ch["name"]) in overrides_35
+                                ]
                             except (KeyError, ValueError, RpSyntaxScanError):
                                 t1_cand = None
                 if t1_cand is not None:
@@ -1691,6 +1867,7 @@ def _build_critique_candidate(
                         rb = worker.mutate(b_src, "alpha_rename", seed=r_seed)
                         rt = worker.mutate(t1_cand, "alpha_rename", seed=r_seed)
                         ra = worker.mutate(a_src, "alpha_rename", seed=r_seed)
+                        rmap = rb.metadata.get("rename_map")
                         if (
                             rb.ok
                             and rt.ok
@@ -1698,12 +1875,15 @@ def _build_critique_candidate(
                             and rb.after
                             and rt.after
                             and ra.after
-                            and rb.metadata.get("rename_map") == ra.metadata.get("rename_map")
-                            and rb.metadata.get("rename_map") == rt.metadata.get("rename_map")
+                            and isinstance(rmap, dict)
+                            and rmap == ra.metadata.get("rename_map")
+                            and rmap == rt.metadata.get("rename_map")
                         ):
-                            rmap = rb.metadata["rename_map"]
                             b_src, t1_cand, a_src = rb.after, rt.after, ra.after
                             changed_names = [rmap.get(n, n) for n in changed_names]
+                            let_hint_cand = [
+                                (rmap.get(n, n), ov, tv, nv) for n, ov, tv, nv in let_hint_cand
+                            ]
                             ops_used.append("AlphaRename")
                     bs = _eval_clean_stats(
                         worker, b_src, base_dir=base_dir, seed=arch.default_seed, budget=budget
@@ -1772,6 +1952,7 @@ def _build_critique_candidate(
                                 target_src_ref, target_stats_ref = a_src, as_
                                 instruction_ref = instr_cand
                                 detail_hint = ", ".join(f"`{n}`" for n in changed_names[:3])
+                                let_changes_hint_ref = let_hint_cand
 
         # Strategy A2: incomplete structural edit (Turn 1 omits weight/fn/as/?P/GC/twig)
         elif strat == "struct":
@@ -2131,6 +2312,11 @@ def _build_critique_candidate(
             geometry_invariant=geometry_invariant_ref,
             has_image=with_turn1_img,
             override=override,
+            thinking=thinking,
+            rng=rng,
+            instruction=instruction_ref,
+            let_changes_hint=let_changes_hint_ref,
+            banned_tokens=banned_tokens,
         )
         return [
             {
@@ -2145,7 +2331,9 @@ def _build_critique_candidate(
         ]
 
     messages = _assemble_refine(attach_turn1)
-    ok, est, reason = _check_sft_record_valid(messages, num_pending_images=1 if attach_turn1 else 0)
+    ok, est, reason = _check_sft_record_valid(
+        messages, num_pending_images=1 if attach_turn1 else 0, thinking=thinking
+    )
     if not ok:
         # Never convert an edit `param_undershoot` into a generation Turn 1 on token overflow!
         return None, reason
@@ -2190,6 +2378,7 @@ def _load_extra_repair_traces(
     repo_root: Path | None = None,
     budget: ExecutionBudget = DEFAULT_BUDGET,
     skipped: Counter[str] | None = None,
+    thinking: bool = False,
 ) -> list[_DraftRecord]:
     """Optionally ingest real `train`-only failed->fixed repair traces from a JSONL file."""
     if path is None:
@@ -2265,6 +2454,20 @@ def _load_extra_repair_traces(
                 f"I resolved the `{status}` diagnostics from the previous attempt so the `.rp` "
                 f"compiles cleanly with 0 warnings.\n\n```rp\n{fixed_src}\n```"
             )
+            if thinking:
+                from ..corpus.similarity import find_banned_token_hits
+
+                first_d = str(diags[0])[:140] if diags else status
+                if starter_src is None and find_banned_token_hits(first_d, banned_tokens):
+                    first_d = status
+                t2_asst = format_thinking_response(
+                    (
+                        f"Diagnostic ({status}): {first_d}\n"
+                        "Fix: resolve the reported error cleanly while keeping the plant scaffold "
+                        "intact, bounded, and warning-free."
+                    ),
+                    t2_asst,
+                )
             messages = [
                 {
                     "role": "system",
@@ -2276,7 +2479,9 @@ def _load_extra_repair_traces(
                 {"role": "user", "train": False, "parts": [{"type": "text", "text": t2_user}]},
                 {"role": "assistant", "train": True, "parts": [{"type": "text", "text": t2_asst}]},
             ]
-            ok, est, _ = _check_sft_record_valid(messages, num_pending_images=0)
+            ok, est, _ = _check_sft_record_valid(
+                messages, num_pending_images=0, thinking=thinking
+            )
             if not ok:
                 continue
             payload = {
@@ -2343,13 +2548,15 @@ def _build_sft_split(
     corpus_gen_counts: Counter[str],
     extra_repairs: Sequence[_DraftRecord],
     skipped: Counter[str],
+    thinking: bool = False,
 ) -> list[_DraftRecord]:
     """Generate a balanced multi-slice SFT split (`train` or `sft_dev`) deterministically."""
     if not sources or target_total <= 0:
         return []
 
     rng = random.Random(seed)
-    slice_targets = _allocate_targets(target_total, SFT_SLICE_WEIGHTS)
+    slice_weights = SFT_SLICE_WEIGHTS_THINKING if thinking else SFT_SLICE_WEIGHTS
+    slice_targets = _allocate_targets(target_total, slice_weights)
     struct_buckets = _index_sources_by_struct_op(sources)
     active_struct_ops = [op for op in STRUCT_OPS if struct_buckets[op]]
 
@@ -2432,6 +2639,7 @@ def _build_sft_split(
             render=render,
             for_grpo=False,
             captions=captions,
+            thinking=thinking,
         ),
     )
     all_records.extend(param_records)
@@ -2457,6 +2665,7 @@ def _build_sft_split(
                 render=render,
                 for_grpo=False,
                 captions=captions,
+                thinking=thinking,
             ),
         )
         all_records.extend(struct_records)
@@ -2539,6 +2748,7 @@ def _build_sft_split(
                     for_grpo=False,
                     banned_tokens=banned_tokens,
                     captions=captions,
+                    thinking=thinking,
                 )
             except BridgeError:
                 return None, "bridge_error"
@@ -2566,7 +2776,11 @@ def _build_sft_split(
         slice_targets["repair"],
         lambda idx: (
             sources[(idx + rng.randrange(len(sources))) % len(sources)],
-            FAULT_OPS[idx % len(FAULT_OPS)],
+            (
+                rng.choices(FAULT_OPS, weights=FAULT_OP_WEIGHTS_THINKING, k=1)[0]
+                if thinking
+                else FAULT_OPS[idx % len(FAULT_OPS)]
+            ),
             rng.randint(1, 2_000_000_000),
         ),
         lambda w, job: _build_repair_candidate(
@@ -2580,6 +2794,7 @@ def _build_sft_split(
             render=render,
             banned_tokens=banned_tokens,
             captions=captions,
+            thinking=thinking,
         ),
         initial=extra_repairs,
     )
@@ -2611,29 +2826,88 @@ def _build_sft_split(
             render=render,
             banned_tokens=banned_tokens,
             captions=captions,
+            thinking=thinking,
         ),
     )
-    crit_refine = _run_slice_batches(
-        "critique_refine",
-        refine_target,
-        lambda idx: (
-            crit_sources[(idx + rng.randrange(len(crit_sources))) % len(crit_sources)],
-            False,
-            rng.randint(1, 2_000_000_000),
-        ),
-        lambda w, job: _build_critique_candidate(
-            w,
-            prep=job[0],
-            want_accept=job[1],
-            job_seed=job[2],
-            pack=pack,
-            repo_root=repo_root,
-            budget=budget,
-            render=render,
-            banned_tokens=banned_tokens,
-            captions=captions,
-        ),
-    )
+    if thinking:
+        # BP.6 §4.1: guarantee >= 45% of Refine episodes are param_undershoot / param_noop via
+        # explicit sub-quota so failed single-shot param rolls never leak slots into `struct`.
+        param_crit_sources = [s for s in crit_sources if s.archetype.bounds_list]
+        param_refine_target = math.ceil(refine_target * 0.50) if param_crit_sources else 0
+        other_refine_target = refine_target - param_refine_target
+        crit_refine_param = _run_slice_batches(
+            "critique_refine_param",
+            param_refine_target,
+            lambda idx: (
+                param_crit_sources[
+                    (idx + rng.randrange(len(param_crit_sources))) % len(param_crit_sources)
+                ],
+                False,
+                rng.randint(1, 2_000_000_000),
+            ),
+            lambda w, job: _build_critique_candidate(
+                w,
+                prep=job[0],
+                want_accept=job[1],
+                job_seed=job[2],
+                pack=pack,
+                repo_root=repo_root,
+                budget=budget,
+                render=render,
+                banned_tokens=banned_tokens,
+                captions=captions,
+                thinking=thinking,
+                allowed_refine_strategies=("param",),
+            ),
+        )
+        shortfall = param_refine_target - len(crit_refine_param)
+        crit_refine_other = _run_slice_batches(
+            "critique_refine",
+            other_refine_target + shortfall,
+            lambda idx: (
+                crit_sources[(idx + rng.randrange(len(crit_sources))) % len(crit_sources)],
+                False,
+                rng.randint(1, 2_000_000_000),
+            ),
+            lambda w, job: _build_critique_candidate(
+                w,
+                prep=job[0],
+                want_accept=job[1],
+                job_seed=job[2],
+                pack=pack,
+                repo_root=repo_root,
+                budget=budget,
+                render=render,
+                banned_tokens=banned_tokens,
+                captions=captions,
+                thinking=thinking,
+                allowed_refine_strategies=("struct", "gen_scale", "gen_ablate"),
+            ),
+        )
+        crit_refine = crit_refine_param + crit_refine_other
+    else:
+        crit_refine = _run_slice_batches(
+            "critique_refine",
+            refine_target,
+            lambda idx: (
+                crit_sources[(idx + rng.randrange(len(crit_sources))) % len(crit_sources)],
+                False,
+                rng.randint(1, 2_000_000_000),
+            ),
+            lambda w, job: _build_critique_candidate(
+                w,
+                prep=job[0],
+                want_accept=job[1],
+                job_seed=job[2],
+                pack=pack,
+                repo_root=repo_root,
+                budget=budget,
+                render=render,
+                banned_tokens=banned_tokens,
+                captions=captions,
+                thinking=thinking,
+            ),
+        )
     all_records.extend(crit_accept)
     all_records.extend(crit_refine)
 
@@ -2794,10 +3068,12 @@ def _assign_ids_and_render_images(
     render_fn: RenderContactSheetFn | None,
     budget: ExecutionBudget,
     skipped: Counter[str] | None = None,
+    thinking: bool = False,
 ) -> tuple[list[dict[str, Any]], int]:
     """Assign sequential IDs, stream deduplicated PNGs to disk (zero RAM buffer, zero orphans)."""
     images_dir = out_dir / "images"
     kind_counters: Counter[str] = Counter()
+    max_total_toks = MAX_SFT_TOTAL_TOKENS_THINKING if thinking else MAX_SFT_TOTAL_TOKENS
 
     def _slot_key(bdir: Path, rseed: int, canonical_src: str) -> tuple[str, str, int]:
         return (compute_text_sha256(canonical_src), str(bdir), int(rseed))
@@ -2809,7 +3085,7 @@ def _assign_ids_and_render_images(
         if render and rec.pending_images and "messages" in payload:
             base_toks = estimate_sft_record_tokens(payload["messages"])
             est_total = base_toks["total"] + len(rec.image_slots_by_msg) * VISION_TOKENS_PER_IMAGE
-            if est_total > MAX_SFT_TOTAL_TOKENS:
+            if est_total > max_total_toks:
                 if skipped is not None:
                     skipped[f"{rec.kind}:total_token_overflow"] += 1
                 continue
@@ -2943,6 +3219,8 @@ def _summarize_tokens(
     train_recs: Sequence[dict[str, Any]],
     dev_recs: Sequence[dict[str, Any]],
     grpo_recs: Sequence[dict[str, Any]],
+    *,
+    thinking: bool = False,
 ) -> dict[str, Any]:
     def _stats(vals: list[int]) -> dict[str, int]:
         if not vals:
@@ -2951,7 +3229,7 @@ def _summarize_tokens(
         return {"min": s[0], "median": s[len(s) // 2], "max": s[-1]}
 
     sft_all = list(train_recs) + list(dev_recs)
-    return {
+    summary: dict[str, Any] = {
         "sft_total": _stats(
             [int(r["estimated_tokens"]["total"]) for r in sft_all if r.get("estimated_tokens")]
         ),
@@ -2966,6 +3244,21 @@ def _summarize_tokens(
             [int(r["estimated_tokens"]["total"]) for r in grpo_recs if r.get("estimated_tokens")]
         ),
     }
+    if thinking:
+        think_lens: list[int] = []
+        for rec in sft_all:
+            for msg in rec.get("messages") or ():
+                if msg.get("role") == "assistant" and msg.get("train") is True:
+                    text = "\n".join(
+                        p["text"]
+                        for p in (msg.get("parts") or ())
+                        if p.get("type") == "text" and isinstance(p.get("text"), str)
+                    )
+                    tb, _ab, err = parse_sft_thinking_message(text)
+                    if err is None and tb is not None:
+                        think_lens.append(estimate_text_tokens(tb))
+        summary["sft_think_tokens"] = _stats(think_lens)
+    return summary
 
 
 def build_synth_dataset(
@@ -3061,6 +3354,7 @@ def build_synth_dataset(
             repo_root=root,
             budget=config.budget,
             skipped=skipped,
+            thinking=config.thinking,
         )
 
         # Shared counter ensures global corpus_train generation cap <= 12 across train + sft_dev
@@ -3080,6 +3374,7 @@ def build_synth_dataset(
             corpus_gen_counts=corpus_gen_counts,
             extra_repairs=extra_repairs,
             skipped=skipped,
+            thinking=config.thinking,
         )
 
         if config.target_sft_dev is not None:
@@ -3103,6 +3398,7 @@ def build_synth_dataset(
                 corpus_gen_counts=corpus_gen_counts,
                 extra_repairs=(),
                 skipped=skipped,
+                thinking=config.thinking,
             )
             if dev_prepped and dev_target > 0
             else []
@@ -3135,6 +3431,7 @@ def build_synth_dataset(
             render_fn=render_fn,
             budget=config.budget,
             skipped=skipped,
+            thinking=config.thinking,
         )
         dev_records, imgs_dev = _assign_ids_and_render_images(
             dev_drafts,
@@ -3146,6 +3443,7 @@ def build_synth_dataset(
             render_fn=render_fn,
             budget=config.budget,
             skipped=skipped,
+            thinking=config.thinking,
         )
         grpo_records, _ = _assign_ids_and_render_images(
             grpo_drafts,
@@ -3214,8 +3512,11 @@ def build_synth_dataset(
         skipped_counts=dict(sorted(skipped.items())),
         train_family_ids=train_used_fids,
         sft_dev_family_ids=dev_used_fids,
-        token_summary=_summarize_tokens(train_records, dev_records, grpo_records),
+        token_summary=_summarize_tokens(
+            train_records, dev_records, grpo_records, thinking=config.thinking
+        ),
         elapsed_s=time.monotonic() - t0,
+        thinking_mode=config.thinking,
     )
 
     (out_dir / "build_manifest.json").write_text(
@@ -3228,9 +3529,11 @@ def build_synth_dataset(
 
 __all__ = [
     "FAULT_OPS",
+    "FAULT_OP_WEIGHTS_THINKING",
     "GRPO_SLICE_WEIGHTS",
     "PARAM_OPS",
     "SFT_SLICE_WEIGHTS",
+    "SFT_SLICE_WEIGHTS_THINKING",
     "STRUCT_OPS",
     "PreparedSource",
     "RenderContactSheetFn",

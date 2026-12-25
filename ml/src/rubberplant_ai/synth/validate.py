@@ -53,14 +53,19 @@ from .tokens import (
     CORPUS_TRAIN_GEN_CAP,
     HELDOUT_SIMILARITY_THRESHOLD,
     MAX_ASSISTANT_TRAINED_TOKENS,
+    MAX_ASSISTANT_TRAINED_TOKENS_THINKING,
     MAX_GRPO_PROMPT_TOKENS,
     MAX_SFT_TOTAL_TOKENS,
+    MAX_SFT_TOTAL_TOKENS_THINKING,
+    THINK_CLOSE_TAG,
+    THINK_OPEN_TAG,
     HeldoutSimilarityIndex,
     estimate_grpo_prompt_tokens,
     estimate_sft_record_tokens,
     estimate_text_tokens,
     extract_rp_blocks_and_residual,
     looks_like_rp_source,
+    parse_sft_thinking_message,
 )
 
 _SFT_TASK_KINDS = frozenset({"param_edit", "struct_edit", "generation", "repair", "critique"})
@@ -218,12 +223,14 @@ class DatasetValidationReport:
     warnings: tuple[str, ...] = field(default_factory=tuple)
     corpus_train_gen_counts: dict[str, int] = field(default_factory=dict)
     elapsed_s: float = 0.0
+    thinking_mode: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "dataset_dir": self.dataset_dir,
             "repo_root": self.repo_root,
             "ok": self.ok,
+            "thinking_mode": self.thinking_mode,
             "train_count": self.train_count,
             "sft_dev_count": self.sft_dev_count,
             "grpo_count": self.grpo_count,
@@ -599,6 +606,7 @@ def _validate_sft_file(
     seen_ids: set[str],
     corpus_train_gen_counts: Counter[str],
     errors: list[str],
+    thinking_mode: bool = False,
 ) -> tuple[int, set[str], int]:
     """Validate one SFT JSONL file (`train.jsonl` or `sft_dev.jsonl`).
 
@@ -607,6 +615,10 @@ def _validate_sft_file(
     count = 0
     fams_used: set[str] = set()
     rp_blocks_checked = 0
+    max_asst_toks = (
+        MAX_ASSISTANT_TRAINED_TOKENS_THINKING if thinking_mode else MAX_ASSISTANT_TRAINED_TOKENS
+    )
+    max_total_toks = MAX_SFT_TOTAL_TOKENS_THINKING if thinking_mode else MAX_SFT_TOTAL_TOKENS
 
     with jsonl_path.open("r", encoding="utf-8") as fh:
         for line_no, raw_line in enumerate(fh, start=1):
@@ -680,6 +692,27 @@ def _validate_sft_file(
             trained_assistant_count = 0
             last_user_text = ""
             record_is_generation = task_kind == "generation"
+            last_asst_idx = max(
+                (
+                    idx
+                    for idx, m in enumerate(messages)
+                    if isinstance(m, dict) and m.get("role") == "assistant"
+                ),
+                default=-1,
+            )
+            if thinking_mode:
+                if last_asst_idx != len(messages) - 1:
+                    errors.append(
+                        f"{prefix}: thinking mode requires final message to be role='assistant' "
+                        "(no trailing user/system turn)"
+                    )
+                elif (
+                    isinstance(messages[last_asst_idx], dict)
+                    and messages[last_asst_idx].get("train") is not True
+                ):
+                    errors.append(
+                        f"{prefix}: thinking mode requires final assistant turn to set train=true"
+                    )
 
             for m_idx, msg in enumerate(messages):
                 m_pref = f"{prefix}.messages[{m_idx}]"
@@ -782,6 +815,24 @@ def _validate_sft_file(
                         check_whole_sha_if_no_blocks=True,
                     )
 
+                    if not thinking_mode:
+                        if THINK_OPEN_TAG in msg_text or THINK_CLOSE_TAG in msg_text:
+                            errors.append(
+                                f"{m_pref}: non-thinking mode forbids <think>/</think> tags in "
+                                "assistant turns"
+                            )
+                    elif m_idx != last_asst_idx:
+                        if train_flag is True:
+                            errors.append(
+                                f"{m_pref}: thinking mode requires train=false on non-final "
+                                "assistant turns"
+                            )
+                        if THINK_OPEN_TAG in msg_text or THINK_CLOSE_TAG in msg_text:
+                            errors.append(
+                                f"{m_pref}: thinking mode forbids <think>/</think> in non-final "
+                                "assistant turns"
+                            )
+
                     # Enforce `train=false` on ANY assistant turn preceding a Repair prompt
                     # (regardless of `task_kind`) AND on Turn 1 of any Critique Refine record.
                     if (
@@ -814,7 +865,14 @@ def _validate_sft_file(
                                 for p in crit_asst_parts
                                 if isinstance(p, dict) and p.get("type") == "text"
                             )
-                            crit_ext = extract_response(crit_asst_text, turn_kind="critique")
+                            crit_for_ext = crit_asst_text
+                            if thinking_mode:
+                                _ct, crit_ans, crit_err = parse_sft_thinking_message(
+                                    crit_asst_text
+                                )
+                                if crit_err is None:
+                                    crit_for_ext = crit_ans
+                            crit_ext = extract_response(crit_for_ext, turn_kind="critique")
                             if crit_ext.kind != "accept":
                                 errors.append(
                                     f"{m_pref}: flawed Turn 1 before Critique refine must have "
@@ -824,27 +882,45 @@ def _validate_sft_file(
                     if train_flag is True:
                         trained_assistant_count += 1
                         tkind = _infer_assistant_turn_kind(last_user_text)
-                        ext = extract_response(msg_text, turn_kind=tkind)
+                        extract_body = msg_text
+                        if thinking_mode:
+                            think_body, answer_body, think_err = parse_sft_thinking_message(
+                                msg_text
+                            )
+                            if think_err is not None:
+                                errors.append(f"{m_pref}: thinking contract violation: {think_err}")
+                            if think_body is not None:
+                                extract_body = answer_body
+                                if record_is_generation:
+                                    th_hits = find_banned_token_hits(
+                                        think_body, ctx.gen_banned_tokens
+                                    )
+                                    if th_hits:
+                                        errors.append(
+                                            f"{m_pref}: generation <think> hits held-out banned "
+                                            f"token(s): {', '.join(th_hits)}"
+                                        )
+                        ext = extract_response(extract_body, turn_kind=tkind)
                         if ext.kind == "extract_error":
                             errors.append(
                                 f"{m_pref}: extractor failed on train=true (turn_kind={tkind}): "
                                 f"{ext.error}"
                             )
                         turn_toks = estimate_text_tokens(msg_text)
-                        if turn_toks > MAX_ASSISTANT_TRAINED_TOKENS:
+                        if turn_toks > max_asst_toks:
                             errors.append(
                                 f"{m_pref}: train=true assistant turn estimated tokens={turn_toks} "
-                                f"> {MAX_ASSISTANT_TRAINED_TOKENS}"
+                                f"> {max_asst_toks}"
                             )
 
             if trained_assistant_count == 0:
                 errors.append(f"{prefix}: must have at least one assistant turn with train=true")
 
             tok_est = estimate_sft_record_tokens(messages)
-            if tok_est["total"] > MAX_SFT_TOTAL_TOKENS:
+            if tok_est["total"] > max_total_toks:
                 errors.append(
                     f"{prefix}: total estimated tokens={tok_est['total']} "
-                    f"(vision={tok_est['vision']}) > {MAX_SFT_TOTAL_TOKENS}"
+                    f"(vision={tok_est['vision']}) > {max_total_toks}"
                 )
 
     if count == 0:
@@ -1079,8 +1155,9 @@ def validate_synth_dataset(
     dataset_dir: str | Path,
     *,
     repo_root: Path | None = None,
+    expect_thinking: bool | None = None,
 ) -> DatasetValidationReport:
-    """Run the strict BP.5 §5.1 / §5.3 two-level leakage and integrity gate on `dataset_dir`."""
+    """Run the strict BP.5/BP.6 two-level leakage and integrity gate on `dataset_dir`."""
     t0 = time.monotonic()
     ds_root = Path(dataset_dir).resolve()
     root = find_repo_root() if repo_root is None else Path(repo_root).resolve()
@@ -1096,6 +1173,42 @@ def validate_synth_dataset(
             errors=(f"dataset directory does not exist: {ds_root}",),
             elapsed_s=time.monotonic() - t0,
         )
+
+    manifest_thinking: bool | None = None
+    manifest_path = ds_root / "build_manifest.json"
+    if manifest_path.is_file():
+        try:
+            manifest_data = _strict_json_loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            errors.append(f"build_manifest.json unreadable or invalid JSON: {exc}")
+        else:
+            if not isinstance(manifest_data, dict):
+                errors.append("build_manifest.json must be a JSON object")
+            elif "thinking_mode" in manifest_data:
+                raw_tm = manifest_data["thinking_mode"]
+                if isinstance(raw_tm, bool):
+                    manifest_thinking = raw_tm
+                else:
+                    errors.append(
+                        f"build_manifest.json thinking_mode must be boolean, got {raw_tm!r}"
+                    )
+            else:
+                manifest_thinking = False
+
+    if (
+        expect_thinking is not None
+        and manifest_thinking is not None
+        and expect_thinking != manifest_thinking
+    ):
+        errors.append(
+            f"thinking_mode mismatch: build_manifest.json has thinking_mode={manifest_thinking}, "
+            f"but validator expected expect_thinking={expect_thinking}"
+        )
+    thinking_mode = (
+        expect_thinking
+        if expect_thinking is not None
+        else (manifest_thinking if manifest_thinking is not None else False)
+    )
 
     ctx = load_heldout_gate_context(root)
     errors.extend(ctx.load_errors)
@@ -1126,6 +1239,7 @@ def validate_synth_dataset(
             seen_ids=seen_ids,
             corpus_train_gen_counts=corpus_train_gen_counts,
             errors=errors,
+            thinking_mode=thinking_mode,
         )
         total_rp_blocks += blocks
 
@@ -1138,6 +1252,7 @@ def validate_synth_dataset(
             seen_ids=seen_ids,
             corpus_train_gen_counts=corpus_train_gen_counts,
             errors=errors,
+            thinking_mode=thinking_mode,
         )
         total_rp_blocks += blocks
     else:
@@ -1189,6 +1304,7 @@ def validate_synth_dataset(
         warnings=tuple(warnings),
         corpus_train_gen_counts=dict(corpus_train_gen_counts),
         elapsed_s=time.monotonic() - t0,
+        thinking_mode=thinking_mode,
     )
 
 

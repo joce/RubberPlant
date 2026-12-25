@@ -2164,3 +2164,693 @@ def test_option_a_generation_no_alpha_rename_and_critique_refine_modes(tmp_path:
                     t1_u = draft.payload["messages"][1]["parts"][0]["text"]
                     assert "`StartGC` + `polygon`" not in t1_u
                     assert "`StartGC` and `polygon`" not in t1_u
+
+
+# ---------------------------------------------------------------------------
+# BP.6 Thinking-Mode Dataset Tests (`--thinking` & `--expect-thinking`)
+# ---------------------------------------------------------------------------
+
+
+def test_bp6_thinking_parser_and_formatter_contract() -> None:
+    from rubberplant_ai.synth.tokens import (
+        MAX_THINK_TOKENS,
+        estimate_text_tokens,
+        format_thinking_response,
+        parse_sft_thinking_message,
+        sanitize_think_body,
+    )
+
+    clean = format_thinking_response(
+        "  Goal: raise height by +25%.\nPlan: scale `trunk_h` 1.6 -> 2.1.  ",
+        f"Updated `trunk_h`.\n\n```rp\n{CLEAN_RP_A}```",
+    )
+    tb, ab, err = parse_sft_thinking_message(clean)
+    assert err is None
+    assert tb is not None and tb.startswith("Goal:") and "trunk_h" in tb
+    assert ab.startswith("Updated") and "```rp" in ab
+    assert estimate_text_tokens(tb) <= MAX_THINK_TOKENS
+
+    # Sanitizer strips embedded tags and fenced lines safely
+    dirty = sanitize_think_body("Check <think> and </think>\n```rp\naxiom: F;\n```\nDone.")
+    assert "<think>" not in dirty and "</think>" not in dirty and "```" not in dirty
+
+    # Rejection cases
+    for bad_msg, expected_sub in [
+        ("No think prefix\n```rp\naxiom: F;\n```", "must start with"),
+        ("<think>\nunclosed body\n```rp\naxiom: F;\n```", "missing canonical"),
+        ("<think>\n   \n</think>\n\n<ACCEPT/>", "non-empty and trimmed"),
+        ("<think>\n ok\n</think>\n\n<ACCEPT/>", "non-empty and trimmed"),
+        ("<think>\nok\n</think>\n\n <ACCEPT/> ", "non-empty and trimmed"),
+        ("<think>\nnested <think> tag\n</think>\n\n<ACCEPT/>", "duplicate"),
+        ("<think>\nok\n</think>\n\n<ACCEPT/> </think>", "stray"),
+        ("<think>\nBad fence:\n```rp\naxiom: F;\n```\n</think>\n\n<ACCEPT/>", "fenced"),
+        (
+            f"<think>\n{('word ' * 420).strip()}\n</think>\n\n<ACCEPT/>",
+            f"> {MAX_THINK_TOKENS}",
+        ),
+    ]:
+        _, _, perr = parse_sft_thinking_message(bad_msg)
+        assert perr is not None and expected_sub in perr, (
+            f"expected {expected_sub!r} for {bad_msg[:40]!r}, got {perr!r}"
+        )
+
+
+def test_bp6_thinking_captions_all_slices_grounded_and_clean() -> None:
+    from rubberplant_ai.synth.captions import (
+        build_generation_assistant_turn,
+        build_param_edit_assistant_turn,
+        build_repair_fix_turn,
+        build_struct_edit_assistant_turn,
+    )
+    from rubberplant_ai.synth.sources import SourceArchetype
+    from rubberplant_ai.synth.tokens import (
+        MAX_THINK_TOKENS,
+        estimate_text_tokens,
+        parse_sft_thinking_message,
+    )
+
+    arch = SourceArchetype(
+        family_id="conifer_test_cedar",
+        origin="synth_corpus",
+        category="conifers",
+        source_path=REPO_ROOT / "synth_corpus/archetypes/conifer_stone_pine.rp",
+        base_dir=".",
+        title="test cedar",
+        description="Tiered evergreen conifer with drooping boughs.",
+        source_text=CLEAN_RP_A,
+        default_seed=0,
+        tunable_params={},
+    )
+    b_stats = {
+        "geometry": {
+            "height": 4.0,
+            "crown_width": 2.4,
+            "aspect_ratio": 1.67,
+            "segment_count": 60,
+            "polygon_count": 20,
+            "gc_count": 0,
+            "surface_count": 0,
+            "width_max": 0.2,
+            "max_branch_order": 2,
+            "total_primitives": 80,
+            "total_segment_length": 15.0,
+            "bbox": {"min": [-1.2, 0.0, -1.2], "max": [1.2, 4.0, 1.2]},
+        }
+    }
+    a_stats = {
+        "geometry": {
+            "height": 5.4,
+            "crown_width": 2.5,
+            "aspect_ratio": 2.16,
+            "segment_count": 75,
+            "polygon_count": 20,
+            "gc_count": 12,
+            "surface_count": 0,
+            "width_max": 0.22,
+            "max_branch_order": 3,
+            "total_primitives": 107,
+            "total_segment_length": 21.0,
+            "bbox": {"min": [-1.25, 0.0, -1.25], "max": [1.25, 5.4, 1.25]},
+        }
+    }
+
+    samples: list[str] = [
+        build_param_edit_assistant_turn(
+            "param_let_single",
+            {"changes": [{"name": "trunk_h", "old": 1.6, "new": 2.2}]},
+            b_stats,
+            a_stats,
+            CLEAN_RP_B,
+            thinking=True,
+            rng=random.Random(1),
+            instruction="Make the tree at least 25% taller.",
+        ),
+        build_struct_edit_assistant_turn(
+            "struct_poly_gc_swap",
+            {"target_rule": "Leaf", "contour": "ContourCup", "swap_direction": "gc_to_poly"},
+            b_stats,
+            a_stats,
+            CLEAN_RP_B,
+            thinking=True,
+            rng=random.Random(2),
+        ),
+        build_generation_assistant_turn(
+            arch,
+            a_stats,
+            CLEAN_RP_A,
+            thinking=True,
+            rng=random.Random(3),
+            instruction="Build a 3D baobab-free conifer with height in [3, 6].",
+            banned_tokens=UNSEEN_BENCH_BANNED_TOKENS,
+        ),
+        build_repair_fix_turn(
+            "fault_warning_or_blank",
+            {"fault_kind": "unclosed_gc", "warning_codes": ["RP0305"]},
+            "warning",
+            ["warning RP0305: StartGC not closed before EndBranch"],
+            a_stats,
+            CLEAN_RP_A,
+            thinking=True,
+            rng=random.Random(4),
+        ),
+        build_critique_accept_turn(
+            a_stats,
+            starter_stats=b_stats,
+            has_image=True,
+            rng=random.Random(5),
+            thinking=True,
+            instruction="Make the tree taller by at least 25%.",
+        ),
+        build_critique_accept_turn(
+            a_stats,
+            starter_stats=None,
+            has_image=True,
+            rng=random.Random(6),
+            thinking=True,
+            instruction="Create a 3D evergreen specimen.",
+        ),
+        build_critique_refine_turn(
+            "param_noop",
+            b_stats,
+            a_stats,
+            CLEAN_RP_B,
+            starter_stats=b_stats,
+            detail_hint="`trunk_h`",
+            has_image=True,
+            thinking=True,
+            rng=random.Random(7),
+            instruction="Increase height by at least 25%.",
+            let_changes_hint=[("trunk_h", 1.6, 1.6, 2.2)],
+        ),
+        build_critique_refine_turn(
+            "param_undershoot",
+            b_stats,
+            a_stats,
+            CLEAN_RP_B,
+            starter_stats=b_stats,
+            detail_hint="`trunk_h`",
+            has_image=True,
+            thinking=True,
+            rng=random.Random(8),
+            instruction="Increase height by at least 25%.",
+            let_changes_hint=[("trunk_h", 1.6, 1.81, 2.2)],
+        ),
+        build_critique_refine_turn(
+            "struct_incomplete",
+            b_stats,
+            a_stats,
+            CLEAN_RP_B,
+            starter_stats=b_stats,
+            detail_hint="stochastic `weight` branching alternatives",
+            has_image=True,
+            thinking=True,
+            rng=random.Random(9),
+            instruction="Add stochastic weight rules.",
+        ),
+        build_critique_refine_turn(
+            "gen_scale_miss",
+            b_stats,
+            a_stats,
+            CLEAN_RP_B,
+            detail_hint="`trunk_h`",
+            failed_metrics=["height"],
+            has_image=True,
+            thinking=True,
+            rng=random.Random(10),
+            instruction="Create a tall conifer.",
+        ),
+    ]
+
+    for idx, msg in enumerate(samples):
+        tb, ab, err = parse_sft_thinking_message(msg)
+        assert err is None, f"sample[{idx}] failed thinking contract: {err}"
+        assert tb is not None and estimate_text_tokens(tb) <= MAX_THINK_TOKENS
+        assert ab
+
+    # Verify generation thinking scrubs banned words cleanly
+    gen_tb, _, _ = parse_sft_thinking_message(samples[2])
+    assert gen_tb is not None and not find_banned_token_hits(gen_tb, UNSEEN_BENCH_BANNED_TOKENS)
+
+    # Verify param_undershoot thinking cites exact starter -> turn1 -> target let values
+    under_tb, _, _ = parse_sft_thinking_message(samples[7])
+    assert under_tb is not None and "1.81 -> 2.2" in under_tb and "starter 1.6" in under_tb
+
+    # Verify struct_poly_gc_swap gc_to_poly renders literal `{ . }` properly
+    poly_tb, _, _ = parse_sft_thinking_message(samples[1])
+    assert poly_tb is not None and "{ . }" in poly_tb
+
+
+def test_bp6_synth_validate_thinking_mode_enforcement(tmp_path: Path) -> None:
+    from rubberplant_ai.synth.tokens import format_thinking_response
+
+    pack = _pack_v2()
+
+    def _make_thinking_sft(
+        record_id: str,
+        *,
+        task_kind: str = "generation",
+        think_body: str = (
+            "Blueprint: 3-order conifer with bounded derivations and balanced scopes."
+        ),
+        answer_rp: str = CLEAN_RP_A,
+    ) -> dict[str, Any]:
+        asst = format_thinking_response(
+            think_body,
+            f"Built the requested model.\n\n```rp\n{answer_rp.rstrip()}\n```",
+        )
+        rec = _make_clean_sft_record(record_id=record_id, task_kind=task_kind)
+        rec["messages"][2]["parts"][0]["text"] = asst
+        return rec
+
+    # 1. Valid thinking dataset with Critique <ACCEPT/> Turn 1 train=False + zero <think>
+    crit_accept_rec = _make_clean_sft_record(
+        record_id="synth_critique_000001",
+        task_kind="critique",
+        family_ids=["conifer_sugar_pine"],
+        messages=[
+            {
+                "role": "system",
+                "train": False,
+                "parts": [{"type": "text", "text": pack.system_prompt}],
+            },
+            {
+                "role": "user",
+                "train": False,
+                "parts": [{"type": "text", "text": build_generate_user_prompt("Create conifer.")}],
+            },
+            {
+                "role": "assistant",
+                "train": False,  # BP.6 §3.1: non-final Turn 1 MUST be train=False, zero <think>
+                "parts": [{"type": "text", "text": f"Created conifer.\n\n```rp\n{CLEAN_RP_A}```"}],
+            },
+            {
+                "role": "user",
+                "train": False,
+                "parts": [
+                    {
+                        "type": "text",
+                        "text": build_critique_user_prompt(
+                            instruction="Create conifer.",
+                            current_source=CLEAN_RP_A,
+                            stats_summary="height=4.0, crown_width=2.5, warnings=0",
+                            has_image=False,
+                        ),
+                    }
+                ],
+            },
+            {
+                "role": "assistant",
+                "train": True,
+                "parts": [
+                    {
+                        "type": "text",
+                        "text": format_thinking_response(
+                            "Telemetry confirms height=4.0, crown_width=2.5, 0 warnings -> accept.",
+                            "<ACCEPT/>",
+                        ),
+                    }
+                ],
+            },
+        ],
+    )
+    # Also allow assistant turn in 3,501..4,096 token band when thinking_mode=True
+    big_rp = CLEAN_RP_A + ("(* pad *) " * 1300) + "\n"
+    big_think_rec = _make_thinking_sft("synth_gen_000002", answer_rp=big_rp)
+
+    ds_ok = _write_dataset(
+        tmp_path / "ok_thinking",
+        train=[_make_thinking_sft("synth_gen_000001"), crit_accept_rec, big_think_rec],
+    )
+    (ds_ok / "build_manifest.json").write_text(
+        json.dumps({"schema_version": 1, "thinking_mode": True}) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    rep_ok = validate_synth_dataset(ds_ok, repo_root=REPO_ROOT)
+    assert rep_ok.ok, f"valid thinking dataset failed: {rep_ok.errors}"
+    assert rep_ok.thinking_mode is True
+
+    # Manifest mismatch when --expect-thinking false is passed
+    rep_mismatch = validate_synth_dataset(ds_ok, repo_root=REPO_ROOT, expect_thinking=False)
+    assert not rep_mismatch.ok
+    assert any("thinking_mode mismatch" in e for e in rep_mismatch.errors)
+    assert (
+        cli_main(
+            [
+                "synth-validate",
+                str(ds_ok),
+                "--repo-root",
+                str(REPO_ROOT),
+                "--expect-thinking",
+                "false",
+            ]
+        )
+        == 1
+    )
+
+    # 2. Adversarial thinking-mode violations
+    # 2a. Non-final assistant turn with train=True (BP.5 Critique Accept Turn 1)
+    bad_t1_train = json.loads(json.dumps(crit_accept_rec))
+    bad_t1_train["id"] = "bad_t1_train"
+    bad_t1_train["messages"][2]["train"] = True
+
+    # 2b. Non-final assistant turn containing <think>
+    bad_t1_tag = json.loads(json.dumps(crit_accept_rec))
+    bad_t1_tag["id"] = "bad_t1_tag"
+    bad_t1_tag["messages"][2]["parts"][0]["text"] = format_thinking_response(
+        "Leaked historical think.", f"Draft.\n\n```rp\n{CLEAN_RP_A}```"
+    )
+
+    # 2c. Final train=True turn missing <think>
+    bad_missing_think = _make_clean_sft_record(record_id="bad_missing_think")
+
+    # 2d. Fenced code block inside <think>
+    bad_fence_think = _make_clean_sft_record(record_id="bad_fence_think")
+    bad_fence_think["messages"][2]["parts"][0]["text"] = (
+        f"<think>\nSnippet:\n```rp\naxiom: F;\n```\n</think>\n\nDraft.\n\n```rp\n{CLEAN_RP_A}```"
+    )
+
+    # 2e. Banned subject token hidden inside generation <think>
+    bad_banned_think = _make_thinking_sft(
+        "bad_banned_think",
+        think_body="Plan: copy a classic baobab trunk silhouette with wide crown.",
+    )
+
+    # 2f. Oversized <think> (> 480 estimated tokens)
+    bad_long_think = _make_thinking_sft(
+        "bad_long_think",
+        think_body="check " * 400,
+    )
+
+    ds_bad = _write_dataset(
+        tmp_path / "bad_thinking",
+        train=[
+            bad_t1_train,
+            bad_t1_tag,
+            bad_missing_think,
+            bad_fence_think,
+            bad_banned_think,
+            bad_long_think,
+        ],
+    )
+    rep_bad = validate_synth_dataset(ds_bad, repo_root=REPO_ROOT, expect_thinking=True)
+    assert not rep_bad.ok
+    assert any("bad_t1_train" in e and "train=false on non-final" in e for e in rep_bad.errors)
+    assert any("bad_t1_tag" in e and "forbids <think>/</think>" in e for e in rep_bad.errors)
+    assert any("bad_missing_think" in e and "must start with" in e for e in rep_bad.errors)
+    assert any("bad_fence_think" in e and "fenced code block" in e for e in rep_bad.errors)
+    assert any("bad_banned_think" in e and "baobab" in e for e in rep_bad.errors)
+    assert any("bad_long_think" in e and "> 480" in e for e in rep_bad.errors)
+
+    # 3. Extra repair traces in thinking mode pass synth-validate --expect-thinking true
+    gate_ctx = load_heldout_gate_context(REPO_ROOT)
+    traces_path = tmp_path / "extra_thinking_repairs.jsonl"
+    traces_path.write_text(
+        json.dumps(
+            {
+                "origin": "corpus_train",
+                "source_family_ids": ["conifer_layered_cedar"],
+                "instruction": "Build a layered 3D conifer.",
+                "broken_source": CLEAN_RP_A.replace(";", "", 1),
+                "fixed_source": CLEAN_RP_A,
+                "status": "compile_error",
+                "diagnostics": ["RP0002: expected ';'"],
+                "seed": 7,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    drafts = _load_extra_repair_traces(
+        traces_path,
+        pack=pack,
+        allowed_train_family_origins={"conifer_layered_cedar": "corpus_train"},
+        banned_tokens=gate_ctx.gen_banned_tokens,
+        gate_ctx=gate_ctx,
+        thinking=True,
+    )
+    assert len(drafts) == 1
+    drafts[0].payload["id"] = "extra_think_000001"
+    ds_ex = _write_dataset(tmp_path / "extra_think_ds", train=[drafts[0].payload])
+    rep_ex = validate_synth_dataset(ds_ex, repo_root=REPO_ROOT, expect_thinking=True)
+    assert rep_ex.ok, f"thinking extra repair failed validation: {rep_ex.errors}"
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not _has_live_cli(), reason="rubberplant CLI binary not built")
+def test_bp6_end_to_end_thinking_build_validate_and_cli(tmp_path: Path) -> None:
+    from rubberplant_ai.synth.tokens import (
+        MAX_THINK_TOKENS,
+        THINK_CLOSE_TAG,
+        THINK_OPEN_TAG,
+        estimate_text_tokens,
+        parse_sft_thinking_message,
+    )
+
+    out_dir = tmp_path / "smoke_thinking"
+    rc = cli_main(
+        [
+            "synth-build",
+            "--out-dir",
+            str(out_dir),
+            "--seed",
+            "321",
+            "--smoke",
+            "--thinking",
+            "--workers",
+            "2",
+            "--no-render",
+            "--json",
+        ]
+    )
+    assert rc == 0
+
+    manifest = json.loads((out_dir / "build_manifest.json").read_text("utf-8"))
+    assert manifest["thinking_mode"] is True
+    think_stats = manifest["token_summary"]["sft_think_tokens"]
+    assert 10 <= think_stats["min"] <= think_stats["median"] <= think_stats["max"]
+    assert think_stats["max"] <= MAX_THINK_TOKENS
+    for slice_name in ("param_edit", "struct_edit", "generation", "repair", "critique"):
+        assert manifest["train_slice_counts"].get(slice_name, 0) >= 1
+
+    # Auto-detect thinking_mode=True via CLI & reject --expect-thinking false
+    assert cli_main(["synth-validate", str(out_dir), "--repo-root", str(REPO_ROOT), "--json"]) == 0
+    assert (
+        cli_main(
+            [
+                "synth-validate",
+                str(out_dir),
+                "--repo-root",
+                str(REPO_ROOT),
+                "--expect-thinking",
+                "false",
+            ]
+        )
+        == 1
+    )
+
+    # Verify every single train.jsonl record enforces BP.6 §3.1 invariants
+    train_sft = load_sft_jsonl(
+        out_dir / "train.jsonl", verify_prompt_pack=True, repo_root=REPO_ROOT
+    )
+    assert len(train_sft) >= 35
+    saw_crit_accept = False
+    crit_refine_total = 0
+    crit_refine_param = 0
+    for rec in train_sft:
+        asst_indices = [i for i, m in enumerate(rec.messages) if m.role == "assistant"]
+        assert asst_indices
+        last_idx = asst_indices[-1]
+        for idx in asst_indices:
+            msg = rec.messages[idx]
+            text = "\n".join(p.text for p in msg.parts if p.type == "text")
+            if idx != last_idx:
+                assert msg.train is False, (
+                    f"{rec.id}[{idx}] non-final assistant must be train=False"
+                )
+                assert THINK_OPEN_TAG not in text and THINK_CLOSE_TAG not in text, (
+                    f"{rec.id}[{idx}] non-final assistant leaked <think> tag"
+                )
+            else:
+                assert msg.train is True
+                tb, ab, err = parse_sft_thinking_message(text)
+                assert err is None, f"{rec.id}: {err}"
+                assert tb is not None and estimate_text_tokens(tb) <= MAX_THINK_TOKENS
+                if rec.task_kind == "critique":
+                    if ab.strip() == "<ACCEPT/>":
+                        saw_crit_accept = True
+                    else:
+                        crit_refine_total += 1
+                        if any(op.startswith("ParamLet") for op in rec.provenance.mutation_ops):
+                            crit_refine_param += 1
+    assert saw_crit_accept, "expected at least one Critique <ACCEPT/> record in thinking build"
+    assert crit_refine_total >= 4
+    assert (crit_refine_param / crit_refine_total) >= 0.45, (
+        f"expected >= 45% param refine share in --thinking mode, "
+        f"got {crit_refine_param}/{crit_refine_total}"
+    )
+
+    # Determinism check: re-running with same seed produces byte-identical train.jsonl
+    out_dir_2 = tmp_path / "smoke_thinking_repeat"
+    rc2 = cli_main(
+        [
+            "synth-build",
+            "--out-dir",
+            str(out_dir_2),
+            "--seed",
+            "321",
+            "--smoke",
+            "--thinking",
+            "--workers",
+            "2",
+            "--no-render",
+            "--json",
+        ]
+    )
+    assert rc2 == 0
+    assert (out_dir / "train.jsonl").read_text("utf-8") == (out_dir_2 / "train.jsonl").read_text(
+        "utf-8"
+    )
+
+
+def test_bp6_review_regressions_fences_crlf_non_thinking_trailing_user_and_delta_threshold(
+    tmp_path: Path,
+) -> None:
+    """Regressions for all BP.6 PR 2 adversarial review findings (P1 #1-#5 & P2 #1-#6)."""
+    from rubberplant_ai.synth.captions import (
+        _fmt_signed_pct,
+        build_param_edit_assistant_turn,
+        build_repair_fix_turn,
+    )
+    from rubberplant_ai.synth.tokens import (
+        format_thinking_response,
+        parse_sft_thinking_message,
+        sanitize_think_body,
+    )
+
+    # P1 #3 & P2 #1: inline/indented fences, CR/CRLF, BOM rejected; sanitizer idempotent
+    for bad_msg, expected_sub in [
+        ("<think>\nInline ```rp code``` here\n</think>\n\n<ACCEPT/>", "fenced"),
+        (
+            "<think>\nPlan:\n    ```rp\n    axiom: F;\n    ```\nDone.\n</think>\n\n<ACCEPT/>",
+            "fenced",
+        ),
+        ("<think>\nInline ~~~ tilde ~~~\n</think>\n\n<ACCEPT/>", "fenced"),
+        ("\ufeff<think>\nPlan\n</think>\n\n<ACCEPT/>", "BOM"),
+        ("<think>\r\nPlan\r\n</think>\r\n\r\n<ACCEPT/>", "LF"),
+    ]:
+        _, _, perr = parse_sft_thinking_message(bad_msg)
+        assert perr is not None and expected_sub in perr, (
+            f"expected {expected_sub!r} for {bad_msg!r}, got {perr!r}"
+        )
+
+    nested_clean = sanitize_think_body(
+        "\ufeff<<think>> and <</think>> and " + "`" * 9 + " " + "~" * 7
+    )
+    assert "<think>" not in nested_clean and "</think>" not in nested_clean
+    assert "```" not in nested_clean and "~~~" not in nested_clean
+    assert not nested_clean.startswith("\ufeff")
+    assert sanitize_think_body(nested_clean) == nested_clean
+
+    # P1 #2: non-thinking mode MUST reject <think> / </think> tags (even with no manifest)
+    pack = _pack_v2()
+    leaked_think_rec = _make_clean_sft_record(record_id="think_in_bp5")
+    leaked_think_rec["messages"][2]["parts"][0]["text"] = format_thinking_response(
+        "Leaked scratchpad.", f"Done.\n\n```rp\n{CLEAN_RP_A}```"
+    )
+    ds_non_think = _write_dataset(tmp_path / "non_think_leak", train=[leaked_think_rec])
+    rep_nt = validate_synth_dataset(ds_non_think, repo_root=REPO_ROOT, expect_thinking=False)
+    assert not rep_nt.ok
+    assert any("non-thinking mode forbids <think>" in e for e in rep_nt.errors)
+
+    # P2 #2: trailing user message after final assistant turn rejected in thinking_mode=True
+    trailing_rec = _make_clean_sft_record(record_id="trailing_user")
+    trailing_rec["messages"][2]["parts"][0]["text"] = format_thinking_response(
+        "Drafting conifer.", f"Done.\n\n```rp\n{CLEAN_RP_A}```"
+    )
+    trailing_rec["messages"].append(
+        {"role": "user", "train": False, "parts": [{"type": "text", "text": "Extra trailing user"}]}
+    )
+    ds_trail = _write_dataset(tmp_path / "trailing_user", train=[trailing_rec])
+    rep_tr = validate_synth_dataset(ds_trail, repo_root=REPO_ROOT, expect_thinking=True)
+    assert not rep_tr.ok
+    assert any("final message to be role='assistant'" in e for e in rep_tr.errors)
+
+    # P2 #3: non-object build_manifest.json rejected explicitly
+    ds_bad_man = _write_dataset(tmp_path / "bad_manifest", train=[_make_clean_sft_record()])
+    (ds_bad_man / "build_manifest.json").write_text("[]\n", encoding="utf-8", newline="\n")
+    rep_bm = validate_synth_dataset(ds_bad_man, repo_root=REPO_ROOT)
+    assert not rep_bm.ok
+    assert any("build_manifest.json must be a JSON object" in e for e in rep_bm.errors)
+
+    # P1 #4 & P2 #5: param_edit <think> uses 0.10 threshold (no preserved-axis hallucination),
+    # handles None/sign-flip metadata safely, and clamps -0.0%
+    b_s = {
+        "geometry": {
+            "height": 4.0,
+            "crown_width": 2.0,
+            "aspect_ratio": 2.0,
+            "total_segment_length": 10.0,
+            "width_max": 0.2,
+            "total_primitives": 80,
+        }
+    }
+    a_s = {
+        "geometry": {
+            "height": 5.2,  # +30% (target)
+            "crown_width": 2.16,  # +8% (preserved, <10%!)
+            "aspect_ratio": 2.41,
+            "total_segment_length": 11.2,  # +12% (target)
+            "width_max": 0.2,
+            "total_primitives": 85,
+        }
+    }
+    p_msg = build_param_edit_assistant_turn(
+        "param_let_single",
+        {"changes": [{"name": "lean", "old": -1.0, "new": 1.5}, {"name": "bad", "old": None}]},
+        b_s,
+        a_s,
+        CLEAN_RP_B,
+        thinking=True,
+        rng=random.Random(1),
+    )
+    p_tb, _, p_err = parse_sft_thinking_message(p_msg)
+    assert p_err is None and p_tb is not None
+    assert "crown_width >=" not in p_tb, f"8% preserved axis leaked into <think> targets: {p_tb}"
+    assert "-1.50x" not in p_tb, f"sign-flip should not format negative multiplier: {p_tb}"
+    assert _fmt_signed_pct(0.9998) == "+0.0%"
+
+    # P1 #5: generation-mode repair <think> scrubs banned tokens from diagnostics
+    rep_msg = build_repair_fix_turn(
+        "fault_syntax",
+        {"fault_kind": "missing_semicolon", "error_codes": ["RP0002"]},
+        "compile_error",
+        ["error RP0002: near `baobab_trunk` missing ';'"],
+        a_s,
+        CLEAN_RP_A,
+        thinking=True,
+        rng=random.Random(3),
+        banned_tokens=UNSEEN_BENCH_BANNED_TOKENS,
+    )
+    rep_tb, _, rep_err = parse_sft_thinking_message(rep_msg)
+    assert rep_err is None and rep_tb is not None
+    assert not find_banned_token_hits(rep_tb, UNSEEN_BENCH_BANNED_TOKENS)
+
+    # P2 #4: Critique accept CaptionOverride preserved inside <think> when thinking=True
+    acc_ov = build_critique_accept_turn(
+        a_s,
+        starter_stats=b_s,
+        has_image=True,
+        rng=random.Random(2),
+        override=CaptionOverride(critique_rationale="Custom telemetry check passed cleanly."),
+        thinking=True,
+    )
+    acc_tb, acc_ab, acc_err = parse_sft_thinking_message(acc_ov)
+    assert acc_err is None and acc_ab == "<ACCEPT/>"
+    assert acc_tb is not None and "Custom telemetry check passed cleanly." in acc_tb
+
+    # Confirm pack reference used cleanly
+    assert pack.version == "v2"
+
+
