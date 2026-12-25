@@ -797,6 +797,7 @@ def _cmd_synth_build(args: argparse.Namespace) -> int:
             Path(args.extra_repair_traces) if args.extra_repair_traces else None
         ),
         repo_root=repo_root,
+        thinking=bool(args.thinking),
     )
     try:
         report = build_synth_dataset(config)
@@ -812,7 +813,8 @@ def _cmd_synth_build(args: argparse.Namespace) -> int:
     else:
         print(
             f"synth-build -> {report.out_dir} (seed={report.seed}, "
-            f"ablation_45_only={report.ablation_45_only}, render={report.render_enabled})"
+            f"ablation_45_only={report.ablation_45_only}, render={report.render_enabled}, "
+            f"thinking={report.thinking_mode})"
         )
         print(
             f"  train={report.train_count} {report.train_slice_counts} | "
@@ -824,8 +826,17 @@ def _cmd_synth_build(args: argparse.Namespace) -> int:
 
 def _cmd_synth_validate(args: argparse.Namespace) -> int:
     repo_root = Path(args.repo_root).resolve() if args.repo_root else find_repo_root()
+    expect_thinking: bool | None = (
+        None
+        if args.expect_thinking == "auto"
+        else (args.expect_thinking == "true")
+    )
     try:
-        report = validate_synth_dataset(Path(args.dataset_dir), repo_root=repo_root)
+        report = validate_synth_dataset(
+            Path(args.dataset_dir),
+            repo_root=repo_root,
+            expect_thinking=expect_thinking,
+        )
     except (OSError, ValueError) as exc:
         if args.json:
             print(json.dumps({"ok": False, "errors": [str(exc)]}, indent=2))
@@ -841,10 +852,10 @@ def _cmd_synth_validate(args: argparse.Namespace) -> int:
         for warn in report.warnings:
             print(f"[WARN] {warn}", file=sys.stderr)
         print(
-            f"synth-validate: ok={report.ok} train={report.train_count} "
-            f"sft_dev={report.sft_dev_count} grpo={report.grpo_count} "
-            f"rp_blocks={report.rp_blocks_checked} errors={len(report.errors)} "
-            f"in {report.elapsed_s:.2f}s"
+            f"synth-validate: ok={report.ok} thinking={report.thinking_mode} "
+            f"train={report.train_count} sft_dev={report.sft_dev_count} "
+            f"grpo={report.grpo_count} rp_blocks={report.rp_blocks_checked} "
+            f"errors={len(report.errors)} in {report.elapsed_s:.2f}s"
         )
     return 0 if report.ok else 1
 
@@ -1772,6 +1783,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional JSONL of real train-only failed->fixed repair traces to ingest.",
     )
+    p_sb.add_argument(
+        "--thinking",
+        action="store_true",
+        help="Emit BP.6 grounded `<think>...</think>` scratchpads on trained assistant turns.",
+    )
     p_sb.add_argument("--json", action="store_true", help="Print machine-readable JSON manifest.")
     p_sb.set_defaults(func=_cmd_synth_build)
 
@@ -1787,6 +1803,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--repo-root",
         default=None,
         help="Optional repository root override (default: auto-detected).",
+    )
+    p_sv.add_argument(
+        "--expect-thinking",
+        choices=("auto", "true", "false"),
+        default="auto",
+        help="Require or auto-detect BP.6 thinking-mode contract (default: auto).",
     )
     p_sv.add_argument("--json", action="store_true", help="Print machine-readable JSON report.")
     p_sv.set_defaults(func=_cmd_synth_validate)

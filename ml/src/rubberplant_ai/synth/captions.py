@@ -25,7 +25,7 @@ from typing import Any
 from ..bench.assertions import resolve_metric
 from ..corpus.similarity import find_banned_token_hits
 from .sources import SourceArchetype
-from .tokens import detect_rp_features
+from .tokens import detect_rp_features, format_thinking_response
 
 # Strictly held-out unseen subject tokens (val + test + unseen tasks.json/smoke.json subjects
 # that NEVER overlap corpus_train). Combined with `benchmarks/v2/gen_unseen_subjects.json`.
@@ -504,6 +504,167 @@ def build_param_edit_instruction(
     return instruction, assertions
 
 
+def _fmt_signed_pct(ratio: float) -> str:
+    if not math.isfinite(ratio):
+        return "+0.0%"
+    pct = (ratio - 1.0) * 100.0
+    if abs(pct) < 0.05:
+        pct = 0.0
+    sign = "+" if pct >= 0.0 else ""
+    return f"{sign}{pct:.1f}%"
+
+
+def _safe_float(val: Any) -> float | None:
+    if isinstance(val, bool) or val is None:
+        return None
+    try:
+        f = float(val)
+    except (TypeError, ValueError):
+        return None
+    return f if math.isfinite(f) else None
+
+
+def _extract_derivations_hint(source_text: str) -> int | None:
+    m = re.search(r"\bderivations\s*=\s*(\d+)\b", source_text)
+    return int(m.group(1)) if m else None
+
+
+def _condense_instruction(instruction: str, *, max_chars: int = 190) -> str:
+    one_line = " ".join(instruction.split()).strip()
+    if len(one_line) <= max_chars:
+        return one_line
+    return one_line[: max_chars - 3].rstrip() + "..."
+
+
+def _build_param_edit_think(
+    op: str,
+    metadata: Mapping[str, Any],
+    before_stats: Mapping[str, Any],
+    after_stats: Mapping[str, Any],
+    *,
+    instruction: str,
+    use_instruction_goal: bool = False,
+    rng: random.Random,
+) -> str:
+    """Build grounded Turn-1 `param_edit` `<think>` scratchpad (no fake post-compile stats)."""
+    bm = extract_geom_metrics(before_stats)
+    # Match build_param_edit_instruction's 0.10 threshold so <think> aligns with preserved axes
+    delta = analyze_param_deltas(before_stats, after_stats, min_rel_delta=0.10)
+
+    goal_bits: list[str] = []
+    if not use_instruction_goal:
+        for key, bv, _av, ratio in delta.primary_axes[:2]:
+            _, inc_p, dec_p = _AXIS_PHRASES[key]
+            direction, target_ratio = _conservative_target_ratio(ratio)
+            pct = _pct_int(target_ratio)
+            target_val = bv * target_ratio
+            arrow = ">=" if direction == "increase" else "<="
+            sign = "+" if direction == "increase" else "-"
+            goal_bits.append(
+                f"{inc_p if direction == 'increase' else dec_p} "
+                f"(`{key}` {arrow} {_fmt_num(target_val)}, ~{sign}{pct}%)"
+            )
+    goal_line = (
+        "; ".join(goal_bits)
+        if goal_bits
+        else (_condense_instruction(instruction) or "adjust the plant's proportions as requested")
+    )
+
+    preserved_names = [f"`{k}`" for k, _ in delta.preserved_axes[:3]]
+    pres_clause = (
+        f"keep {', '.join(preserved_names)} steady"
+        if preserved_names
+        else "keep untouched axes and rule topology intact"
+    )
+
+    param_steps: list[str] = []
+    if op in ("param_let_single", "param_let_multi"):
+        for ch in metadata.get("changes") or []:
+            if isinstance(ch, Mapping) and "name" in ch:
+                name = str(ch["name"])
+                ov = _safe_float(ch.get("old"))
+                nv = _safe_float(ch.get("new"))
+                if ov is None or nv is None:
+                    continue
+                if abs(ov) > 1e-9 and (ov * nv) > 0.0:
+                    fac = nv / ov
+                    param_steps.append(
+                        f"`{name}`: {_fmt_num(ov)} -> {_fmt_num(nv)} "
+                        f"({fac:.2f}x, {_fmt_signed_pct(fac)})"
+                    )
+                else:
+                    param_steps.append(f"`{name}`: {_fmt_num(ov)} -> {_fmt_num(nv)}")
+    elif op == "param_settings":
+        setting = metadata.get("setting")
+        old_s = metadata.get("old")
+        new_s = metadata.get("new")
+        if setting is not None and old_s is not None and new_s is not None:
+            param_steps.append(f"`settings.{setting}`: {old_s} -> {new_s}")
+        elif setting is not None:
+            param_steps.append(f"`settings.{setting}`")
+    elif op == "param_fn_const":
+        fn_name = str(metadata.get("fn", "helper"))
+        ov = _safe_float(metadata.get("old"))
+        nv = _safe_float(metadata.get("new"))
+        if ov is not None and nv is not None:
+            fac_txt = f" ({nv / ov:.2f}x)" if (abs(ov) > 1e-9 and (ov * nv) > 0.0) else ""
+            param_steps.append(
+                f"`fn {fn_name}` constant: {_fmt_num(ov)} -> {_fmt_num(nv)}{fac_txt}"
+            )
+        else:
+            param_steps.append(f"`fn {fn_name}` shaping constant")
+    param_line = "; ".join(param_steps) if param_steps else "scale prelude constants decisively"
+
+    base_stats_line = (
+        f"height={_fmt_num(bm['height'])}, crown_width={_fmt_num(bm['crown_width'])}, "
+        f"width_max={_fmt_num(bm['width_max'])}, prims={int(bm['total_primitives'])}"
+    )
+
+    styles = [
+        (
+            f"Goal: {goal_line}; {pres_clause}.\n"
+            f"Starter stats: {base_stats_line}.\n"
+            f"Parameter math: adjust {param_line}. Because branching lengths/angles compound "
+            "across orders, a decisive scale avoids under-shooting the requested ratio.\n"
+            "Safety check: production rules, derivation structure, and StartGC/EndGC balance stay "
+            "unchanged -> within budget and 0 warnings."
+        ),
+        (
+            f"1. Target: {goal_line} ({pres_clause}).\n"
+            f"2. Baseline measurements: {base_stats_line}.\n"
+            f"3. Plan: update {param_line} directly in the prelude/header rather than editing "
+            "rules, keeping non-target dimensions stable.\n"
+            "4. Check: no extra branching calls introduced, widths stay positive, StartGC/EndGC "
+            "pairs untouched."
+        ),
+        (
+            f"Inspecting starter telemetry ({base_stats_line}) against the request ({goal_line}):\n"
+            f"- Edit parameters: {param_line}.\n"
+            f"- Preservation: {pres_clause}; leave axiom and production graph intact.\n"
+            "- Sanity: module/primitive counts stay bounded and warning-free."
+        ),
+        (
+            f"Need to {goal_line} while making sure we {pres_clause}.\n"
+            f"Current starter has {base_stats_line}.\n"
+            f"Computing decisive parameter change: {param_line}.\n"
+            "All rule definitions, brackets, and generalized cylinder scopes remain identical."
+        ),
+        (
+            f"Task check: {goal_line}.\n"
+            f"From starter stats ({base_stats_line}), tune {param_line} so the requested "
+            f"proportion shift crosses the threshold cleanly while we {pres_clause}.\n"
+            "Verify: syntax intact, no runaway derivations, no RP03xx warnings."
+        ),
+        (
+            f"Baseline: {base_stats_line}. Objective: {goal_line}.\n"
+            f"Strategy: modify {param_line} (surgical prelude/setting change, no rule rewrites) "
+            f"to {pres_clause}.\n"
+            "Invariants: derivation depth bounded, all widths > 0, clean `.rp` output."
+        ),
+    ]
+    return rng.choice(styles)
+
+
 def build_param_edit_assistant_turn(
     op: str,
     metadata: Mapping[str, Any],
@@ -512,13 +673,18 @@ def build_param_edit_assistant_turn(
     after_source: str,
     *,
     override: CaptionOverride | None = None,
+    thinking: bool = False,
+    rng: random.Random | None = None,
+    instruction: str = "",
 ) -> str:
     """Generate a concise 2–3 sentence grounded assistant response + fenced ```rp block.
 
     Describes the exact symbol/value edits and intended morphological direction without
     fabricating exact post-compile `stats` telemetry before the compiler has run.
     """
-    delta = analyze_param_deltas(before_stats, after_stats, min_rel_delta=0.06)
+    delta = analyze_param_deltas(
+        before_stats, after_stats, min_rel_delta=0.10 if thinking else 0.06
+    )
     dir_notes: list[str] = []
     for key, _bv, _av, ratio in delta.primary_axes[:2]:
         _, inc_phrase, dec_phrase = _AXIS_PHRASES[key]
@@ -533,11 +699,13 @@ def build_param_edit_assistant_turn(
         rationale = override.assistant_rationale
     elif op in ("param_let_single", "param_let_multi"):
         changes = metadata.get("changes") or []
-        change_strs = [
-            f"`{c['name']}` ({_fmt_num(float(c['old']))} -> {_fmt_num(float(c['new']))})"
-            for c in changes
-            if isinstance(c, Mapping) and "name" in c
-        ]
+        change_strs: list[str] = []
+        for c in changes:
+            if isinstance(c, Mapping) and "name" in c:
+                ov = _safe_float(c.get("old"))
+                nv = _safe_float(c.get("new"))
+                if ov is not None and nv is not None:
+                    change_strs.append(f"`{c['name']}` ({_fmt_num(ov)} -> {_fmt_num(nv)})")
         joined = ", ".join(change_strs) if change_strs else "the prelude `let` constants"
         rationale = (
             f"I updated {joined} in the prelude{goal_clause} while keeping the existing "
@@ -553,8 +721,10 @@ def build_param_edit_assistant_turn(
         )
     elif op == "param_fn_const":
         fn_name = str(metadata.get("fn", "helper"))
-        old_v = _fmt_num(float(metadata.get("old", 0.0)))
-        new_v = _fmt_num(float(metadata.get("new", 0.0)))
+        ov_fn = _safe_float(metadata.get("old"))
+        nv_fn = _safe_float(metadata.get("new"))
+        old_v = _fmt_num(ov_fn if ov_fn is not None else 0.0)
+        new_v = _fmt_num(nv_fn if nv_fn is not None else 0.0)
         rationale = (
             f"I tuned the shaping constant in `fn {fn_name}` from `{old_v}` to `{new_v}`"
             f"{goal_clause} without altering the production topology."
@@ -564,7 +734,20 @@ def build_param_edit_assistant_turn(
             f"I updated the prelude parameters{goal_clause} while preserving the branching rules."
         )
 
-    return f"{rationale}\n\n```rp\n{after_source.rstrip()}\n```"
+    answer = f"{rationale}\n\n```rp\n{after_source.rstrip()}\n```"
+    if not thinking:
+        return answer
+    eff_rng = rng if rng is not None else random.Random(0)
+    think = _build_param_edit_think(
+        op,
+        metadata,
+        before_stats,
+        after_stats,
+        instruction=instruction,
+        use_instruction_goal=bool(override and override.instruction),
+        rng=eff_rng,
+    )
+    return format_thinking_response(think, answer)
 
 
 def build_struct_edit_instruction_and_assertions(
@@ -955,6 +1138,137 @@ def build_struct_edit_instruction_and_assertions(
     return instruction, assertions
 
 
+def _build_struct_edit_think(
+    op: str,
+    metadata: Mapping[str, Any],
+    before_stats: Mapping[str, Any],
+    after_source: str,
+    *,
+    rng: random.Random,
+) -> str:
+    """Build grounded Turn-1 `struct_edit` `<think>` scratchpad with grammar invariants."""
+    bm = extract_geom_metrics(before_stats)
+    deriv = _extract_derivations_hint(after_source)
+    deriv_note = f"`derivations = {deriv}`" if deriv is not None else "bounded derivations"
+    base_line = (
+        f"height={_fmt_num(bm['height'])}, crown_width={_fmt_num(bm['crown_width'])}, "
+        f"orders={int(bm['max_branch_order']) + 1}, gc={int(bm['gc_count'])}, "
+        f"poly={int(bm['polygon_count'])}"
+    )
+
+    if op in ("struct_strip_weight", "struct_add_weight"):
+        rules = [
+            str(r.get("rule"))
+            for r in (metadata.get("stripped_rules") or [])
+            if isinstance(r, Mapping) and r.get("rule")
+        ]
+        target = ", ".join(f"`{r}`" for r in rules[:3]) or (
+            f"`{metadata['target_rule']}`" if metadata.get("target_rule") else "active branch rule"
+        )
+        plan = f"add stochastic `weight` alternatives on {target}"
+        invariants = (
+            "`weight` branches go strictly after `:` (never inside module strings), "
+            "with distinct branch angles/lengths so different seeds diverge cleanly while "
+            "preserving starter scale"
+        )
+    elif op == "struct_inline_fn":
+        fn_name = str(metadata.get("inlined_fn", "shape_fn"))
+        sites = metadata.get("call_sites", 1)
+        plan = f"extract repeated shaping math across {sites} site(s) into prelude `fn {fn_name}`"
+        invariants = (
+            "place pure non-recursive `fn` in the prelude before rules, call it identically at "
+            "each site so height, crown_width, and primitive counts stay unchanged"
+        )
+    elif op == "struct_inline_as":
+        as_name = str(metadata.get("inlined_as", "Organ"))
+        sites = metadata.get("call_sites", 1)
+        plan = f"move repeated drawing body from {sites} site(s) into `{as_name} as ...`"
+        invariants = (
+            "single-pass `as` homomorphism emits drawing commands directly (no chained `as`), "
+            "keeping 3D geometry identical to starter"
+        )
+    elif op == "struct_strip_query_p":
+        rules = [str(r) for r in (metadata.get("stripped_rules") or [])][:3]
+        target = ", ".join(f"`{r}`" for r in rules) or "active shoot rules"
+        plan = (
+            f"insert `?P(0, 0, 0)` query emitters and left-context `?P(x, y, z) <` "
+            f"guards on {target}"
+        )
+        invariants = (
+            "every `?P(0, 0, 0)` must precede its guarded apex, use `empty` when pruning, and "
+            "include `?P(_, _, _) -> empty;` cleanup (never place `?P` inside `as` rules)"
+        )
+    elif op == "struct_truncate_order":
+        target = str(metadata.get("target_rule", "twig"))
+        plan = f"add a higher-order lateral twig tier off `{target}` inside bracketed `[ ... ]`"
+        invariants = (
+            "keep trunk and primary scaffold intact, use real axial `F` or GC spans at the new "
+            "order, and verify branching factor stays well below 200k modules"
+        )
+    elif op == "struct_strip_gc_organs":
+        organs = [str(o) for o in (metadata.get("stripped_organs") or [])][:3]
+        target = ", ".join(f"`{o}`" for o in organs) or "terminal organ rules"
+        plan = f"attach pinched `StartGC` + `ContourCircle` organs ({target}) on branch nodes"
+        invariants = (
+            "balance `StartGC` and `EndGC` inside the exact same `[ ... ]` scope (avoid RP0305), "
+            "pinch ends with `!(0)` on closed `ContourCircle`, and preserve woody scaffold"
+        )
+    elif op == "struct_poly_gc_swap":
+        target = str(metadata.get("target_rule", "leaf"))
+        contour = str(metadata.get("contour", "ContourCup"))
+        if metadata.get("swap_direction") == "poly_to_gc":
+            plan = f"replace `{target}` polygon leaves with `StartGC` + `{contour}` swept blades"
+            invariants = (
+                "keep `StartGC` and `EndGC` balanced in the same bracket level (no RP0305), "
+                "set positive blade widths, and preserve trunk/branch skeleton"
+            )
+        else:
+            plan = f"simplify `{target}` swept GC blades into `{{ . }}` polygon leaves"
+            invariants = (
+                "keep `{ ... }` polygons closed with valid `.` vertices (no RP0303/RP0304) "
+                "and preserve canopy dimensions"
+            )
+    else:
+        plan = "apply the requested structural grammar transformation"
+        invariants = "preserve starter scaffold, balance brackets/GCs, stay within module budget"
+
+    styles = [
+        (
+            f"Starter baseline: {base_line}.\n"
+            f"Structural plan: {plan}.\n"
+            f"Grammar invariants: {invariants}.\n"
+            f"Budget check: {deriv_note}; keep untouched prelude constants and trunk rules intact."
+        ),
+        (
+            f"1. Inspect starter ({base_line}) and target structural edit.\n"
+            f"2. Action: {plan}.\n"
+            f"3. Rules check: {invariants}.\n"
+            f"4. Verify {deriv_note} stays bounded and warning-free."
+        ),
+        (
+            f"Target grammar upgrade: {plan} (base: {base_line}).\n"
+            f"- Key invariants: {invariants}.\n"
+            f"- Preservation & budget: keep existing frame, {deriv_note}, zero RP03xx warnings."
+        ),
+        (
+            f"Current scaffold has {base_line}. To fulfill the edit cleanly, {plan}.\n"
+            f"Double-check constraints: {invariants}.\n"
+            f"Sanity: {deriv_note}, all statements semicolon-terminated, non-empty 3D geometry."
+        ),
+        (
+            f"Planning structural refactor on starter ({base_line}): {plan}.\n"
+            f"Must satisfy: {invariants}.\n"
+            f"Keeping {deriv_note} and primary proportions preserved with 0 warnings."
+        ),
+        (
+            f"Edit breakdown: {plan}.\n"
+            f"Baseline metrics: {base_line}. Invariants to enforce: {invariants}.\n"
+            f"Confirm {deriv_note}, valid syntax, and preserved anchor/silhouette."
+        ),
+    ]
+    return rng.choice(styles)
+
+
 def build_struct_edit_assistant_turn(
     op: str,
     metadata: Mapping[str, Any],
@@ -963,13 +1277,15 @@ def build_struct_edit_assistant_turn(
     after_source: str,
     *,
     override: CaptionOverride | None = None,
+    thinking: bool = False,
+    rng: random.Random | None = None,
 ) -> str:
     """Generate concise 2–3 sentence grounded assistant response for `struct_edit`.
 
     Focuses on the concrete grammar edit without fabricating exact post-compile `stats`
     telemetry before compilation.
     """
-    del before_stats, after_stats
+    del after_stats
 
     if override and override.assistant_rationale:
         rationale = override.assistant_rationale
@@ -1044,7 +1360,12 @@ def build_struct_edit_assistant_turn(
             "I applied the requested structural grammar edit while preserving core proportions."
         )
 
-    return f"{rationale}\n\n```rp\n{after_source.rstrip()}\n```"
+    answer = f"{rationale}\n\n```rp\n{after_source.rstrip()}\n```"
+    if not thinking:
+        return answer
+    eff_rng = rng if rng is not None else random.Random(0)
+    think = _build_struct_edit_think(op, metadata, before_stats, after_source, rng=eff_rng)
+    return format_thinking_response(think, answer)
 
 
 def build_generation_instruction_and_assertions(
@@ -1281,17 +1602,115 @@ def build_generation_instruction_and_assertions(
     return instruction, assertions
 
 
+def _build_generation_think(
+    source: SourceArchetype,
+    stats: Mapping[str, Any],
+    source_text: str,
+    *,
+    instruction: str,
+    banned_tokens: frozenset[str] | set[str],
+    rng: random.Random,
+) -> str:
+    """Build grounded Turn-1 `generation` `<think>` blueprint (no banned tokens or fake stats)."""
+    m = extract_geom_metrics(stats)
+    feats = sorted(detect_rp_features(source_text))
+    deriv = _extract_derivations_hint(source_text)
+    orders = int(m["max_branch_order"]) + 1
+    cat_label = source.category.replace("_", " ")
+    title_safe = source.title
+    if find_banned_token_hits(title_safe, banned_tokens):
+        title_safe = f"{cat_label} specimen"
+
+    instr_brief = _condense_instruction(instruction, max_chars=170)
+    if find_banned_token_hits(instr_brief, banned_tokens):
+        instr_brief = f"build a 3D {cat_label} matching the requested dimensions and organs"
+
+    feat_clause = (
+        ", ".join(f"`{f}`" for f in feats[:5]) if feats else "tapered segments and foliage"
+    )
+    deriv_clause = (
+        f"`derivations = {deriv}` with bounded countdown counters"
+        if deriv is not None
+        else "bounded derivation depth"
+    )
+    gc_note = (
+        "balance every `StartGC` and `EndGC` inside the exact same `[ ... ]` bracket scope "
+        "(avoid RP0305)"
+        if "StartGC" in feats
+        else "keep positive widths `!(w > 0)` and balanced `[ ... ]` / `{ ... }` scopes"
+    )
+    qp_note = (
+        " Include `?P(0, 0, 0)` emitters with `?P(_, _, _) -> empty;` cleanup."
+        if "?P" in feats
+        else ""
+    )
+
+    styles = [
+        (
+            f"Subject: {title_safe} ({cat_label}). Request: {instr_brief}.\n"
+            f"Architecture: {orders} branching tier(s) with semantic `let` prelude constants, "
+            f"using {feat_clause}.\n"
+            f"Budget & safety: {deriv_clause} so module count stays well below 200k; {gc_note}; "
+            f"use `empty` for empty successors.{qp_note}"
+        ),
+        (
+            f"1. Form plan for {title_safe}: match target silhouette/height/spread from prompt.\n"
+            f"2. Structure: {orders} order(s), semantic `let` prelude, idioms: {feat_clause}.\n"
+            f"3. Complexity: {deriv_clause} to prevent exponential RP0206 blowup.\n"
+            f"4. Syntax checklist: semicolons on all rules, {gc_note}.{qp_note}"
+        ),
+        (
+            f"Designing a 3D {title_safe} from scratch ({instr_brief}):\n"
+            f"- Hierarchy: {orders} branch order(s) + rich foliage/organs via {feat_clause}.\n"
+            f"- Budget: {deriv_clause}, keeping primitives cleanly bounded.\n"
+            f"- Invariants: {gc_note}; positive segment widths; valid `empty` keyword.{qp_note}"
+        ),
+        (
+            f"Blueprint ({title_safe}): construct primary stem/trunk scaffold, then expand across "
+            f"{orders} tier(s) with {feat_clause} for the requested dimensions and 3D fullness.\n"
+            f"Guardrails: {deriv_clause}, {gc_note}, and zero uninitialized symbols.{qp_note}"
+        ),
+        (
+            f"Plan for {title_safe} ({cat_label}):\n"
+            f"Organize prelude `let` parameters for overall scale, branching angles, and taper; "
+            f"build {orders} branching order(s) using {feat_clause}.\n"
+            f"Verify {deriv_clause} stays far under the 200k module limit and {gc_note}.{qp_note}"
+        ),
+        (
+            f"Target: {instr_brief}.\n"
+            f"Approach: clean semantic `.rp` for {title_safe} with {orders} tier(s) and "
+            f"{feat_clause}.\n"
+            f"Checks: {deriv_clause}; {gc_note}; all rules terminate with `;`.{qp_note}"
+        ),
+    ]
+    chosen = rng.choice(styles)
+    if find_banned_token_hits(chosen, banned_tokens):
+        chosen = (
+            f"Blueprint ({cat_label}): build {orders} branching tier(s) using {feat_clause} "
+            f"with semantic `let` constants. Guardrails: {deriv_clause}; {gc_note}.{qp_note}"
+        )
+    return chosen
+
+
 def build_generation_assistant_turn(
     source: SourceArchetype,
     stats: Mapping[str, Any],
     source_text: str,
     *,
     override: CaptionOverride | None = None,
+    thinking: bool = False,
+    rng: random.Random | None = None,
+    instruction: str = "",
+    banned_tokens: frozenset[str] | set[str] = UNSEEN_BENCH_BANNED_TOKENS,
 ) -> str:
     """Generate a concise 2–3 sentence grounded assistant response for `generation`."""
     m = extract_geom_metrics(stats)
     feats = sorted(detect_rp_features(source_text))
     feat_list = ", ".join(f"`{f}`" for f in feats[:4])
+
+    title_safe = source.title
+    if find_banned_token_hits(title_safe, banned_tokens):
+        title_safe = f"{source.category.replace('_', ' ')} specimen"
 
     if override and override.assistant_rationale:
         rationale = override.assistant_rationale
@@ -1299,11 +1718,23 @@ def build_generation_assistant_turn(
         feat_clause = f" using {feat_list}" if feat_list else ""
         orders = int(m["max_branch_order"]) + 1
         rationale = (
-            f"I designed a complete 3D {source.title} L-system{feat_clause} with semantic prelude "
+            f"I designed a complete 3D {title_safe} L-system{feat_clause} with semantic prelude "
             f"parameters, tapered woody/stem proportions, and balanced 3D structure across "
             f"{orders} branching order(s) matching the requested dimensions and features."
         )
-    return f"{rationale}\n\n```rp\n{source_text.rstrip()}\n```"
+    answer = f"{rationale}\n\n```rp\n{source_text.rstrip()}\n```"
+    if not thinking:
+        return answer
+    eff_rng = rng if rng is not None else random.Random(0)
+    think = _build_generation_think(
+        source,
+        stats,
+        source_text,
+        instruction=instruction,
+        banned_tokens=banned_tokens,
+        rng=eff_rng,
+    )
+    return format_thinking_response(think, answer)
 
 
 def build_repair_draft_turn(broken_source: str, rng: random.Random) -> str:
@@ -1327,68 +1758,120 @@ def build_repair_fix_turn(
     clean_source: str,
     *,
     override: CaptionOverride | None = None,
+    thinking: bool = False,
+    rng: random.Random | None = None,
+    banned_tokens: frozenset[str] | set[str] | None = None,
 ) -> str:
     """Build concise (`train=True`) Turn 2 repair explanation + fixed `.rp` block."""
     del clean_stats
+    fault_kind = str(metadata.get("fault_kind", status))
+    codes = list(metadata.get("error_codes") or metadata.get("warning_codes") or [])
+    code_str = ", ".join(f"`{c}`" for c in codes[:3]) if codes else f"`{status}`"
+    first_diag = diagnostics[0][:120] if diagnostics else fault_kind
+
+    fix_descriptions = {
+        "cpp_comment": "replaced the invalid `//` comment with valid `.rp` syntax",
+        "missing_semicolon": "restored the missing terminating `;`",
+        "assign_in_guard": "changed `=` to equality comparison `==` in the `when` guard",
+        "single_and_in_guard": "changed `&` to logical `&&` in the `when` guard",
+        "empty_successor": "replaced the empty `-> ;` successor with `-> empty;`",
+        "missing_brace": "closed the `settings { ... }` block with `}`",
+        "number_in_module_mode": "removed the invalid stray number token in module position",
+        "let_module_shadow": "removed the `let` binding that shadowed a module name",
+        "forward_ref_let": "moved the `let` declaration before its first prelude reference",
+        "declaration_after_rules": (
+            "moved the `let` declaration back into the prelude before the rules"
+        ),
+        "recursive_fn_ref": "removed the invalid self-recursive `fn` call",
+        "bad_query_p_arity": "removed the invalid 2-argument `?P(0, 0)` query module",
+        "query_p_in_as": "removed the forbidden `?P` query from the `as` interpretation rule",
+        "duplicate_let": "removed the duplicate `let` declaration",
+        "unknown_ident": "restored the declared `let` identifier name",
+        "inverted_smoothstep": (
+            "fixed the `smoothstep(edge0, edge1, x)` argument order so `edge0 < edge1`"
+        ),
+        "inverted_clamp": "fixed the `clamp(x, lo, hi)` bounds so `lo <= hi`",
+        "runaway_derivations": (
+            "restored bounded `derivations` and removed the runaway split to stay within "
+            "module/primitive budgets"
+        ),
+        "domain_inverted_smoothstep": (
+            "removed the invalid `smoothstep(1, 0, ...)` domain error expression"
+        ),
+        "domain_div_zero": "removed the division-by-zero expression",
+        "domain_sqrt_neg": "removed the negative `sqrt` domain error expression",
+        "unclosed_gc": "restored balanced `StartGC` ... `EndGC` markers (`RP0305`)",
+        "unclosed_polygon": "restored balanced `{` ... `}` polygon markers (`RP0303`)",
+        "shadowed_rule": (
+            "removed the catch-all rule that shadowed subsequent productions (`RP0301`)"
+        ),
+        "blank_geometry": (
+            "restored visible drawing commands (`F`, polygons, and GCs) so geometry is "
+            "non-empty"
+        ),
+        "vertex_outside_polygon": "removed the stray `.` vertex outside `{ ... }` (`RP0304`)",
+    }
+    fix_desc = fix_descriptions.get(
+        fault_kind, f"resolved the {code_str} issue reported by `{first_diag}`"
+    )
+
     if override and override.assistant_rationale:
         rationale = override.assistant_rationale
     else:
-        fault_kind = str(metadata.get("fault_kind", status))
-        codes = list(metadata.get("error_codes") or metadata.get("warning_codes") or [])
-        code_str = ", ".join(f"`{c}`" for c in codes[:3]) if codes else f"`{status}`"
-        first_diag = diagnostics[0][:120] if diagnostics else fault_kind
-
-        fix_descriptions = {
-            "cpp_comment": "replaced the invalid `//` comment with valid `.rp` syntax",
-            "missing_semicolon": "restored the missing terminating `;`",
-            "assign_in_guard": "changed `=` to equality comparison `==` in the `when` guard",
-            "single_and_in_guard": "changed `&` to logical `&&` in the `when` guard",
-            "empty_successor": "replaced the empty `-> ;` successor with `-> empty;`",
-            "missing_brace": "closed the `settings { ... }` block with `}`",
-            "number_in_module_mode": "removed the invalid stray number token in module position",
-            "let_module_shadow": "removed the `let` binding that shadowed a module name",
-            "forward_ref_let": "moved the `let` declaration before its first prelude reference",
-            "declaration_after_rules": (
-                "moved the `let` declaration back into the prelude before the rules"
-            ),
-            "recursive_fn_ref": "removed the invalid self-recursive `fn` call",
-            "bad_query_p_arity": "removed the invalid 2-argument `?P(0, 0)` query module",
-            "query_p_in_as": "removed the forbidden `?P` query from the `as` interpretation rule",
-            "duplicate_let": "removed the duplicate `let` declaration",
-            "unknown_ident": "restored the declared `let` identifier name",
-            "inverted_smoothstep": (
-                "fixed the `smoothstep(edge0, edge1, x)` argument order so `edge0 < edge1`"
-            ),
-            "inverted_clamp": "fixed the `clamp(x, lo, hi)` bounds so `lo <= hi`",
-            "runaway_derivations": (
-                "restored bounded `derivations` and removed the runaway split to stay within "
-                "module/primitive budgets"
-            ),
-            "domain_inverted_smoothstep": (
-                "removed the invalid `smoothstep(1, 0, ...)` domain error expression"
-            ),
-            "domain_div_zero": "removed the division-by-zero expression",
-            "domain_sqrt_neg": "removed the negative `sqrt` domain error expression",
-            "unclosed_gc": "restored balanced `StartGC` ... `EndGC` markers (`RP0305`)",
-            "unclosed_polygon": "restored balanced `{` ... `}` polygon markers (`RP0303`)",
-            "shadowed_rule": (
-                "removed the catch-all rule that shadowed subsequent productions (`RP0301`)"
-            ),
-            "blank_geometry": (
-                "restored visible drawing commands (`F`, polygons, and GCs) so geometry is "
-                "non-empty"
-            ),
-            "vertex_outside_polygon": "removed the stray `.` vertex outside `{ ... }` (`RP0304`)",
-        }
-        fix_desc = fix_descriptions.get(
-            fault_kind, f"resolved the {code_str} issue reported by `{first_diag}`"
-        )
         rationale = (
             f"The previous attempt failed with {code_str} (`{fault_kind}`). "
             f"I {fix_desc} so the `.rp` compiles cleanly with 0 warnings and stays within "
             "the derivation and primitive budgets."
         )
-    return f"{rationale}\n\n```rp\n{clean_source.rstrip()}\n```"
+    answer = f"{rationale}\n\n```rp\n{clean_source.rstrip()}\n```"
+    if not thinking:
+        return answer
+
+    eff_rng = rng if rng is not None else random.Random(0)
+    think_diag = diagnostics[0][:140] if diagnostics else fault_kind
+    if banned_tokens and find_banned_token_hits(think_diag, banned_tokens):
+        think_diag = f"{status} ({fault_kind})"
+    styles = [
+        (
+            f"Diagnostic ({status}): {think_diag}\n"
+            f"Root cause: {code_str} (`{fault_kind}`).\n"
+            f"Surgical fix: {fix_desc}, leaving the valid plant scaffold and parameters intact.\n"
+            "Verify: 0 errors, 0 RP03xx warnings, bounded derivations, non-empty geometry."
+        ),
+        (
+            f"1. Engine reported {code_str} (`{status}`): {think_diag}\n"
+            f"2. Cause: `{fault_kind}` in the previous draft.\n"
+            f"3. Fix: {fix_desc} without stripping valid branches or organs.\n"
+            "4. Confirm complete `.rp` compiles cleanly within budget."
+        ),
+        (
+            f"Repair triage for `{status}` ({code_str}):\n"
+            f"- Failing line/detail: {think_diag}\n"
+            f"- Action: {fix_desc}.\n"
+            "- Check: syntax, scopes (`[...]`, `{...}`, `StartGC`/`EndGC`), and budgets all clean."
+        ),
+        (
+            f"Previous attempt hit {code_str} (`{fault_kind}`): {think_diag}\n"
+            f"To resolve cleanly, {fix_desc} while keeping the rest of the L-system unchanged.\n"
+            "Emit the complete fixed `.rp` file."
+        ),
+        (
+            f"Error analysis: `{status}` triggered by `{fault_kind}` ({code_str}) — {think_diag}\n"
+            f"Plan: {fix_desc}; verify zero warnings and positive visible widths."
+        ),
+        (
+            f"Inspecting stderr ({code_str}): {think_diag}\n"
+            f"Identified `{fault_kind}`; applying minimal repair ({fix_desc}) so derivation and "
+            "rendering succeed cleanly."
+        ),
+    ]
+    chosen = eff_rng.choice(styles)
+    if banned_tokens and find_banned_token_hits(chosen, banned_tokens):
+        chosen = (
+            f"Diagnostic ({status}): {code_str}.\n"
+            f"Surgical fix: {fix_desc}; confirm 0 errors, 0 warnings, and bounded derivations."
+        )
+    return format_thinking_response(chosen, answer)
 
 
 def build_critique_accept_turn(
@@ -1398,6 +1881,9 @@ def build_critique_accept_turn(
     has_image: bool = False,
     rng: random.Random,
     override: CaptionOverride | None = None,
+    thinking: bool = False,
+    instruction: str = "",
+    banned_tokens: frozenset[str] | set[str] = UNSEEN_BENCH_BANNED_TOKENS,
 ) -> str:
     """Generate a concise grounded Critique `<ACCEPT/>` assistant turn (`train=True`)."""
     m = extract_geom_metrics(stats)
@@ -1406,7 +1892,18 @@ def build_critique_accept_turn(
         non_empty = [ln.strip() for ln in body.splitlines() if ln.strip()]
         if not non_empty or non_empty[-1] != "<ACCEPT/>":
             body = f"{body}\n<ACCEPT/>"
-        return body
+        if not thinking:
+            return body
+        think_override = "\n".join(
+            ln for ln in body.splitlines() if ln.strip() != "<ACCEPT/>"
+        ).strip()
+        if not think_override or (
+            starter_stats is None and find_banned_token_hits(think_override, banned_tokens)
+        ):
+            think_override = (
+                "Verified telemetry, 0 warnings, and target constraints; accepting current model."
+            )
+        return format_thinking_response(think_override, "<ACCEPT/>")
 
     visual_choices = (
         [
@@ -1428,6 +1925,7 @@ def build_critique_accept_turn(
         sm = extract_geom_metrics(starter_stats)
         h_ratio = (m["height"] / sm["height"]) if sm["height"] > 1e-6 else 1.0
         cw_ratio = (m["crown_width"] / sm["crown_width"]) if sm["crown_width"] > 1e-6 else 1.0
+        w_ratio = (m["width_max"] / sm["width_max"]) if sm["width_max"] > 1e-6 else 1.0
         delta_choices = [
             (
                 f"Verified against the starter: `height` moved {_fmt_num(sm['height'])} -> "
@@ -1447,6 +1945,45 @@ def build_critique_accept_turn(
             ),
         ]
         delta_line = rng.choice(delta_choices)
+        if thinking:
+            req_brief = (
+                _condense_instruction(instruction, max_chars=160)
+                or "the requested edit and preservation targets"
+            )
+            sh_s, mh_s = _fmt_num(sm["height"]), _fmt_num(m["height"])
+            scw_s, mcw_s = _fmt_num(sm["crown_width"]), _fmt_num(m["crown_width"])
+            sw_s, mw_s = _fmt_num(sm["width_max"]), _fmt_num(m["width_max"])
+            hp_s = _fmt_signed_pct(h_ratio)
+            cwp_s = _fmt_signed_pct(cw_ratio)
+            wp_s = _fmt_signed_pct(w_ratio)
+            prims_n = int(m["total_primitives"])
+            ords_n = int(m["max_branch_order"]) + 1
+            think_styles = [
+                (
+                    f"Request check: {req_brief}\n"
+                    f"Deltas vs starter: height {sh_s} -> {mh_s} ({hp_s}), "
+                    f"crown_width {scw_s} -> {mcw_s} ({cwp_s}), "
+                    f"width_max {sw_s} -> {mw_s} ({wp_s}), prims={prims_n}, 0 warnings.\n"
+                    f"Visual/3D check: {visual_note}\n"
+                    "All target shifts and preservation constraints are met -> emit `<ACCEPT/>`."
+                ),
+                (
+                    f"1. Checking Turn-1 telemetry against starter for: {req_brief}\n"
+                    f"2. Observed ratios: height {h_ratio:.2f}x ({hp_s}), "
+                    f"crown_width {cw_ratio:.2f}x ({cwp_s}), "
+                    f"width_max {w_ratio:.2f}x, gc={int(m['gc_count'])}, 0 warnings.\n"
+                    f"3. {visual_note}\n"
+                    "4. Every requested edit and preserved dimension passes -> accept."
+                ),
+                (
+                    f"Evaluating edit outcome ({req_brief}):\n"
+                    f"- height: {sh_s} -> {mh_s} ({hp_s})\n"
+                    f"- crown_width: {scw_s} -> {mcw_s} ({cwp_s})\n"
+                    f"- prims={prims_n}, orders={ords_n}, 0 warnings.\n"
+                    f"- {visual_note} No shortfall remaining -> accept."
+                ),
+            ]
+            return format_thinking_response(rng.choice(think_styles), "<ACCEPT/>")
     else:
         delta_choices = [
             (
@@ -1467,6 +2004,50 @@ def build_critique_accept_turn(
             ),
         ]
         delta_line = rng.choice(delta_choices)
+        if thinking:
+            req_brief = (
+                _condense_instruction(instruction, max_chars=160)
+                or "requested botanical silhouette, bounds, and organ features"
+            )
+            if find_banned_token_hits(req_brief, banned_tokens):
+                req_brief = "requested botanical silhouette, bounds, and organ features"
+            mh_s = _fmt_num(m["height"])
+            mcw_s = _fmt_num(m["crown_width"])
+            mar_s = _fmt_num(m["aspect_ratio"])
+            mmy_s = _fmt_num(m["min_y"])
+            prims_n = int(m["total_primitives"])
+            gc_n = int(m["gc_count"])
+            ords_n = int(m["max_branch_order"]) + 1
+            think_styles = [
+                (
+                    f"Checking Turn-1 generation against prompt ({req_brief}):\n"
+                    f"Telemetry: height={mh_s}, crown_width={mcw_s}, aspect_ratio={mar_s}, "
+                    f"min_y={mmy_s}, prims={prims_n}, gc={gc_n}, 0 warnings.\n"
+                    f"{visual_note}\n"
+                    "All quantitative bounds and required features pass -> emit `<ACCEPT/>`."
+                ),
+                (
+                    f"1. Verify measured stats: height={mh_s}, crown_width={mcw_s}, "
+                    f"aspect_ratio={mar_s}, orders={ords_n}, prims={prims_n}.\n"
+                    f"2. Zero warnings; {visual_note}\n"
+                    "3. Matches prompt requirements cleanly -> accept."
+                ),
+                (
+                    f"Audit of current model ({req_brief}):\n"
+                    f"- Dimensions: height={mh_s}, crown_width={mcw_s}, min_y={mmy_s}.\n"
+                    f"- Richness: {prims_n} prims, {gc_n} GCs, 0 warnings.\n"
+                    f"- {visual_note} Ready to accept."
+                ),
+            ]
+            chosen_think = rng.choice(think_styles)
+            if find_banned_token_hits(chosen_think, banned_tokens):
+                chosen_think = (
+                    f"Telemetry verified: height={_fmt_num(m['height'])}, "
+                    f"crown_width={_fmt_num(m['crown_width'])}, "
+                    f"prims={int(m['total_primitives'])}, 0 warnings. {visual_note} "
+                    "All constraints satisfied -> accept."
+                )
+            return format_thinking_response(chosen_think, "<ACCEPT/>")
 
     closing = rng.choice(
         [
@@ -1477,6 +2058,199 @@ def build_critique_accept_turn(
         ]
     )
     return f"{delta_line} {visual_note} {closing}\n<ACCEPT/>"
+
+
+def _build_critique_refine_think(
+    kind: str,
+    turn1_stats: Mapping[str, Any],
+    *,
+    starter_stats: Mapping[str, Any] | None,
+    detail_hint: str,
+    failed_metrics: Sequence[str],
+    geometry_invariant: bool,
+    has_image: bool,
+    instruction: str,
+    let_changes_hint: Sequence[tuple[str, float, float, float]],
+    banned_tokens: frozenset[str] | set[str],
+    rng: random.Random,
+) -> str:
+    """Build quantitative Turn-2 Critique Refine `<think>` (real Turn-1/starter stats only)."""
+    m1 = extract_geom_metrics(turn1_stats)
+    obs_label = "contact sheet + telemetry" if has_image else "stats telemetry"
+    req_brief = (
+        _condense_instruction(instruction, max_chars=160)
+        or "requested dimensions and botanical features"
+    )
+    if starter_stats is None and find_banned_token_hits(req_brief, banned_tokens):
+        req_brief = "requested dimensions and botanical features"
+
+    delta_summary = ""
+    if starter_stats is not None:
+        sm = extract_geom_metrics(starter_stats)
+        hr = (m1["height"] / sm["height"]) if sm["height"] > 1e-6 else 1.0
+        cwr = (m1["crown_width"] / sm["crown_width"]) if sm["crown_width"] > 1e-6 else 1.0
+        wr = (m1["width_max"] / sm["width_max"]) if sm["width_max"] > 1e-6 else 1.0
+        sh_s, h1_s = _fmt_num(sm["height"]), _fmt_num(m1["height"])
+        scw_s, cw1_s = _fmt_num(sm["crown_width"]), _fmt_num(m1["crown_width"])
+        sw_s, w1_s = _fmt_num(sm["width_max"]), _fmt_num(m1["width_max"])
+        delta_summary = (
+            f"height {sh_s} -> {h1_s} ({_fmt_signed_pct(hr)}), "
+            f"crown_width {scw_s} -> {cw1_s} ({_fmt_signed_pct(cwr)}), "
+            f"width_max {sw_s} -> {w1_s} ({_fmt_signed_pct(wr)})"
+        )
+
+    let_steps = [
+        f"`{name}`: {_fmt_num(t1_v)} -> {_fmt_num(tgt_v)} (starter {_fmt_num(st_v)})"
+        for name, st_v, t1_v, tgt_v in let_changes_hint[:3]
+    ]
+    let_plan = "; ".join(let_steps) if let_steps else (detail_hint or "prelude parameters")
+    h1_txt = _fmt_num(m1["height"])
+    cw1_txt = _fmt_num(m1["crown_width"])
+    ar1_txt = _fmt_num(m1["aspect_ratio"])
+    my1_txt = _fmt_num(m1["min_y"])
+    gc1_n = int(m1["gc_count"])
+    poly1_n = int(m1["polygon_count"])
+    ord1_n = int(m1["max_branch_order"]) + 1
+    prims1_n = int(m1["total_primitives"])
+
+    if kind == "param_noop":
+        styles = [
+            (
+                f"Request: {req_brief}\n"
+                f"Telemetry check ({obs_label}, Deltas vs starter): {delta_summary}.\n"
+                "Verdict: Turn 1 left the starter unchanged (0.0% delta across all axes) -> "
+                "Do NOT accept!\n"
+                f"Corrective math: update {let_plan} decisively while keeping rules intact."
+            ),
+            (
+                f"1. Compare Deltas vs starter ({delta_summary}) to request ({req_brief}).\n"
+                "2. All ratios are 1.00x (no-op copy of starter) -> refine, never `<ACCEPT/>`.\n"
+                f"3. Apply target parameter values: {let_plan}.\n"
+                "4. Confirm 0 warnings and preserved branching structure."
+            ),
+            (
+                f"Audit ({obs_label}): Turn 1 produced zero change vs starter ({delta_summary}).\n"
+                f"Shortfall: requested shift ({req_brief}) is unmet. Reject `<ACCEPT/>`.\n"
+                f"Fix: modify {let_plan} in the prelude so target ratios cross the threshold."
+            ),
+        ]
+    elif kind == "param_undershoot":
+        styles = [
+            (
+                f"Request: {req_brief}\n"
+                f"Telemetry check ({obs_label}, Deltas vs starter): {delta_summary}.\n"
+                "Shortfall: Turn 1 moved in the right direction but under-shot the requested "
+                "magnitude -> Do NOT accept!\n"
+                f"Corrective step: push {let_plan} further, keeping untouched axes/rules intact."
+            ),
+            (
+                f"1. Read Deltas vs starter: {delta_summary}.\n"
+                f"2. Compare to target ({req_brief}): Turn 1 is still short of required ratio.\n"
+                f"3. Do not emit `<ACCEPT/>`; adjust {let_plan} decisively to close the gap.\n"
+                "4. Check: derivation depth and StartGC/EndGC balance remain safe."
+            ),
+            (
+                f"Checking {obs_label} for edit ({req_brief}):\n"
+                f"- Observed vs starter: {delta_summary}.\n"
+                "- Diagnosis: under-adjusted prelude params; accepting now fails target checks.\n"
+                f"- Refinement: update {let_plan} and preserve branching topology."
+            ),
+        ]
+    elif kind == "struct_incomplete":
+        pres_note = (
+            "keep overall dimensions invariant vs starter"
+            if geometry_invariant
+            else "keep trunk/scaffold proportions aligned with starter"
+        )
+        feat_lbl = detail_hint or "the requested structural feature"
+        styles = [
+            (
+                f"Request: {req_brief}\n"
+                f"Audit ({obs_label}): observed gc={gc1_n}, poly={poly1_n}, "
+                f"orders={ord1_n}, min_y={my1_txt}.\n"
+                f"Gap: Turn 1 omitted {feat_lbl} -> Do NOT accept!\n"
+                f"Fix: implement {detail_hint or 'the missing construct'} cleanly and {pres_note}."
+            ),
+            (
+                f"1. Inspect current `.rp` and {obs_label} against request ({req_brief}).\n"
+                f"2. Missing construct: {detail_hint or 'requested grammar feature'} "
+                f"(gc={gc1_n}, orders={ord1_n}).\n"
+                f"3. Reject `<ACCEPT/>`; add {detail_hint or 'the feature'} with valid `.rp` "
+                f"invariants and {pres_note}."
+            ),
+        ]
+    elif kind == "gen_scale_miss":
+        miss_txt = ", ".join(f"`{fm}`" for fm in failed_metrics) or "target dimensions"
+        scale_lbl = detail_hint or "prelude length/spread constants"
+        styles = [
+            (
+                f"Request: {req_brief}\n"
+                f"Telemetry check ({obs_label}): height={h1_txt}, crown_width={cw1_txt}, "
+                f"aspect_ratio={ar1_txt}.\n"
+                f"Gap: Turn 1 missed requested bounds on {miss_txt} -> Do NOT accept!\n"
+                f"Fix: rescale {scale_lbl} so every dimension lands inside target bounds "
+                "with 0 warnings."
+            ),
+            (
+                f"1. Compare Turn-1 metrics (height={h1_txt}, crown_width={cw1_txt}, "
+                f"aspect={ar1_txt}) to requested bounds ({miss_txt}).\n"
+                "2. Out of range -> reject `<ACCEPT/>`.\n"
+                f"3. Rescale {detail_hint or 'prelude scale parameters'} to hit target bounds."
+            ),
+        ]
+    elif kind == "gen_query_p_overshoot":
+        qp_lbl = detail_hint or "environmental `?P` pruning"
+        styles = [
+            (
+                f"Request: {req_brief}\n"
+                f"Telemetry check ({obs_label}): min_y={my1_txt}, crown_width={cw1_txt}, "
+                f"prims={prims1_n}.\n"
+                "Gap: Turn 1 lacks `?P(x, y, z)` pruning so shoots overshoot -> Do NOT accept!\n"
+                f"Fix: add {qp_lbl} with `?P(_, _, _) -> empty;` cleanup."
+            ),
+            (
+                f"1. Inspect {obs_label} (min_y={my1_txt}, crown_width={cw1_txt}) vs {req_brief}.\n"
+                "2. Missing `?P` spatial boundary guards; shoots extend past bounds -> refine.\n"
+                f"3. Add {qp_lbl} and `?P(_, _, _) -> empty;` so out-of-bounds apices clip cleanly."
+            ),
+            (
+                f"Boundary audit ({obs_label}): min_y={my1_txt}, crown_width={cw1_txt}, "
+                f"prims={prims1_n}.\n"
+                f"- Missing {qp_lbl}; do not emit `<ACCEPT/>`.\n"
+                "- Add `?P(0, 0, 0)` emitters + left-context guards with cleanup rule."
+            ),
+        ]
+    else:
+        detail_lbl = detail_hint or "target detail"
+        styles = [
+            (
+                f"Request: {req_brief}\n"
+                f"Telemetry check ({obs_label}): orders={ord1_n}, prims={prims1_n}, gc={gc1_n}.\n"
+                f"Gap: Turn 1 is underdeveloped (missing {detail_lbl}) -> Do NOT accept!\n"
+                f"Fix: add {detail_hint or 'the missing branching/organ structure'} while keeping "
+                "derivations bounded and 0 warnings."
+            ),
+            (
+                f"1. Review {obs_label}: orders={ord1_n}, prims={prims1_n}, gc={gc1_n}.\n"
+                f"2. Compared to request ({req_brief}), Turn 1 still lacks {detail_lbl}.\n"
+                "3. Reject `<ACCEPT/>`; expand the grammar cleanly with bounded derivations."
+            ),
+            (
+                f"Silhouette & feature check ({obs_label}): {ord1_n} order(s), {prims1_n} prims, "
+                f"{gc1_n} GCs.\n"
+                f"- Shortfall: omitted {detail_lbl}. Do NOT accept.\n"
+                f"- Refinement: integrate {detail_lbl} cleanly with 0 RP03xx warnings."
+            ),
+        ]
+
+    chosen = rng.choice(styles)
+    if starter_stats is None and find_banned_token_hits(chosen, banned_tokens):
+        chosen = (
+            f"Telemetry check ({obs_label}): height={_fmt_num(m1['height'])}, "
+            f"crown_width={_fmt_num(m1['crown_width'])}, prims={int(m1['total_primitives'])}. "
+            "Turn 1 falls short of target constraints -> Do NOT accept; refine `.rp` cleanly."
+        )
+    return chosen
 
 
 def build_critique_refine_turn(
@@ -1491,6 +2265,11 @@ def build_critique_refine_turn(
     geometry_invariant: bool = False,
     has_image: bool = False,
     override: CaptionOverride | None = None,
+    thinking: bool = False,
+    rng: random.Random | None = None,
+    instruction: str = "",
+    let_changes_hint: Sequence[tuple[str, float, float, float]] = (),
+    banned_tokens: frozenset[str] | set[str] = UNSEEN_BENCH_BANNED_TOKENS,
 ) -> str:
     """Generate a concise grounded Critique refinement turn (`train=True`) fixing Turn 1.
 
@@ -1578,7 +2357,24 @@ def build_critique_refine_turn(
                     "this moves the edit onto target."
                 )
 
-    return f"{rationale}\n\n```rp\n{target_source.rstrip()}\n```"
+    answer = f"{rationale}\n\n```rp\n{target_source.rstrip()}\n```"
+    if not thinking:
+        return answer
+    eff_rng = rng if rng is not None else random.Random(0)
+    think = _build_critique_refine_think(
+        kind,
+        turn1_stats,
+        starter_stats=starter_stats,
+        detail_hint=detail_hint,
+        failed_metrics=failed_metrics,
+        geometry_invariant=geometry_invariant,
+        has_image=has_image,
+        instruction=instruction,
+        let_changes_hint=let_changes_hint,
+        banned_tokens=banned_tokens,
+        rng=eff_rng,
+    )
+    return format_thinking_response(think, answer)
 
 
 __all__ = [
