@@ -1,7 +1,7 @@
 # RubberPlant → AI/ML L-System Battle Plan
 
 > **Current state:** `BP.1`–`BP.5` are **implemented** on `master`: ABOP string L-system coverage (`v0.3`) and `BP.3.5` post-ABOP polish are complete, `RubberPlant.Viewer` and `batch --json` are live, **`BP.4`** established frozen `benchmarks/v2/` and frontier baselines ([`bp4-v2-baseline-report.md`](bp4-v2-baseline-report.md)), and **`BP.5`** landed `RubberPlant.Synth`, `165` new `train`-only `synth_corpus/` species (`210` total train topologies), frozen `gen_unseen.json`, the leakage-proof SFT/GRPO training harness, and local `Qwen3.5-4B` Model v1 evaluations ([`bp5-v1-eval-report.md`](bp5-v1-eval-report.md)).
-> **Next up:** Model v2 follow-ups (bounded reasoning scratchpad, best-of-$K$ Native AOT test-time verification, `Qwen3.5-9B` scale check, `G=8` GRPO) and `v1.0` scripting.
+> **Next up:** **`BP.6` (Model v2)** ([`bp6-model-v2.md`](bp6-model-v2.md)): Turn-1 best-of-$K$ (`--draft-candidates 3`, landed in `#83`), grounded bounded `<think>` scratchpads, and local `Qwen3.5-9B` bf16 LoRA SFT + peak-selected GRPO — followed by `v1.0` scripting.
 > **Hardware split:** Local **RTX 4070 Laptop (8 GB VRAM, 64 GB RAM)** for fast 3D rendering, synthetic dataset generation, local small-model inference, and training-script smoke tests; **Google Colab compute units (L4 24 GB / A100 40–80 GB)** (or rented 24–48 GB cloud GPU, ~USD 20–50 fallback) for real fine-tuning runs.
 
 ---
@@ -131,6 +131,13 @@ flowchart LR
 
 ---
 
+## Phase 6 (`BP.6`): Model v2 (`Qwen3.5-9B`, Bounded Thinking & Peak-Selected GRPO) 🚧
+
+**Status:** Specified ([`bp6-model-v2.md`](bp6-model-v2.md)); Phase A Turn-1 best-of-$K$ verification (`--draft-candidates K`) landed in `#83`.
+**Goal:** Close BP.5 Model v1's quantitative editing (`param_edit` / `struct_edit`) and unseen-species gaps by upgrading to **`Qwen/Qwen3.5-9B`** (bf16 language-only LoRA on Colab A100, `Q4_K_M` + untouched base `mmproj-BF16.gguf` locally in `6,987 MiB` VRAM on RTX 4070 with `32k` quantized KV cache), restoring short bounded `<think>` scratchpads (`<= 512` tok) with explicit Turn-2 numeric ratio verification, and running peak-selected Native AOT GRPO (`save_steps=25`, `G=8` on A100-80GB / `G=4, ga=8` on A100-40GB) alongside `--draft-candidates 3`.
+
+---
+
 ## Antigravity Workflow & Execution Strategy
 
 ### Workspace Setup ✅
@@ -155,3 +162,4 @@ flowchart LR
 | **BP.3.5** | ✅ Done | Pre-ML polish | Post-ABOP gains | `clamp`/`lerp`/`smoothstep`, pure `fn` helpers, pinched `!(0)` pole welding, `?P`/`?H` queries | **Yes** *(interleaved `?P`/`?H` semantics & `fn` scoping)* | No *(tight core PRs)* | `/grill-me` or `/boost` (spec) → `/plan` |
 | **BP.4** | ✅ Done | AI/ML track | Zero-training AI | `ml/` agent harness, 67 hero families, frozen `benchmarks/v2/`, calibrated VLM judge, peak Gemini 4 & `4C` CMA-ES baselines | Yes | Yes | `/boost` + `/teamwork` |
 | **BP.5** | ✅ Done | AI/ML track | Model v1 training | F# AST mutator (`RubberPlant.Synth`), `165` `synth_corpus/` species, leakage-proof SFT/GRPO harness, local `Qwen3.5-4B` v1 eval ([`bp5-v1-eval-report.md`](bp5-v1-eval-report.md)) | **Yes** (family splits, leakage prevention, GRPO rewards) | **Yes** (mutator, dataset builder, eval harness) | `/boost` (design) → `/teamwork` (pipeline) |
+| **BP.6** | 🚧 Spec | AI/ML track | Model v2 (`9B` + thinking) | Turn-1 best-of-$K$ (`#83`), grounded `<think>` scratchpad dataset, `Qwen3.5-9B` bf16 LoRA SFT + peak-selected GRPO ([`bp6-model-v2.md`](bp6-model-v2.md)) | **Yes** (`<think>` loss masking, GRPO thinking budget, A100 VRAM math) | Optional (dataset vs. harness) | `/boost` (spec) → `/plan` (PRs 2–4) |
