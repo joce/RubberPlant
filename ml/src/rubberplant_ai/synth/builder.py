@@ -295,6 +295,23 @@ def _adaptive_batch_size(
     return min(max(remaining * 3, remaining + 8), max(remaining + 3, scaled))
 
 
+def _cap_other_refine_target(
+    refine_target: int,
+    param_built: int,
+    *,
+    has_param_sources: bool,
+) -> int:
+    """Cap non-param Refine slots so `param / (param + other) >= 0.45` holds even on shortfall."""
+    if refine_target <= 0:
+        return 0
+    if not has_param_sources:
+        return refine_target
+    remaining = max(0, refine_target - param_built)
+    # param / (param + other) >= 9/20  <=>  other <= floor(11 * param / 9)
+    max_other = (11 * max(0, param_built)) // 9
+    return min(remaining, max_other)
+
+
 def _allocate_targets(total: int, weights: Mapping[str, float]) -> dict[str, int]:
     """Allocate integer counts summing to `total`, ensuring >=1/slice when possible."""
     keys = list(weights.keys())
@@ -2834,7 +2851,6 @@ def _build_sft_split(
         # explicit sub-quota so failed single-shot param rolls never leak slots into `struct`.
         param_crit_sources = [s for s in crit_sources if s.archetype.bounds_list]
         param_refine_target = math.ceil(refine_target * 0.50) if param_crit_sources else 0
-        other_refine_target = refine_target - param_refine_target
         crit_refine_param = _run_slice_batches(
             "critique_refine_param",
             param_refine_target,
@@ -2860,10 +2876,14 @@ def _build_sft_split(
                 allowed_refine_strategies=("param",),
             ),
         )
-        shortfall = param_refine_target - len(crit_refine_param)
+        other_refine_target = _cap_other_refine_target(
+            refine_target,
+            len(crit_refine_param),
+            has_param_sources=bool(param_crit_sources),
+        )
         crit_refine_other = _run_slice_batches(
             "critique_refine",
-            other_refine_target + shortfall,
+            other_refine_target,
             lambda idx: (
                 crit_sources[(idx + rng.randrange(len(crit_sources))) % len(crit_sources)],
                 False,

@@ -2853,4 +2853,14 @@ def test_bp6_review_regressions_fences_crlf_non_thinking_trailing_user_and_delta
     # Confirm pack reference used cleanly
     assert pack.version == "v2"
 
+    # Codex P2: shortfall in param refine caps non-param refine so param share stays >= 45%
+    from rubberplant_ai.synth.builder import _cap_other_refine_target
+
+    assert _cap_other_refine_target(100, 50, has_param_sources=True) == 50
+    capped_40 = _cap_other_refine_target(100, 40, has_param_sources=True)
+    assert capped_40 == 48 and (40 / (40 + capped_40)) >= 0.45
+    assert _cap_other_refine_target(100, 0, has_param_sources=True) == 0
+    assert _cap_other_refine_target(100, 0, has_param_sources=False) == 100
+
+
 
