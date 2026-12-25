@@ -12,6 +12,7 @@ import argparse
 import dataclasses
 import inspect
 import json
+import re
 import shutil
 import sys
 from collections.abc import Iterable, Sequence
@@ -20,6 +21,8 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_SFT_MODEL = "unsloth/Qwen3.5-4B"
+MIN_VRAM_GB_FOR_9B_BF16 = 36.0
+_MODEL_9B_RE = re.compile(r"(?:^|[-_/])9b(?:$|[-_/])", re.IGNORECASE)
 
 _FORBIDDEN_VISION_SEGMENTS = frozenset(
     {
@@ -231,31 +234,77 @@ def apply_language_only_lora(
     return peft_model, report
 
 
+def is_9b_model_name(model_name: str) -> bool:
+    """Return True if `model_name` refers to a 9B-class checkpoint (requires A100 40–80 GB)."""
+    return bool(_MODEL_9B_RE.search(model_name))
+
+
+def check_gpu_vram_for_model(
+    model_name: str,
+    total_vram_bytes: int,
+    *,
+    min_vram_gb_9b: float = MIN_VRAM_GB_FOR_9B_BF16,
+) -> float:
+    """Fail fast if Colab fell back to a 24 GB L4/T4 when training `Qwen3.5-9B` in bf16."""
+    vram_gb = float(total_vram_bytes) / float(1024**3)
+    if is_9b_model_name(model_name) and vram_gb < min_vram_gb_9b:
+        raise RuntimeError(
+            f"Model {model_name!r} in bf16 LoRA requires >= {min_vram_gb_9b:.0f} GB VRAM "
+            f"(Colab A100 40GB/80GB), but detected GPU has only {vram_gb:.1f} GB VRAM "
+            "(likely fell back to an L4 24GB). Switch runtime to A100 before retrying."
+        )
+    return vram_gb
+
+
 def build_gguf_commands(
     *,
     merge_bf16_dir: str | Path,
     run_name: str,
     llama_cpp_dir: str = "llama.cpp",
-    base_mmproj: str = "mmproj-Qwen3.5-4B-BF16.gguf",
+    base_mmproj: str | None = None,
+    model_name: str = DEFAULT_SFT_MODEL,
+    enable_thinking: bool = False,
+    reasoning_budget: int = 512,
+    quant_types: Sequence[str] | None = None,
 ) -> list[str]:
     """Return copy-paste GGUF export & local `llama-server` commands paired with base `mmproj`."""
     merged = str(merge_bf16_dir)
+    is_9b = is_9b_model_name(model_name)
+    eff_mmproj = (
+        base_mmproj
+        if base_mmproj is not None
+        else ("mmproj-BF16.gguf" if is_9b else "mmproj-Qwen3.5-4B-BF16.gguf")
+    )
+    eff_quants = (
+        tuple(quant_types)
+        if quant_types is not None
+        else (("Q4_K_M",) if is_9b else ("Q5_K_M", "Q8_0"))
+    )
     bf16_out = f"{run_name}-BF16.gguf"
-    q5_out = f"{run_name}-Q5_K_M.gguf"
-    q8_out = f"{run_name}-Q8_0.gguf"
-    return [
+    cmds = [
         (
             f"python {llama_cpp_dir}/convert_hf_to_gguf.py {merged} "
             f"--outfile {bf16_out} --outtype bf16"
         ),
-        f"llama-quantize {bf16_out} {q5_out} Q5_K_M",
-        f"llama-quantize {bf16_out} {q8_out} Q8_0",
-        (
-            f"llama-server -m {q5_out} --mmproj {base_mmproj} "
-            "--jinja -c 49152 -np 2 --kv-unified -ngl 99 -fa on "
-            "--cache-type-k q8_0 --cache-type-v q8_0 --port 8080"
-        ),
     ]
+    for q in eff_quants:
+        cmds.append(f"llama-quantize {bf16_out} {run_name}-{q}.gguf {q}")
+    primary_gguf = f"{run_name}-{eff_quants[0]}.gguf" if eff_quants else bf16_out
+    if is_9b:
+        think_flag = f" --reasoning-budget {reasoning_budget}" if enable_thinking else ""
+        cmds.append(
+            f"llama-server -m {primary_gguf} --mmproj {eff_mmproj} "
+            f"--host 127.0.0.1 --port 8081 -ngl 99 -c 32768 -ctk q8_0 -ctv q8_0 "
+            f"-fa on -np 1{think_flag}"
+        )
+    else:
+        think_flag = f" --reasoning-budget {reasoning_budget}" if enable_thinking else ""
+        cmds.append(
+            f"llama-server -m {primary_gguf} --mmproj {eff_mmproj} "
+            "--jinja -c 49152 -np 2 --kv-unified -ngl 99 -fa on "
+            f"--cache-type-k q8_0 --cache-type-v q8_0 --port 8080{think_flag}"
+        )
+    return cmds
 
 
 def sync_checkpoint_to_drive(
@@ -582,6 +631,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional cap on dev records for quick diagnostics.",
     )
+    parser.add_argument(
+        "--enable-thinking",
+        action="store_true",
+        help=(
+            "Train bounded-thinking SFT records using Qwen3.5 enable_thinking=True "
+            "with paired-sentinel loss masking (BP.6 §3.1; default: False)."
+        ),
+    )
     return parser
 
 
@@ -643,6 +700,15 @@ def run_sft(args: argparse.Namespace) -> dict[str, Any]:
 
     if not torch.cuda.is_available():
         raise RuntimeError("CUDA GPU is required for Stage 1 bf16 LoRA SFT")
+    vram_gb = check_gpu_vram_for_model(
+        args.model, torch.cuda.get_device_properties(0).total_memory
+    )
+    enable_thinking = bool(args.enable_thinking)
+    print(
+        f"[sft] GPU VRAM: {vram_gb:.1f} GB | model={args.model} | "
+        f"enable_thinking={enable_thinking}",
+        flush=True,
+    )
 
     model, processor = FastVisionModel.from_pretrained(
         model_name=args.model,
@@ -653,7 +719,8 @@ def run_sft(args: argparse.Namespace) -> dict[str, Any]:
 
     # --- Pre-flight Gate 1: Zero-truncation check ---
     print(
-        f"[sft] Running zero-truncation gate (max_seq_length={args.max_seq_length})...",
+        f"[sft] Running zero-truncation gate (max_seq_length={args.max_seq_length}, "
+        f"enable_thinking={enable_thinking})...",
         flush=True,
     )
     train_len_audit = verify_zero_truncation(
@@ -661,7 +728,7 @@ def run_sft(args: argparse.Namespace) -> dict[str, Any]:
         processor,
         dataset_dir=dataset_dir,
         max_seq_length=args.max_seq_length,
-        enable_thinking=False,
+        enable_thinking=enable_thinking,
     )
     print(
         f"[sft] Train lengths OK: min={train_len_audit.min_tokens}, "
@@ -675,7 +742,7 @@ def run_sft(args: argparse.Namespace) -> dict[str, Any]:
             processor,
             dataset_dir=dataset_dir,
             max_seq_length=args.max_seq_length,
-            enable_thinking=False,
+            enable_thinking=enable_thinking,
         )
         print(
             f"[sft] Dev lengths OK: min={dev_len_audit.min_tokens}, "
@@ -690,7 +757,7 @@ def run_sft(args: argparse.Namespace) -> dict[str, Any]:
         sanity_slice,
         processor,
         dataset_dir=dataset_dir,
-        enable_thinking=False,
+        enable_thinking=enable_thinking,
     )
     checked_kinds = sorted({r.task_kind for r in sanity_slice})
     print(
@@ -728,7 +795,7 @@ def run_sft(args: argparse.Namespace) -> dict[str, Any]:
         processor=processor,
         dataset_dir=dataset_dir,
         max_seq_length=args.max_seq_length,
-        enable_thinking=False,
+        enable_thinking=enable_thinking,
         return_tensors="pt",
         records_by_key=records_by_key,
     )
@@ -810,7 +877,8 @@ def run_sft(args: argparse.Namespace) -> dict[str, Any]:
     print(f"[sft] Saved final language-only LoRA adapter to {final_adapter_dir}", flush=True)
 
     if drive_dir is not None:
-        sync_checkpoint_to_drive(final_adapter_dir, drive_dir, save_total_limit=0)
+        drive_run_root = drive_dir.parent if drive_dir.name == "checkpoints" else drive_dir
+        sync_checkpoint_to_drive(final_adapter_dir, drive_run_root, save_total_limit=0)
 
     gguf_cmds: list[str] = []
     if args.merge_bf16_dir:
@@ -818,7 +886,12 @@ def run_sft(args: argparse.Namespace) -> dict[str, Any]:
         merge_dir.mkdir(parents=True, exist_ok=True)
         print(f"[sft] Merging language-only LoRA into bf16 checkpoint: {merge_dir}", flush=True)
         model.save_pretrained_merged(str(merge_dir), processor, save_method="merged_16bit")
-        gguf_cmds = build_gguf_commands(merge_bf16_dir=merge_dir, run_name=args.run_name)
+        gguf_cmds = build_gguf_commands(
+            merge_bf16_dir=merge_dir,
+            run_name=args.run_name,
+            model_name=args.model,
+            enable_thinking=enable_thinking,
+        )
         print("[sft] Next steps (GGUF conversion paired with untouched base mmproj):", flush=True)
         for cmd in gguf_cmds:
             print(f"  {cmd}", flush=True)
@@ -826,6 +899,7 @@ def run_sft(args: argparse.Namespace) -> dict[str, Any]:
     summary = {
         "run_name": args.run_name,
         "model": args.model,
+        "enable_thinking": enable_thinking,
         "train_count": len(train_records),
         "dev_count": len(dev_records) if dev_records else 0,
         "max_seq_length": args.max_seq_length,
@@ -838,9 +912,14 @@ def run_sft(args: argparse.Namespace) -> dict[str, Any]:
         "merge_bf16_dir": str(Path(args.merge_bf16_dir).resolve()) if args.merge_bf16_dir else None,
         "gguf_commands": gguf_cmds,
     }
-    (output_dir / "sft_summary.json").write_text(
-        json.dumps(summary, indent=2) + "\n", encoding="utf-8"
-    )
+    summary_path = output_dir / "sft_summary.json"
+    summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    if drive_dir is not None:
+        drive_run_root = drive_dir.parent if drive_dir.name == "checkpoints" else drive_dir
+        drive_run_root.mkdir(parents=True, exist_ok=True)
+        tmp_summary = drive_run_root / ".sft_summary.json.tmp"
+        shutil.copy2(summary_path, tmp_summary)
+        tmp_summary.replace(drive_run_root / "sft_summary.json")
     return summary
 
 

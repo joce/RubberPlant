@@ -2683,15 +2683,48 @@ def test_grpo_preflight_helpers_and_colab_auto_aot(tmp_path: Path) -> None:
     assert bonus_ov == pytest.approx(0.0)
     assert pen_ov < -0.10
 
-    # 7. Programmatic parity check on colab_grpo_qwen35.ipynb CLI flags & batch --json probe
-    grpo_nb_text = (REPO_ROOT / "ml/training/colab_grpo_qwen35.ipynb").read_text(encoding="utf-8")
-    assert "MAX_COMPLETION_LENGTH = 4096" in grpo_nb_text
+    # 7. Programmatic parity check on BP.6 Colab notebooks (`colab_sft_qwen35`, `colab_grpo_qwen35`)
+    sft_nb = json.loads(
+        (REPO_ROOT / "ml/training/colab_sft_qwen35.ipynb").read_text(encoding="utf-8")
+    )
+    sft_nb_text = "\n".join("".join(c.get("source", [])) for c in sft_nb["cells"])
+    assert 'RUN_VARIANT = "sft_v2_9b"' in sft_nb_text
+    assert 'DATASET_NAME = "bp6_v2_9b"' in sft_nb_text
+    assert 'BASE_MODEL = "unsloth/Qwen3.5-9B"' in sft_nb_text
+    assert "ENABLE_THINKING = True" in sft_nb_text
+    assert "SAVE_TOTAL_LIMIT = 6" in sft_nb_text
+    assert "--enable-thinking" in sft_nb_text
+    assert "--save-total-limit" in sft_nb_text
+    assert "GPU_VRAM_GB < 36.0" in sft_nb_text
+    assert '"Q4_K_M"' in sft_nb_text
+
+    grpo_nb = json.loads(
+        (REPO_ROOT / "ml/training/colab_grpo_qwen35.ipynb").read_text(encoding="utf-8")
+    )
+    grpo_nb_text = "\n".join("".join(c.get("source", [])) for c in grpo_nb["cells"])
+    assert 'RUN_NAME = "grpo_v2_9b"' in grpo_nb_text
+    assert 'SFT_SOURCE_RUN = "sft_v2_9b"' in grpo_nb_text
+    assert 'DATASET_NAME = "bp6_v2_9b"' in grpo_nb_text
+    assert "ENABLE_THINKING = True" in grpo_nb_text
+    assert "MAX_COMPLETION_LENGTH = 4608" in grpo_nb_text
+    assert "STARTER_TOKEN_MARGIN = 900" in grpo_nb_text
+    assert "MAX_STEPS = 150" in grpo_nb_text
+    assert "SAVE_STEPS = 25" in grpo_nb_text
+    assert "SAVE_TOTAL_LIMIT = 6" in grpo_nb_text
+    assert "GPU_VRAM_GB < 36.0" in grpo_nb_text
+    assert "NUM_GENERATIONS, GRAD_ACCUM, CLI_WORKERS = 8, 8, 8" in grpo_nb_text
+    assert "NUM_GENERATIONS, GRAD_ACCUM, CLI_WORKERS = 4, 8, 4" in grpo_nb_text
+    assert "--enable-thinking" in grpo_nb_text
+    assert "--export-checkpoint" in grpo_nb_text
+    assert "--grad-accum" in grpo_nb_text
+    assert "--save-total-limit" in grpo_nb_text
+    assert "--starter-token-margin" in grpo_nb_text
     assert "--merged-sft-dir" in grpo_nb_text
     assert "dotnet-install.sh" in grpo_nb_text
     assert "libicu-dev" in grpo_nb_text
     assert "-p:NuGetAudit=false" in grpo_nb_text
     assert "derivations = 1;" in grpo_nb_text
-    assert '"exit"' in grpo_nb_text or '\\"exit\\"' in grpo_nb_text
+    assert '"exit"' in grpo_nb_text
     assert "exitCode" not in grpo_nb_text
     parsed_nb = build_grpo_parser().parse_args(
         [
@@ -2700,23 +2733,697 @@ def test_grpo_preflight_helpers_and_colab_auto_aot(tmp_path: Path) -> None:
             "--grpo-jsonl", "grpo.jsonl",
             "--cli-binary", "bin/rubberplant",
             "--base-dir", "examples",
-            "--cli-workers", "4",
+            "--cli-workers", "8",
             "--output-dir", "out",
             "--save-to-drive-dir", "drive/checkpoints",
             "--max-prompt-length", "14336",
-            "--max-completion-length", "4096",
-            "--num-generations", "4",
+            "--max-completion-length", "4608",
+            "--starter-token-margin", "900",
+            "--num-generations", "8",
+            "--grad-accum", "8",
             "--beta", "0.04",
             "--lr", "5e-6",
-            "--max-steps", "200",
-            "--save-steps", "50",
+            "--max-steps", "150",
+            "--save-steps", "25",
+            "--save-total-limit", "6",
             "--seed", "42",
-            "--run-name", "grpo_v1",
+            "--run-name", "grpo_v2_9b",
             "--verify-prompt-pack",
             "--resume-from-checkpoint", "auto",
             "--merge-bf16-dir", "merged",
+            "--enable-thinking",
         ]
     )
-    assert parsed_nb.max_completion_length == 4096
+    assert parsed_nb.max_completion_length == 4608
     assert parsed_nb.merged_sft_dir == "merged_sft"
-    assert parsed_nb.starter_token_margin == 400
+    assert parsed_nb.starter_token_margin == 900
+    assert parsed_nb.enable_thinking is True
+    assert parsed_nb.grad_accum == 8
+    assert parsed_nb.save_total_limit == 6
+
+
+def test_bp6_thinking_loss_masking_and_prefill_parity(tmp_path: Path) -> None:
+    """Verify BP.6 §3.1 paired-sentinel Qwen3.5 thinking loss masking and strict validation."""
+    from training.dataset import (
+        SftMessage,
+        TextPartSpec,
+        _detect_think_open_prefill,
+    )
+    from training.smoke_test_local import synthesize_smoke_dataset
+
+    def _msg_text(msg: SftMessage) -> str:
+        return "".join(p.text for p in msg.parts if isinstance(p, TextPartSpec))
+
+    qwen35_proc = DeterministicMockProcessor(image_tokens_per_image=8, think_mode="qwen35")
+    plain_proc = DeterministicMockProcessor(image_tokens_per_image=8, think_mode="none")
+    assert _detect_think_open_prefill(qwen35_proc) == "<think>\n"
+    assert _detect_think_open_prefill(plain_proc) == ""
+
+    # 1. Synthesize thinking smoke dataset and verify all 5 slices pass loss masking & dry run
+    smoke_dir = tmp_path / "thinking_smoke"
+    train_jsonl = synthesize_smoke_dataset(
+        smoke_dir, count=15, image_size=64, seed=11, repo_root=REPO_ROOT, enable_thinking=True
+    )
+    manifest = json.loads((smoke_dir / "build_manifest.json").read_text(encoding="utf-8"))
+    assert manifest["thinking_mode"] is True
+
+    records = load_sft_jsonl(train_jsonl, verify_prompt_pack=True)
+    critique_recs = [r for r in records if r.task_kind == "critique"]
+    assert critique_recs
+    for rec in critique_recs:
+        asst_msgs = [m for m in rec.messages if m.role == "assistant"]
+        assert len(asst_msgs) == 2
+        # BP.6 §3.1: Turn 1 of ALL critique records (including <ACCEPT/>) is train=False, 0 <think>
+        assert asst_msgs[0].train is False
+        assert "<think>" not in _msg_text(asst_msgs[0])
+        assert "</think>" not in _msg_text(asst_msgs[0])
+        assert asst_msgs[1].train is True
+        assert _msg_text(asst_msgs[1]).startswith("<think>\n")
+
+    for proc in (qwen35_proc, plain_proc):
+        reports = verify_loss_masking(records, proc, dataset_dir=smoke_dir, enable_thinking=True)
+        assert len(reports) == len(records)
+        for rec, rep in zip(records, reports, strict=True):
+            assert rep.unmasked_tokens > 0
+            assert rep.masked_tokens > 0
+            # Verify `<think>\n` prefill is masked on qwen35, while body + closing tag is unmasked.
+            enc = build_sft_labels(rec, proc, dataset_dir=smoke_dir, enable_thinking=True)
+            unmasked_ids = [
+                tid
+                for tid, lbl in zip(enc.input_ids, enc.labels, strict=True)
+                if lbl != IGNORE_INDEX
+            ]
+            unmasked_text = proc.decode(unmasked_ids, skip_special_tokens=False)
+            assert "</think>\n\n" in unmasked_text
+            assert unmasked_text.endswith("<|im_end|>")
+            if proc is qwen35_proc:
+                # Opening `<think>\n` was prompt-injected by Qwen3.5 Jinja -> masked to -100!
+                assert not unmasked_text.startswith("<think>")
+            else:
+                # Non-prefilling processor trains `<think>\n` too.
+                assert unmasked_text.startswith("<think>\n")
+
+    collator = PerMessageTrainCollator(
+        processor=qwen35_proc,
+        dataset_dir=smoke_dir,
+        max_seq_length=12288,
+        enable_thinking=True,
+        return_tensors="list",
+    )
+    batch = collator(records[:3])
+    assert len(batch["input_ids"]) == 3
+    assert len(batch["labels"]) == 3
+
+    # 2. Strict BP.6 §3.1 pre-condition failures raise LossMaskAlignmentError
+    def _mk_rec(msgs: list[SftMessage]) -> SftRecord:
+        return SftRecord(
+            id="bad_think",
+            schema_version=1,
+            task_kind="critique",
+            prompt_pack_version="v2",
+            prompt_pack_sha256="a" * 64,
+            messages=msgs,
+            provenance={
+                "origin": "synth_corpus",
+                "source_family_ids": ["fam_01"],
+                "mutation_ops": [],
+                "seed": 1,
+            },
+            estimated_tokens={"total": 100, "vision": 0, "assistant_trained": 20},
+        )
+
+    valid_think = "<think>\nChecked height +35%.\n</think>\n\n<ACCEPT/>"
+    # (a) Non-final assistant turn marked train=True
+    rec_trained_hist = _mk_rec(
+        [
+            SftMessage(role="system", train=False, parts=[TextPartSpec(text="sys")]),
+            SftMessage(role="user", train=False, parts=[TextPartSpec(text="u1")]),
+            SftMessage(role="assistant", train=True, parts=[TextPartSpec(text="draft")]),
+            SftMessage(role="user", train=False, parts=[TextPartSpec(text="u2")]),
+            SftMessage(role="assistant", train=True, parts=[TextPartSpec(text=valid_think)]),
+        ]
+    )
+    with pytest.raises(LossMaskAlignmentError, match="non-final assistant"):
+        build_sft_labels(rec_trained_hist, qwen35_proc, enable_thinking=True)
+
+    # (b) Historical assistant turn contains <think>
+    rec_hist_think = _mk_rec(
+        [
+            SftMessage(role="system", train=False, parts=[TextPartSpec(text="sys")]),
+            SftMessage(role="user", train=False, parts=[TextPartSpec(text="u1")]),
+            SftMessage(
+                role="assistant",
+                train=False,
+                parts=[TextPartSpec(text="<think>\nold\n</think>\n\ndraft")],
+            ),
+            SftMessage(role="user", train=False, parts=[TextPartSpec(text="u2")]),
+            SftMessage(role="assistant", train=True, parts=[TextPartSpec(text=valid_think)]),
+        ]
+    )
+    with pytest.raises(LossMaskAlignmentError, match="forbids <think>"):
+        build_sft_labels(rec_hist_think, qwen35_proc, enable_thinking=True)
+
+    # (c) Final assistant turn missing </think>
+    rec_unclosed = _mk_rec(
+        [
+            SftMessage(role="system", train=False, parts=[TextPartSpec(text="sys")]),
+            SftMessage(role="user", train=False, parts=[TextPartSpec(text="u1")]),
+            SftMessage(
+                role="assistant",
+                train=True,
+                parts=[TextPartSpec(text="<think>\nmissing close tag")],
+            ),
+        ]
+    )
+    with pytest.raises(LossMaskAlignmentError, match="invalid thinking message"):
+        build_sft_labels(rec_unclosed, qwen35_proc, enable_thinking=True)
+
+    # (d) Trailing user message after final assistant turn
+    rec_trailing_user = _mk_rec(
+        [
+            SftMessage(role="system", train=False, parts=[TextPartSpec(text="sys")]),
+            SftMessage(role="user", train=False, parts=[TextPartSpec(text="u1")]),
+            SftMessage(role="assistant", train=True, parts=[TextPartSpec(text=valid_think)]),
+            SftMessage(role="user", train=False, parts=[TextPartSpec(text="extra")]),
+        ]
+    )
+    with pytest.raises(LossMaskAlignmentError, match="final message"):
+        build_sft_labels(rec_trailing_user, qwen35_proc, enable_thinking=True)
+
+    # (e) Adversarial thinking edge case: user prompt contains literal `<think>`/`</think>`,
+    # non-final assistant has trailing `\n` (trimmed by real Qwen3.5 Jinja `|trim`), and Unicode.
+    rec_unicode_trim = _mk_rec(
+        [
+            SftMessage(role="system", train=False, parts=[TextPartSpec(text="sys")]),
+            SftMessage(
+                role="user",
+                train=False,
+                parts=[TextPartSpec(text="Prompt quoting <think> and </think> — pine 🌲")],
+            ),
+            SftMessage(
+                role="assistant",
+                train=False,
+                parts=[TextPartSpec(text="Draft turn with trailing newline.\n")],
+            ),
+            SftMessage(role="user", train=False, parts=[TextPartSpec(text="Refine it.")]),
+            SftMessage(
+                role="assistant",
+                train=True,
+                parts=[TextPartSpec(text="<think>\nChecked 🌲 crown +35%.\n</think>\n\n<ACCEPT/>")],
+            ),
+        ]
+    )
+    enc_ut = build_sft_labels(rec_unicode_trim, qwen35_proc, enable_thinking=True)
+    unmasked_ut = qwen35_proc.decode(
+        [t for t, lbl in zip(enc_ut.input_ids, enc_ut.labels, strict=True) if lbl != IGNORE_INDEX],
+        skip_special_tokens=False,
+    )
+    assert unmasked_ut.startswith("Checked")
+    assert "</think>\n\n<ACCEPT/><|im_end|>" in unmasked_ut
+
+    # 3. End-to-end offline dry-run of smoke_test_local.py --enable-thinking
+    from training.smoke_test_local import check_smoke_loss_convergence
+
+    ls, le = check_smoke_loss_convergence(
+        [
+            0.49, 0.48, 0.25, 0.35, 0.39, 0.14, 0.34, 0.45, 0.23, 0.47,
+            0.44, 0.46, 0.20, 0.34, 0.14, 0.12, 0.15, 0.11, 0.21, 0.57,
+        ]
+    )
+    assert le < 0.7 * ls
+    with pytest.raises(RuntimeError, match="did not drop"):
+        check_smoke_loss_convergence([0.50, 0.48, 0.49, 0.47, 0.46, 0.45, 0.44, 0.45])
+
+    dry_args = build_smoke_parser().parse_args(
+        [
+            "--work-dir",
+            str(tmp_path / "smoke_work"),
+            "--count",
+            "10",
+            "--image-size",
+            "64",
+            "--max-seq-length",
+            "22528",
+            "--dry-run-schema-only",
+            "--enable-thinking",
+        ]
+    )
+    dry_report = run_smoke_test(dry_args)
+    assert dry_report["mode"] == "dry_run_schema_only"
+    assert dry_report["enable_thinking"] is True
+    assert dry_report["check1_loss_masking"]["passed"] is True
+    assert dry_report["check2_zero_truncation"]["passed"] is True
+
+
+def test_bp6_sft_9b_vram_guard_and_gguf_commands() -> None:
+    """Verify 9B VRAM fail-fast guard, Q4_K_M + reasoning-budget GGUF cmds, and SFT flag."""
+    from training.sft_train import (
+        check_gpu_vram_for_model,
+        is_9b_model_name,
+    )
+
+    assert is_9b_model_name("unsloth/Qwen3.5-9B") is True
+    assert is_9b_model_name("sft_v2_9b") is True
+    assert is_9b_model_name("unsloth/Qwen3.5-4B") is False
+    assert is_9b_model_name("unsloth/Qwen3.5-0.8B") is False
+
+    gib = 1024**3
+    with pytest.raises(RuntimeError, match="Colab A100"):
+        check_gpu_vram_for_model("unsloth/Qwen3.5-9B", 24 * gib)
+    assert check_gpu_vram_for_model("unsloth/Qwen3.5-9B", 40 * gib) == pytest.approx(40.0)
+    assert check_gpu_vram_for_model("unsloth/Qwen3.5-9B", 80 * gib) == pytest.approx(80.0)
+    assert check_gpu_vram_for_model("unsloth/Qwen3.5-4B", 24 * gib) == pytest.approx(24.0)
+
+    cmds_9b = build_gguf_commands(
+        merge_bf16_dir="/m",
+        run_name="sft_v2_9b",
+        model_name="unsloth/Qwen3.5-9B",
+        enable_thinking=True,
+    )
+    assert len(cmds_9b) == 3  # convert + Q4_K_M + llama-server
+    assert "Q4_K_M" in cmds_9b[1]
+    assert "--mmproj mmproj-BF16.gguf" in cmds_9b[2]
+    assert "-c 32768 -ctk q8_0 -ctv q8_0 -fa on -np 1" in cmds_9b[2]
+    assert "--reasoning-budget 512" in cmds_9b[2]
+
+    sft_args = build_sft_parser().parse_args(
+        [
+            "--train-jsonl",
+            "t.jsonl",
+            "--output-dir",
+            "out",
+            "--model",
+            "unsloth/Qwen3.5-9B",
+            "--enable-thinking",
+        ]
+    )
+    assert sft_args.enable_thinking is True
+    assert sft_args.model == "unsloth/Qwen3.5-9B"
+
+
+def test_bp6_thinking_grpo_reward_decoupled_shaping() -> None:
+    """Verify BP.6 §5.3 `<think>` parsing, decoupled answer/think shaping, and early-exit tok."""
+    from training.grpo_reward import (
+        GATE1_FAIL_REWARD,
+        compute_thinking_budget_penalty,
+        compute_total_pretrunc_penalty,
+        parse_thinking_completion,
+    )
+
+    from rubberplant_ai.bench.schema import StatsRatioVsStarterAssertion
+
+    # 1. parse_thinking_completion: prompt-prefilled, standalone, and malformed inputs
+    t1, a1, e1 = parse_thinking_completion(
+        "Compute trunk_h = 2.0.\n</think>\n\nDone.\n```rp\nF\n```"
+    )
+    assert e1 is None and t1 == "Compute trunk_h = 2.0." and a1 == "Done.\n```rp\nF\n```"
+
+    t2, a2, e2 = parse_thinking_completion(
+        "<think>\nCheck crown ratio.\n</think>\n\nUpdated.\n```rp\nF\n```"
+    )
+    assert e2 is None and t2 == "Check crown ratio." and a2 == "Updated.\n```rp\nF\n```"
+
+    for bad, expected_err in (
+        ("", "empty"),
+        ("no closing tag at all\n```rp\nF\n```", "missing closing"),
+        ("<think>\n   \n</think>\n\n```rp\nF\n```", "empty <think>"),
+        ("<think>\nplan\n</think>\n   ", "empty post-</think>"),
+        ("<think>\na <think> b\n</think>\n\nans", "duplicate"),
+        ("<think>\nplan\n</think>\n\nans </think>", "stray"),
+        ("<think>\nplan\n</think>\n\n<think>again</think>", "stray"),
+    ):
+        tb, ab, err = parse_thinking_completion(bad)
+        assert tb is None and ab is None and err is not None and expected_err in err
+
+    # 2. Thinking budget penalty & total pre-truncation ramp
+    assert compute_thinking_budget_penalty(0) == pytest.approx(0.0)
+    assert compute_thinking_budget_penalty(512) == pytest.approx(0.0)
+    assert compute_thinking_budget_penalty(768) == pytest.approx(-0.10)
+    assert compute_thinking_budget_penalty(1024) == pytest.approx(-0.20)
+    assert compute_thinking_budget_penalty(2000) == pytest.approx(-0.20)
+
+    assert compute_total_pretrunc_penalty(4224, max_completion_length=4608) == pytest.approx(0.0)
+    assert compute_total_pretrunc_penalty(4416, max_completion_length=4608) == pytest.approx(-0.125)
+    assert compute_total_pretrunc_penalty(4608, max_completion_length=4608) == pytest.approx(-0.25)
+
+    # 3. End-to-end GrpoRewardEngine(enable_thinking=True) decoupled shaping
+    starter = "settings { derivations = 2; }\nlet h = 1.0;\naxiom: F(h);\n"
+    edited = "settings { derivations = 2; }\nlet h = 1.5;\naxiom: F(h);\n"
+    starter_stats = _make_stats(height=2.0, crown_width=1.0, segments=40)
+    good_stats = _make_stats(height=3.0, crown_width=1.0, segments=40)
+    rec = _base_grpo_record(
+        record_id="grpo_think_decoupled",
+        category="param_edit",
+        starter_source=starter,
+        starter_stats=starter_stats,
+        assertions=[
+            StatsRatioVsStarterAssertion(
+                kind="stats_ratio_vs_starter",
+                metric="geometry.height",
+                min_ratio=1.3,
+                role="target",
+            ),
+            StatsRatioVsStarterAssertion(
+                kind="stats_ratio_vs_starter",
+                metric="geometry.crown_width",
+                min_ratio=0.85,
+                max_ratio=1.15,
+                role="preservation",
+            ),
+        ],
+    )
+
+    class _StubWorker:
+        def check(self, source: str, **_: Any) -> Any:
+            ok = "BROKEN" not in source
+            return types.SimpleNamespace(
+                ok=ok, stderr=("" if ok else "error RP0001: syntax error")
+            )
+
+        def stats(self, source: str, **_: Any) -> Any:
+            del source
+            return types.SimpleNamespace(ok=True, stderr="", json_stdout=lambda: good_stats)
+
+    class _StubPool:
+        def close(self) -> None:
+            pass
+
+    def _word_counter(txt: str) -> int:
+        return len(txt.split())
+
+    engine = GrpoRewardEngine(
+        pool=_StubPool(),  # type: ignore[arg-type]
+        max_completion_length=4608,
+        token_counter=_word_counter,
+        enable_thinking=True,
+    )
+    worker = _StubWorker()
+
+    # (a) Healthy 500-word <think> + 2,100-word answer (total 2,600): NO thinking-collapse penalty!
+    think_500 = " ".join(["plan"] * 500)
+    prose_2080 = " ".join(["note"] * 2080)
+    comp_good = f"{think_500}\n</think>\n\n{prose_2080}\n```rp\n{edited}```"
+    bd_good = engine.score_with_worker(worker, rec, comp_good)  # type: ignore[arg-type]
+    assert bd_good.stopped_at is None
+    assert bd_good.think_tokens == 500
+    assert bd_good.answer_tokens <= 2200
+    assert bd_good.think_penalty == pytest.approx(0.0)
+    assert bd_good.concise_bonus == pytest.approx(0.15)
+    assert bd_good.overlong_penalty == pytest.approx(0.0)
+    assert bd_good.reward == pytest.approx(2.00)
+
+    # (b) Bloated 768-word <think> + short answer -> -0.10 think_penalty, keeps +0.15 answer bonus
+    think_768 = " ".join(["plan"] * 768)
+    comp_long_think = f"{think_768}\n</think>\n\nRaised h.\n```rp\n{edited}```"
+    bd_lt = engine.score_with_worker(worker, rec, comp_long_think)  # type: ignore[arg-type]
+    assert bd_lt.think_tokens == 768
+    assert bd_lt.think_penalty == pytest.approx(-0.10)
+    assert bd_lt.concise_bonus == pytest.approx(0.15)
+    assert bd_lt.reward == pytest.approx(1.90)
+
+    # (c) Code fence ONLY inside <think>, none after </think> -> Gate 1 FAIL (-1.00)
+    comp_fence_in_think = f"Draft:\n```rp\n{edited}```\n</think>\n\nLooks done."
+    bd_fit = engine.score_with_worker(worker, rec, comp_fence_in_think)  # type: ignore[arg-type]
+    assert bd_fit.stopped_at == "gate1_extract"
+    assert bd_fit.reward == pytest.approx(GATE1_FAIL_REWARD)
+    assert bd_fit.think_tokens > 0 and bd_fit.answer_tokens > 0
+
+    # (d) Missing </think> -> Gate 1 FAIL (-1.00) AND attributes full tok to think_tokens!
+    unclosed_comp = " ".join(["ramble"] * 120)
+    bd_noclose = engine.score_with_worker(
+        worker, rec, unclosed_comp  # type: ignore[arg-type]
+    )
+    assert bd_noclose.stopped_at == "gate1_extract"
+    assert bd_noclose.reward == pytest.approx(GATE1_FAIL_REWARD)
+    assert bd_noclose.think_tokens == 120
+    assert bd_noclose.answer_tokens == 0
+
+    # (e) Large starter_tokens (3600) + crisp 450-word <think> + 3700-word answer at 4608 ceiling
+    long_starter = " ".join(["let x = 1;"] * 1200)  # 3600 words
+    rec_big = _base_grpo_record(
+        record_id="grpo_think_large_starter",
+        category="param_edit",
+        starter_source=starter,
+        starter_stats=starter_stats,
+        assertions=rec.assertions,
+    )
+    # Count starter as 3600 words via a custom counter to exercise starter-aware eff_full
+    def _big_counter(txt: str) -> int:
+        if txt == starter:
+            return 3600
+        return len(txt.split())
+
+    engine_big = GrpoRewardEngine(
+        pool=_StubPool(),  # type: ignore[arg-type]
+        max_completion_length=4608,
+        token_counter=_big_counter,
+        enable_thinking=True,
+    )
+    think_450 = " ".join(["plan"] * 450)
+    prose_3680 = " ".join(["note"] * 3680)
+    comp_big = f"{think_450}\n</think>\n\n{prose_3680}\n```rp\n{edited}```"
+    bd_big = engine_big.score_with_worker(worker, rec_big, comp_big)  # type: ignore[arg-type]
+    assert bd_big.stopped_at is None
+    assert bd_big.think_tokens == 450
+    assert bd_big.think_penalty == pytest.approx(0.0)
+    assert bd_big.concise_bonus == pytest.approx(0.15)
+    assert bd_big.overlong_penalty == pytest.approx(0.0)
+    assert bd_big.reward == pytest.approx(2.00)
+    del long_starter
+
+    # (f) Compile failure at Gate 2 still preserves think_tokens and answer_tokens for logging!
+    comp_broken = f"{' '.join(['t'] * 40)}\n</think>\n\nFix.\n```rp\nBROKEN\n```"
+    bd_g2 = engine.score_with_worker(worker, rec, comp_broken)  # type: ignore[arg-type]
+    assert bd_g2.stopped_at == "gate2_compile"
+    assert bd_g2.think_tokens == 40
+    assert bd_g2.answer_tokens > 0
+
+
+def test_bp6_grpo_step_alignment_peak_selection_and_checkpoint_staging(tmp_path: Path) -> None:
+    """Verify BP.6 §5.3 step alignment, hardware presets, 25-step peak selection, and staging."""
+    from training.grpo_train import (
+        MERGE_MARKER_FILENAME,
+        compute_optimizer_step,
+        infer_sft_base_model_name,
+        prepare_checkpoint_for_base_load,
+        read_checkpoint_global_step,
+        restore_reward_log_on_resume,
+        run_grpo,
+        select_grpo_hardware_preset,
+        summarize_reward_log_windows,
+        validate_grpo_paths,
+    )
+
+    # 1. compute_optimizer_step: A100-80GB (G=8, ga=8 -> 1) & A100-40GB (G=4, ga=8 -> 2)
+    assert compute_optimizer_step(1, grad_accum=8, num_generations=8) == 1
+    assert compute_optimizer_step(25, grad_accum=8, num_generations=8) == 25
+    assert compute_optimizer_step(150, grad_accum=8, num_generations=8) == 150
+
+    assert compute_optimizer_step(1, grad_accum=8, num_generations=4) == 1
+    assert compute_optimizer_step(2, grad_accum=8, num_generations=4) == 1
+    assert compute_optimizer_step(3, grad_accum=8, num_generations=4) == 2
+    assert compute_optimizer_step(50, grad_accum=8, num_generations=4) == 25
+    assert compute_optimizer_step(51, grad_accum=8, num_generations=4) == 26
+    assert compute_optimizer_step(300, grad_accum=8, num_generations=4) == 150
+
+    # 2. select_grpo_hardware_preset (including realistic reported GiB values)
+    gib = 1024**3
+    with pytest.raises(RuntimeError, match="A100"):
+        select_grpo_hardware_preset(int(22.5 * gib), is_9b=True)
+    p4_l4 = select_grpo_hardware_preset(int(22.5 * gib), is_9b=False)
+    assert (p4_l4["num_generations"], p4_l4["grad_accum"], p4_l4["cli_workers"]) == (4, 4, 4)
+    p9_40 = select_grpo_hardware_preset(int(39.56 * gib), is_9b=True)
+    assert (p9_40["num_generations"], p9_40["grad_accum"], p9_40["cli_workers"]) == (4, 8, 4)
+    p9_80 = select_grpo_hardware_preset(int(79.15 * gib), is_9b=True)
+    assert (p9_80["num_generations"], p9_80["grad_accum"], p9_80["cli_workers"]) == (8, 8, 8)
+
+    # 3. infer_sft_base_model_name (and hex temp path must NOT false-positive as 9B!)
+    d1 = tmp_path / "sft_adapter_dir"
+    d1.mkdir()
+    (d1 / "adapter_config.json").write_text(
+        json.dumps({"base_model_name_or_path": "unsloth/Qwen3.5-9B"}), encoding="utf-8"
+    )
+    assert infer_sft_base_model_name(d1) == "unsloth/Qwen3.5-9B"
+
+    d2 = tmp_path / "merged_marker_dir"
+    d2.mkdir()
+    (d2 / MERGE_MARKER_FILENAME).write_text(
+        json.dumps({"base_model_name_or_path": "unsloth/Qwen3.5-9B"}), encoding="utf-8"
+    )
+    assert infer_sft_base_model_name(d2) == "unsloth/Qwen3.5-9B"
+
+    d3 = tmp_path / "sft_v2_9b" / "final"
+    d3.mkdir(parents=True)
+    assert infer_sft_base_model_name(d3) == "unsloth/Qwen3.5-9B"
+
+    d_hex = tmp_path / "tmp_09b3a" / "final"
+    d_hex.mkdir(parents=True)
+    assert infer_sft_base_model_name(d_hex) == "unsloth/Qwen3.5-4B"
+
+    # 4. summarize_reward_log_windows on G=4, ga=8 (300 batches -> 6 exact 25-step windows)
+    log_path = tmp_path / "grpo_reward_log.jsonl"
+    rows: list[str] = []
+    # Peak at steps 51..75 (window 3 -> checkpoint-75)
+    window_rewards = [0.85, 1.05, 1.32, 1.18, 0.95, 0.88]
+    for batch_num in range(1, 301):
+        step = compute_optimizer_step(batch_num, grad_accum=8, num_generations=4)
+        win = (step - 1) // 25
+        rows.append(
+            json.dumps(
+                {
+                    "batch": batch_num,
+                    "step": step,
+                    "count": 4,
+                    "mean_reward": window_rewards[win],
+                    "mean_p_target": 0.4 + 0.05 * win,
+                    "mean_tokens": 1800.0,
+                    "mean_think_tokens": 220.0 + 10.0 * win,
+                    "anti_cheat_hits": 0,
+                    "gate_outcomes": {"passed_all_gates": 3, "gate2_compile": 1},
+                }
+            )
+        )
+    log_path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    wins, peak = summarize_reward_log_windows(log_path, window_steps=25)
+    assert len(wins) == 6
+    assert [w["checkpoint_name"] for w in wins] == [
+        "checkpoint-25",
+        "checkpoint-50",
+        "checkpoint-75",
+        "checkpoint-100",
+        "checkpoint-125",
+        "checkpoint-150",
+    ]
+    assert all(w["rollouts"] == 200 and w["complete"] for w in wins)
+    assert wins[2]["mean_reward"] == pytest.approx(1.32)
+    assert wins[2]["mean_think_tokens"] == pytest.approx(240.0)
+    assert wins[2]["pass_rate"] == pytest.approx(0.75)
+    assert peak == "checkpoint-75"
+
+    # Restricting available_checkpoints picks best available checkpoint (checkpoint-100)
+    _, peak_avail = summarize_reward_log_windows(
+        log_path, window_steps=25, available_checkpoints=["checkpoint-100", "checkpoint-150"]
+    )
+    assert peak_avail == "checkpoint-100"
+
+    # 4b. Resume pruning after mid-window crash (step 63 -> resume checkpoint-50) & deduplication
+    crash_log = tmp_path / "crash_reward_log.jsonl"
+    crash_rows = [
+        json.dumps({"batch": i, "step": i, "count": 8, "mean_reward": 0.9, "mean_p_target": 0.5})
+        for i in range(1, 64)
+    ]
+    crash_log.write_text("\n".join(crash_rows) + "\n", encoding="utf-8")
+    pruned_last = restore_reward_log_on_resume(crash_log, None, max_step=50)
+    assert pruned_last == 50
+    remaining = [json.loads(ln) for ln in crash_log.read_text(encoding="utf-8").splitlines() if ln]
+    assert len(remaining) == 50 and remaining[-1]["step"] == 50
+
+    # Regression deduplication: simulate stale rows 51..60 overwritten on resume at step 51
+    dup_log = tmp_path / "dup_log.jsonl"
+    dup_rows = [
+        json.dumps(
+            {"batch": i, "step": i, "count": 8, "mean_reward": 0.5, "mean_think_tokens": 100.0}
+        )
+        for i in range(1, 61)
+    ] + [
+        json.dumps(
+            {
+                "batch": 60 + k,
+                "step": 50 + k,
+                "count": 4,
+                "mean_reward": 1.5,
+                "mean_think_tokens": 200.0,
+            }
+        )
+        for k in range(1, 26)
+    ]
+    dup_log.write_text("\n".join(dup_rows) + "\n", encoding="utf-8")
+    dup_wins, dup_peak = summarize_reward_log_windows(dup_log, window_steps=25)
+    assert len(dup_wins) == 3
+    assert dup_wins[2]["rollouts"] == 100  # 25 steps * 4 rollouts (stale 51..60 dropped!)
+    assert dup_wins[2]["mean_reward"] == pytest.approx(1.5)
+    assert dup_wins[2]["mean_think_tokens"] == pytest.approx(200.0)
+    assert dup_peak == "checkpoint-75"
+
+    # Legacy BP.5 log (no "step" field) + non-finite values ignored safely
+    legacy_log = tmp_path / "legacy_log.jsonl"
+    legacy_log.write_text(
+        "\n".join(
+            [
+                json.dumps(
+                    {
+                        "batch": i,
+                        "count": 4,
+                        "mean_reward": (1.1 if i > 25 else 0.7),
+                        "mean_p_target": 0.5,
+                    }
+                )
+                for i in range(1, 51)
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    leg_wins, leg_peak = summarize_reward_log_windows(legacy_log, window_steps=25)
+    assert len(leg_wins) == 2 and leg_peak == "checkpoint-50"
+    assert leg_wins[0]["mean_think_tokens"] is None
+
+    # 5. prepare_checkpoint_for_base_load copies ONLY adapter files (omits text-only tokenizer
+    #    config & optimizer states so merged_sft_base_dir's full multimodal processor is kept!)
+    merged_base = tmp_path / "merged_sft_base"
+    merged_base.mkdir()
+    (merged_base / "config.json").write_text("{}\n", encoding="utf-8")
+    (merged_base / "model.safetensors").write_bytes(b"bf16_weights")
+
+    ckpt_src = tmp_path / "checkpoint-75"
+    ckpt_src.mkdir()
+    (ckpt_src / "adapter_config.json").write_text(
+        json.dumps({"r": 32, "lora_alpha": 64, "base_model_name_or_path": "/content/stale_path"}),
+        encoding="utf-8",
+    )
+    (ckpt_src / "adapter_model.safetensors").write_bytes(b"lora_75")
+    (ckpt_src / "tokenizer_config.json").write_text('{"padding_side": "left"}\n', encoding="utf-8")
+    (ckpt_src / "trainer_state.json").write_text('{"global_step": 75}\n', encoding="utf-8")
+    (ckpt_src / "optimizer.pt").write_bytes(b"huge_optimizer_state")
+    (ckpt_src / "scheduler.pt").write_bytes(b"sched")
+
+    assert read_checkpoint_global_step(ckpt_src) == 75
+    staged = prepare_checkpoint_for_base_load(
+        ckpt_src, merged_sft_base_dir=merged_base, staging_dir=tmp_path / "staging"
+    )
+    staged_cfg = json.loads((staged / "adapter_config.json").read_text(encoding="utf-8"))
+    assert staged_cfg["base_model_name_or_path"] == str(merged_base.resolve())
+    assert (staged / "adapter_model.safetensors").is_file()
+    assert not (staged / "tokenizer_config.json").exists()
+    assert not (staged / "optimizer.pt").exists()
+    assert not (staged / "scheduler.pt").exists()
+    # Original checkpoint untouched!
+    orig_cfg = json.loads((ckpt_src / "adapter_config.json").read_text(encoding="utf-8"))
+    assert orig_cfg["base_model_name_or_path"] == "/content/stale_path"
+
+    # validate_grpo_paths rejects merge_bf16_dir overlapping output_dir
+    with pytest.raises(ValueError, match="must not equal or overlap --output-dir"):
+        validate_grpo_paths(
+            sft_adapter=d1,
+            merged_sft_dir=None,
+            merge_bf16_dir=tmp_path / "grpo_out" / "merged",
+            output_dir=tmp_path / "grpo_out",
+        )
+
+    # 6. Parser / validation checks for --export-checkpoint vs --grpo-jsonl
+    missing_both = build_grpo_parser().parse_args(["--sft-adapter", str(d1), "--output-dir", "out"])
+    with pytest.raises(ValueError, match="--grpo-jsonl is required"):
+        run_grpo(missing_both)
+
+    exp_no_merge = build_grpo_parser().parse_args(
+        [
+            "--sft-adapter",
+            str(d1),
+            "--output-dir",
+            "out",
+            "--export-checkpoint",
+            str(ckpt_src),
+        ]
+    )
+    with pytest.raises(ValueError, match="--export-checkpoint requires --merge-bf16-dir"):
+        run_grpo(exp_no_merge)
