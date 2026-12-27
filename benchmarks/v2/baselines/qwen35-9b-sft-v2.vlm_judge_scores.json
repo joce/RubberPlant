@@ -1,0 +1,890 @@
+{
+  "schema_version": 1,
+  "judged_at_utc": "2026-12-26T15:07:44.194553+00:00",
+  "suite": "full",
+  "model": "Qwen3.5-9B-sft_v2_9b-Q4_K_M",
+  "provider": "openai_compat",
+  "git_sha": "52388a7ea11731488d580a9dc0a4a76624eb91c2",
+  "prompt_pack_sha256": "d6f9078a6d831ac0d2797efea0f9ecb6792e292f64688fa15ab3bead59dd0fa4",
+  "benchmark_sha256": "e9c045a0a952e73c5075de73e7badb9b33736dfaae2a62ea6961dbe28115dd60",
+  "candidate_config_sha256": "5ec34aa7d65137352fd4ba5ef8d3f3110f85a6cab0d4407468f867d19c366469",
+  "judge_model": "gemini-4-hydrogen",
+  "judge_provider": "gemini",
+  "judge_thinking_level": "medium",
+  "judge_temperature": 0.0,
+  "judge_max_tokens": 4096,
+  "judge_prompt_sha256": "7d530034d0c5dcf78b092c557b8e9cd2679a496519c5a719c42817610c82525e",
+  "visual_anchors_sha256": "3f22b2b93c0d78956a098726fa88556c57261dc63172f15c359d11bbae4702d0",
+  "summary": {
+    "overall": {
+      "judged_count": 45,
+      "rendered_count": 40,
+      "skipped_failed_count": 5,
+      "botanical_plausibility": 3.2667,
+      "instruction_fidelity": 2.6444,
+      "fullness_and_organs": 3.3111,
+      "composite": 3.0741,
+      "rendered_composite": 3.3333,
+      "total_input_tokens": 192498,
+      "total_output_tokens": 29415,
+      "total_cached_tokens": 0,
+      "estimated_usd": 0.509357
+    },
+    "by_category": {
+      "param_edit": {
+        "judged_count": 15,
+        "rendered_count": 15,
+        "skipped_failed_count": 0,
+        "botanical_plausibility": 4.0,
+        "instruction_fidelity": 3.0,
+        "fullness_and_organs": 4.0,
+        "composite": 3.6667,
+        "rendered_composite": 3.6667,
+        "total_input_tokens": 77930,
+        "total_output_tokens": 10350,
+        "total_cached_tokens": 0,
+        "estimated_usd": 0.194519
+      },
+      "struct_edit": {
+        "judged_count": 15,
+        "rendered_count": 14,
+        "skipped_failed_count": 1,
+        "botanical_plausibility": 3.7333,
+        "instruction_fidelity": 2.6667,
+        "fullness_and_organs": 3.7333,
+        "composite": 3.3778,
+        "rendered_composite": 3.5476,
+        "total_input_tokens": 72651,
+        "total_output_tokens": 10968,
+        "total_cached_tokens": 0,
+        "estimated_usd": 0.191236
+      },
+      "generation": {
+        "judged_count": 15,
+        "rendered_count": 11,
+        "skipped_failed_count": 4,
+        "botanical_plausibility": 2.0667,
+        "instruction_fidelity": 2.2667,
+        "fullness_and_organs": 2.2,
+        "composite": 2.1778,
+        "rendered_composite": 2.6061,
+        "total_input_tokens": 41917,
+        "total_output_tokens": 8097,
+        "total_cached_tokens": 0,
+        "estimated_usd": 0.123602
+      }
+    }
+  },
+  "scores": {
+    "param_fir_wider_crown": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "composite": 4.0,
+      "rationale": "Pyramidal fir crown is visibly widened across whorl tiers with height preserved, though width (+34.3%) is just under 35%.",
+      "specimen_sha256": "3dbe7027a2c77d3269201ae6b705b481b6e7faf8f43c3ffea78585acd4b90857",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5185,
+        "output_tokens": 813,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.013875,
+      "latency_ms": 8391.0
+    },
+    "param_fir_narrower_spire": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 4,
+      "composite": 3.6667,
+      "rationale": "Natural fir architecture and dense 3D foliage are preserved; crown width narrowed by 23.7% at constant height, just short of the 25% target.",
+      "specimen_sha256": "387e1788b7ff0b55bf11a16f02333c414b8fa0b055166d13179b533324671c2e",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5194,
+        "output_tokens": 666,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.012786,
+      "latency_ms": 7062.0
+    },
+    "param_apple_wider_vase": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 4,
+      "composite": 3.3333,
+      "rationale": "The final apple tree retains natural branching and lush 3D foliage with apples, but its crown narrowed by 16.6% instead of widening as requested.",
+      "specimen_sha256": "e5f7ab3c2b702f975f36fd9b08878acfec7298bccf0a3428421f664bf594d3db",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5169,
+        "output_tokens": 676,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.012823,
+      "latency_ms": 8140.0
+    },
+    "param_apple_thick_trunk": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "composite": 4.0,
+      "rationale": "The trunk is noticeably thicker (+68.3%) while preserving the apple tree's height, crown width, and full 3D foliage and fruit.",
+      "specimen_sha256": "e57d73233a928ab88205aa8567e4eac09585f7d4390dc98aaae7b15be89975b9",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5183,
+        "output_tokens": 625,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.012462,
+      "latency_ms": 9813.0
+    },
+    "param_wisteria_longer_racemes": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 4,
+      "composite": 3.6667,
+      "rationale": "Grounded wisteria pergola with clean foliage and racemes; height and grounding targets are met, though width (+24.5%) and segment length (+8.6%) fall slightly short of the requested thresholds.",
+      "specimen_sha256": "7f502404cfcde141bf6e27077595972288d2379f80d3c82e8a1ab14f1b9eface",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5201,
+        "output_tokens": 562,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.012016,
+      "latency_ms": 7344.0
+    },
+    "param_azalea_compact_mound": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "composite": 4.0,
+      "rationale": "Meets all size and aspect ratio constraints while preserving dense foliage and 5-petal blooms, with minor horizontal layering visible in side views.",
+      "specimen_sha256": "59a4dc9e173c8cc79e7be95ab609e9da67ef19913f516e355c966822ec1e974f",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5230,
+        "output_tokens": 698,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.01308,
+      "latency_ms": 7328.0
+    },
+    "param_banana_tall_broad": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 4,
+      "composite": 3.6667,
+      "rationale": "Natural multi-stem banana clump with lush 3D foliage grounded at y=0, achieving +53.9% width but falling short of the +25% height target at +16.5%.",
+      "specimen_sha256": "16bbe65cbbe6b62f1c7789f2d01582e2cd3df93dbb5d62e7b887784eb2d8b4de",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5173,
+        "output_tokens": 681,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.012867,
+      "latency_ms": 8953.0
+    },
+    "param_hartstongue_dense_rosette": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 4,
+      "composite": 3.6667,
+      "rationale": "Natural rosette form with fuller, wider fronds, though crown width barely increased (+1.5%) and frond count fell slightly short of the target.",
+      "specimen_sha256": "6479de17ab926d86aea4e070ffd6abb313cc871a6eff416e98a9697d09859419",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5208,
+        "output_tokens": 746,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.013407,
+      "latency_ms": 11265.0
+    },
+    "param_papyrus_tall_fireworks": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "composite": 4.0,
+      "rationale": "The papyrus clump achieves the requested height (+28.7%) and crown width (+26.3%) increases while maintaining clean culms, bracts, and balanced 3D umbels.",
+      "specimen_sha256": "77ab175e141fb423c744155c853f540b094d9cbf3ba1f7ac7faf0d9447047ac5",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5193,
+        "output_tokens": 669,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.012807,
+      "latency_ms": 8671.0
+    },
+    "param_umbel_wide_denser": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 4,
+      "composite": 3.6667,
+      "rationale": "Natural umbellifer form and 3D floret density, but crown_width stayed at 3.08 (+0.2%) instead of broadening >=1.20x despite meeting the +50% polygon increase.",
+      "specimen_sha256": "cd14a55ef8e5544ce83fc7cf0168f14bd9c2bcae35d0a6b82529794c26724fd4",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5207,
+        "output_tokens": 717,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.013188,
+      "latency_ms": 8593.0
+    },
+    "param_gourd_sprawl_big_fruit": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 4,
+      "composite": 3.6667,
+      "rationale": "The gourds are clearly enlarged while keeping the ground-hugging squash habit, but the vine failed to sprawl 25% wider.",
+      "specimen_sha256": "6ffe6f13c6421ce31b1fe1c4124dc3579ea8d4b31d3aa5391dfaaa4f2bfc2b30",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5193,
+        "output_tokens": 639,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.012582,
+      "latency_ms": 8141.0
+    },
+    "param_mangrove_deeper_roots": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 4,
+      "composite": 3.3333,
+      "rationale": "The mangrove has natural stilt roots and a full 3D crown, but the requested feeder root extension was not applied, leaving the geometry unchanged.",
+      "specimen_sha256": "0a0df3fb06231614ea73fcdf272c7cf3fa1efe3a905fdb6a5f006f1adba384f0",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5195,
+        "output_tokens": 616,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.012412,
+      "latency_ms": 7954.0
+    },
+    "param_olive_thick_broad": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 4,
+      "composite": 3.6667,
+      "rationale": "The twisted trunk is noticeably thicker (+33.3% width_max) with lush 3D foliage and preserved olives, but crown_width slightly shrank (-3.2%) instead of widening by >=1.25x.",
+      "specimen_sha256": "1821450713326931343245729b86198c19bc59fcceb42ca4d2c8da9f3f752d86",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5207,
+        "output_tokens": 782,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.013676,
+      "latency_ms": 8328.0
+    },
+    "param_oak_wider_crown": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 4,
+      "composite": 3.3333,
+      "rationale": "Natural oak form and 3D foliage volume are preserved, but crown width increased by only 2% instead of the requested 35%.",
+      "specimen_sha256": "6325c9176c14410f872d449c65d3ef1db2bad340011edc3e7f6c3acc02e5b37b",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5176,
+        "output_tokens": 642,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.012579,
+      "latency_ms": 9172.0
+    },
+    "param_pine_steeper_droop": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 4,
+      "composite": 3.3333,
+      "rationale": "Natural pine form and 3D foliage volume, but branches angled upward instead of drooping, raising center_of_mass[1] rather than lowering it.",
+      "specimen_sha256": "41ec6bbece7522a92b67baddd55504aae3869cfef5b80c2629a83cda501f5441",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5216,
+        "output_tokens": 818,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.013959,
+      "latency_ms": 9219.0
+    },
+    "struct_fir_stochastic": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "composite": 1.0,
+      "rationale": "failed compile/budget/render gate",
+      "specimen_sha256": "354a37e66e3f3db4635be81eb9147ce734db7c8ab7031a4089112bd867449b8e",
+      "final_ok": false,
+      "skipped_api": true,
+      "attempts": 0,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.0,
+      "latency_ms": 0.0
+    },
+    "struct_apple_stochastic": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 4,
+      "composite": 3.3333,
+      "rationale": "The apple tree has natural branching and lush foliage with apples, but the final model is virtually unchanged from the starter.",
+      "specimen_sha256": "e07606f42e517447fd9b468bdb31191565490b9f01da7267e783889def394e4c",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5178,
+        "output_tokens": 769,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.013534,
+      "latency_ms": 12703.0
+    },
+    "struct_umbel_poly_to_cup_gc": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 4,
+      "composite": 3.3333,
+      "rationale": "The plant is unchanged from the starter (polygons=3600, gcs=144), missing the requested GC edit while retaining good overall form.",
+      "specimen_sha256": "916a2af17d8dc64cf3ee462b3f22e4d385653b8513d2f5d57620c44206421faf",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5172,
+        "output_tokens": 730,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.013233,
+      "latency_ms": 9344.0
+    },
+    "struct_papyrus_add_subrays": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 4,
+      "composite": 3.3333,
+      "rationale": "Strong botanical form and lush 3D volume, but the starter geometry and branch order are completely unchanged, missing the requested edit.",
+      "specimen_sha256": "b2fa1882cfcb1151803ead00e4aaee7c1aedd04a31f7a1a956a945f0aecc454e",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5181,
+        "output_tokens": 736,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.013291,
+      "latency_ms": 8156.0
+    },
+    "struct_fir_crown_prune_qp": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "composite": 4.0,
+      "rationale": "Spatial pruning cleanly tightens the fir's outer crown while preserving height and 3D needle fullness, with only a minor bare gap near the apex.",
+      "specimen_sha256": "d5c30a0626a6c0892233f0fc5aca7d75605126323b8196d9d1182af8732a2205",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5216,
+        "output_tokens": 992,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.015264,
+      "latency_ms": 11156.0
+    },
+    "struct_apple_add_fn_taper": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "composite": 4.0,
+      "rationale": "The refactored apple tree preserves the starter's proportions, organ counts, natural branching, and lush foliage-and-fruit volume across all views.",
+      "specimen_sha256": "000b25e134c603ecd7d517b7ea4d809210d172437b4cfbd2e4e82ab1963ec5f7",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5183,
+        "output_tokens": 563,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.011997,
+      "latency_ms": 7672.0
+    },
+    "struct_banana_add_stochastic": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 4,
+      "composite": 3.3333,
+      "rationale": "Strong banana clump form and foliage, though the final specimen is virtually unchanged from the starter.",
+      "specimen_sha256": "c53b6f978aad59c385526f27cfefdb3120dcca8c8a815b01f4edd0e9afb46662",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5156,
+        "output_tokens": 831,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.013966,
+      "latency_ms": 8891.0
+    },
+    "struct_hartstongue_add_as_seasonal": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 4,
+      "composite": 3.3333,
+      "rationale": "The final specimen is visually and geometrically identical to the starter, missing the requested visual styling, though the rosette itself has natural posture and clean 3D frond volume.",
+      "specimen_sha256": "f604f5dceacd89649595f4d55a3554876a81007d4eaf946cb51ba7d90db9f483",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5159,
+        "output_tokens": 842,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.014054,
+      "latency_ms": 8328.0
+    },
+    "struct_mangrove_add_stochastic_roots": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "composite": 4.0,
+      "rationale": "Preserves the elevated crown and y<=0 feeder root transition while introducing subtle stochastic variation in root density and branching.",
+      "specimen_sha256": "093c6b695f7fc250c385d937e921ec6b3d62d87762d2ff3aa9e64af8679da07a",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5216,
+        "output_tokens": 685,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.012962,
+      "latency_ms": 8843.0
+    },
+    "struct_oak_add_secondary_twigs": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "composite": 4.0,
+      "rationale": "Preserves the oak's flared trunk and boughs while adding higher-order twigs and denser foliage with good 3D volume, though the visual change is subtle.",
+      "specimen_sha256": "93077a2a2f05a10daf65bc81cd90a3f901dbf03e4f69c475ed0864ea6c6f1f98",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5217,
+        "output_tokens": 945,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.014913,
+      "latency_ms": 9672.0
+    },
+    "struct_oak_poly_to_contourcup": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 3,
+      "composite": 3.6667,
+      "rationale": "Preserves the oak's natural trunk and branching scaffold while converting all polygon leaves to 3D generalized cylinders, though the smaller leaves leave the crown slightly sparser.",
+      "specimen_sha256": "fdbf30c3d2c3e37c3700c9c635d74f5b065242b8e5c553ad7f707d2ec6c3d9dd",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5232,
+        "output_tokens": 658,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.012783,
+      "latency_ms": 7187.0
+    },
+    "struct_willow_ground_prune_qp": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 4,
+      "composite": 3.0,
+      "rationale": "The final model is identical to the starter, failing to stop the curtains near ground clearance despite good 3D weeping volume.",
+      "specimen_sha256": "13c451b76d33d908deaf868ea05d6eab4af9799e4df6ef8a26abe7df4cb743d2",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5184,
+        "output_tokens": 811,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.013858,
+      "latency_ms": 14953.0
+    },
+    "struct_shrub_stochastic_as_berries": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 4,
+      "composite": 3.3333,
+      "rationale": "The shrub maintains natural branching and lush 3D foliage, but the final model is virtually unchanged from the starter with zero generalized-cylinder berries added.",
+      "specimen_sha256": "07b8377c66e72529d2f9b8c4a36a75e3da2bba32e7616cbbddc45b366f905aef",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5180,
+        "output_tokens": 691,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.012953,
+      "latency_ms": 7625.0
+    },
+    "struct_pine_add_fn_cones": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 4,
+      "composite": 3.3333,
+      "rationale": "The final model is identical to the starter with no pine cones added, though the preserved pine tree has good 3D form and needle tufts.",
+      "specimen_sha256": "b212cecbaa206e1b0856a1f755642d1560d6e61459632ea87d95bc54f4b8edd9",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5173,
+        "output_tokens": 789,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.013677,
+      "latency_ms": 12657.0
+    },
+    "struct_vine_box_prune_qp": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 4,
+      "composite": 3.6667,
+      "rationale": "Pruning trims outer vine shoots while preserving arbor branching, though crown width (7.11) still exceeds the 6.2 target.",
+      "specimen_sha256": "0ba53556aa9620c6c67440eb6455f85834b34a6c41dcce153723706dc102d484",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 5204,
+        "output_tokens": 926,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.014751,
+      "latency_ms": 9235.0
+    },
+    "gen_flattop_acacia": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 3,
+      "composite": 3.0,
+      "rationale": "Woody trunk and spreading boughs meet most proportions, though stepped taper, slight cross-like symmetry, and sparse clustered foliage weaken the flat-topped umbrella canopy.",
+      "specimen_sha256": "88568096f4f89b2ba9ff0073d5925eafce2b5c86653d35230243b588e58e7fc4",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3818,
+        "output_tokens": 810,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.011802,
+      "latency_ms": 8828.0
+    },
+    "gen_sword_fern_gc": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "composite": 1.0,
+      "rationale": "failed compile/budget/render gate",
+      "specimen_sha256": "291a8b91a879958ca6442d09235d20bb2904d80ca242afb14b34fc71a5b5a3ba",
+      "final_ok": false,
+      "skipped_api": true,
+      "attempts": 0,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.0,
+      "latency_ms": 0.0
+    },
+    "gen_cascade_bonsai": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 2,
+      "composite": 2.0,
+      "rationale": "Planar arching trunk with abrupt taper, no plunge below y=0, and sparse foliage instead of layered pads.",
+      "specimen_sha256": "dae6cdc5e31d26b76a72bdd36681ee02236fc7edd9f871a8dc8b315c211708fe",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3805,
+        "output_tokens": 657,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.010635,
+      "latency_ms": 8188.0
+    },
+    "gen_fan_palm_crown": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 2,
+      "composite": 2.0,
+      "rationale": "Produces a thin, bare arching stem with tiny sparse leaves instead of a fan palm with a radiating 3D crown.",
+      "specimen_sha256": "61b5b01319b7e0b7197c5011a9535088f84a22d3b143dfb31e195f8b7d07abec",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3784,
+        "output_tokens": 631,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.010408,
+      "latency_ms": 8093.0
+    },
+    "gen_flowering_azalea_bush": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "composite": 3.6667,
+      "rationale": "Low rounded shrub with good 3D volume and dense foliage, though lower branches clip below the ground plane and flowers appear somewhat narrow.",
+      "specimen_sha256": "8b852cf30571c7a9622796f209bbdcf763ca0ca10c2c9eb225ed40aa43ebcdb6",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3827,
+        "output_tokens": 835,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.012003,
+      "latency_ms": 8547.0
+    },
+    "gen_bamboo_grove": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 2,
+      "composite": 2.0,
+      "rationale": "Culms splay too widely with sparse tip-only leaves, missing upright aspect ratio, jointed nodes, and whorled side twigs.",
+      "specimen_sha256": "609463645e15c7c3eb901cf84fe1bfdeafc8255fd425cf2ef58ca00313f147a0",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3801,
+        "output_tokens": 698,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.010937,
+      "latency_ms": 8875.0
+    },
+    "gen_saguaro_cactus": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "composite": 1.0,
+      "rationale": "failed compile/budget/render gate",
+      "specimen_sha256": "abc9f65576d1dbfde691ddb98ead3e5e101a2c1c443dc8d5cb60eea025cd4451",
+      "final_ok": false,
+      "skipped_api": true,
+      "attempts": 0,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.0,
+      "latency_ms": 0.0
+    },
+    "gen_tulip_bouquet": {
+      "botanical_plausibility": 3,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 3,
+      "composite": 3.0,
+      "rationale": "Seven upright stems with 3D cupped blossoms meet structural constraints, but basal clasping leaves are missing and blossoms are green.",
+      "specimen_sha256": "bd21052a9afb336267199261541929c73faea9bc8d0134c3a5388a158532e042",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3803,
+        "output_tokens": 878,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.01229,
+      "latency_ms": 8171.0
+    },
+    "gen_taproot_system": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 2,
+      "composite": 2.0,
+      "rationale": "The model grows upward above y=0 instead of plunging below ground as requested, forming a narrow, stiffly segmented axis with sparse stubby branches.",
+      "specimen_sha256": "f94c94d838d3f188cee821a8a43100c0bd231655bdd930fc96ec67054f26cf42",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3824,
+        "output_tokens": 778,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.011571,
+      "latency_ms": 12687.0
+    },
+    "gen_clipped_dome_topiary": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 2,
+      "fullness_and_organs": 3,
+      "composite": 2.3333,
+      "rationale": "The shrub forms a flat, hollow ring with radial center spokes and below-ground foliage rather than a dense hemispherical topiary, missing the target aspect ratio.",
+      "specimen_sha256": "f2255c529c71c50865b494d2128a2877c54e585d97466af8c22cef86d6497626",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3820,
+        "output_tokens": 502,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.009495,
+      "latency_ms": 7390.0
+    },
+    "gen_orchid_raceme": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 2,
+      "composite": 2.3333,
+      "rationale": "The stem over-coils into a full loop below the ground plane with leaves along its length, and the planar layout with simple yellow organs only partially realizes an orchid raceme.",
+      "specimen_sha256": "ba29daa701f56e44cac04b1ba265d6bb54655c8a114ab85c1e187ebd196473ae",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3811,
+        "output_tokens": 778,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.011551,
+      "latency_ms": 7813.0
+    },
+    "gen_baobab_tree": {
+      "botanical_plausibility": 2,
+      "instruction_fidelity": 3,
+      "fullness_and_organs": 2,
+      "composite": 2.3333,
+      "rationale": "Stepped, gapped trunk rings and a tiny spiky crown tuft lack organic baobab form and gnarled limbs, despite meeting height and width targets.",
+      "specimen_sha256": "a13b47843daf9724f5786d98b8ce095aceb5441ae891adae9f64c20e92cc8457",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3811,
+        "output_tokens": 726,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.011161,
+      "latency_ms": 9375.0
+    },
+    "gen_fruiting_vine_trellis": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "composite": 1.0,
+      "rationale": "failed compile/budget/render gate",
+      "specimen_sha256": "17a33c11a443e9796eec701a9a2ff3fc6f482baedf3fbf8975eb7dbe8b7ce0f3",
+      "final_ok": false,
+      "skipped_api": true,
+      "attempts": 0,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.0,
+      "latency_ms": 0.0
+    },
+    "gen_windswept_coastal_pine": {
+      "botanical_plausibility": 4,
+      "instruction_fidelity": 4,
+      "fullness_and_organs": 4,
+      "composite": 4.0,
+      "rationale": "Strong wind-swept lean and asymmetric branching meet all prompt constraints with dense, well-distributed needle clusters, though some upper sub-branches appear slightly stiff.",
+      "specimen_sha256": "36433fbbd523d39faa4eaa78b0235c208dbec112c9cd0e96fd559d57af265bd8",
+      "final_ok": true,
+      "skipped_api": false,
+      "attempts": 1,
+      "usage": {
+        "input_tokens": 3813,
+        "output_tokens": 804,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.011749,
+      "latency_ms": 7906.0
+    },
+    "gen_stochastic_winter_birch": {
+      "botanical_plausibility": 1,
+      "instruction_fidelity": 1,
+      "fullness_and_organs": 1,
+      "composite": 1.0,
+      "rationale": "failed compile/budget/render gate",
+      "specimen_sha256": "1ed18ad256a980baeb4007587298a46a12588787df3589f05bced2b8b5cda1fd",
+      "final_ok": false,
+      "skipped_api": true,
+      "attempts": 0,
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cached_tokens": 0
+      },
+      "estimated_usd": 0.0,
+      "latency_ms": 0.0
+    }
+  }
+}

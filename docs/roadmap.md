@@ -11,7 +11,7 @@ Version numbers below 1.0 are notional. What matters is the milestones and their
 | 0.3 | ABOP Chapters 4–6 & Ch 8 L-system closeout; budgets/`stats`; 3D GPU viewer; `BP.3.5`; `batch --json` (**ABOP L-system coverage complete**) | ✅ released |
 | `BP.4` | Zero-training AI harness, 67-family botanical corpus, frozen `benchmarks/v2/`, calibrated VLM judge & `4C` CMA-ES baselines | ✅ complete ([`bp4-v2-baseline-report.md`](bp4-v2-baseline-report.md)) |
 | `BP.5` | Synthetic dataset generation (`RubberPlant.Synth`), `165`-species `synth_corpus/`, and local `Qwen3.5-4B` Model v1 SFT + Native AOT GRPO | ✅ complete ([`bp5-v1-eval-report.md`](bp5-v1-eval-report.md)) |
-| `BP.6` | Model v2: Turn-1 best-of-$K$ (`#83`), grounded `<think>` scratchpad dataset, and local `Qwen3.5-9B` SFT + peak-selected GRPO | 🚧 spec ([`bp6-model-v2.md`](bp6-model-v2.md)) |
+| `BP.6` | Model v2: Turn-1 best-of-$K$ (`#83`), grounded `<think>` scratchpad dataset, and local `Qwen3.5-9B` SFT + peak-selected GRPO | ✅ complete ([`bp6-v2-eval-report.md`](bp6-v2-eval-report.md)) |
 | 1.0 | L-Py / lpfg-level capability, including scripting (post-Model v2) | planned |
 
 ## 0.1: Chapter 1 ✅
@@ -75,9 +75,14 @@ With `v0.3` and the Chapter 8 closeout, **100% of ABOP's string L-system chapter
 - ✅ Pure F# `src/RubberPlant.Synth` (`PrettyPrint.fs`, 17 deterministic `SplitMix64` mutators, `fmt`/`mutate` CLI & `batch --json`, Linux Native AOT parity) and `165` new `train`-only `synth_corpus/` archetypes (`210` total train topologies) plus frozen 15-task `benchmarks/v2/gen_unseen.json`.
 - ✅ Leakage-proof multi-turn SFT/GRPO pipeline (`ml/src/rubberplant_ai/synth/`, `ml/training/`), local RTX 4070 `Qwen3.5-0.8B` smoke test, and Colab bf16 language-only LoRA SFT (`sft_v1b_210`, `sft_v1c_210`) + Native AOT GRPO (`grpo_v1`) on `Qwen3.5-4B` under \$3.51 total external API spend ([`bp5-v1-eval-report.md`](bp5-v1-eval-report.md)).
 
-## Next: Model v2 (`BP.6`) & `1.0`
+## Model v2 (`BP.6`) ✅
 
-In progress is **`BP.6` (Model v2)** ([`bp6-model-v2.md`](bp6-model-v2.md)): Turn-1 best-of-$K$ verification (`#83`, landed), grounded bounded `<think>` scratchpads with quantitative Turn-2 Critique verification, and `Qwen3.5-9B` bf16 LoRA SFT + peak-selected GRPO running locally at `Q4_K_M` on RTX 4070 (`8 GB` VRAM). Following Model v2 is `1.0`:
+- ✅ Opt-in Turn-1 early-exit best-of-$K$ verification (`--draft-candidates K`, `#83`), grounded bounded `<think>` synthetic dataset pipeline (`bp6_v2_9b`, `#85`), and `--enable-thinking` Qwen3.5 Jinja loss masking + peak-selected Native AOT GRPO training harness (`#86`).
+- ✅ Trained `Qwen/Qwen3.5-9B` bf16 language-only LoRA SFT (`sft_v2_9b`, Colab G4 96 GB) + peak-selected Native AOT GRPO (`grpo_v2_9b_step75`, Colab A100-40GB), evaluated 100% locally on RTX 4070 (`Q4_K_M` + base `mmproj-BF16.gguf`, `6,987 MiB` VRAM, \$0 inference) under \$1.25 total external API spend ([`bp6-v2-eval-report.md`](bp6-v2-eval-report.md)).
+
+## Next: `1.0` (Scripting & Model v3)
+
+Following Model v2 is `1.0` (and future Model v3 work building on [`bp6-v2-eval-report.md`](bp6-v2-eval-report.md#7-actionable-recommendations-for-model-v3)):
 
 Feature parity with L-Py / lpfg, including scripting: an extension point where
 expression evaluation can call host functions, in the spirit of lpfg's

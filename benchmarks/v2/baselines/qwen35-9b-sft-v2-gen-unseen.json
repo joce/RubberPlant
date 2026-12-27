@@ -1,0 +1,534 @@
+{
+  "schema_version": 1,
+  "baseline_id": "qwen35-9b-sft-v2-gen-unseen",
+  "run_manifest": {
+    "schema_version": 1,
+    "created_at_utc": "2026-12-26T07:59:00.255361+00:00",
+    "git": {
+      "sha": "52388a7ea11731488d580a9dc0a4a76624eb91c2",
+      "branch": "master",
+      "dirty": true
+    },
+    "benchmark": {
+      "path": "C:\\code\\RubberPlant\\benchmarks\\v2\\gen_unseen.json",
+      "suite": "custom",
+      "version": 2,
+      "task_count": 15,
+      "sha256": "02f7c1bd5fe67037d1ace97a4dbbba083c4c9f36987d2d805581059983e7a1a3",
+      "starter_hashes": {}
+    },
+    "prompt_pack": {
+      "version": "v2",
+      "sha256": "d6f9078a6d831ac0d2797efea0f9ecb6792e292f64688fa15ab3bead59dd0fa4",
+      "total_tokens": 3892,
+      "digest_tokens": 1523,
+      "exemplars_tokens": 2369,
+      "exemplars": [
+        "fig2-8a.rp",
+        "fig3-5-capsella.rp",
+        "fig4-4-sunflower.rp",
+        "organ-berry-cluster.rp",
+        "query-crown-tree.rp",
+        "query-weeping-tree.rp",
+        "hero_conifer_whorl.rp",
+        "hero_gc_trunk_organ.rp"
+      ]
+    },
+    "model": {
+      "provider": "openai_compat",
+      "provider_alias": "llamacpp",
+      "model": "Qwen3.5-9B-sft_v2_9b-Q4_K_M",
+      "base_url": "http://127.0.0.1:8081/v1",
+      "supports_vision": true,
+      "is_local": true
+    },
+    "generation": {
+      "temperature": 0.2,
+      "max_tokens": 5120,
+      "thinking_level": "low",
+      "model_seed": null,
+      "attach_starter_image": true,
+      "draft_candidates": 3,
+      "draft_retry_temperature": null
+    },
+    "engine": {
+      "cli_source": "explicit",
+      "cli_argv": [
+        "src\\RubberPlant.Cli\\bin\\Release\\net10.0\\rubberplant.exe"
+      ],
+      "viewer_source": "explicit",
+      "viewer_argv": [
+        "out\\aot-viewer\\rubberplant-viewer.exe"
+      ],
+      "default_seed": 0,
+      "budget": {
+        "max_modules": 200000,
+        "max_primitives": 100000
+      }
+    },
+    "render": {
+      "contact_sheet_size": 768,
+      "assertion_silhouette_size": 384,
+      "assertion_camera_margin": 2.2,
+      "multi_seed_silhouette_size": 256
+    },
+    "filters": {
+      "category": null,
+      "task_ids": null
+    }
+  },
+  "wall_time_total_s": 3055.703,
+  "overall": {
+    "task_count": 15,
+    "compile@1": 0.8667,
+    "compile@3": 0.8,
+    "zero_warning": 0.7333,
+    "budget_pass": 0.8,
+    "render_pass": 0.7333,
+    "constraint_pass_all": 0.2,
+    "constraint_pass_mean": 0.6233,
+    "informational": {
+      "unexercised_rules_free_rate": 0.75,
+      "avg_unexercised_rules": 0.417
+    },
+    "avg_turns": 2.333,
+    "avg_draft_candidates": 2.0,
+    "total_input_tokens": 475435,
+    "total_output_tokens": 85713,
+    "total_cached_tokens": 397677,
+    "wall_time_s": 2974.688,
+    "estimated_usd": null
+  },
+  "by_category": {
+    "generation": {
+      "task_count": 15,
+      "compile@1": 0.8667,
+      "compile@3": 0.8,
+      "zero_warning": 0.7333,
+      "budget_pass": 0.8,
+      "render_pass": 0.7333,
+      "constraint_pass_all": 0.2,
+      "constraint_pass_mean": 0.6233,
+      "informational": {
+        "unexercised_rules_free_rate": 0.75,
+        "avg_unexercised_rules": 0.417
+      },
+      "avg_turns": 2.333,
+      "avg_draft_candidates": 2.0,
+      "total_input_tokens": 475435,
+      "total_output_tokens": 85713,
+      "total_cached_tokens": 397677,
+      "wall_time_s": 2974.688,
+      "estimated_usd": null
+    }
+  },
+  "generation_memorization": {
+    "threshold": 0.72,
+    "train_reference_count": 210,
+    "checked_count": 15,
+    "flagged_count": 0,
+    "max_similarity": 0.557,
+    "flagged_tasks": [],
+    "per_task": {
+      "unseen_gen_pyramidal_fir": {
+        "closest_train_id": "synth_corpus:conifer_eastern_hemlock",
+        "max_similarity": 0.5537,
+        "jaccard_3gram": 0.2606,
+        "sequence_ratio": 0.5537,
+        "exact_sha256_match": false,
+        "flagged": false
+      },
+      "unseen_gen_orchard_apple": {
+        "closest_train_id": "synth_corpus:conifer_umbrella_pine",
+        "max_similarity": 0.5006,
+        "jaccard_3gram": 0.2167,
+        "sequence_ratio": 0.5006,
+        "exact_sha256_match": false,
+        "flagged": false
+      },
+      "unseen_gen_pergola_wisteria": {
+        "closest_train_id": "synth_corpus:shrub_garden_camellia",
+        "max_similarity": 0.4349,
+        "jaccard_3gram": 0.2028,
+        "sequence_ratio": 0.4349,
+        "exact_sha256_match": false,
+        "flagged": false
+      },
+      "unseen_gen_banana_clump": {
+        "closest_train_id": "synth_corpus:grass_sorghum_broom",
+        "max_similarity": 0.4036,
+        "jaccard_3gram": 0.2229,
+        "sequence_ratio": 0.4036,
+        "exact_sha256_match": false,
+        "flagged": false
+      },
+      "unseen_gen_hartstongue_fern": {
+        "closest_train_id": "synth_corpus:fruit_garden_mint",
+        "max_similarity": 0.3129,
+        "jaccard_3gram": 0.2194,
+        "sequence_ratio": 0.3129,
+        "exact_sha256_match": false,
+        "flagged": false
+      },
+      "unseen_gen_compound_umbel": {
+        "closest_train_id": "synth_corpus:fruit_okra_stalk",
+        "max_similarity": 0.3914,
+        "jaccard_3gram": 0.1886,
+        "sequence_ratio": 0.3914,
+        "exact_sha256_match": false,
+        "flagged": false
+      },
+      "unseen_gen_trailing_gourd": {
+        "closest_train_id": "synth_corpus:weeping_katsura_mound",
+        "max_similarity": 0.3657,
+        "jaccard_3gram": 0.2325,
+        "sequence_ratio": 0.3657,
+        "exact_sha256_match": false,
+        "flagged": false
+      },
+      "unseen_gen_papyrus_clump": {
+        "closest_train_id": "synth_corpus:fruit_pineapple_crown",
+        "max_similarity": 0.3155,
+        "jaccard_3gram": 0.1159,
+        "sequence_ratio": 0.3155,
+        "exact_sha256_match": false,
+        "flagged": false
+      },
+      "unseen_gen_mangrove_props": {
+        "closest_train_id": "synth_corpus:fruit_okra_stalk",
+        "max_similarity": 0.4049,
+        "jaccard_3gram": 0.2174,
+        "sequence_ratio": 0.4049,
+        "exact_sha256_match": false,
+        "flagged": false
+      },
+      "unseen_gen_gnarled_olive": {
+        "closest_train_id": "synth_corpus:broadleaf_london_plane",
+        "max_similarity": 0.4796,
+        "jaccard_3gram": 0.3887,
+        "sequence_ratio": 0.4796,
+        "exact_sha256_match": false,
+        "flagged": false
+      },
+      "unseen_gen_hydrangea_shrub": {
+        "closest_train_id": "synth_corpus:shrub_creosote_bush",
+        "max_similarity": 0.439,
+        "jaccard_3gram": 0.2995,
+        "sequence_ratio": 0.439,
+        "exact_sha256_match": false,
+        "flagged": false
+      },
+      "unseen_gen_ginkgo_tree": {
+        "closest_train_id": "synth_corpus:shrub_creosote_bush",
+        "max_similarity": 0.557,
+        "jaccard_3gram": 0.3658,
+        "sequence_ratio": 0.557,
+        "exact_sha256_match": false,
+        "flagged": false
+      },
+      "unseen_gen_giant_sequoia": {
+        "closest_train_id": "synth_corpus:conifer_arborvitae_column",
+        "max_similarity": 0.4664,
+        "jaccard_3gram": 0.2321,
+        "sequence_ratio": 0.4664,
+        "exact_sha256_match": false,
+        "flagged": false
+      },
+      "unseen_gen_monstera_clump": {
+        "closest_train_id": "synth_corpus:fruit_rhubarb_clump",
+        "max_similarity": 0.3382,
+        "jaccard_3gram": 0.1399,
+        "sequence_ratio": 0.3382,
+        "exact_sha256_match": false,
+        "flagged": false
+      },
+      "unseen_gen_joshua_tree": {
+        "closest_train_id": "synth_corpus:fruit_garden_mint",
+        "max_similarity": 0.4976,
+        "jaccard_3gram": 0.2775,
+        "sequence_ratio": 0.4976,
+        "exact_sha256_match": false,
+        "flagged": false
+      }
+    }
+  },
+  "vlm_judge_scores_file": "qwen35-9b-sft-v2-gen-unseen.vlm_judge_scores.json",
+  "vlm_judge_visual": {
+    "judge_model": "gemini:gemini-4-hydrogen",
+    "judge_thinking_level": "medium",
+    "judge_prompt_sha256": "7d530034d0c5dcf78b092c557b8e9cd2679a496519c5a719c42817610c82525e",
+    "visual_anchors_sha256": "3f22b2b93c0d78956a098726fa88556c57261dc63172f15c359d11bbae4702d0",
+    "overall": {
+      "judged_count": 15,
+      "rendered_count": 11,
+      "skipped_failed_count": 4,
+      "botanical_plausibility": 2.0667,
+      "instruction_fidelity": 2.0667,
+      "fullness_and_organs": 2.1333,
+      "composite": 2.0889,
+      "rendered_composite": 2.4848,
+      "total_input_tokens": 42064,
+      "total_output_tokens": 8340,
+      "total_cached_tokens": 1191,
+      "estimated_usd": 0.123949
+    },
+    "by_category": {
+      "generation": {
+        "judged_count": 15,
+        "rendered_count": 11,
+        "skipped_failed_count": 4,
+        "botanical_plausibility": 2.0667,
+        "instruction_fidelity": 2.0667,
+        "fullness_and_organs": 2.1333,
+        "composite": 2.0889,
+        "rendered_composite": 2.4848,
+        "total_input_tokens": 42064,
+        "total_output_tokens": 8340,
+        "total_cached_tokens": 1191,
+        "estimated_usd": 0.123949
+      }
+    }
+  },
+  "tasks": [
+    {
+      "task_id": "unseen_gen_pyramidal_fir",
+      "category": "generation",
+      "final_status": "failed",
+      "compile_at_1": true,
+      "compile_at_3": false,
+      "zero_warning": false,
+      "budget_pass": false,
+      "render_pass": false,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.0,
+      "unexercised_rules_count": null,
+      "turns_count": 3,
+      "draft_candidates_tried": 1,
+      "estimated_usd": null
+    },
+    {
+      "task_id": "unseen_gen_orchard_apple",
+      "category": "generation",
+      "final_status": "refined",
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.4,
+      "unexercised_rules_count": 2,
+      "turns_count": 2,
+      "draft_candidates_tried": 1,
+      "estimated_usd": null
+    },
+    {
+      "task_id": "unseen_gen_pergola_wisteria",
+      "category": "generation",
+      "final_status": "accepted",
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.8333,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "draft_candidates_tried": 3,
+      "estimated_usd": null
+    },
+    {
+      "task_id": "unseen_gen_banana_clump",
+      "category": "generation",
+      "final_status": "refined",
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.8571,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "draft_candidates_tried": 1,
+      "estimated_usd": null
+    },
+    {
+      "task_id": "unseen_gen_hartstongue_fern",
+      "category": "generation",
+      "final_status": "accepted",
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.8333,
+      "unexercised_rules_count": 0,
+      "turns_count": 3,
+      "draft_candidates_tried": 3,
+      "estimated_usd": null
+    },
+    {
+      "task_id": "unseen_gen_compound_umbel",
+      "category": "generation",
+      "final_status": "accepted",
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": true,
+      "constraint_pass_rate": 1.0,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "draft_candidates_tried": 1,
+      "estimated_usd": null
+    },
+    {
+      "task_id": "unseen_gen_trailing_gourd",
+      "category": "generation",
+      "final_status": "refined",
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.875,
+      "unexercised_rules_count": 1,
+      "turns_count": 2,
+      "draft_candidates_tried": 3,
+      "estimated_usd": null
+    },
+    {
+      "task_id": "unseen_gen_papyrus_clump",
+      "category": "generation",
+      "final_status": "failed",
+      "compile_at_1": false,
+      "compile_at_3": false,
+      "zero_warning": false,
+      "budget_pass": false,
+      "render_pass": false,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.0,
+      "unexercised_rules_count": null,
+      "turns_count": 3,
+      "draft_candidates_tried": 3,
+      "estimated_usd": null
+    },
+    {
+      "task_id": "unseen_gen_mangrove_props",
+      "category": "generation",
+      "final_status": "refined",
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.8,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "draft_candidates_tried": 1,
+      "estimated_usd": null
+    },
+    {
+      "task_id": "unseen_gen_gnarled_olive",
+      "category": "generation",
+      "final_status": "accepted",
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.875,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "draft_candidates_tried": 3,
+      "estimated_usd": null
+    },
+    {
+      "task_id": "unseen_gen_hydrangea_shrub",
+      "category": "generation",
+      "final_status": "refined",
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.875,
+      "unexercised_rules_count": 2,
+      "turns_count": 2,
+      "draft_candidates_tried": 1,
+      "estimated_usd": null
+    },
+    {
+      "task_id": "unseen_gen_ginkgo_tree",
+      "category": "generation",
+      "final_status": "accepted",
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": true,
+      "constraint_pass_rate": 1.0,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "draft_candidates_tried": 2,
+      "estimated_usd": null
+    },
+    {
+      "task_id": "unseen_gen_giant_sequoia",
+      "category": "generation",
+      "final_status": "failed",
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": false,
+      "budget_pass": true,
+      "render_pass": false,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.0,
+      "unexercised_rules_count": 0,
+      "turns_count": 3,
+      "draft_candidates_tried": 3,
+      "estimated_usd": null
+    },
+    {
+      "task_id": "unseen_gen_monstera_clump",
+      "category": "generation",
+      "final_status": "failed",
+      "compile_at_1": false,
+      "compile_at_3": false,
+      "zero_warning": false,
+      "budget_pass": false,
+      "render_pass": false,
+      "constraint_pass_all": false,
+      "constraint_pass_rate": 0.0,
+      "unexercised_rules_count": null,
+      "turns_count": 3,
+      "draft_candidates_tried": 3,
+      "estimated_usd": null
+    },
+    {
+      "task_id": "unseen_gen_joshua_tree",
+      "category": "generation",
+      "final_status": "accepted",
+      "compile_at_1": true,
+      "compile_at_3": true,
+      "zero_warning": true,
+      "budget_pass": true,
+      "render_pass": true,
+      "constraint_pass_all": true,
+      "constraint_pass_rate": 1.0,
+      "unexercised_rules_count": 0,
+      "turns_count": 2,
+      "draft_candidates_tried": 1,
+      "estimated_usd": null
+    }
+  ]
+}

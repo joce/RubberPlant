@@ -102,3 +102,30 @@ Fine-tuned **`Qwen/Qwen3.5-4B`** (`bf16` language-only LoRA `r=32`, frozen visio
 - [`qwen35-4b-sft-v1c-210-gen-unseen.json`](qwen35-4b-sft-v1c-210-gen-unseen.json) / [`qwen35-4b-sft-v1c-210-gen-unseen.vlm_judge_scores.json`](qwen35-4b-sft-v1c-210-gen-unseen.vlm_judge_scores.json) — Stage 1 SFT `sft_v1c_210` on `gen_unseen.json` (`n = 15`)
 - [`qwen35-4b-grpo-v1.json`](qwen35-4b-grpo-v1.json) / [`qwen35-4b-grpo-v1.vlm_judge_scores.json`](qwen35-4b-grpo-v1.vlm_judge_scores.json) — Stage 2 GRPO `grpo_v1` (`v1c` + 200 Native AOT GRPO steps) on `tasks.json` (`n = 45`)
 - [`qwen35-4b-grpo-v1-gen-unseen.json`](qwen35-4b-grpo-v1-gen-unseen.json) / [`qwen35-4b-grpo-v1-gen-unseen.vlm_judge_scores.json`](qwen35-4b-grpo-v1-gen-unseen.vlm_judge_scores.json) — Stage 2 GRPO `grpo_v1` on `gen_unseen.json` (`n = 15`)
+
+---
+
+# BP.6 Model v2 Fine-Tuning Milestones (`PR 4`)
+
+Fine-tuned **`Qwen/Qwen3.5-9B`** (`bf16` language-only LoRA `r=32`, frozen vision tower + projector, quantized to `Q4_K_M` + untouched base `mmproj-BF16.gguf`) with **bounded `<think>` scratchpads** (`--thinking-level low`, `--reasoning-budget 512`) and **Turn-1 early-exit best-of-$K$ verification** (`--draft-candidates 3`) running 100% locally on RTX 4070 (`6,987 MiB` peak VRAM, `-c 32768 -ctk q8_0 -ctv q8_0 -fa on -np 1`, `max_tokens=5120`, **\$0 inference**). Full analysis, `smoke.json` ablations, 45-task and 15-task matrices, Turn-2 `<think>` diagnostics, and Model v3 recommendations live in [`docs/bp6-v2-eval-report.md`](../../../docs/bp6-v2-eval-report.md).
+
+## `tasks.json` (`n = 45`) & `gen_unseen.json` (`n = 15`) Model v2 Summary
+
+| Suite | Checkpoint | `compile@1` | `compile@3` | `0-warn` | `budget` | `render` | `assert-all` | `assert-mean` | VLM Plaus / Fid / 3D | VLM Comp (Ren) | Mem. (Max Sim) | Judge USD |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---|---:|---|---:|
+| `tasks.json` (`45`) | BP.5 `sft_v1b_210` (`4B`, `K=1`) | **0.911** | 0.933 | 0.778 | 0.867 | 0.778 | 0.133 (6/45) | 0.465 | 3.000 / 2.222 / 2.933 | 2.719 (3.210 on 35) | 0/15 (0.5480) | \$0.4492 |
+| `tasks.json` (`45`) | BP.5 `grpo_v1` (`4B`, `K=1`) | 0.844 | 0.867 | 0.733 | 0.822 | 0.733 | 0.178 (8/45) | 0.420 | 2.911 / 2.311 / 2.867 | 2.696 (3.313 on 33) | 0/15 (0.5995) | \$0.4313 |
+| `tasks.json` (`45`) | **`sft_v2_9b`** (`9B`, `2.0` ep, `K=3`) | **0.911** | **0.956** | **0.889** | **0.933** | **0.889** | 0.222 (10/45) | **0.577** | **3.267** / **2.644** / **3.311** | **3.074** (**3.333** on 40) | 0/15 (0.5910) | \$0.5094 |
+| `tasks.json` (`45`) | **`grpo_v2_9b_step75`** (`9B`, `K=3`) | 0.889 | 0.911 | 0.844 | 0.889 | 0.844 | **0.267** (**12/45**) | 0.554 | 3.133 / 2.511 / 3.089 | 2.911 (3.263 on 38) | 0/15 (0.6143) | \$0.4903 |
+| `gen_unseen` (`15`) | BP.5 Best (`4B`, `sft_v1b_210`, `K=1`) | **0.933** | 0.867 | 0.667 | **0.800** | 0.667 | **0.200** (3/15) | 0.527 | **2.200** / **2.133** / **2.133** | **2.156** (**2.733** on 10) | 0/15 (0.5912) | \$0.1142 |
+| `gen_unseen` (`15`) | **`sft_v2_9b`** (`9B`, `2.0` ep, `K=3`) | 0.867 | 0.800 | **0.733** | **0.800** | **0.733** | **0.200** (3/15) | **0.623** | 2.067 / 2.067 / **2.133** | 2.089 (2.485 on 11) | 0/15 (0.5570) | \$0.1239 |
+| `gen_unseen` (`15`) | **`grpo_v2_9b_step75`** (`9B`, `K=3`) | 0.867 | **0.933** | 0.667 | **0.800** | 0.667 | **0.200** (3/15) | 0.573 | 2.000 / **2.133** / **2.133** | 2.089 (2.633 on 10) | 0/15 (0.6686) | \$0.1206 |
+
+- **Total BP.6 external paid API spend (PR 4):** **\$1.2442** (`$0.6333` `sft_v2_9b` judge + `$0.6109` `grpo_v2_9b_step75` judge; hard cap `$5.00`; all dataset synthesis and local `Qwen3.5-9B` inference were `$0.00`).
+
+### BP.6 Model v2 Milestone Files
+
+- [`qwen35-9b-sft-v2.json`](qwen35-9b-sft-v2.json) / [`qwen35-9b-sft-v2.vlm_judge_scores.json`](qwen35-9b-sft-v2.vlm_judge_scores.json) — Stage 1 SFT `sft_v2_9b` (`2.0` epochs, bounded `<think>`, `K=3`) on `tasks.json` (`n = 45`)
+- [`qwen35-9b-sft-v2-gen-unseen.json`](qwen35-9b-sft-v2-gen-unseen.json) / [`qwen35-9b-sft-v2-gen-unseen.vlm_judge_scores.json`](qwen35-9b-sft-v2-gen-unseen.vlm_judge_scores.json) — Stage 1 SFT `sft_v2_9b` (`K=3`) on `gen_unseen.json` (`n = 15`)
+- [`qwen35-9b-grpo-v2-step75.json`](qwen35-9b-grpo-v2-step75.json) / [`qwen35-9b-grpo-v2-step75.vlm_judge_scores.json`](qwen35-9b-grpo-v2-step75.vlm_judge_scores.json) — Stage 2 peak-selected GRPO `grpo_v2_9b_step75` (`sft_v2_9b` + peak `checkpoint-75` Native AOT GRPO, `K=3`) on `tasks.json` (`n = 45`)
+- [`qwen35-9b-grpo-v2-step75-gen-unseen.json`](qwen35-9b-grpo-v2-step75-gen-unseen.json) / [`qwen35-9b-grpo-v2-step75-gen-unseen.vlm_judge_scores.json`](qwen35-9b-grpo-v2-step75-gen-unseen.vlm_judge_scores.json) — Stage 2 peak-selected GRPO `grpo_v2_9b_step75` (`K=3`) on `gen_unseen.json` (`n = 15`)
