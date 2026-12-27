@@ -1,6 +1,6 @@
 # BP.6 Specification: Model v2 (`Qwen3.5-9B`, Bounded Thinking & Peak-Selected GRPO)
 
-**Status:** Proposed specification (`BP.6`, following [`bp5-v1-eval-report.md`](bp5-v1-eval-report.md) and Phase A `#83`).
+**Status:** Implemented (`BP.6`; full local `Qwen3.5-9B` evaluation, Turn-2 `<think>` diagnostics, and Model v3 recommendations in [`bp6-v2-eval-report.md`](bp6-v2-eval-report.md)).
 **Goal:** Train **Model v2** — a bf16 language-only LoRA fine-tune of **`Qwen/Qwen3.5-9B`** with **short bounded thinking (`~150–450` tokens)**, **quantitative Turn-2 Critique verification**, and **peak-selected Native AOT GRPO** — that runs **100% locally at \$0 inference API cost** on an **RTX 4070 Laptop (`8,188 MiB` VRAM, `Q4_K_M` + untouched base `mmproj-BF16.gguf`, `32k` quantized KV cache)** with Turn-1 best-of-$K$ (`--draft-candidates 3`), closing Model v1's quantitative editing and unseen-species gaps.
 
 ---
