@@ -1,7 +1,7 @@
 # RubberPlant → AI/ML L-System Battle Plan
 
 > **Current state:** `BP.1`–`BP.6` are **implemented** on `master`: ABOP string L-system coverage (`v0.3`) and `BP.3.5` post-ABOP polish are complete, `RubberPlant.Viewer` and `batch --json` are live, **`BP.4`** established frozen `benchmarks/v2/` and frontier baselines ([`bp4-v2-baseline-report.md`](bp4-v2-baseline-report.md)), **`BP.5`** landed `RubberPlant.Synth`, `165` new `train`-only `synth_corpus/` species (`210` total train topologies), frozen `gen_unseen.json`, the leakage-proof SFT/GRPO training harness, and local `Qwen3.5-4B` Model v1 evaluations ([`bp5-v1-eval-report.md`](bp5-v1-eval-report.md)), and **`BP.6`** landed Turn-1 best-of-$K$ (`--draft-candidates K`), bounded `<think>` synthesis/training, and local `Qwen3.5-9B` Model v2 SFT + peak-selected GRPO evaluations ([`bp6-v2-eval-report.md`](bp6-v2-eval-report.md)).
-> **Next up:** `v1.0` scripting and/or **Model v3** (rejection-sampled non-templated `<think>` traces + Turn-2 Critique GRPO, see [`bp6-v2-eval-report.md` §7](bp6-v2-eval-report.md#7-actionable-recommendations-for-model-v3)).
+> **Next up:** **`v1.0`** procedural botany ([`v1.0-battle-plan.md`](v1.0-battle-plan.md)); **Model v3** (rejection-sampled non-templated `<think>` traces + Turn-2 Critique GRPO, see [`bp6-v2-eval-report.md` §7](bp6-v2-eval-report.md#7-actionable-recommendations-for-model-v3)) is parked for Post-`v1.0`.
 > **Hardware split:** Local **RTX 4070 Laptop (8 GB VRAM, 64 GB RAM)** for fast 3D rendering, synthetic dataset generation, local small-model inference, and training-script smoke tests; **Google Colab compute units (L4 24 GB / A100 40–80 GB)** (or rented 24–48 GB cloud GPU, ~USD 20–50 fallback) for real fine-tuning runs.
 
 ---

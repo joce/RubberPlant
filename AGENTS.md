@@ -9,7 +9,8 @@ Read the relevant docs before proposing or making changes:
 - `docs/language.md` — L-system language specification (Appendix A is the authoritative grammar).
 - `docs/backends.md` — 3D geometry, shared mesh builder, and output backends (SVG, OBJ, glTF).
 - `docs/roadmap.md` — ABOP milestones and current version status.
-- `docs/battle-plan.md` — Multi-phase roadmap from core hardening and 3D viewer through AI/ML workflows.
+- `docs/battle-plan.md` — Completed `BP.1`–`BP.6` roadmap (core hardening, 3D viewer, ABOP `v0.3`, and AI/ML Models v1–v2).
+- `docs/v1.0-battle-plan.md` — Active `v1.0` master battle plan (`P1` pure scripting & signaling → `P2` spatial/soil/biomechanics → `P3A` strands/strain bark/PBR/instancing/viewer → `P3B` morphoelastic leaves & flowers → `P3C` living coupled fruits).
 - `docs/abop-notes.md` — Book errata candidates, `cpfg` findings, and example-authoring notes.
 
 ## Working With the User
