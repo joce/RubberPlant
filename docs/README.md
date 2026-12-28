@@ -15,7 +15,8 @@
 - [`bp6-model-v2.md`](bp6-model-v2.md): BP.6 Model v2 specification targeting local `Qwen3.5-9B` (`Q4_K_M` + base `mmproj`, `32k` quantized KV cache on RTX 4070) with bounded `<think>` scratchpads, quantitative Turn-2 Critique verification, `--draft-candidates 3` test-time filtering, and peak-selected Colab A100 GRPO.
 - [`bp6-v2-eval-report.md`](bp6-v2-eval-report.md): BP.6 Model v2 evaluation report comparing local `Qwen3.5-9B` (`sft_v2_9b`, `grpo_v2_9b_step75`, `K=3`) against BP.5 Model v1 (`Qwen3.5-4B`) and frontier Gemini 4 baselines across `smoke.json`, `tasks.json`, and `gen_unseen.json`, with Turn-2 `<think>` diagnostics and Model v3 recommendations.
 - [`roadmap.md`](roadmap.md): milestones.
-- [`battle-plan.md`](battle-plan.md): multi-phase plan from core hardening and 3D viewer through AI/ML workflows.
+- [`battle-plan.md`](battle-plan.md): completed `BP.1`–`BP.6` plan (core hardening, 3D viewer, ABOP `v0.3`, and AI/ML Models v1–v2).
+- [`v1.0-battle-plan.md`](v1.0-battle-plan.md): master `v1.0` battle plan (`P1` pure scripting & signaling, `P2` spatial/soil/biomechanics, `P3A` vascular strands/strain bark/PBR/instancing/viewer, `P3B` morphoelastic leaves & flowers, `P3C` living coupled fruits, plus Post-`v1.0` parking lot).
 - [`abop-notes.md`](abop-notes.md): ABOP errata candidates, `cpfg` verification findings, and modeling notes.
 - [`fetch_refs.py`](fetch_refs.py): downloads and extracts the reference material.
 
