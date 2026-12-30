@@ -126,7 +126,9 @@ let private depthOf =
     | UCup d
     | VFold d -> d
     | Circle
-    | Flat -> 0.0
+    | Flat
+    | Custom _
+    | CustomBlend _ -> 0.0
 
 type private StripSpec =
     { Closed: bool
@@ -177,6 +179,8 @@ let private stripsFor (s: int) (contour: ContourKind) : bool * StripSpec list =
               PointAt = fun depth j -> if j = 0 then struct (0.0, 0.0) else struct (-0.5, 0.5 * depth) }
 
         false, [ s0; s1 ]
+    | Custom _
+    | CustomBlend _ -> failwith "v1.0 P1 custom contour sweeping lands in PR 4"
 
 let private isNonDegenerateTri (a: Vec3) (b: Vec3) (c: Vec3) : struct (bool * Vec3) =
     let e1 = b - a

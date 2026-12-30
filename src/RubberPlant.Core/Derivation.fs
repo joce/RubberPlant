@@ -43,7 +43,7 @@ let buildIndex (rules: CRule list) : RuleIndex =
             hasContext <- true
 
         { Index = i; Rule = r })
-    |> List.groupBy (fun ir -> struct (ir.Rule.Pred.Name, ir.Rule.Pred.Params.Length))
+    |> List.groupBy (fun ir -> struct (ir.Rule.Pred.Name, ir.Rule.Pred.FlatArity))
     |> List.iter (fun (key, rs) ->
         let withContext, without = rs |> List.partition (fun ir -> ir.Rule.HasContext)
         d[key] <- Array.ofList (withContext @ without))
@@ -58,19 +58,26 @@ type private Subject =
 
 /// Matches a formal module against an actual one, binding parameters.
 let private matchFormal (f: CFormal) (name: string) (args: float[]) (binds: float[]) =
-    if name <> f.Name || args.Length <> f.Params.Length then
+    if name <> f.Name || args.Length <> f.FlatArity then
         false
     else
         let mutable ok = true
-        let mutable i = 0
+        let mutable pIdx = 0
+        let mutable aIdx = 0
 
-        while ok && i < args.Length do
-            match f.Params[i] with
-            | Bind slot -> binds[slot] <- args[i]
-            | Literal v -> ok <- args[i] = v
-            | Skip -> ()
+        while ok && pIdx < f.Params.Length do
+            match f.Params[pIdx] with
+            | Bind(slotOffset, slotCount) ->
+                for k = 0 to slotCount - 1 do
+                    binds[slotOffset + k] <- args[aIdx + k]
 
-            i <- i + 1
+                aIdx <- aIdx + slotCount
+            | Literal v ->
+                ok <- args[aIdx] = v
+                aIdx <- aIdx + 1
+            | Skip slotCount -> aIdx <- aIdx + slotCount
+
+            pIdx <- pIdx + 1
 
         ok
 
@@ -157,6 +164,7 @@ let private choose (fns: CFn[]) (body: Body) (binds: float[]) (rng: Rng) : struc
 
     match body with
     | Simple succ -> struct (Some succ, rng)
+    | Block _ -> failwith "v1.0 P1 block rule execution lands in PR 3"
     | Guarded(branches, elseB) ->
         let fired =
             branches
@@ -397,7 +405,7 @@ let private populateQueries
 
                     while not fired && r < rules.Length do
                         let rule = rules[r].Rule
-                        let binds = Array.zeroCreate rule.Slots
+                        let binds = Array.zeroCreate rule.FrameSlots
 
                         let succOpt =
                             try
@@ -571,7 +579,7 @@ let private rewrite
                 while not fired && r < rules.Length do
                     let indexed = rules[r]
                     let rule = indexed.Rule
-                    let binds = Array.zeroCreate rule.Slots
+                    let binds = Array.zeroCreate rule.FrameSlots
 
                     try
                         if
@@ -726,7 +734,7 @@ let deriveWithTrace (limits: Limits) (model: Model) : Result<LString * Derivatio
             |> List.mapi (fun i r ->
                 { Line = r.Pos.Line
                   Predecessor = r.Pred.Name
-                  Arity = r.Pred.Params.Length
+                  Arity = r.Pred.LogicalArity
                   Count = counts[i] })
 
         let trace =

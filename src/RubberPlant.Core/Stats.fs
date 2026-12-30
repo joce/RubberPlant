@@ -352,13 +352,7 @@ let analyze
                     hasWidth <- true
                     nonFinite <- true
                 else
-                    let w =
-                        if s.ScaleL = 1.0 && s.ScaleU = 1.0 then
-                            s.Width
-                        else
-                            s.Width * max s.ScaleL s.ScaleU
-
-                    visitWidth w
+                    visitWidth (Geometry.effectiveWidth s)
 
             iterGcSpans gc.Sections (visitSpan order)
         | Surface inst ->

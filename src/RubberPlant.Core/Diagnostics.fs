@@ -100,6 +100,30 @@ module Codes =
     [<Literal>]
     let InvalidFn = "RP0026"
 
+    /// Malformed `record` declaration, record literal, or `with` update (v1.0-P1).
+    [<Literal>]
+    let InvalidRecord = "RP0027"
+
+    /// Malformed `curve` or `contour` declaration (v1.0-P1).
+    [<Literal>]
+    let InvalidCurveOrContour = "RP0028"
+
+    /// Malformed `{ ... }` scripting block or statement (v1.0-P1).
+    [<Literal>]
+    let InvalidBlock = "RP0029"
+
+    /// Malformed `group` or `schedule` declaration (v1.0-P1).
+    [<Literal>]
+    let InvalidGroupOrSchedule = "RP0030"
+
+    /// Malformed `module Name(Type, ...);` declaration (v1.0-P1).
+    [<Literal>]
+    let InvalidModuleDecl = "RP0031"
+
+    /// Malformed `for_children { ... }` statement (v1.0-P1).
+    [<Literal>]
+    let InvalidForChildren = "RP0032"
+
     // Static checks (checker)
     [<Literal>]
     let NamespaceClash = "RP0101"
@@ -182,6 +206,51 @@ module Codes =
     [<Literal>]
     let FnUsedBeforeDefinition = "RP0127"
 
+    [<Literal>]
+    let TypeMismatch = "RP0128"
+
+    [<Literal>]
+    let UnknownType = "RP0129"
+
+    [<Literal>]
+    let UnknownField = "RP0130"
+
+    [<Literal>]
+    let DuplicateDeclaration = "RP0131"
+
+    [<Literal>]
+    let FlatSlotLimitExceeded = "RP0132"
+
+    [<Literal>]
+    let InvalidCurve = "RP0133"
+
+    [<Literal>]
+    let InvalidContour = "RP0134"
+
+    [<Literal>]
+    let RandNotAllowed = "RP0135"
+
+    [<Literal>]
+    let InvalidContextDirection = "RP0136"
+
+    [<Literal>]
+    let InvalidSchedule = "RP0137"
+
+    [<Literal>]
+    let UndeclaredTypedModule = "RP0138"
+
+    [<Literal>]
+    let UsedBeforeDefinition = "RP0139"
+
+    [<Literal>]
+    let LocalShadowing = "RP0140"
+
+    [<Literal>]
+    let ImmutableAssignment = "RP0141"
+
+    [<Literal>]
+    let InvalidControlFlow = "RP0142"
+
     // Evaluation (derivation, interpretation)
     [<Literal>]
     let DivisionByZero = "RP0201"
@@ -235,6 +304,12 @@ module Codes =
 
     [<Literal>]
     let InvalidSurfaceNeighbor = "RP0307"
+
+    [<Literal>]
+    let UnusedGroup = "RP0308"
+
+    [<Literal>]
+    let EmptyProductionBlock = "RP0309"
 
 module Diagnostic =
     let error code pos message =

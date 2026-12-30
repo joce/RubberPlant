@@ -25,11 +25,30 @@ module Vec3 =
     let isFinite (a: Vec3) =
         System.Double.IsFinite a.X && System.Double.IsFinite a.Y && System.Double.IsFinite a.Z
 
+/// Immutable, pre-validated 2D contour definition shared between `Model.Contours`
+/// and `Geometry.CrossSection` (zero per-section array allocation).
+type CustomContourData =
+    { Id: int
+      Name: string
+      Closed: bool
+      /// Control points in normalized diameter space (+x along +L, +y along +U).
+      /// Closed contours are canonicalized to CCW winding preserving Points[0].
+      Points: struct (float * float)[]
+      /// Precomputed arc-length-parameterized dense Catmull-Rom LUT samples
+      /// `(cumArcLen, x, y)` for exact deterministic resampling in `SweptMesh`.
+      Lut: struct (float * float * float)[]
+      TotalLength: float
+      /// Normalized bounding diameters: `2 * max |x|` and `2 * max |y|` over the LUT.
+      MaxDiamL: float
+      MaxDiamU: float }
+
 type ContourKind =
     | Circle
     | Flat
     | UCup of depth: float
     | VFold of depth: float
+    | Custom of CustomContourData
+    | CustomBlend of c1: CustomContourData * c2: CustomContourData * t: float
 
 type CrossSection =
     { P: Vec3
@@ -41,6 +60,24 @@ type CrossSection =
       ScaleU: float
       Color: int
       Contour: ContourKind }
+
+/// Centralized effective contour width shared by `Mesh.fs`, `Svg.fs`, and `Stats.fs`
+/// (`v1.0-P1` §1.2, §6.2). Preserves exact `v0.3` bits on built-in contours.
+let effectiveWidth (s: CrossSection) : float =
+    match s.Contour with
+    | Circle
+    | Flat
+    | UCup _
+    | VFold _ ->
+        if s.ScaleL = 1.0 && s.ScaleU = 1.0 then
+            s.Width
+        else
+            s.Width * max s.ScaleL s.ScaleU
+    | Custom c -> s.Width * max (s.ScaleL * c.MaxDiamL) (s.ScaleU * c.MaxDiamU)
+    | CustomBlend(c1, c2, t) ->
+        let diamL = Builtins.lerp c1.MaxDiamL c2.MaxDiamL t
+        let diamU = Builtins.lerp c1.MaxDiamU c2.MaxDiamU t
+        s.Width * max (s.ScaleL * diamL) (s.ScaleU * diamU)
 
 type GeneralizedCylinder =
     { Sides: int

@@ -54,13 +54,13 @@ NeedleChoice(k, u) :
       NeedleBlade(0, needle_len * (0.92 + 0.24 * fmod_b(k * 0.732)),
                   needle_width * 0.88, dome_curve * (0.42 + 0.80 * u), 1) ];
 
-NeedleBlade(s, nlen, nw, curve, col) :
+NeedleBlade(s, nlen, nw, bend, col) :
   when s == 0 ->
     '(col) ContourSides(4) ContourCircle !(nw) StartGC
-    &(curve * 0.45) F(nlen / 5) NeedleBlade(1, nlen, nw, curve, col)
+    &(bend * 0.45) F(nlen / 5) NeedleBlade(1, nlen, nw, bend, col)
   when s < 5 ->
-    &(curve * (0.55 + 0.65 * s / 5))
+    &(bend * (0.55 + 0.65 * s / 5))
     !(spike_w(s / 5, nw)) F(nlen / 5)
-    NeedleBlade(s + 1, nlen, nw, curve, col)
+    NeedleBlade(s + 1, nlen, nw, bend, col)
   else ->
-    &(curve * 0.8) !(0) F(nlen * 0.12) EndGC;
+    &(bend * 0.8) !(0) F(nlen * 0.12) EndGC;

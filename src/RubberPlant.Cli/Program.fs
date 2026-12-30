@@ -603,7 +603,8 @@ let private run (args: Args) (stdout: TextWriter) (stderr: TextWriter) : int =
 
                     let limits =
                         { MaxModules = defaultArg args.MaxModules Limits.defaults.MaxModules
-                          MaxPrimitives = defaultArg args.MaxPrimitives Limits.defaults.MaxPrimitives }
+                          MaxPrimitives = defaultArg args.MaxPrimitives Limits.defaults.MaxPrimitives
+                          MaxPasses = Limits.defaults.MaxPasses }
 
                     match args.Command with
                     | Check

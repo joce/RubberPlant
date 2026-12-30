@@ -419,7 +419,13 @@ let prelude =
                       | Consider _ -> "consider"
                       | Axiom _ -> "axiom"
                       | RuleItem _ -> "rule"
-                      | TimedRuleItem _ -> "timed")
+                      | TimedRuleItem _ -> "timed"
+                      | Record _ -> "record"
+                      | ModuleDeclItem _ -> "module"
+                      | Curve _ -> "curve"
+                      | Contour _ -> "contour"
+                      | Schedule _ -> "schedule"
+                      | Group _ -> "group")
 
               Expect.equal kinds [ "a"; "settings"; "b"; "ignore"; "c"; "axiom"; "rule" ] ""
           }
@@ -888,10 +894,14 @@ let bp35 =
               Expect.equal fns[0].Name "sq" "fn 0 name"
               Expect.equal fns[0].Pos { Line = 2; Column = 1 } "fn 0 pos"
               Expect.equal fns[0].NamePos { Line = 2; Column = 4 } "fn 0 namePos"
-              Expect.equal (fns[0].Params |> List.map fst) [ "x" ] "fn 0 params"
-              Expect.equal (showExpr fns[0].Body) "(x*x)" "fn 0 body"
+              Expect.equal (fns[0].Params |> List.map _.Name) [ "x" ] "fn 0 params"
+
+              match fns[0].Body with
+              | FnExprBody e -> Expect.equal (showExpr e) "(x*x)" "fn 0 body"
+              | FnBlockBody _ -> failtest "expected expression body"
+
               Expect.equal fns[1].Name "blend" "fn 1 name"
-              Expect.equal (fns[1].Params |> List.map fst) [ "u"; "v"; "t" ] "fn 1 params"
+              Expect.equal (fns[1].Params |> List.map _.Name) [ "u"; "v"; "t" ] "fn 1 params"
           }
 
           test "fn is a fully reserved declaration keyword" {
@@ -1037,6 +1047,82 @@ let bp35 =
               roundTrip [| LString.Mod("?P", [||]); LString.Mod("A", [||]) |] "?P A"
           } ]
 
+let p1Keywords =
+    let activeP1 =
+        [ "record"
+          "curve"
+          "contour"
+          "group"
+          "schedule"
+          "run"
+          "init"
+          "finalize"
+          "repeat"
+          "forward"
+          "backward"
+          "do"
+          "if"
+          "for"
+          "in"
+          "with"
+          "mut"
+          "return"
+          "break"
+          "continue"
+          "produce"
+          "produce_branch"
+          "for_children"
+          "float"
+          "Vec3" ]
+
+    let futureReserved = [ "world"; "material" ]
+
+    testList
+        "v1.0-P1 reserved keywords"
+        [ test "all 25 P1 keywords and world/material are rejected as module, let, param, and fn names (RP0013)" {
+              for w in activeP1 @ futureReserved do
+                  expectParseError Codes.ReservedName (1, 1) $"%s{w} -> B;"
+                  expectParseError Codes.ReservedName (1, 5) $"let %s{w} = 1;"
+                  expectParseError Codes.ReservedName (1, 3) $"A(%s{w}) -> B;"
+                  expectParseError Codes.ReservedName (1, 4) $"fn %s{w}(x) = x;"
+                  expectParseError Codes.ReservedName (1, 6) $"fn f(%s{w}) = 1;"
+          }
+
+          test "world and material are rejected with RP0013 everywhere (matching module)" {
+              for w in futureReserved do
+                  expectParseError Codes.ReservedName (1, 1) $"%s{w} A;"
+                  expectParseError Codes.ReservedName (1, 6) $"A -> %s{w};"
+                  expectParseError Codes.ReservedName (1, 9) $"let a = %s{w};"
+                  expectParseError Codes.ReservedName (1, 9) $"ignore: %s{w};"
+          }
+
+          test "open and closed remain globally unreserved identifiers" {
+              let src =
+                  """
+let open = 1;
+let closed = 2;
+fn blend_oc(open, closed) = open + closed;
+axiom: open(closed) closed(open);
+open(x) -> closed(blend_oc(x, 1));
+closed(y) -> F(y);
+"""
+
+              let ast = parseOk src
+              Expect.equal ast.Length 6 "open and closed parsed cleanly as identifiers"
+          } ]
+
 [<Tests>]
 let tests =
-    testList "Parser" [ specExampleTests; tokenization; expressions; structure; prelude; lexical; errors; v02; v03; bp35 ]
+    testList
+        "Parser"
+        [ specExampleTests
+          tokenization
+          expressions
+          structure
+          prelude
+          lexical
+          errors
+          v02
+          v03
+          bp35
+          p1Keywords ]

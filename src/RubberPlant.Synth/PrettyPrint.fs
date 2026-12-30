@@ -20,7 +20,7 @@ let private reservedNames =
     SettingKey.all
     |> List.map SettingKey.name
     |> Set.ofList
-    |> Set.add "module"
+    |> Set.union Parser.futureReservedNames
 
 let private isModReserved (c: char) =
     match c with
@@ -105,6 +105,18 @@ let private isValidSymbol (s: string) =
 let private isValidModuleName (s: string) =
     isValidIdent s || s = "?P" || s = "?H" || isValidSymbol s
 
+let private isValidFieldName (s: string) =
+    isFullName s
+    && not (keywords.Contains s)
+    && not (Parser.futureReservedNames.Contains s)
+    && s <> "_"
+
+let private validateFieldName (role: string) (s: string) : Result<unit, string> =
+    if isValidFieldName s then
+        Ok()
+    else
+        Error $"invalid %s{role} field name `%s{s}`"
+
 let private validateIdent (role: string) (s: string) : Result<unit, string> =
     if isValidIdent s then
         Ok()
@@ -170,9 +182,13 @@ let private exprPrec =
     | Binary((Mul | Div | Mod), _, _) -> 5
     | Neg _ -> 6
     | Binary(Pow, _, _) -> 7
+    | FieldAccess _
+    | RecordWith _ -> 8
     | Num _
     | Ident _
-    | Call _ -> 8
+    | Call _
+    | RecordLit _
+    | IfExpr _ -> 9
 
 let private binOpText =
     function
@@ -191,18 +207,31 @@ let private binOpText =
     | Mod -> "%"
     | Pow -> "^"
 
-let rec private writeExpr (sb: StringBuilder) (expr: Expr) : Result<unit, string> =
+let private writeFieldAssign (writeExprFn: StringBuilder -> Expr -> Result<unit, string>) (sb: StringBuilder) (fName: string, _: Pos, value: Expr) : Result<unit, string> =
+    match validateFieldName "record" fName with
+    | Error err -> Error err
+    | Ok() ->
+        sb.Append fName |> ignore
+        sb.Append " = " |> ignore
+
+        match writeExprFn sb value with
+        | Error err -> Error err
+        | Ok() ->
+            sb.Append ';' |> ignore
+            Ok()
+
+let rec private writeExprCore (noRec: bool) (sb: StringBuilder) (expr: Expr) : Result<unit, string> =
     let writeChild (paren: bool) (child: Expr) =
         if paren then
             sb.Append '(' |> ignore
 
-            match writeExpr sb child with
+            match writeExprCore false sb child with
             | Error err -> Error err
             | Ok() ->
                 sb.Append ')' |> ignore
                 Ok()
         else
-            writeExpr sb child
+            writeExprCore noRec sb child
 
     match normalizeExpr expr with
     | Num v -> writeFiniteFloat sb v
@@ -219,11 +248,92 @@ let rec private writeExpr (sb: StringBuilder) (expr: Expr) : Result<unit, string
             sb.Append name |> ignore
             sb.Append '(' |> ignore
 
-            match iterSep ", " sb (writeExpr sb) args with
+            match iterSep ", " sb (writeExprCore false sb) args with
             | Error err -> Error err
             | Ok() ->
                 sb.Append ')' |> ignore
                 Ok()
+    | FieldAccess(target, field, _) ->
+        let target = normalizeExpr target
+
+        match writeChild (exprPrec target < 8) target with
+        | Error err -> Error err
+        | Ok() ->
+            match validateFieldName "field access" field with
+            | Error err -> Error err
+            | Ok() ->
+                sb.Append '.' |> ignore
+                sb.Append field |> ignore
+                Ok()
+    | RecordLit(typeName, _, fields, _) ->
+        if fields.IsEmpty then
+            Error $"record literal `%s{typeName}` must have at least one field assignment"
+        else
+            match validateIdent "record literal" typeName with
+            | Error err -> Error err
+            | Ok() ->
+                if noRec then
+                    sb.Append '(' |> ignore
+
+                sb.Append typeName |> ignore
+                sb.Append " { " |> ignore
+
+                match iterSep " " sb (writeFieldAssign (writeExprCore false) sb) fields with
+                | Error err -> Error err
+                | Ok() ->
+                    sb.Append " }" |> ignore
+
+                    if noRec then
+                        sb.Append ')' |> ignore
+
+                    Ok()
+    | RecordWith(target, fields, _) ->
+        if fields.IsEmpty then
+            Error "`with` update must have at least one field assignment"
+        else
+            let target = normalizeExpr target
+
+            match writeChild (exprPrec target < 8) target with
+            | Error err -> Error err
+            | Ok() ->
+                sb.Append " with { " |> ignore
+
+                match iterSep " " sb (writeFieldAssign (writeExprCore false) sb) fields with
+                | Error err -> Error err
+                | Ok() ->
+                    sb.Append " }" |> ignore
+                    Ok()
+    | IfExpr(branches, elseBranch, _) ->
+        if branches.IsEmpty then
+            Error "`if` expression must have at least one branch"
+        else
+            let rec go first rest =
+                match rest with
+                | [] -> Ok()
+                | (cond, body, _) :: tail ->
+                    sb.Append(if first then "if " else " else if ") |> ignore
+
+                    match writeExprCore true sb cond with
+                    | Error err -> Error err
+                    | Ok() ->
+                        sb.Append " { " |> ignore
+
+                        match writeExprCore false sb body with
+                        | Error err -> Error err
+                        | Ok() ->
+                            sb.Append " }" |> ignore
+                            go false tail
+
+            match go true branches with
+            | Error err -> Error err
+            | Ok() ->
+                sb.Append " else { " |> ignore
+
+                match writeExprCore false sb elseBranch with
+                | Error err -> Error err
+                | Ok() ->
+                    sb.Append " }" |> ignore
+                    Ok()
     | Neg inner ->
         let inner = normalizeExpr inner
         sb.Append '-' |> ignore
@@ -264,6 +374,12 @@ let rec private writeExpr (sb: StringBuilder) (expr: Expr) : Result<unit, string
             sb.Append(binOpText op) |> ignore
             sb.Append ' ' |> ignore
             writeChild (exprPrec rhs <= p) rhs
+
+let private writeExpr (sb: StringBuilder) (expr: Expr) : Result<unit, string> = writeExprCore false sb expr
+
+/// Writes an expression in a `NoRecExpr` position (`if`, `for`, `schedule repeat`),
+/// parenthesizing any unparenthesized `RecordLit` so `{ ... }` never collides with the block brace.
+let private writeExprNoRec (sb: StringBuilder) (expr: Expr) : Result<unit, string> = writeExprCore true sb expr
 
 // Module strings, patterns and heads ------------------------------------------
 
@@ -384,33 +500,352 @@ let rec private writeRightElems (sb: StringBuilder) (elems: RightElem list) : Re
     iterSep " " sb writeElem elems
 
 let private writeHead (sb: StringBuilder) (head: Head) : Result<unit, string> =
-    let writeLeft () =
-        if head.Left.IsEmpty then
-            Ok()
-        else
-            match iterSep " " sb (writeLeftElem sb) head.Left with
-            | Error err -> Error err
-            | Ok() ->
-                sb.Append " < " |> ignore
+    if
+        not head.Left.IsEmpty
+        && head.LeftKind = NewContext
+        && not head.Right.IsEmpty
+        && head.RightKind = NewContext
+    then
+        Error "rule head cannot combine both `<<` and `>>` new-context operators (RP0030)"
+    else
+        let writeLeft () =
+            if head.Left.IsEmpty then
                 Ok()
+            else
+                match iterSep " " sb (writeLeftElem sb) head.Left with
+                | Error err -> Error err
+                | Ok() ->
+                    let opText =
+                        match head.LeftKind with
+                        | OldContext -> " < "
+                        | NewContext -> " << "
 
-    let writeRight () =
-        if head.Right.IsEmpty then
+                    sb.Append opText |> ignore
+                    Ok()
+
+        let writeRight () =
+            if head.Right.IsEmpty then
+                Ok()
+            else
+                let opText =
+                    match head.RightKind with
+                    | OldContext -> " > "
+                    | NewContext -> " >> "
+
+                sb.Append opText |> ignore
+                writeRightElems sb head.Right
+
+        match writeLeft () with
+        | Error err -> Error err
+        | Ok() ->
+            match writeFormalModule sb head.Pred with
+            | Error err -> Error err
+            | Ok() -> writeRight ()
+
+// P1 types, statements, blocks, and schedules ---------------------------------
+
+let private writeTypeRef (sb: StringBuilder) (ty: TypeRef) : Result<unit, string> =
+    match ty with
+    | TyFloat ->
+        sb.Append "float" |> ignore
+        Ok()
+    | TyVec3 ->
+        sb.Append "Vec3" |> ignore
+        Ok()
+    | TyNamed(name, _) ->
+        match validateIdent "type" name with
+        | Error err -> Error err
+        | Ok() ->
+            sb.Append name |> ignore
             Ok()
-        else
-            sb.Append " > " |> ignore
-            writeRightElems sb head.Right
 
-    match writeLeft () with
+let private assignOpText =
+    function
+    | Assign -> "="
+    | AddAssign -> "+="
+    | SubAssign -> "-="
+    | MulAssign -> "*="
+    | DivAssign -> "/="
+
+let private writeIndent (sb: StringBuilder) (depth: int) =
+    for _ = 1 to depth do
+        sb.Append "  " |> ignore
+
+let private writeLValue (sb: StringBuilder) (lv: LValue) : Result<unit, string> =
+    match validateIdent "assignment target" lv.Root with
     | Error err -> Error err
     | Ok() ->
-        match writeFormalModule sb head.Pred with
+        sb.Append lv.Root |> ignore
+
+        let rec go =
+            function
+            | [] -> Ok()
+            | (fName, _) :: rest ->
+                match validateFieldName "assignment target" fName with
+                | Error err -> Error err
+                | Ok() ->
+                    sb.Append '.' |> ignore
+                    sb.Append fName |> ignore
+                    go rest
+
+        go lv.Fields
+
+type private BlockKind =
+    | FnBlock
+    | ProdBlockKind
+    | InterpBlockKind
+
+let rec private writeStmtBlock (kind: BlockKind) (indent: int) (sb: StringBuilder) (stmts: Stmt list) : Result<unit, string> =
+    if stmts.IsEmpty then
+        sb.Append "{ }" |> ignore
+        Ok()
+    else
+        sb.Append "{\n" |> ignore
+
+        let rec go =
+            function
+            | [] -> Ok()
+            | s :: rest ->
+                match writeStmt kind (indent + 1) sb s with
+                | Error err -> Error err
+                | Ok() ->
+                    sb.Append '\n' |> ignore
+                    go rest
+
+        match go stmts with
         | Error err -> Error err
-        | Ok() -> writeRight ()
+        | Ok() ->
+            writeIndent sb indent
+            sb.Append '}' |> ignore
+            Ok()
+
+and private writeStmt (kind: BlockKind) (indent: int) (sb: StringBuilder) (stmt: Stmt) : Result<unit, string> =
+    writeIndent sb indent
+
+    match stmt with
+    | LocalLet(isMut, name, _, value, _) ->
+        match validateIdent "local let" name with
+        | Error err -> Error err
+        | Ok() ->
+            sb.Append(if isMut then "let mut " else "let ") |> ignore
+            sb.Append name |> ignore
+            sb.Append " = " |> ignore
+
+            match writeExpr sb value with
+            | Error err -> Error err
+            | Ok() ->
+                sb.Append ';' |> ignore
+                Ok()
+    | AssignStmt(target, op, value, _) ->
+        match writeLValue sb target with
+        | Error err -> Error err
+        | Ok() ->
+            sb.Append ' ' |> ignore
+            sb.Append(assignOpText op) |> ignore
+            sb.Append ' ' |> ignore
+
+            match writeExpr sb value with
+            | Error err -> Error err
+            | Ok() ->
+                sb.Append ';' |> ignore
+                Ok()
+    | IfStmt(branches, elseBranch, _) ->
+        if branches.IsEmpty then
+            Error "`if` statement must have at least one branch"
+        else
+            let rec go first rest =
+                match rest with
+                | [] -> Ok()
+                | (cond, body, _) :: tail ->
+                    sb.Append(if first then "if " else " else if ") |> ignore
+
+                    match writeExprNoRec sb cond with
+                    | Error err -> Error err
+                    | Ok() ->
+                        sb.Append ' ' |> ignore
+
+                        match writeStmtBlock kind indent sb body with
+                        | Error err -> Error err
+                        | Ok() -> go false tail
+
+            match go true branches with
+            | Error err -> Error err
+            | Ok() ->
+                match elseBranch with
+                | None -> Ok()
+                | Some eb ->
+                    sb.Append " else " |> ignore
+                    writeStmtBlock kind indent sb eb
+    | ForStmt(varName, _, startExpr, endExpr, body, _) ->
+        match validateIdent "for variable" varName with
+        | Error err -> Error err
+        | Ok() ->
+            sb.Append "for " |> ignore
+            sb.Append varName |> ignore
+            sb.Append " in " |> ignore
+
+            match writeExprNoRec sb startExpr with
+            | Error err -> Error err
+            | Ok() ->
+                sb.Append ".." |> ignore
+
+                match writeExprNoRec sb endExpr with
+                | Error err -> Error err
+                | Ok() ->
+                    sb.Append ' ' |> ignore
+                    writeStmtBlock kind indent sb body
+    | ForChildrenStmt(arms, _) ->
+        if kind <> ProdBlockKind then
+            Error "`for_children` is only allowed inside production `do { ... }` blocks"
+        elif arms.IsEmpty then
+            Error "`for_children` must have at least one arm"
+        else
+            sb.Append "for_children {\n" |> ignore
+
+            let rec go =
+                function
+                | [] -> Ok()
+                | arm :: tail ->
+                    writeIndent sb (indent + 1)
+
+                    let patRes =
+                        match arm.Pattern with
+                        | ChildModule fm when fm.Name = "}" ->
+                            Error "module `}` cannot start a `for_children` arm inside `{ ... }`"
+                        | ChildModule fm -> writeFormalModule sb fm
+                        | ChildAny _ ->
+                            sb.Append '*' |> ignore
+                            Ok()
+
+                    match patRes with
+                    | Error err -> Error err
+                    | Ok() ->
+                        sb.Append " => " |> ignore
+
+                        match writeStmtBlock ProdBlockKind (indent + 1) sb arm.Body with
+                        | Error err -> Error err
+                        | Ok() ->
+                            sb.Append '\n' |> ignore
+                            go tail
+
+            match go arms with
+            | Error err -> Error err
+            | Ok() ->
+                writeIndent sb indent
+                sb.Append '}' |> ignore
+                Ok()
+    | ProduceStmt(elems, _) ->
+        match kind with
+        | FnBlock -> Error "`produce` is not allowed inside a `fn` block"
+        | ProdBlockKind ->
+            sb.Append "produce " |> ignore
+
+            match writeModuleString true sb elems with
+            | Error err -> Error err
+            | Ok() ->
+                sb.Append ';' |> ignore
+                Ok()
+        | InterpBlockKind ->
+            sb.Append "produce " |> ignore
+
+            match writeModuleString false sb elems with
+            | Error err -> Error err
+            | Ok() ->
+                sb.Append ';' |> ignore
+                Ok()
+    | ProduceBranchStmt(body, _) ->
+        match kind with
+        | FnBlock -> Error "`produce_branch` is not allowed inside a `fn` block"
+        | ProdBlockKind
+        | InterpBlockKind ->
+            sb.Append "produce_branch " |> ignore
+            writeStmtBlock kind indent sb body
+    | ReturnStmt(value, _) ->
+        if kind <> FnBlock then
+            Error "`return` is only allowed inside a `fn` block"
+        else
+            sb.Append "return " |> ignore
+
+            match writeExpr sb value with
+            | Error err -> Error err
+            | Ok() ->
+                sb.Append ';' |> ignore
+                Ok()
+    | BreakStmt _ ->
+        sb.Append "break;" |> ignore
+        Ok()
+    | ContinueStmt _ ->
+        sb.Append "continue;" |> ignore
+        Ok()
+
+let rec private writeScheduleStmt (indent: int) (sb: StringBuilder) (stmt: ScheduleStmt) : Result<unit, string> =
+    writeIndent sb indent
+
+    match stmt with
+    | RunGroup(name, _) ->
+        match validateIdent "group" name with
+        | Error err -> Error err
+        | Ok() ->
+            sb.Append "run " |> ignore
+            sb.Append name |> ignore
+            sb.Append ';' |> ignore
+            Ok()
+    | RepeatBlock(count, body, _) ->
+        if body.IsEmpty then
+            Error "`repeat` block in `schedule` cannot be empty"
+        else
+            sb.Append "repeat " |> ignore
+
+            match writeExprNoRec sb count with
+            | Error err -> Error err
+            | Ok() ->
+                sb.Append " {\n" |> ignore
+
+                let rec go =
+                    function
+                    | [] -> Ok()
+                    | s :: rest ->
+                        match writeScheduleStmt (indent + 1) sb s with
+                        | Error err -> Error err
+                        | Ok() ->
+                            sb.Append '\n' |> ignore
+                            go rest
+
+                match go body with
+                | Error err -> Error err
+                | Ok() ->
+                    writeIndent sb indent
+                    sb.Append '}' |> ignore
+                    Ok()
+
+let private writeScheduleSection (label: string) (sb: StringBuilder) (stmts: ScheduleStmt list) : Result<unit, string> =
+    if stmts.IsEmpty then
+        Error $"`%s{label}` block in `schedule` cannot be empty"
+    else
+        sb.Append "  " |> ignore
+        sb.Append label |> ignore
+        sb.Append " {\n" |> ignore
+
+        let rec go =
+            function
+            | [] -> Ok()
+            | s :: rest ->
+                match writeScheduleStmt 2 sb s with
+                | Error err -> Error err
+                | Ok() ->
+                    sb.Append '\n' |> ignore
+                    go rest
+
+        match go stmts with
+        | Error err -> Error err
+        | Ok() ->
+            sb.Append "  }" |> ignore
+            Ok()
 
 // Rules and prelude items -----------------------------------------------------
 
 let private writeGuardBranches
+    (indent: int)
     (allowCut: bool)
     (arrow: string)
     (sb: StringBuilder)
@@ -426,7 +861,9 @@ let private writeGuardBranches
             match rest with
             | [] -> Ok()
             | b :: tail ->
-                sb.Append "\n  when " |> ignore
+                sb.Append '\n' |> ignore
+                writeIndent sb (indent + 1)
+                sb.Append "when " |> ignore
 
                 match writeExpr sb b.Guard with
                 | Error err -> Error err
@@ -447,7 +884,9 @@ let private writeGuardBranches
                 sb.Append ';' |> ignore
                 Ok()
             | Some succ ->
-                sb.Append "\n  else " |> ignore
+                sb.Append '\n' |> ignore
+                writeIndent sb (indent + 1)
+                sb.Append "else " |> ignore
                 sb.Append arrow |> ignore
                 sb.Append ' ' |> ignore
 
@@ -458,6 +897,7 @@ let private writeGuardBranches
                     Ok()
 
 let private writeWeightBranches
+    (indent: int)
     (sb: StringBuilder)
     (branches: WeightBranch list)
     (elseBranch: ActualString option)
@@ -473,13 +913,16 @@ let private writeWeightBranches
             match rest with
             | [] -> Ok()
             | b :: tail ->
+                sb.Append '\n' |> ignore
+                writeIndent sb (indent + 1)
+
                 let guardRes =
                     match b.Guard with
                     | None ->
-                        sb.Append "\n  weight " |> ignore
+                        sb.Append "weight " |> ignore
                         Ok()
                     | Some g ->
-                        sb.Append "\n  when " |> ignore
+                        sb.Append "when " |> ignore
 
                         match writeExpr sb g with
                         | Error err -> Error err
@@ -507,7 +950,9 @@ let private writeWeightBranches
                 sb.Append ';' |> ignore
                 Ok()
             | Some succ ->
-                sb.Append "\n  else -> " |> ignore
+                sb.Append '\n' |> ignore
+                writeIndent sb (indent + 1)
+                sb.Append "else -> " |> ignore
 
                 match writeModuleString true sb succ with
                 | Error err -> Error err
@@ -515,7 +960,7 @@ let private writeWeightBranches
                     sb.Append ';' |> ignore
                     Ok()
 
-let private writeRule (sb: StringBuilder) (rule: Rule) : Result<unit, string> =
+let private writeRuleAt (indent: int) (sb: StringBuilder) (rule: Rule) : Result<unit, string> =
     match rule with
     | Production(head, body, _) ->
         match writeHead sb head with
@@ -530,8 +975,11 @@ let private writeRule (sb: StringBuilder) (rule: Rule) : Result<unit, string> =
                 | Ok() ->
                     sb.Append ';' |> ignore
                     Ok()
-            | ProdGuarded(branches, elseBranch) -> writeGuardBranches true "->" sb branches elseBranch
-            | ProdWeighted(branches, elseBranch) -> writeWeightBranches sb branches elseBranch
+            | ProdBlock stmts ->
+                sb.Append " -> do " |> ignore
+                writeStmtBlock ProdBlockKind indent sb stmts
+            | ProdGuarded(branches, elseBranch) -> writeGuardBranches indent true "->" sb branches elseBranch
+            | ProdWeighted(branches, elseBranch) -> writeWeightBranches indent sb branches elseBranch
     | Interpretation(head, body, _) ->
         match writeHead sb head with
         | Error err -> Error err
@@ -545,7 +993,12 @@ let private writeRule (sb: StringBuilder) (rule: Rule) : Result<unit, string> =
                 | Ok() ->
                     sb.Append ';' |> ignore
                     Ok()
-            | InterpGuarded(branches, elseBranch) -> writeGuardBranches false "as" sb branches elseBranch
+            | InterpBlock stmts ->
+                sb.Append " as do " |> ignore
+                writeStmtBlock InterpBlockKind indent sb stmts
+            | InterpGuarded(branches, elseBranch) -> writeGuardBranches indent false "as" sb branches elseBranch
+
+let private writeRule (sb: StringBuilder) (rule: Rule) : Result<unit, string> = writeRuleAt 0 sb rule
 
 let private writeSettingEntry (sb: StringBuilder) (entry: SettingEntry) : Result<unit, string> =
     match entry with
@@ -568,6 +1021,30 @@ let private writeSettingEntry (sb: StringBuilder) (entry: SettingEntry) : Result
         | Error err -> Error err
         | Ok() ->
             sb.Append ");" |> ignore
+            Ok()
+    | VectorExprEntry(key, value, _) ->
+        sb.Append "  " |> ignore
+        sb.Append(SettingKey.name (VectorKey key)) |> ignore
+        sb.Append " = " |> ignore
+
+        match writeExpr sb value with
+        | Error err -> Error err
+        | Ok() ->
+            sb.Append ';' |> ignore
+            Ok()
+
+let private writePair (sb: StringBuilder) (x: Expr, y: Expr, _: Pos) : Result<unit, string> =
+    sb.Append '(' |> ignore
+
+    match writeExpr sb x with
+    | Error err -> Error err
+    | Ok() ->
+        sb.Append ", " |> ignore
+
+        match writeExpr sb y with
+        | Error err -> Error err
+        | Ok() ->
+            sb.Append ')' |> ignore
             Ok()
 
 let private writeItem (sb: StringBuilder) (item: Item) : Result<unit, string> =
@@ -607,22 +1084,208 @@ let private writeItem (sb: StringBuilder) (item: Item) : Result<unit, string> =
                 sb.Append decl.Name |> ignore
                 sb.Append '(' |> ignore
 
-                let writeParam (pName, _) =
-                    match validateIdent "fn parameter" pName with
+                let writeParam (p: FnParam) =
+                    match validateIdent "fn parameter" p.Name with
                     | Error err -> Error err
                     | Ok() ->
-                        sb.Append pName |> ignore
-                        Ok()
+                        sb.Append p.Name |> ignore
+
+                        match p.Type with
+                        | None -> Ok()
+                        | Some ty ->
+                            sb.Append ": " |> ignore
+                            writeTypeRef sb ty
 
                 match iterSep ", " sb writeParam decl.Params with
                 | Error err -> Error err
                 | Ok() ->
-                    sb.Append ") = " |> ignore
+                    match decl.Body with
+                    | FnExprBody expr ->
+                        sb.Append ") = " |> ignore
 
-                    match writeExpr sb decl.Body with
+                        match writeExpr sb expr with
+                        | Error err -> Error err
+                        | Ok() ->
+                            sb.Append ';' |> ignore
+                            Ok()
+                    | FnBlockBody stmts ->
+                        sb.Append ") " |> ignore
+                        writeStmtBlock FnBlock 0 sb stmts
+    | Record decl ->
+        if decl.Fields.IsEmpty then
+            Error $"record `%s{decl.Name}` must have at least one field"
+        else
+            match validateIdent "record" decl.Name with
+            | Error err -> Error err
+            | Ok() ->
+                sb.Append "record " |> ignore
+                sb.Append decl.Name |> ignore
+                sb.Append " {\n" |> ignore
+
+                let writeField (f: RecordFieldDecl) =
+                    match validateFieldName "record" f.Name with
                     | Error err -> Error err
                     | Ok() ->
-                        sb.Append ';' |> ignore
+                        sb.Append "  " |> ignore
+                        sb.Append f.Name |> ignore
+                        sb.Append ": " |> ignore
+
+                        match writeTypeRef sb f.Type with
+                        | Error err -> Error err
+                        | Ok() ->
+                            sb.Append ';' |> ignore
+                            Ok()
+
+                match iterSep "\n" sb writeField decl.Fields with
+                | Error err -> Error err
+                | Ok() ->
+                    sb.Append "\n}" |> ignore
+                    Ok()
+    | ModuleDeclItem decl ->
+        if decl.ParamTypes.IsEmpty then
+            Error $"module declaration `%s{decl.Name}` must have at least one parameter type"
+        else
+            match validateIdent "module declaration" decl.Name with
+            | Error err -> Error err
+            | Ok() ->
+                sb.Append "module " |> ignore
+                sb.Append decl.Name |> ignore
+                sb.Append '(' |> ignore
+
+                match iterSep ", " sb (writeTypeRef sb) decl.ParamTypes with
+                | Error err -> Error err
+                | Ok() ->
+                    sb.Append ");" |> ignore
+                    Ok()
+    | Curve decl ->
+        if decl.Knots.IsEmpty then
+            Error $"curve `%s{decl.Name}` must have at least one knot"
+        else
+            match validateIdent "curve" decl.Name with
+            | Error err -> Error err
+            | Ok() ->
+                sb.Append "curve " |> ignore
+                sb.Append decl.Name |> ignore
+                sb.Append " = [" |> ignore
+
+                match iterSep ", " sb (writePair sb) decl.Knots with
+                | Error err -> Error err
+                | Ok() ->
+                    sb.Append "];" |> ignore
+                    Ok()
+    | Contour decl ->
+        if decl.Points.IsEmpty then
+            Error $"contour `%s{decl.Name}` must have at least one point"
+        else
+            match validateIdent "contour" decl.Name with
+            | Error err -> Error err
+            | Ok() ->
+                sb.Append "contour " |> ignore
+                sb.Append decl.Name |> ignore
+                sb.Append(if decl.Closed then " = closed [" else " = open [") |> ignore
+
+                match iterSep ", " sb (writePair sb) decl.Points with
+                | Error err -> Error err
+                | Ok() ->
+                    sb.Append "];" |> ignore
+                    Ok()
+    | Schedule decl ->
+        sb.Append "schedule {\n" |> ignore
+
+        let sections =
+            [ match decl.Init with
+              | Some stmts -> yield "init", stmts
+              | None -> ()
+              yield "repeat derivations", decl.RepeatDerivations
+              match decl.Finalize with
+              | Some stmts -> yield "finalize", stmts
+              | None -> () ]
+
+        match iterSep "\n" sb (fun (lbl, stmts) -> writeScheduleSection lbl sb stmts) sections with
+        | Error err -> Error err
+        | Ok() ->
+            sb.Append "\n}" |> ignore
+            Ok()
+    | Group decl ->
+        match validateIdent "group" decl.Name with
+        | Error err -> Error err
+        | Ok() ->
+            sb.Append "group " |> ignore
+            sb.Append decl.Name |> ignore
+            sb.Append(match decl.Dir with Forward -> " forward" | Backward -> " backward") |> ignore
+
+            if decl.Filter.IsNone && decl.Rules.IsEmpty then
+                sb.Append " { }" |> ignore
+                Ok()
+            else
+                sb.Append " {\n" |> ignore
+
+                let filterRes =
+                    match decl.Filter with
+                    | None -> Ok()
+                    | Some(GroupIgnore([], _)) -> Error "`ignore:` in `group` requires at least one module name"
+                    | Some(GroupConsider([], _)) -> Error "`consider:` in `group` requires at least one module name"
+                    | Some(GroupIgnore(names, _)) ->
+                        sb.Append "  ignore: " |> ignore
+
+                        let writeListed (n, _) =
+                            match validateModuleName "ignore" n with
+                            | Error err -> Error err
+                            | Ok() ->
+                                sb.Append n |> ignore
+                                Ok()
+
+                        match iterSep " " sb writeListed names with
+                        | Error err -> Error err
+                        | Ok() ->
+                            sb.Append ";\n" |> ignore
+                            Ok()
+                    | Some(GroupConsider(names, _)) ->
+                        sb.Append "  consider: " |> ignore
+
+                        let writeListed (n, _) =
+                            match validateModuleName "consider" n with
+                            | Error err -> Error err
+                            | Ok() ->
+                                sb.Append n |> ignore
+                                Ok()
+
+                        match iterSep " " sb writeListed names with
+                        | Error err -> Error err
+                        | Ok() ->
+                            sb.Append ";\n" |> ignore
+                            Ok()
+
+                match filterRes with
+                | Error err -> Error err
+                | Ok() ->
+                    let rec goRules =
+                        function
+                        | [] -> Ok()
+                        | Interpretation _ :: _ ->
+                            Error "interpretation rules (`as`) are not allowed inside a `group` block (RP0030)"
+                        | (Production(head, _, _) as r) :: rest ->
+                            let startsWithCloseBrace =
+                                match head.Left with
+                                | LModule fm :: _ -> fm.Name = "}"
+                                | [] -> head.Pred.Name = "}"
+                                | _ -> false
+
+                            if startsWithCloseBrace then
+                                Error "module `}` cannot start a rule inside a `group` block"
+                            else
+                                sb.Append "  " |> ignore
+
+                                match writeRuleAt 1 sb r with
+                                | Error err -> Error err
+                                | Ok() ->
+                                    sb.Append '\n' |> ignore
+                                    goRules rest
+
+                    match goRules decl.Rules with
+                    | Error err -> Error err
+                    | Ok() ->
+                        sb.Append '}' |> ignore
                         Ok()
     | Include(name, _, path, _) ->
         match validateModuleName "include surface" name with
@@ -698,23 +1361,35 @@ let private writeItem (sb: StringBuilder) (item: Item) : Result<unit, string> =
 
 type private ItemSection =
     | SecSettings
+    | SecRecord
+    | SecModuleDecl
     | SecLet
     | SecFn
+    | SecCurve
+    | SecContour
     | SecInclude
     | SecContextFilter
+    | SecSchedule
     | SecAxiom
+    | SecGroup
     | SecProduction
     | SecInterpretation
 
 let private itemSection =
     function
     | Settings _ -> SecSettings
+    | Record _ -> SecRecord
+    | ModuleDeclItem _ -> SecModuleDecl
     | Let _ -> SecLet
     | Fn _ -> SecFn
+    | Curve _ -> SecCurve
+    | Contour _ -> SecContour
     | Include _ -> SecInclude
     | Ignore _
     | Consider _ -> SecContextFilter
+    | Schedule _ -> SecSchedule
     | Axiom _ -> SecAxiom
+    | Group _ -> SecGroup
     | RuleItem(Production _)
     | TimedRuleItem _ -> SecProduction
     | RuleItem(Interpretation _) -> SecInterpretation

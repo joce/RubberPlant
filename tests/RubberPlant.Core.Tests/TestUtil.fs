@@ -49,6 +49,16 @@ let rec showExpr (e: Expr) =
     | Num v -> string v
     | Ident(n, _) -> n
     | Call(n, args, _) -> $"""%s{n}(%s{args |> List.map showExpr |> String.concat ","})"""
+    | FieldAccess(t, f, _) -> $"%s{showExpr t}.%s{f}"
+    | RecordLit(tn, _, fs, _) ->
+        let body = fs |> List.map (fun (k, _, v) -> $"%s{k}=%s{showExpr v}") |> String.concat ";"
+        $"%s{tn}{{%s{body}}}"
+    | RecordWith(t, fs, _) ->
+        let body = fs |> List.map (fun (k, _, v) -> $"%s{k}=%s{showExpr v}") |> String.concat ";"
+        $"(%s{showExpr t} with {{%s{body}}})"
+    | IfExpr(bs, eb, _) ->
+        let body = bs |> List.map (fun (c, b, _) -> $"if %s{showExpr c} {{%s{showExpr b}}}") |> String.concat " else "
+        $"(%s{body} else {{%s{showExpr eb}}})"
     | Neg e -> $"(-%s{showExpr e})"
     | Not e -> $"(!%s{showExpr e})"
     | Binary(o, a, b) -> $"(%s{showExpr a}%s{opName o}%s{showExpr b})"

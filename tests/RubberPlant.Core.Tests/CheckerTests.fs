@@ -780,4 +780,50 @@ b(tau) as F(grow(tau * 0.5));
 
                     // Mixed model with valid arity-3 ?P in axiom reports RP0120 (no spurious RP0125)
                     expectCodes [ Codes.MixedTimedAndDiscrete ] "settings { time = 1; }\naxiom: ?P(0, 0, 0) a(0);\na(x) -> a(x);"
+                } ]
+
+          testList
+              "v1.0-P1 built-in protection and noise checks"
+              [ test "Builtins.isBuiltin protects all 12 new P1 built-ins against namespace clashes, bare value use, and include" {
+                    let allNew =
+                        [ "vec3"
+                          "dot"
+                          "cross"
+                          "length"
+                          "normalize"
+                          "rotate_axis"
+                          "hash"
+                          "hash2"
+                          "noise3"
+                          "fbm3"
+                          "rand"
+                          "randn" ]
+
+                    for name in allNew do
+                        Expect.isTrue (Builtins.isBuiltin name) $"Builtins.isBuiltin %s{name}"
+                        expectError Codes.NamespaceClash 1 $"let %s{name} = 1;\naxiom: F;"
+                        expectError Codes.NamespaceClash 1 $"fn %s{name}(x) = x;\naxiom: F;"
+                        expectError Codes.NamespaceClash 1 $"axiom: %s{name};"
+                        expectError Codes.NamespaceClash 2 $"axiom: A(1);\nA(%s{name}) -> F;"
+                        expectError Codes.NotAValue 1 $"let k = %s{name};\naxiom: F;"
+                        expectError Codes.InvalidIncludeName 1 $"include %s{name} = \"leaf.s\";\naxiom: F;"
+                }
+
+                test "hash, hash2, noise3, fbm3 validate arity (RP0107) and domain errors in prelude (RP0209)" {
+                    expectError Codes.WrongArity 1 "let x = hash(1, 2);\naxiom: F;"
+                    expectError Codes.WrongArity 1 "let x = hash2(1);\naxiom: F;"
+                    expectError Codes.WrongArity 1 "let x = noise3(1, 2);\naxiom: F;"
+                    expectError Codes.WrongArity 1 "let x = fbm3(1, 2, 3);\naxiom: F;"
+                    expectError Codes.DomainError 1 "let x = fbm3(0, 0, 0, 0);\naxiom: F;"
+                    expectError Codes.DomainError 1 "let x = fbm3(0, 0, 0, 17);\naxiom: F;"
+                    expectError Codes.DomainError 1 "let x = fbm3(0, 0, 0, 2.5);\naxiom: F;"
+                    expectError Codes.DomainError 1 "let x = hash(1e308 * 10);\naxiom: F;"
+                    expectError Codes.DomainError 1 "let x = noise3(1e308 * 10, 0, 0);\naxiom: F;"
+
+                    let m, ws =
+                        compileOk
+                            "let a = hash(0);\nlet b = hash2(1, 2);\nlet c = noise3(0.5, 0.5, 0.5);\nlet d = fbm3(1e308, 0, 0, 4);\naxiom: F(a + b + c + d);"
+
+                    Expect.isEmpty ws "no warnings"
+                    Expect.equal m.Axiom.Length 1 "axiom compiled"
                 } ] ]

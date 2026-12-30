@@ -18,6 +18,7 @@
     <Compile Include="TrigTests.fs" />
     <Compile Include="ExpLogTests.fs" />
     <Compile Include="MathBuiltinsTests.fs" />
+    <Compile Include="P1MathNoiseTests.fs" />
     <Compile Include="Main.fs" />
   </ItemGroup>
 

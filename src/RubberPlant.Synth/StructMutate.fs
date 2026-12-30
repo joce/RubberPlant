@@ -124,11 +124,7 @@ let private tryEvalPreludeExpr
                         | Mul -> Some(x * y)
                         | Div -> if y = 0.0 then None else Some(x / y)
                         | Mod -> if y = 0.0 then None else Some(x % y)
-                        | Pow ->
-                            if y = 0.5 && x >= 0.0 then
-                                Some(sqrt (x + 0.0))
-                            else
-                                Some(x ** y)
+                        | Pow -> Some(Builtins.pow x y)
                         | And
                         | Or -> None
 
@@ -162,18 +158,25 @@ let private tryEvalPreludeExpr
                     | _ ->
                         match fns.TryFind name with
                         | Some decl when decl.Params.Length = vals.Length ->
-                            if budget.RemainingFnCalls <= 0 then
-                                budget.Exhausted <- true
-                                None
-                            else
-                                budget.RemainingFnCalls <- budget.RemainingFnCalls - 1
-                                let mutable fnEnv = lets
+                            match decl.Body with
+                            | FnExprBody bodyExpr ->
+                                if budget.RemainingFnCalls <= 0 then
+                                    budget.Exhausted <- true
+                                    None
+                                else
+                                    budget.RemainingFnCalls <- budget.RemainingFnCalls - 1
+                                    let mutable fnEnv = lets
 
-                                for j = 0 to decl.Params.Length - 1 do
-                                    fnEnv <- fnEnv.Add(fst decl.Params[j], vals[j])
+                                    for j = 0 to decl.Params.Length - 1 do
+                                        fnEnv <- fnEnv.Add(decl.Params[j].Name, vals[j])
 
-                                eval fnEnv (depth + 1) decl.Body
+                                    eval fnEnv (depth + 1) bodyExpr
+                            | FnBlockBody _ -> None
                         | _ -> None
+            | FieldAccess _
+            | RecordLit _
+            | RecordWith _
+            | IfExpr _ -> None
 
     eval lets 0 expr
 
@@ -200,6 +203,11 @@ let rec private substExpr (env: Map<string, Expr>) (expr: Expr) : Expr =
         | Some e -> e
         | None -> Ident(n, p)
     | Call(n, args, p) -> Call(n, args |> List.map (substExpr env), p)
+    | FieldAccess(t, f, fp) -> FieldAccess(substExpr env t, f, fp)
+    | RecordLit(tn, tp, fs, p) -> RecordLit(tn, tp, fs |> List.map (fun (fn, fp, v) -> fn, fp, substExpr env v), p)
+    | RecordWith(t, fs, p) -> RecordWith(substExpr env t, fs |> List.map (fun (fn, fp, v) -> fn, fp, substExpr env v), p)
+    | IfExpr(bs, eb, p) ->
+        IfExpr(bs |> List.map (fun (c, b, bp) -> substExpr env c, substExpr env b, bp), substExpr env eb, p)
     | Neg x -> Neg(substExpr env x)
     | Not x -> Not(substExpr env x)
     | Binary(op, a, b) -> Binary(op, substExpr env a, substExpr env b)
@@ -208,6 +216,7 @@ let private mapFileExprs (f: Expr -> Expr) (file: File) : File =
     let mapRule =
         function
         | Production(h, ProdSimple s, p) -> Production(h, ProdSimple(mapActualStringExprs f s), p)
+        | Production(h, ProdBlock stmts, p) -> Production(h, ProdBlock stmts, p)
         | Production(h, ProdGuarded(bs, e), p) ->
             Production(
                 h,
@@ -231,6 +240,7 @@ let private mapFileExprs (f: Expr -> Expr) (file: File) : File =
                 p
             )
         | Interpretation(h, InterpSimple s, p) -> Interpretation(h, InterpSimple(mapActualStringExprs f s), p)
+        | Interpretation(h, InterpBlock stmts, p) -> Interpretation(h, InterpBlock stmts, p)
         | Interpretation(h, InterpGuarded(bs, e), p) ->
             Interpretation(
                 h,
@@ -248,11 +258,18 @@ let private mapFileExprs (f: Expr -> Expr) (file: File) : File =
                 entries
                 |> List.map (function
                     | ScalarEntry(k, e, ep) -> ScalarEntry(k, f e, ep)
-                    | VectorEntry(k, x, y, z, ep) -> VectorEntry(k, f x, f y, f z, ep)),
+                    | VectorEntry(k, x, y, z, ep) -> VectorEntry(k, f x, f y, f z, ep)
+                    | VectorExprEntry(k, e, ep) -> VectorExprEntry(k, f e, ep)),
                 pos
             )
         | Let(n, e, pos) -> Let(n, f e, pos)
-        | Fn d -> Fn { d with Body = f d.Body }
+        | Fn d ->
+            Fn
+                { d with
+                    Body =
+                        match d.Body with
+                        | FnExprBody body -> FnExprBody(f body)
+                        | FnBlockBody _ as b -> b }
         | Axiom(a, pos) -> Axiom(mapActualStringExprs f a, pos)
         | RuleItem r -> RuleItem(mapRule r)
         | TimedRuleItem tr ->
@@ -265,11 +282,13 @@ let private mapFileExprs (f: Expr -> Expr) (file: File) : File =
 let private mapRuleSuccessors (f: ActualString -> ActualString) (rule: Rule) : Rule =
     match rule with
     | Production(h, ProdSimple s, p) -> Production(h, ProdSimple(f s), p)
+    | Production(h, ProdBlock stmts, p) -> Production(h, ProdBlock stmts, p)
     | Production(h, ProdGuarded(bs, e), p) ->
         Production(h, ProdGuarded(bs |> List.map (fun b -> { b with Successor = f b.Successor }), Option.map f e), p)
     | Production(h, ProdWeighted(bs, e), p) ->
         Production(h, ProdWeighted(bs |> List.map (fun b -> { b with Successor = f b.Successor }), Option.map f e), p)
     | Interpretation(h, InterpSimple s, p) -> Interpretation(h, InterpSimple(f s), p)
+    | Interpretation(h, InterpBlock stmts, p) -> Interpretation(h, InterpBlock stmts, p)
     | Interpretation(h, InterpGuarded(bs, e), p) ->
         Interpretation(
             h,
@@ -570,6 +589,7 @@ let mutateAddWeight (seed: int64) (file: File) : MutationOutcome =
                                         prevGuards.Add bj.Guard
 
                                     Some(ProdWeighted(List.ofSeq wBranches, elseBranch), kind, [ 0.55; 0.45 ]))
+                        | ProdBlock _
                         | ProdWeighted _ -> []
 
                     for newBody, kind, weights in candidateBodies do
@@ -645,11 +665,33 @@ let private estimateSubstNodeCount (argSizes: Map<string, int>) (cap: int) (body
                     cur <- go cur a
 
                 cur
+            | FieldAccess(t, _, _) -> go (acc + 1) t
+            | RecordLit(_, _, fields, _) ->
+                let mutable cur = acc + 1
+
+                for _, _, v in fields do
+                    cur <- go cur v
+
+                cur
+            | RecordWith(t, fields, _) ->
+                let mutable cur = go (acc + 1) t
+
+                for _, _, v in fields do
+                    cur <- go cur v
+
+                cur
+            | IfExpr(bs, eb, _) ->
+                let mutable cur = go (acc + 1) eb
+
+                for c, b, _ in bs do
+                    cur <- go (go cur c) b
+
+                cur
 
     go 0 body
 
-let private inlineFnInExpr (decl: FnDecl) (expr: Expr) : Expr * int * int * bool =
-    let paramNames = decl.Params |> List.map fst
+let private inlineFnInExpr (decl: FnDecl) (bodyExpr: Expr) (expr: Expr) : Expr * int * int * bool =
+    let paramNames = decl.Params |> List.map _.Name
     let arity = paramNames.Length
     let beforeSize = exprNodeCount expr
     let maxAllowed = max 32 (4 * beforeSize)
@@ -673,7 +715,7 @@ let private inlineFnInExpr (decl: FnDecl) (expr: Expr) : Expr * int * int * bool
                         List.zip paramNames (inlinedPairs |> List.map snd)
                         |> Map.ofList
 
-                    let estNodes = estimateSubstNodeCount argSizes maxAllowed decl.Body
+                    let estNodes = estimateSubstNodeCount argSizes maxAllowed bodyExpr
 
                     if estNodes > maxAllowed then
                         overflow <- true
@@ -683,13 +725,35 @@ let private inlineFnInExpr (decl: FnDecl) (expr: Expr) : Expr * int * int * bool
                             List.zip paramNames (inlinedPairs |> List.map fst)
                             |> Map.ofList
 
-                        let beta = substExpr env decl.Body
+                        let beta = substExpr env bodyExpr
                         beta, estNodes
             | Call(n, args, p) ->
                 let pairs = args |> List.map go
                 let total = 1 + (pairs |> List.sumBy snd)
                 if total > maxAllowed then overflow <- true
                 Call(n, pairs |> List.map fst, p), total
+            | FieldAccess(t, f, fp) ->
+                let t', st = go t
+                let total = 1 + st
+                if total > maxAllowed then overflow <- true
+                FieldAccess(t', f, fp), total
+            | RecordLit(tn, tp, fs, p) ->
+                let pairs = fs |> List.map (fun (fn, fp, v) -> let v', sv = go v in (fn, fp, v'), sv)
+                let total = 1 + (pairs |> List.sumBy snd)
+                if total > maxAllowed then overflow <- true
+                RecordLit(tn, tp, pairs |> List.map fst, p), total
+            | RecordWith(t, fs, p) ->
+                let t', st = go t
+                let pairs = fs |> List.map (fun (fn, fp, v) -> let v', sv = go v in (fn, fp, v'), sv)
+                let total = 1 + st + (pairs |> List.sumBy snd)
+                if total > maxAllowed then overflow <- true
+                RecordWith(t', pairs |> List.map fst, p), total
+            | IfExpr(bs, eb, p) ->
+                let eb', seb = go eb
+                let pairs = bs |> List.map (fun (c, b, bp) -> let c', sc = go c in let b', sb = go b in (c', b', bp), sc + sb)
+                let total = 1 + seb + (pairs |> List.sumBy snd)
+                if total > maxAllowed then overflow <- true
+                IfExpr(pairs |> List.map fst, eb', p), total
             | Neg x ->
                 let x', sz = go x
                 let total = 1 + sz
@@ -725,7 +789,10 @@ let mutateInlineFn (seed: int64) (file: File) : MutationOutcome =
             |> List.indexed
             |> List.choose (fun (idx, item) ->
                 match item with
-                | Fn d -> Some(idx, d)
+                | Fn d ->
+                    match d.Body with
+                    | FnExprBody bodyExpr -> Some(idx, d, bodyExpr)
+                    | FnBlockBody _ -> None
                 | _ -> None)
 
         if fnDecls.IsEmpty then
@@ -739,7 +806,7 @@ let mutateInlineFn (seed: int64) (file: File) : MutationOutcome =
             let mutable i = 0
 
             while found.IsNone && i < shuffled.Length do
-                let fnIdx, decl = shuffled[i]
+                let fnIdx, decl, bodyExpr = shuffled[i]
                 let mutable totalCalls = 0
                 let mutable runningFileNodes = 0
                 let mutable overflow = false
@@ -748,7 +815,7 @@ let mutateInlineFn (seed: int64) (file: File) : MutationOutcome =
                     if overflow then
                         e
                     else
-                        let res, sz, cnt, ov = inlineFnInExpr decl e
+                        let res, sz, cnt, ov = inlineFnInExpr decl bodyExpr e
                         totalCalls <- totalCalls + cnt
                         runningFileNodes <- runningFileNodes + sz
 
@@ -1352,6 +1419,7 @@ let mutateStripQueryP (_seed: int64) (file: File) : MutationOutcome =
                     | ProdSimple s ->
                         if succUsesQ s then
                             reject "`?P`-bound variable used in production successor"
+                    | ProdBlock _ -> reject "`?P` rule uses a P1 `do { ... }` block"
                     | ProdGuarded(bs, e) ->
                         if bs |> List.exists (fun b -> succUsesQ b.Successor) || (e |> Option.exists succUsesQ) then
                             reject "`?P`-bound variable used in production successor"
@@ -1445,6 +1513,7 @@ let mutateStripQueryP (_seed: int64) (file: File) : MutationOutcome =
                         let newBody =
                             match body with
                             | ProdSimple s -> ProdSimple(stripEmitters s)
+                            | ProdBlock stmts -> ProdBlock stmts
                             | ProdGuarded(bs, e) ->
                                 ProdGuarded(
                                     bs |> List.map (fun b -> { b with Successor = stripEmitters b.Successor }),
@@ -1480,6 +1549,7 @@ let mutateStripQueryP (_seed: int64) (file: File) : MutationOutcome =
                         let newBodyOpt =
                             match body with
                             | ProdSimple s -> Some(ProdSimple(stripEmitters s))
+                            | ProdBlock _ -> None
                             | ProdGuarded(bs, e) ->
                                 let pol =
                                     inferQueryPPolarity

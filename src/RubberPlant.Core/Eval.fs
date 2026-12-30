@@ -42,7 +42,7 @@ let rec private evalCore (fns: CFn[]) (args: float[]) (depth: int) (calls: byref
             Builtins.apply f vals |> check
         with Builtins.DomainError msg ->
             raise (EvalError(Codes.DomainError, msg))
-    | CUserCall(idx, xs) ->
+    | CUserCall(idx, _, xs) ->
         let callArgs = Array.zeroCreate<float> xs.Length
 
         for i = 0 to xs.Length - 1 do
@@ -69,9 +69,31 @@ let rec private evalCore (fns: CFn[]) (args: float[]) (depth: int) (calls: byref
             )
 
         try
-            evalCore fns callArgs (depth + 1) &calls fn.Body
+            match fn.Body with
+            | Choice1Of2 bodyExpr -> evalCore fns callArgs (depth + 1) &calls bodyExpr
+            | Choice2Of2 _ -> failwith "block `fn` evaluation lands in PR 3"
         with EvalError(code, msg) ->
             raise (TaggedEvalError(code, $"%s{msg} (in `fn %s{fn.Name}` at line %s{string fn.Pos.Line})"))
+    | CConst _
+    | CSlice _
+    | CFieldOf _
+    | CVec3 _
+    | CVec3Bin _
+    | CVec3Scale _
+    | CVec3Div _
+    | CVec3Neg _
+    | CVec3Dot _
+    | CVec3Cross _
+    | CVec3Length _
+    | CVec3Normalize _
+    | CVec3RotateAxis _
+    | CVec3Lerp _
+    | CRecordLit _
+    | CRecordWith _
+    | CCurveCall _
+    | CRand _
+    | CRandn _
+    | CIfExpr _ -> failwith "v1.0 P1 expression evaluation lands in PRs 3-4"
     // && and || short-circuit, so `x != 0 && 1/x > 2` is safe.
     | CBin(And, a, b) -> truth (evalCore fns args depth &calls a <> 0.0 && evalCore fns args depth &calls b <> 0.0)
     | CBin(Or, a, b) -> truth (evalCore fns args depth &calls a <> 0.0 || evalCore fns args depth &calls b <> 0.0)
@@ -93,13 +115,7 @@ let rec private evalCore (fns: CFn[]) (args: float[]) (depth: int) (calls: byref
         | Mod when y = 0.0 -> raise (EvalError(Codes.DivisionByZero, "division by zero"))
         | Div -> x / y |> check
         | Mod -> x % y |> check
-        | Pow ->
-            // Special-case `x ^ 0.5` to IEEE-754 exact `sqrt` so cross-platform
-            // phyllotaxis (`n^0.5`) and Ch 1 examples produce identical bits everywhere.
-            if y = 0.5 && x >= 0.0 then
-                sqrt (x + 0.0) |> check
-            else
-                x ** y |> check
+        | Pow -> Builtins.pow x y |> check
         | And
         | Or -> failwith "unreachable"
 

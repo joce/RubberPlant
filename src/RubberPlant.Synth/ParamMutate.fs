@@ -459,7 +459,8 @@ let mutateSettings (seed: int64) (file: File) : MutationOutcome =
                         | VectorEntry(Tropism, x, y, z, _) ->
                             match tryNumericLiteral x, tryNumericLiteral y, tryNumericLiteral z with
                             | Some vx, Some vy, Some vz -> Some(TropismCand(vx, vy, vz, 0))
-                            | _ -> None)
+                            | _ -> None
+                        | VectorExprEntry _ -> None)
                 | _ -> [])
 
         if candidates.IsEmpty then
@@ -589,6 +590,21 @@ let private collectFnLiteralSites (fnItemIndex: int) (decl: FnDecl) : FnLitSite 
         | Call(_, args, _) ->
             for a in args do
                 skipExpr a
+        | FieldAccess(t, _, _) -> skipExpr t
+        | RecordLit(_, _, fields, _) ->
+            for _, _, v in fields do
+                skipExpr v
+        | RecordWith(t, fields, _) ->
+            skipExpr t
+
+            for _, _, v in fields do
+                skipExpr v
+        | IfExpr(bs, eb, _) ->
+            for c, b, _ in bs do
+                skipExpr c
+                skipExpr b
+
+            skipExpr eb
 
     let rec walk (lo: float option) (hi: float option) (e: Expr) =
         match e with
@@ -665,8 +681,26 @@ let private collectFnLiteralSites (fnItemIndex: int) (decl: FnDecl) : FnLitSite 
         | Call(_, args, _) ->
             for a in args do
                 walk None None a
+        | FieldAccess(t, _, _) -> walk None None t
+        | RecordLit(_, _, fields, _) ->
+            for _, _, v in fields do
+                walk None None v
+        | RecordWith(t, fields, _) ->
+            walk None None t
 
-    walk None None decl.Body
+            for _, _, v in fields do
+                walk None None v
+        | IfExpr(bs, eb, _) ->
+            for c, b, _ in bs do
+                walk None None c
+                walk None None b
+
+            walk None None eb
+
+    match decl.Body with
+    | FnExprBody body -> walk None None body
+    | FnBlockBody _ -> ()
+
     List.ofSeq sites
 
 let private replaceNthLiteral (targetIdx: int) (newVal: float) (expr: Expr) : Expr =
@@ -684,6 +718,10 @@ let private replaceNthLiteral (targetIdx: int) (newVal: float) (expr: Expr) : Ex
         | Ident _ -> e
         | Binary(op, a, b) -> Binary(op, go a, go b)
         | Call(name, args, pos) -> Call(name, args |> List.map go, pos)
+        | FieldAccess(t, f, fp) -> FieldAccess(go t, f, fp)
+        | RecordLit(tn, tp, fs, p) -> RecordLit(tn, tp, fs |> List.map (fun (fn, fp, v) -> fn, fp, go v), p)
+        | RecordWith(t, fs, p) -> RecordWith(go t, fs |> List.map (fun (fn, fp, v) -> fn, fp, go v), p)
+        | IfExpr(bs, eb, p) -> IfExpr(bs |> List.map (fun (c, b, bp) -> go c, go b, bp), go eb, p)
 
     go expr
 
@@ -733,7 +771,13 @@ let mutateFnConst (seed: int64) (file: File) : MutationOutcome =
                                 |> List.mapi (fun idx item ->
                                     if idx = site.FnItemIndex then
                                         match item with
-                                        | Fn decl -> Fn { decl with Body = replaceNthLiteral site.LitIndex newVal decl.Body }
+                                        | Fn decl ->
+                                            match decl.Body with
+                                            | FnExprBody body ->
+                                                Fn
+                                                    { decl with
+                                                        Body = FnExprBody(replaceNthLiteral site.LitIndex newVal body) }
+                                            | FnBlockBody _ -> Fn decl
                                         | other -> other
                                     else
                                         item)
