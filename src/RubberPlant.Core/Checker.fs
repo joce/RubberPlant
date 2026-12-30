@@ -1,5 +1,5 @@
-/// Static checks (Appendix A.3) and compilation of the AST into the model.
-/// Reports every error it finds, not just the first.
+/// Static checks (`language.md` Appendix A.3, `v1.0-P1` §4) and compilation of
+/// the AST into the checked model. Reports every error it finds, not just the first.
 module RubberPlant.Checker
 
 open System.Collections.Generic
@@ -7,6 +7,14 @@ open RubberPlant.Ast
 open RubberPlant.Model
 open RubberPlant.LString
 open RubberPlant.Geometry
+
+/// Maximum flattened `float` slots per `record`, `module`, or `fn` parameter list (`v1.0-P1` §4.3).
+[<Literal>]
+let MaxFlatSlots = 128
+
+/// Maximum flattened `float` slots per rule or `fn` execution frame (`v1.0-P1` §4.3).
+[<Literal>]
+let MaxFrameSlots = 1024
 
 /// Names the turtle predefines (§4.2). Symbols like `+` can't be identifiers anyway.
 let turtleNames =
@@ -22,17 +30,22 @@ let turtleNames =
       "ScaleContour"
       "ContourSides" ]
 
+let private turtleNameSet = set turtleNames
+
 let private isInvalidIncludeName (name: string) =
     Builtins.isBuiltin name
     || turtleModuleNames.Contains name
     || queryModuleNames.Contains name
-    || List.contains name turtleNames
+    || turtleNameSet.Contains name
     || (SettingKey.tryParse name).IsSome
 
 let private lineOf (p: Pos option) =
     match p with
     | Some p -> $"line %s{string p.Line}"
     | None -> "predefined by the turtle"
+
+let inline private addSlotsCapped (cap: int) (acc: int) (delta: int) : int option =
+    if delta < 0 || acc > cap - delta then None else Some(acc + delta)
 
 // Collecting names ------------------------------------------------------------
 
@@ -44,6 +57,22 @@ let rec private actualModules (s: ActualString) : ActualModule seq =
             | Branch b -> yield! actualModules b
             | ActualElem.Cut -> ()
     }
+
+let rec private stmtActualStrings (stmts: Stmt list) : ActualString list =
+    stmts
+    |> List.collect (function
+        | ProduceStmt(elems, _) -> [ elems ]
+        | ProduceBranchStmt(body, _) -> stmtActualStrings body
+        | IfStmt(branches, elseBranch, _) ->
+            (branches |> List.collect (fun (_, b, _) -> stmtActualStrings b))
+            @ (elseBranch |> Option.map stmtActualStrings |> Option.defaultValue [])
+        | ForStmt(_, _, _, _, body, _) -> stmtActualStrings body
+        | ForChildrenStmt(arms, _) -> arms |> List.collect (fun a -> stmtActualStrings a.Body)
+        | LocalLet _
+        | AssignStmt _
+        | ReturnStmt _
+        | BreakStmt _
+        | ContinueStmt _ -> [])
 
 let rec private rightModules (r: RightElem list) : FormalModule seq =
     seq {
@@ -69,8 +98,8 @@ let private successors (r: Rule) : ActualString list =
     match r with
     | Production(_, ProdSimple s, _)
     | Interpretation(_, InterpSimple s, _) -> [ s ]
-    | Production(_, ProdBlock _, _)
-    | Interpretation(_, InterpBlock _, _) -> []
+    | Production(_, ProdBlock stmts, _)
+    | Interpretation(_, InterpBlock stmts, _) -> stmtActualStrings stmts
     | Production(_, ProdGuarded(bs, e), _)
     | Interpretation(_, InterpGuarded(bs, e), _) -> (bs |> List.map _.Successor) @ Option.toList e
     | Production(_, ProdWeighted(bs, e), _) -> (bs |> List.map _.Successor) @ Option.toList e
@@ -106,6 +135,14 @@ let private collectModules (file: File) : Dictionary<string, Pos option> =
         | Include(name, namePos, _, _) ->
             if not (Builtins.isBuiltin name) then
                 add name namePos
+        | ModuleDeclItem decl ->
+            if
+                not (Builtins.isBuiltin decl.Name)
+                && not (turtleNameSet.Contains decl.Name)
+                && not (turtleModuleNames.Contains decl.Name)
+                && not (queryModuleNames.Contains decl.Name)
+            then
+                add decl.Name decl.NamePos
         | TimedRuleItem r ->
             add r.Name r.NamePos
 
@@ -115,7 +152,6 @@ let private collectModules (file: File) : Dictionary<string, Pos option> =
         | Let _
         | Fn _
         | Record _
-        | ModuleDeclItem _
         | Curve _
         | Contour _
         | Schedule _
@@ -134,40 +170,221 @@ type private Context =
       AllDefines: Dictionary<string, Pos>
       /// All `fn`s in the file, with their name position (for forward/bare-value checks).
       AllFns: Dictionary<string, Pos>
-      Diags: ResizeArray<Diagnostic> }
+      /// All `record`s in the file, with their name position (for forward/recursive checks).
+      AllRecords: Dictionary<string, Pos>
+      /// All `module` declarations in the file, with their name position.
+      AllModuleDecls: Dictionary<string, Pos>
+      /// All `include` surface names in the file, with their name position.
+      AllIncludes: Dictionary<string, Pos>
+      Diags: ResizeArray<Diagnostic>
+      mutable ErrorCount: int }
 
     member c.Error code pos msg =
+        c.ErrorCount <- c.ErrorCount + 1
         c.Diags.Add(Diagnostic.error code (Some pos) msg)
 
     member c.Warn code pos msg =
         c.Diags.Add(Diagnostic.warning code (Some pos) msg)
 
-/// Resolves an expression. `defines` and `fnEnv` hold the `let`s and `fn`s
-/// seen so far (source order); `currentFn` is the `fn` currently being compiled
-/// (if any); `paramSlots` maps formal parameter names to slots.
-let rec private resolve
+type private LocalBinding =
+    { SlotOffset: int
+      SlotCount: int
+      Type: RType
+      IsMut: bool
+      Kind: string }
+
+type private BlockKind =
+    | FnBlockKind
+    | ProdBlockKind
+    | InterpBlockKind
+
+/// Static type & prelude environment visible at the current source point.
+type private CheckEnv =
+    { Records: ResizeArray<RecordSchema>
+      RecordsByName: Map<string, RecordSchema>
+      ModuleSchemas: Map<string, ModuleSchema>
+      Defines: Map<string, RType * float[]>
+      FnEnv: Map<string, int>
+      FnBuf: CFn[] }
+
+let private slotCountOf (records: ResizeArray<RecordSchema>) (ty: RType) : int =
+    match ty with
+    | TFloat -> 1
+    | TVec3 -> 3
+    | TRecord id -> records[id].SlotCount
+
+let private typeNameOf (records: ResizeArray<RecordSchema>) (ty: RType) : string =
+    match ty with
+    | TFloat -> "float"
+    | TVec3 -> "Vec3"
+    | TRecord id -> records[id].Name
+
+let private zeroExprOf (records: ResizeArray<RecordSchema>) (ty: RType) : CExpr =
+    match ty with
+    | TFloat -> CNum 0.0
+    | TVec3 -> CConst [| 0.0; 0.0; 0.0 |]
+    | TRecord id -> CConst(Array.zeroCreate records[id].SlotCount)
+
+let rec private exprCallsInvalidFn (fnValid: ResizeArray<bool>) (e: CExpr) : bool =
+    match e with
+    | CNum _
+    | CConst _
+    | CParam _
+    | CSlice _ -> false
+    | CFieldOf(target, _, _, _)
+    | CVec3Neg target
+    | CVec3Length target
+    | CVec3Normalize target
+    | CCurveCall(_, target)
+    | CNeg target
+    | CNot target -> exprCallsInvalidFn fnValid target
+    | CVec3Bin(_, a, b)
+    | CVec3Scale(_, a, b)
+    | CVec3Div(a, b)
+    | CVec3Dot(a, b)
+    | CVec3Cross(a, b)
+    | CRand(a, b)
+    | CRandn(a, b)
+    | CBin(_, a, b) -> exprCallsInvalidFn fnValid a || exprCallsInvalidFn fnValid b
+    | CVec3(a, b, c)
+    | CVec3RotateAxis(a, b, c)
+    | CVec3Lerp(a, b, c) ->
+        exprCallsInvalidFn fnValid a
+        || exprCallsInvalidFn fnValid b
+        || exprCallsInvalidFn fnValid c
+    | CRecordLit(_, inits) -> inits |> Array.exists (fun (_, _, ex) -> exprCallsInvalidFn fnValid ex)
+    | CRecordWith(baseExpr, _, updates) ->
+        exprCallsInvalidFn fnValid baseExpr
+        || (updates |> Array.exists (fun (_, _, ex) -> exprCallsInvalidFn fnValid ex))
+    | CIfExpr(branches, elseBranch, _) ->
+        (branches
+         |> Array.exists (fun (c, b) -> exprCallsInvalidFn fnValid c || exprCallsInvalidFn fnValid b))
+        || exprCallsInvalidFn fnValid elseBranch
+    | CCall(_, args) -> args |> Array.exists (exprCallsInvalidFn fnValid)
+    | CUserCall(fnIdx, _, args) ->
+        not fnValid[fnIdx] || (args |> Array.exists (exprCallsInvalidFn fnValid))
+
+let rec private stmtsCallInvalidFn (fnValid: ResizeArray<bool>) (stmts: CStmt[]) : bool =
+    stmts
+    |> Array.exists (function
+        | CSLocalInit(_, _, ex)
+        | CSAssign(_, _, _, ex)
+        | CSReturn ex -> exprCallsInvalidFn fnValid ex
+        | CSIf(branches, elseBranch) ->
+            (branches
+             |> Array.exists (fun (c, b) -> exprCallsInvalidFn fnValid c || stmtsCallInvalidFn fnValid b))
+            || (elseBranch |> Option.exists (stmtsCallInvalidFn fnValid))
+        | CSFor(_, s, e, body) ->
+            exprCallsInvalidFn fnValid s
+            || exprCallsInvalidFn fnValid e
+            || stmtsCallInvalidFn fnValid body
+        | CSProduce succ ->
+            succ
+            |> Array.exists (function
+                | TMod(_, args) -> args |> Array.exists (exprCallsInvalidFn fnValid)
+                | TPush
+                | TPop
+                | TCut -> false)
+        | CSProduceBranch body -> stmtsCallInvalidFn fnValid body
+        | CSForChildren arms -> arms |> Array.exists (fun a -> stmtsCallInvalidFn fnValid a.Body)
+        | CSBreak
+        | CSContinue -> false)
+
+let rec private exprPos (fallback: Pos) (e: Expr) : Pos =
+    match e with
+    | Num _ -> fallback
+    | Ident(_, p)
+    | Call(_, _, p)
+    | FieldAccess(_, _, p)
+    | RecordLit(_, _, _, p)
+    | RecordWith(_, _, p)
+    | IfExpr(_, _, p) -> p
+    | Neg x
+    | Not x -> exprPos fallback x
+    | Binary(_, a, b) ->
+        let pa = exprPos fallback a
+        if pa <> fallback then pa else exprPos fallback b
+
+let private resolveTypeRef
     (ctx: Context)
-    (defines: Map<string, float>)
-    (fnEnv: Map<string, int * int>)
+    (recordsByName: Map<string, RecordSchema>)
+    (currentRecord: string option)
+    (ty: TypeRef)
+    : RType option =
+    match ty with
+    | TyFloat -> Some TFloat
+    | TyVec3 -> Some TVec3
+    | TyNamed(name, pos) ->
+        match recordsByName.TryFind name with
+        | Some schema -> Some(TRecord schema.Id)
+        | None ->
+            match currentRecord with
+            | Some cur when cur = name ->
+                ctx.Error Codes.UsedBeforeDefinition pos $"record `%s{name}` cannot reference itself recursively"
+            | _ ->
+                match ctx.AllRecords.TryGetValue name with
+                | true, defPos ->
+                    ctx.Error
+                        Codes.UsedBeforeDefinition
+                        pos
+                        $"record `%s{name}` is used before its definition (line %s{string defPos.Line})"
+                | false, _ -> ctx.Error Codes.UnknownType pos $"unknown type `%s{name}`"
+
+            None
+
+let private checkLocalNamespaceClash (ctx: Context) (role: string) (name: string) (pos: Pos) =
+    match ctx.Modules.TryGetValue name with
+    | true, mp ->
+        ctx.Error
+            Codes.NamespaceClash
+            pos
+            $"`%s{name}` is used as a module (%s{lineOf mp}) and as a %s{role} (line %s{string pos.Line})"
+    | _ ->
+        if ctx.AllDefines.ContainsKey name then
+            ctx.Error
+                Codes.NamespaceClash
+                pos
+                $"`%s{name}` is used as a `let` (line %s{string (ctx.AllDefines[name].Line)}) and as a %s{role} (line %s{string pos.Line})"
+        elif ctx.AllFns.ContainsKey name then
+            ctx.Error
+                Codes.NamespaceClash
+                pos
+                $"`%s{name}` is used as a `fn` (line %s{string (ctx.AllFns[name].Line)}) and as a %s{role} (line %s{string pos.Line})"
+        elif ctx.AllRecords.ContainsKey name then
+            ctx.Error
+                Codes.NamespaceClash
+                pos
+                $"`%s{name}` is used as a `record` (line %s{string (ctx.AllRecords[name].Line)}) and as a %s{role} (line %s{string pos.Line})"
+        elif Builtins.isBuiltin name then
+            ctx.Error Codes.NamespaceClash pos $"`%s{name}` is a built-in function and can't be a %s{role}"
+
+/// Type-checks and lowers an expression into `(CExpr, RType)`.
+let rec private resolveExpr
+    (ctx: Context)
+    (env: CheckEnv)
     (currentFn: string option)
-    (paramSlots: Map<string, int>)
+    (allowRand: bool)
+    (locals: Map<string, LocalBinding>)
+    (sitePos: Pos)
     (e: Expr)
-    : CExpr =
-    let recur = resolve ctx defines fnEnv currentFn paramSlots
+    : CExpr * RType =
+    let recur = resolveExpr ctx env currentFn allowRand locals sitePos
+    let tyName ty = typeNameOf env.Records ty
 
     match e with
-    | Num v -> CNum v
-    | Neg e -> CNeg(recur e)
-    | Not e -> CNot(recur e)
-    | Binary(op, a, b) -> CBin(op, recur a, recur b)
-    | FieldAccess _
-    | RecordLit _
-    | RecordWith _
-    | IfExpr _ -> failwith "v1.0 P1 expression checking lands in PR 3"
+    | Num v -> CNum v, TFloat
     | Ident(name, pos) ->
-        match paramSlots.TryFind name, defines.TryFind name with
-        | Some slot, _ -> CParam slot
-        | None, Some v -> CNum v
+        match locals.TryFind name, env.Defines.TryFind name with
+        | Some b, _ ->
+            if b.Type = TFloat then
+                CParam b.SlotOffset, TFloat
+            else
+                CSlice(b.SlotOffset, b.SlotCount), b.Type
+        | None, Some(ty, vals) ->
+            if ty = TFloat then
+                CNum vals[0], TFloat
+            else
+                CConst vals, ty
         | None, None ->
             if ctx.AllDefines.ContainsKey name then
                 ctx.Error
@@ -176,6 +393,11 @@ let rec private resolve
                     $"`%s{name}` is used before its definition (line %s{string (ctx.AllDefines[name].Line)})"
             elif ctx.AllFns.ContainsKey name then
                 ctx.Error Codes.NotAValue pos $"`%s{name}` is a function; call it with arguments, e.g. `%s{name}(...)`"
+            elif ctx.AllRecords.ContainsKey name then
+                ctx.Error
+                    Codes.NotAValue
+                    pos
+                    $"`%s{name}` is a record type, not a value; construct it with `%s{name} {{ ... }}`"
             elif ctx.Modules.ContainsKey name then
                 ctx.Error Codes.NotAValue pos $"`%s{name}` is a module, not a value"
             elif Builtins.isBuiltin name then
@@ -183,186 +405,1050 @@ let rec private resolve
             else
                 ctx.Error Codes.UnknownName pos $"unknown name `%s{name}`"
 
-            CNum 0.0
-    | Call(name, args, pos) ->
-        let cargs = args |> List.map recur |> Array.ofList
+            CNum 0.0, TFloat
+    | Neg inner ->
+        let ce, ty = recur inner
 
-        match Builtins.byName.TryFind name with
-        | Some(f, arity) ->
-            if arity <> cargs.Length then
-                let plural = if arity = 1 then "" else "s"
+        match ty with
+        | TFloat -> CNeg ce, TFloat
+        | TVec3 -> CVec3Neg ce, TVec3
+        | _ ->
+            ctx.Error
+                Codes.TypeMismatch
+                (exprPos sitePos inner)
+                $"unary `-` expects `float` or `Vec3`, got `%s{tyName ty}`"
+
+            CNum 0.0, TFloat
+    | Not inner ->
+        let ce, ty = recur inner
+
+        if ty = TFloat then
+            CNot ce, TFloat
+        else
+            ctx.Error
+                Codes.TypeMismatch
+                (exprPos sitePos inner)
+                $"logical `!` expects `float`, got `%s{tyName ty}`"
+
+            CNum 0.0, TFloat
+    | Binary(op, a, b) ->
+        let ca, ta = recur a
+        let cb, tb = recur b
+        let errPos = exprPos sitePos e
+
+        match op with
+        | Add
+        | Sub ->
+            match ta, tb with
+            | TFloat, TFloat -> CBin(op, ca, cb), TFloat
+            | TVec3, TVec3 -> CVec3Bin((if op = Add then VAdd else VSub), ca, cb), TVec3
+            | _ ->
+                let opSym = if op = Add then "+" else "-"
+
+                ctx.Error
+                    Codes.TypeMismatch
+                    errPos
+                    $"operator `%s{opSym}` requires matching `float` or `Vec3` operands, got `%s{tyName ta}` and `%s{tyName tb}`"
+
+                CNum 0.0, TFloat
+        | Mul ->
+            match ta, tb with
+            | TFloat, TFloat -> CBin(Mul, ca, cb), TFloat
+            | TFloat, TVec3 -> CVec3Scale(true, ca, cb), TVec3
+            | TVec3, TFloat -> CVec3Scale(false, cb, ca), TVec3
+            | _ ->
+                ctx.Error
+                    Codes.TypeMismatch
+                    errPos
+                    $"operator `*` cannot multiply `%s{tyName ta}` and `%s{tyName tb}`"
+
+                CNum 0.0, TFloat
+        | Div ->
+            match ta, tb with
+            | TFloat, TFloat -> CBin(Div, ca, cb), TFloat
+            | TVec3, TFloat -> CVec3Div(ca, cb), TVec3
+            | _ ->
+                ctx.Error
+                    Codes.TypeMismatch
+                    errPos
+                    $"operator `/` requires `(float, float)` or `(Vec3, float)`, got `(%s{tyName ta}, %s{tyName tb})`"
+
+                CNum 0.0, TFloat
+        | BinOp.Mod
+        | Pow
+        | Lt
+        | Le
+        | Gt
+        | Ge
+        | Eq
+        | Ne
+        | And
+        | Or ->
+            if ta = TFloat && tb = TFloat then
+                CBin(op, ca, cb), TFloat
+            else
+                ctx.Error
+                    Codes.TypeMismatch
+                    errPos
+                    $"operator requires `float` operands, got `%s{tyName ta}` and `%s{tyName tb}`"
+
+                CNum 0.0, TFloat
+    | FieldAccess(target, field, fieldPos) ->
+        let ct, tt = recur target
+
+        match tt with
+        | TVec3 ->
+            let offOpt =
+                match field with
+                | "x" -> Some 0
+                | "y" -> Some 1
+                | "z" -> Some 2
+                | _ -> None
+
+            match offOpt with
+            | None ->
+                ctx.Error Codes.UnknownField fieldPos $"`Vec3` has no field `.%s{field}` (expected `.x`, `.y`, or `.z`)"
+                CNum 0.0, TFloat
+            | Some off ->
+                match ct with
+                | CSlice(baseOff, _) -> CParam(baseOff + off), TFloat
+                | CConst vals -> CNum vals[off], TFloat
+                | _ -> CFieldOf(ct, 3, off, 1), TFloat
+        | TRecord rid ->
+            let schema = env.Records[rid]
+
+            match schema.FieldsByName.TryFind field with
+            | None ->
+                ctx.Error Codes.UnknownField fieldPos $"record `%s{schema.Name}` has no field `.%s{field}`"
+                CNum 0.0, TFloat
+            | Some fi ->
+                match ct with
+                | CSlice(baseOff, _) ->
+                    if fi.Type = TFloat then
+                        CParam(baseOff + fi.SlotOffset), TFloat
+                    else
+                        CSlice(baseOff + fi.SlotOffset, fi.SlotCount), fi.Type
+                | CConst vals ->
+                    if fi.Type = TFloat then
+                        CNum vals[fi.SlotOffset], TFloat
+                    else
+                        CConst(Array.sub vals fi.SlotOffset fi.SlotCount), fi.Type
+                | _ -> CFieldOf(ct, schema.SlotCount, fi.SlotOffset, fi.SlotCount), fi.Type
+        | TFloat ->
+            ctx.Error Codes.UnknownField fieldPos $"cannot access field `.%s{field}` on a `float`"
+            CNum 0.0, TFloat
+    | RecordLit(typeName, typePos, fields, pos) ->
+        match env.RecordsByName.TryFind typeName with
+        | None ->
+            match ctx.AllRecords.TryGetValue typeName with
+            | true, defPos ->
+                ctx.Error
+                    Codes.UsedBeforeDefinition
+                    typePos
+                    $"record `%s{typeName}` is used before its definition (line %s{string defPos.Line})"
+            | false, _ -> ctx.Error Codes.UnknownType typePos $"unknown record type `%s{typeName}`"
+
+            for _, fPos, fExpr in fields do
+                resolveExpr ctx env currentFn allowRand locals fPos fExpr |> ignore
+
+            CNum 0.0, TFloat
+        | Some schema ->
+            let seen = HashSet<string>()
+            let inits = ResizeArray<int * int * CExpr>()
+
+            for fName, fPos, fExpr in fields do
+                let ce, ty = resolveExpr ctx env currentFn allowRand locals fPos fExpr
+
+                match schema.FieldsByName.TryFind fName with
+                | None ->
+                    ctx.Error Codes.UnknownField fPos $"record `%s{schema.Name}` has no field `%s{fName}`"
+                | Some fi ->
+                    if not (seen.Add fName) then
+                        ctx.Error
+                            Codes.UnknownField
+                            fPos
+                            $"duplicate field `%s{fName}` in `%s{schema.Name}` literal"
+                    elif ty <> fi.Type then
+                        ctx.Error
+                            Codes.TypeMismatch
+                            fPos
+                            $"field `%s{fName}` of `%s{schema.Name}` expects `%s{tyName fi.Type}`, got `%s{tyName ty}`"
+                    else
+                        inits.Add(fi.SlotOffset, fi.SlotCount, ce)
+
+            for fi in schema.Fields do
+                if not (seen.Contains fi.Name) then
+                    ctx.Error
+                        Codes.UnknownField
+                        pos
+                        $"missing field `%s{fi.Name}` in `%s{schema.Name}` literal"
+
+            CRecordLit(schema.SlotCount, inits.ToArray()), TRecord schema.Id
+    | RecordWith(target, fields, pos) ->
+        let ct, tt = recur target
+
+        match tt with
+        | TRecord rid ->
+            let schema = env.Records[rid]
+            let seen = HashSet<string>()
+            let updates = ResizeArray<int * int * CExpr>()
+
+            for fName, fPos, fExpr in fields do
+                let ce, ty = resolveExpr ctx env currentFn allowRand locals fPos fExpr
+
+                match schema.FieldsByName.TryFind fName with
+                | None ->
+                    ctx.Error Codes.UnknownField fPos $"record `%s{schema.Name}` has no field `%s{fName}`"
+                | Some fi ->
+                    if not (seen.Add fName) then
+                        ctx.Error
+                            Codes.UnknownField
+                            fPos
+                            $"duplicate field `%s{fName}` in `with` update on `%s{schema.Name}`"
+                    elif ty <> fi.Type then
+                        ctx.Error
+                            Codes.TypeMismatch
+                            fPos
+                            $"field `%s{fName}` of `%s{schema.Name}` expects `%s{tyName fi.Type}`, got `%s{tyName ty}`"
+                    else
+                        updates.Add(fi.SlotOffset, fi.SlotCount, ce)
+
+            CRecordWith(ct, schema.SlotCount, updates.ToArray()), TRecord rid
+        | _ ->
+            ctx.Error Codes.UnknownField pos $"`with` requires a record value, got `%s{tyName tt}`"
+
+            for _, fPos, fExpr in fields do
+                resolveExpr ctx env currentFn allowRand locals fPos fExpr |> ignore
+
+            CNum 0.0, TFloat
+    | IfExpr(branches, elseBranch, pos) ->
+        let compiledBranches = ResizeArray<CExpr * CExpr>()
+        let mutable expectedTy: RType option = None
+
+        for cond, body, bPos in branches do
+            let cc, tc = resolveExpr ctx env currentFn allowRand locals bPos cond
+
+            let safeCond =
+                if tc <> TFloat then
+                    ctx.Error Codes.TypeMismatch bPos $"`if` condition must be `float`, got `%s{tyName tc}`"
+                    CNum 0.0
+                else
+                    cc
+
+            let cb, tb = resolveExpr ctx env currentFn allowRand locals bPos body
+
+            let safeBody =
+                match expectedTy with
+                | None ->
+                    expectedTy <- Some tb
+                    cb
+                | Some exp when tb <> exp ->
+                    ctx.Error
+                        Codes.TypeMismatch
+                        bPos
+                        $"`if` branch type `%s{tyName tb}` does not match earlier branch type `%s{tyName exp}`"
+
+                    zeroExprOf env.Records exp
+                | Some _ -> cb
+
+            compiledBranches.Add(safeCond, safeBody)
+
+        let ce, te = resolveExpr ctx env currentFn allowRand locals pos elseBranch
+
+        let resultTy, safeElse =
+            match expectedTy with
+            | None -> te, ce
+            | Some exp ->
+                if te <> exp then
+                    ctx.Error
+                        Codes.TypeMismatch
+                        pos
+                        $"`else` branch type `%s{tyName te}` does not match `if` branch type `%s{tyName exp}`"
+
+                    exp, zeroExprOf env.Records exp
+                else
+                    exp, ce
+
+        CIfExpr(compiledBranches.ToArray(), safeElse, slotCountOf env.Records resultTy), resultTy
+    | Call(name, args, pos) ->
+        let resolved = args |> List.map (resolveExpr ctx env currentFn allowRand locals pos)
+        let cargs = resolved |> List.map fst |> Array.ofList
+        let targs = resolved |> List.map snd |> Array.ofList
+
+        let checkArity expected =
+            if cargs.Length <> expected then
+                let plural = if expected = 1 then "" else "s"
 
                 ctx.Error
                     Codes.WrongArity
                     pos
-                    $"`%s{name}` takes %s{string arity} argument%s{plural}, got %s{string cargs.Length}"
+                    $"`%s{name}` takes %s{string expected} argument%s{plural}, got %s{string cargs.Length}"
 
-                // Constant expressions are evaluated right away: don't call
-                // the function with the wrong number of arguments.
-                CNum 0.0
+                false
             else
-                CCall(f, cargs)
-        | None ->
-            match fnEnv.TryFind name with
-            | Some(fnIdx, arity) ->
-                if arity <> cargs.Length then
-                    let plural = if arity = 1 then "" else "s"
+                true
 
+        let checkArgTypes (expected: RType[]) =
+            let mutable ok = true
+
+            for i = 0 to expected.Length - 1 do
+                if targs[i] <> expected[i] then
                     ctx.Error
-                        Codes.WrongArity
+                        Codes.TypeMismatch
                         pos
-                        $"`%s{name}` takes %s{string arity} argument%s{plural}, got %s{string cargs.Length}"
+                        $"argument %s{string (i + 1)} of `%s{name}` expects `%s{tyName expected[i]}`, got `%s{tyName targs[i]}`"
 
-                    CNum 0.0
-                else
-                    CUserCall(fnIdx, Array.create cargs.Length 1, cargs)
-            | None ->
-                match currentFn with
-                | Some cur when cur = name ->
-                    ctx.Error Codes.FnUsedBeforeDefinition pos $"`%s{name}` cannot call itself recursively"
+                    ok <- false
+
+            ok
+
+        match name with
+        | "vec3" ->
+            if checkArity 3 && checkArgTypes [| TFloat; TFloat; TFloat |] then
+                CVec3(cargs[0], cargs[1], cargs[2]), TVec3
+            else
+                CConst [| 0.0; 0.0; 0.0 |], TVec3
+        | "dot" ->
+            if checkArity 2 && checkArgTypes [| TVec3; TVec3 |] then
+                CVec3Dot(cargs[0], cargs[1]), TFloat
+            else
+                CNum 0.0, TFloat
+        | "cross" ->
+            if checkArity 2 && checkArgTypes [| TVec3; TVec3 |] then
+                CVec3Cross(cargs[0], cargs[1]), TVec3
+            else
+                CConst [| 0.0; 0.0; 0.0 |], TVec3
+        | "length" ->
+            if checkArity 1 && checkArgTypes [| TVec3 |] then
+                CVec3Length cargs[0], TFloat
+            else
+                CNum 0.0, TFloat
+        | "normalize" ->
+            if checkArity 1 && checkArgTypes [| TVec3 |] then
+                CVec3Normalize cargs[0], TVec3
+            else
+                CConst [| 0.0; 0.0; 0.0 |], TVec3
+        | "rotate_axis" ->
+            if checkArity 3 && checkArgTypes [| TVec3; TVec3; TFloat |] then
+                CVec3RotateAxis(cargs[0], cargs[1], cargs[2]), TVec3
+            else
+                CConst [| 0.0; 0.0; 0.0 |], TVec3
+        | "lerp" ->
+            if not (checkArity 3) then
+                CNum 0.0, TFloat
+            else
+                match targs[0], targs[1], targs[2] with
+                | TFloat, TFloat, TFloat -> CCall(Builtins.Lerp, cargs), TFloat
+                | TVec3, TVec3, TFloat -> CVec3Lerp(cargs[0], cargs[1], cargs[2]), TVec3
                 | _ ->
-                    match ctx.AllFns.TryGetValue name with
-                    | true, defPos ->
-                        ctx.Error
-                            Codes.FnUsedBeforeDefinition
-                            pos
-                            $"`%s{name}` is used before its definition (line %s{string defPos.Line})"
-                    | false, _ ->
-                        if
-                            paramSlots.ContainsKey name
-                            || defines.ContainsKey name
-                            || ctx.AllDefines.ContainsKey name
-                            || ctx.Modules.ContainsKey name
-                        then
-                            ctx.Error Codes.UnknownFunction pos $"`%s{name}` is not a function"
-                        else
-                            ctx.Error Codes.UnknownFunction pos $"unknown function `%s{name}`"
+                    ctx.Error
+                        Codes.TypeMismatch
+                        pos
+                        $"`lerp` expects `(float, float, float)` or `(Vec3, Vec3, float)`, got `(%s{tyName targs[0]}, %s{tyName targs[1]}, %s{tyName targs[2]})`"
 
-                CNum 0.0
+                    CNum 0.0, TFloat
+        | "rand"
+        | "randn" ->
+            if not allowRand then
+                ctx.Error
+                    Codes.RandNotAllowed
+                    pos
+                    $"`%s{name}` is only allowed inside `->` production successors and `-> do {{ ... }}` bodies"
 
-/// Evaluates a constant expression (prelude values).
-let private evalConst (ctx: Context) (fns: CFn[]) (pos: Pos) (what: string) (e: CExpr) : float option =
+                ignore (checkArity 2)
+                CNum 0.0, TFloat
+            elif checkArity 2 && checkArgTypes [| TFloat; TFloat |] then
+                (if name = "rand" then
+                     CRand(cargs[0], cargs[1])
+                 else
+                     CRandn(cargs[0], cargs[1])),
+                TFloat
+            else
+                CNum 0.0, TFloat
+        | _ ->
+            match Builtins.byName.TryFind name with
+            | Some(f, arity) ->
+                if checkArity arity && checkArgTypes (Array.create arity TFloat) then
+                    CCall(f, cargs), TFloat
+                else
+                    CNum 0.0, TFloat
+            | None ->
+                match env.FnEnv.TryFind name with
+                | Some fnIdx ->
+                    let fn = env.FnBuf[fnIdx]
+
+                    if checkArity fn.ParamTypes.Length && checkArgTypes fn.ParamTypes then
+                        let argWidths = fn.ParamTypes |> Array.map (slotCountOf env.Records)
+                        CUserCall(fnIdx, argWidths, cargs), fn.ReturnType
+                    else
+                        let retW = fn.ReturnSlots
+
+                        (if fn.ReturnType = TFloat then
+                             CNum 0.0
+                         else
+                             CConst(Array.zeroCreate retW)),
+                        fn.ReturnType
+                | None ->
+                    match currentFn with
+                    | Some cur when cur = name ->
+                        ctx.Error Codes.FnUsedBeforeDefinition pos $"`%s{name}` cannot call itself recursively"
+                    | _ ->
+                        match ctx.AllFns.TryGetValue name with
+                        | true, defPos ->
+                            ctx.Error
+                                Codes.FnUsedBeforeDefinition
+                                pos
+                                $"`%s{name}` is used before its definition (line %s{string defPos.Line})"
+                        | false, _ ->
+                            if ctx.AllRecords.ContainsKey name then
+                                ctx.Error
+                                    Codes.UnknownFunction
+                                    pos
+                                    $"`%s{name}` is a record type, not a function; use named construction `%s{name} {{ ... }}`"
+                            elif
+                                locals.ContainsKey name
+                                || env.Defines.ContainsKey name
+                                || ctx.AllDefines.ContainsKey name
+                                || ctx.Modules.ContainsKey name
+                            then
+                                ctx.Error Codes.UnknownFunction pos $"`%s{name}` is not a function"
+                            else
+                                ctx.Error Codes.UnknownFunction pos $"unknown function `%s{name}`"
+
+                    CNum 0.0, TFloat
+
+/// Evaluates a constant scalar expression (prelude values).
+let private evalConstFloat (ctx: Context) (fns: CFn[]) (pos: Pos) (what: string) (e: CExpr) : float option =
     try
         Some(Eval.eval fns [||] e)
     with Eval.EvalError(code, msg) ->
         ctx.Error code pos $"in %s{what}: %s{msg}"
         None
 
-let rec private compileActual (ctx: Context) defines fnEnv paramSlots (s: ActualString) : CSym list =
+/// Evaluates a constant expression (`float`, `Vec3`, or `record`) into `dst[dstOffset..]`.
+let private evalConstInto
+    (ctx: Context)
+    (fns: CFn[])
+    (pos: Pos)
+    (what: string)
+    (dst: float[])
+    (dstOffset: int)
+    (e: CExpr)
+    : bool =
+    try
+        Eval.evalConstInto fns dst dstOffset e
+        true
+    with Eval.EvalError(code, msg) ->
+        ctx.Error code pos $"in %s{what}: %s{msg}"
+        false
+
+let rec private compileActual
+    (ctx: Context)
+    (env: CheckEnv)
+    (allowRand: bool)
+    (locals: Map<string, LocalBinding>)
+    (s: ActualString)
+    : CSym list =
     s
     |> List.collect (function
         | Module m ->
-            [ TMod(m.Name, m.Args |> List.map (resolve ctx defines fnEnv None paramSlots) |> Array.ofList) ]
-        | Branch b -> TPush :: compileActual ctx defines fnEnv paramSlots b @ [ TPop ]
+            let resolved = m.Args |> List.map (resolveExpr ctx env None allowRand locals m.Pos)
+            let cargs = resolved |> List.map fst |> Array.ofList
+            let targs = resolved |> List.map snd |> Array.ofList
+
+            match env.ModuleSchemas.TryFind m.Name with
+            | Some schema ->
+                if cargs.Length <> schema.Params.Length then
+                    ctx.Error
+                        Codes.UndeclaredTypedModule
+                        m.Pos
+                        $"declared module `%s{m.Name}` expects %s{string schema.Params.Length} argument(s), got %s{string cargs.Length}"
+                else
+                    for i = 0 to schema.Params.Length - 1 do
+                        let expected = schema.Params[i].Type
+
+                        if targs[i] <> expected then
+                            ctx.Error
+                                Codes.TypeMismatch
+                                m.Pos
+                                $"argument %s{string (i + 1)} of module `%s{m.Name}` expects `%s{typeNameOf env.Records expected}`, got `%s{typeNameOf env.Records targs[i]}`"
+            | None ->
+                match ctx.AllModuleDecls.TryGetValue m.Name with
+                | true, declPos ->
+                    ctx.Error
+                        Codes.UsedBeforeDefinition
+                        m.Pos
+                        $"module `%s{m.Name}` is used before its `module` declaration (line %s{string declPos.Line})"
+                | false, _ ->
+                    for i = 0 to targs.Length - 1 do
+                        if targs[i] <> TFloat then
+                            ctx.Error
+                                Codes.UndeclaredTypedModule
+                                m.Pos
+                                $"module `%s{m.Name}` must be declared with `module %s{m.Name}(...);` to carry `%s{typeNameOf env.Records targs[i]}` arguments"
+
+            [ TMod(m.Name, cargs) ]
+        | Branch b -> TPush :: compileActual ctx env allowRand locals b @ [ TPop ]
         | ActualElem.Cut -> [ TCut ])
 
-/// Compiles a rule head, assigning parameter slots left to right.
-let private compileHead (ctx: Context) (h: Head) =
-    let slots = Dictionary<string, int>()
+/// Compiles a rule head, assigning flat float parameter slots left to right.
+let private compileHead (ctx: Context) (env: CheckEnv) (h: Head) =
+    let locals = Dictionary<string, LocalBinding>()
+    let mutable nextSlot = 0
+    let mutable slotLimitReported = false
 
-    let pattern =
-        function
-        | PWild -> Skip 1
-        | PNum v -> Literal v
-        | PVar(name, pos) ->
-            if slots.ContainsKey name then
-                ctx.Error Codes.DuplicateParameter pos $"parameter `%s{name}` appears more than once in this rule's head"
+    let allocSlots (pos: Pos) (width: int) : int =
+        match addSlotsCapped MaxFrameSlots nextSlot width with
+        | Some next' ->
+            let off = nextSlot
+            nextSlot <- next'
+            off
+        | None ->
+            if not slotLimitReported then
+                slotLimitReported <- true
+
+                ctx.Error
+                    Codes.FlatSlotLimitExceeded
+                    pos
+                    $"rule frame exceeds maximum of %s{string MaxFrameSlots} flat float slots"
+
+            0
+
+    let compileFormal (m: FormalModule) : CFormal =
+        match env.ModuleSchemas.TryFind m.Name with
+        | Some schema ->
+            if m.Params.Length <> schema.Params.Length then
+                ctx.Error
+                    Codes.UndeclaredTypedModule
+                    m.Pos
+                    $"declared module `%s{m.Name}` expects %s{string schema.Params.Length} parameter(s), got %s{string m.Params.Length}"
+
+                // Bind parameter names for error recovery so rule bodies don't cascade RP0103.
+                for pat in m.Params do
+                    match pat with
+                    | PVar(name, pos) when not (locals.ContainsKey name) ->
+                        let off = allocSlots pos 1
+
+                        locals[name] <-
+                            { SlotOffset = off
+                              SlotCount = 1
+                              Type = TFloat
+                              IsMut = false
+                              Kind = "parameter" }
+                    | _ -> ()
+
+                { Name = m.Name
+                  LogicalArity = m.Params.Length
+                  FlatArity = schema.FlatArity
+                  Params = [||] }
             else
-                match ctx.Modules.TryGetValue name with
-                | true, mp ->
-                    ctx.Error
-                        Codes.NamespaceClash
-                        pos
-                        $"`%s{name}` is used as a module (%s{lineOf mp}) and as a parameter (line %s{string pos.Line})"
-                | _ ->
-                    if ctx.AllDefines.ContainsKey name then
-                        ctx.Error
-                            Codes.NamespaceClash
-                            pos
-                            $"`%s{name}` is used as a `let` (line %s{string (ctx.AllDefines[name].Line)}) and as a parameter (line %s{string pos.Line})"
-                    elif ctx.AllFns.ContainsKey name then
-                        ctx.Error
-                            Codes.NamespaceClash
-                            pos
-                            $"`%s{name}` is used as a `fn` (line %s{string (ctx.AllFns[name].Line)}) and as a parameter (line %s{string pos.Line})"
-                    elif Builtins.isBuiltin name then
-                        ctx.Error
-                            Codes.NamespaceClash
-                            pos
-                            $"`%s{name}` is a built-in function and can't be a parameter"
+                let ps =
+                    m.Params
+                    |> List.mapi (fun i pat ->
+                        let pSchema = schema.Params[i]
 
-            let slot =
-                match slots.TryGetValue name with
-                | true, s -> s
-                | _ ->
-                    let s = slots.Count
-                    slots[name] <- s
-                    s
+                        match pat with
+                        | PWild -> Skip pSchema.SlotCount
+                        | PNum v ->
+                            if pSchema.Type <> TFloat then
+                                ctx.Error
+                                    Codes.TypeMismatch
+                                    m.Pos
+                                    $"literal numeric pattern on `%s{m.Name}` parameter %s{string (i + 1)} requires `float`, got `%s{typeNameOf env.Records pSchema.Type}`"
 
-            Bind(slot, 1)
+                                Skip pSchema.SlotCount
+                            else
+                                Literal v
+                        | PVar(name, pos) ->
+                            if locals.ContainsKey name then
+                                ctx.Error
+                                    Codes.DuplicateParameter
+                                    pos
+                                    $"parameter `%s{name}` appears more than once in this rule's head"
 
-    let formal (m: FormalModule) : CFormal =
-        let ps = m.Params |> List.map pattern |> Array.ofList
+                                let existing = locals[name]
+                                Bind(existing.SlotOffset, existing.SlotCount)
+                            else
+                                checkLocalNamespaceClash ctx "parameter" name pos
+                                let off = allocSlots pos pSchema.SlotCount
 
-        { Name = m.Name
-          LogicalArity = ps.Length
-          FlatArity = ps.Length
-          Params = ps }
+                                locals[name] <-
+                                    { SlotOffset = off
+                                      SlotCount = pSchema.SlotCount
+                                      Type = pSchema.Type
+                                      IsMut = false
+                                      Kind = "parameter" }
+
+                                Bind(off, pSchema.SlotCount))
+                    |> Array.ofList
+
+                { Name = m.Name
+                  LogicalArity = schema.Params.Length
+                  FlatArity = schema.FlatArity
+                  Params = ps }
+        | None ->
+            match ctx.AllModuleDecls.TryGetValue m.Name with
+            | true, declPos ->
+                ctx.Error
+                    Codes.UsedBeforeDefinition
+                    m.Pos
+                    $"module `%s{m.Name}` is used before its `module` declaration (line %s{string declPos.Line})"
+            | false, _ -> ()
+
+            let ps =
+                m.Params
+                |> List.map (function
+                    | PWild -> Skip 1
+                    | PNum v -> Literal v
+                    | PVar(name, pos) ->
+                        if locals.ContainsKey name then
+                            ctx.Error
+                                Codes.DuplicateParameter
+                                pos
+                                $"parameter `%s{name}` appears more than once in this rule's head"
+
+                            Bind(locals[name].SlotOffset, 1)
+                        else
+                            checkLocalNamespaceClash ctx "parameter" name pos
+                            let off = allocSlots pos 1
+
+                            locals[name] <-
+                                { SlotOffset = off
+                                  SlotCount = 1
+                                  Type = TFloat
+                                  IsMut = false
+                                  Kind = "parameter" }
+
+                            Bind(off, 1))
+                |> Array.ofList
+
+            { Name = m.Name
+              LogicalArity = ps.Length
+              FlatArity = ps.Length
+              Params = ps }
 
     let left =
         h.Left
         |> List.map (function
-            | LModule m -> CLModule(formal m)
+            | LModule m -> CLModule(compileFormal m)
             | LAny -> CLAny)
 
-    let pred = formal h.Pred
+    let pred = compileFormal h.Pred
 
     let rec right elems =
         elems
         |> List.map (function
-            | RModule m -> CRModule(formal m)
+            | RModule m -> CRModule(compileFormal m)
             | RAny -> CRAny
             | RBranch b -> CRBranch(right b))
 
     let right = right h.Right
-    let paramSlots = slots |> Seq.map (fun kv -> kv.Key, kv.Value) |> Map.ofSeq
-    left, pred, right, paramSlots
+    let localMap = locals |> Seq.map (fun kv -> kv.Key, kv.Value) |> Map.ofSeq
+    left, pred, right, localMap, nextSlot
 
-let private compileRule (ctx: Context) (defines: Map<string, float>) (fnEnv: Map<string, int * int>) (rule: Rule) : CRule =
+/// Definite-return check for block `fn`s (`v1.0-P1` §3.4 #6).
+/// `for` loops do NOT satisfy definite return because `start > end` can execute 0 times.
+let rec private definiteReturn (stmts: Stmt list) : bool =
+    stmts
+    |> List.exists (function
+        | ReturnStmt _ -> true
+        | IfStmt(branches, Some elseBranch, _) ->
+            (branches |> List.forall (fun (_, b, _) -> definiteReturn b))
+            && definiteReturn elseBranch
+        | _ -> false)
+
+/// Compiles a unified statement block (`fn { ... }`, `-> do { ... }`, or `as do { ... }`).
+/// Reuses frame slots across disjoint sibling scopes while forbidding nested shadowing (`RP0140`).
+let private compileBlock
+    (ctx: Context)
+    (env: CheckEnv)
+    (kind: BlockKind)
+    (ownerName: string)
+    (currentFn: string option)
+    (allowRand: bool)
+    (initialLocals: Map<string, LocalBinding>)
+    (initialSlot: int)
+    (stmts: Stmt list)
+    : CStmt[] * int * RType option * bool =
+    let mutable maxFrameSlots = initialSlot
+    let mutable frameOverflowReported = false
+    let mutable returnTypeOpt: RType option = None
+    let mutable hasProduce = false
+
+    let tyName ty = typeNameOf env.Records ty
+
+    let allocSlots (nextSlot: int) (width: int) (pos: Pos) : int * int =
+        match addSlotsCapped MaxFrameSlots nextSlot width with
+        | Some next' ->
+            if next' > maxFrameSlots then
+                maxFrameSlots <- next'
+
+            nextSlot, next'
+        | None ->
+            if not frameOverflowReported then
+                frameOverflowReported <- true
+
+                ctx.Error
+                    Codes.FlatSlotLimitExceeded
+                    pos
+                    $"%s{ownerName} frame exceeds maximum of %s{string MaxFrameSlots} flat float slots"
+
+            0, nextSlot
+
+    let rec compileSeq
+        (scope: Map<string, LocalBinding>)
+        (nextSlot: int)
+        (loopDepth: int)
+        (items: Stmt list)
+        : CStmt[] =
+        let out = ResizeArray<CStmt>()
+        let mutable curScope = scope
+        let mutable curSlot = nextSlot
+
+        let bindLocal (isMut: bool) (localKind: string) (name: string) (pos: Pos) (ty: RType) =
+            let w = slotCountOf env.Records ty
+
+            if curScope.ContainsKey name then
+                ctx.Error
+                    Codes.LocalShadowing
+                    pos
+                    $"local `%s{name}` shadows an outer parameter or variable in the same scope"
+
+                curScope[name], false
+            else
+                checkLocalNamespaceClash ctx "local variable" name pos
+                let off, next' = allocSlots curSlot w pos
+                curSlot <- next'
+
+                let b =
+                    { SlotOffset = off
+                      SlotCount = w
+                      Type = ty
+                      IsMut = isMut
+                      Kind = localKind }
+
+                curScope <- curScope.Add(name, b)
+                b, true
+
+        for st in items do
+            match st with
+            | LocalLet(isMut, name, namePos, value, _) ->
+                let ce, ty = resolveExpr ctx env currentFn allowRand curScope namePos value
+                let localKind = if isMut then "mutable local" else "immutable `let`"
+                let b, isNew = bindLocal isMut localKind name namePos ty
+
+                if isNew then
+                    out.Add(CSLocalInit(b.SlotOffset, b.SlotCount, ce))
+            | AssignStmt(target, op, value, pos) ->
+                let ce, rhsTy = resolveExpr ctx env currentFn allowRand curScope pos value
+
+                match curScope.TryFind target.Root with
+                | None ->
+                    if env.Defines.ContainsKey target.Root || ctx.AllDefines.ContainsKey target.Root then
+                        ctx.Error
+                            Codes.ImmutableAssignment
+                            target.RootPos
+                            $"cannot assign to prelude constant `%s{target.Root}`"
+                    elif
+                        ctx.AllFns.ContainsKey target.Root
+                        || ctx.AllRecords.ContainsKey target.Root
+                        || ctx.Modules.ContainsKey target.Root
+                        || Builtins.isBuiltin target.Root
+                    then
+                        ctx.Error Codes.NotAValue target.RootPos $"`%s{target.Root}` is not an assignable variable"
+                    else
+                        ctx.Error Codes.UnknownName target.RootPos $"unknown variable `%s{target.Root}`"
+                | Some rootBinding ->
+                    if not rootBinding.IsMut then
+                        ctx.Error
+                            Codes.ImmutableAssignment
+                            target.RootPos
+                            $"cannot assign to %s{rootBinding.Kind} `%s{target.Root}`; declare it with `let mut`"
+
+                    let mutable curOff = rootBinding.SlotOffset
+                    let mutable curWidth = rootBinding.SlotCount
+                    let mutable curTy = rootBinding.Type
+                    let mutable fieldsOk = true
+
+                    for fName, fPos in target.Fields do
+                        if fieldsOk then
+                            match curTy with
+                            | TVec3 ->
+                                match fName with
+                                | "x" ->
+                                    curOff <- curOff + 0
+                                    curWidth <- 1
+                                    curTy <- TFloat
+                                | "y" ->
+                                    curOff <- curOff + 1
+                                    curWidth <- 1
+                                    curTy <- TFloat
+                                | "z" ->
+                                    curOff <- curOff + 2
+                                    curWidth <- 1
+                                    curTy <- TFloat
+                                | _ ->
+                                    ctx.Error
+                                        Codes.UnknownField
+                                        fPos
+                                        $"`Vec3` has no field `.%s{fName}` (expected `.x`, `.y`, or `.z`)"
+
+                                    fieldsOk <- false
+                            | TRecord rid ->
+                                let schema = env.Records[rid]
+
+                                match schema.FieldsByName.TryFind fName with
+                                | Some fi ->
+                                    curOff <- curOff + fi.SlotOffset
+                                    curWidth <- fi.SlotCount
+                                    curTy <- fi.Type
+                                | None ->
+                                    ctx.Error
+                                        Codes.UnknownField
+                                        fPos
+                                        $"record `%s{schema.Name}` has no field `.%s{fName}`"
+
+                                    fieldsOk <- false
+                            | TFloat ->
+                                ctx.Error
+                                    Codes.UnknownField
+                                    fPos
+                                    $"cannot access field `.%s{fName}` on a `float`"
+
+                                fieldsOk <- false
+
+                    if fieldsOk then
+                        let opOk =
+                            match op with
+                            | Assign -> curTy = rhsTy
+                            | AddAssign
+                            | SubAssign -> (curTy = TFloat && rhsTy = TFloat) || (curTy = TVec3 && rhsTy = TVec3)
+                            | MulAssign
+                            | DivAssign -> (curTy = TFloat && rhsTy = TFloat) || (curTy = TVec3 && rhsTy = TFloat)
+
+                        if not opOk then
+                            let opStr =
+                                match op with
+                                | Assign -> "="
+                                | AddAssign -> "+="
+                                | SubAssign -> "-="
+                                | MulAssign -> "*="
+                                | DivAssign -> "/="
+
+                            ctx.Error
+                                Codes.TypeMismatch
+                                pos
+                                $"assignment `%s{opStr}` is not valid for LHS `%s{tyName curTy}` and RHS `%s{tyName rhsTy}`"
+                        else
+                            out.Add(CSAssign(curOff, curWidth, op, ce))
+            | IfStmt(branches, elseBranch, _) ->
+                let compiledBranches =
+                    branches
+                    |> List.map (fun (cond, body, bPos) ->
+                        let cc, tc = resolveExpr ctx env currentFn allowRand curScope bPos cond
+
+                        let safeCond =
+                            if tc <> TFloat then
+                                ctx.Error Codes.TypeMismatch bPos $"`if` condition must be `float`, got `%s{tyName tc}`"
+                                CNum 0.0
+                            else
+                                cc
+
+                        // Child scope discards inner bindings and reuses frame slots after branch exit.
+                        let cb = compileSeq curScope curSlot loopDepth body
+                        safeCond, cb)
+                    |> Array.ofList
+
+                let compiledElse =
+                    elseBranch |> Option.map (fun eb -> compileSeq curScope curSlot loopDepth eb)
+
+                out.Add(CSIf(compiledBranches, compiledElse))
+            | ForStmt(varName, varPos, startExpr, endExpr, body, pos) ->
+                let cStart, tStart = resolveExpr ctx env currentFn allowRand curScope pos startExpr
+                let cEnd, tEnd = resolveExpr ctx env currentFn allowRand curScope pos endExpr
+
+                let safeStart =
+                    if tStart <> TFloat then
+                        ctx.Error
+                            Codes.TypeMismatch
+                            pos
+                            $"`for` start bound must be `float`, got `%s{tyName tStart}`"
+
+                        CNum 0.0
+                    else
+                        cStart
+
+                let safeEnd =
+                    if tEnd <> TFloat then
+                        ctx.Error Codes.TypeMismatch pos $"`for` end bound must be `float`, got `%s{tyName tEnd}`"
+                        CNum 0.0
+                    else
+                        cEnd
+
+                // Child scope: `varName` is immutable and does not leak past the loop.
+                let childScope, varSlot, childNextSlot, varShadowed =
+                    if curScope.ContainsKey varName then
+                        ctx.Error
+                            Codes.LocalShadowing
+                            varPos
+                            $"loop variable `%s{varName}` shadows an outer parameter or variable"
+
+                        curScope, curScope[varName].SlotOffset, curSlot, true
+                    else
+                        checkLocalNamespaceClash ctx "loop variable" varName varPos
+                        let off, next' = allocSlots curSlot 1 varPos
+
+                        let vb =
+                            { SlotOffset = off
+                              SlotCount = 1
+                              Type = TFloat
+                              IsMut = false
+                              Kind = "`for` variable" }
+
+                        curScope.Add(varName, vb), off, next', false
+
+                let compiledBody = compileSeq childScope childNextSlot (loopDepth + 1) body
+
+                if not varShadowed then
+                    out.Add(CSFor(varSlot, safeStart, safeEnd, compiledBody))
+            | BreakStmt pos ->
+                if loopDepth = 0 then
+                    ctx.Error Codes.InvalidControlFlow pos "`break` can only be used inside a `for` loop"
+                else
+                    out.Add CSBreak
+            | ContinueStmt pos ->
+                if loopDepth = 0 then
+                    ctx.Error Codes.InvalidControlFlow pos "`continue` can only be used inside a `for` loop"
+                else
+                    out.Add CSContinue
+            | ReturnStmt(value, pos) ->
+                let ce, ty = resolveExpr ctx env currentFn allowRand curScope pos value
+
+                if kind <> FnBlockKind then
+                    ctx.Error Codes.InvalidControlFlow pos "`return` can only be used inside a `fn { ... }` block"
+                else
+                    match returnTypeOpt with
+                    | None ->
+                        returnTypeOpt <- Some ty
+                        out.Add(CSReturn ce)
+                    | Some exp when ty <> exp ->
+                        ctx.Error
+                            Codes.TypeMismatch
+                            pos
+                            $"inconsistent `return` type in %s{ownerName}: expected `%s{tyName exp}`, got `%s{tyName ty}`"
+                    | Some _ -> out.Add(CSReturn ce)
+            | ProduceStmt(elems, pos) ->
+                if kind = FnBlockKind then
+                    ctx.Error Codes.InvalidControlFlow pos "`produce` is not allowed inside a `fn` block"
+                else
+                    hasProduce <- true
+                    let succ = compileActual ctx env allowRand curScope elems |> Array.ofList
+                    out.Add(CSProduce succ)
+            | ProduceBranchStmt(body, pos) ->
+                if kind = FnBlockKind then
+                    ctx.Error Codes.InvalidControlFlow pos "`produce_branch` is not allowed inside a `fn` block"
+                else
+                    let compiledBody = compileSeq curScope curSlot loopDepth body
+                    out.Add(CSProduceBranch compiledBody)
+            | ForChildrenStmt(_, pos) ->
+                ctx.Error Codes.InvalidForChildren pos "`for_children` is not supported yet"
+
+        out.ToArray()
+
+    let compiled = compileSeq initialLocals initialSlot 0 stmts
+    compiled, maxFrameSlots, returnTypeOpt, hasProduce
+
+let private compileRule (ctx: Context) (env: CheckEnv) (rule: Rule) : CRule =
     let head = Rule.head rule
-    let left, pred, right, paramSlots = compileHead ctx head
-    let expr = resolve ctx defines fnEnv None paramSlots
-    let succ s = compileActual ctx defines fnEnv paramSlots s |> Array.ofList
+    let rulePos = Rule.pos rule
+    let left, pred, right, headLocals, headSlots = compileHead ctx env head
 
-    let guarded (bs: GuardBranch list) e =
-        Guarded(bs |> List.map (fun b -> expr b.Guard, succ b.Successor), Option.map succ e)
+    let checkFloatExpr (allowRand: bool) (what: string) (e: Expr) : CExpr =
+        let ce, ty = resolveExpr ctx env None allowRand headLocals rulePos e
 
-    let body =
+        if ty <> TFloat then
+            ctx.Error
+                Codes.TypeMismatch
+                (exprPos rulePos e)
+                $"%s{what} must be `float`, got `%s{typeNameOf env.Records ty}`"
+
+        ce
+
+    let succ (allowRand: bool) s =
+        compileActual ctx env allowRand headLocals s |> Array.ofList
+
+    let guarded (allowRandSucc: bool) (bs: GuardBranch list) e =
+        Guarded(
+            bs
+            |> List.map (fun b -> checkFloatExpr false "`when` guard" b.Guard, succ allowRandSucc b.Successor),
+            Option.map (succ allowRandSucc) e
+        )
+
+    let body, frameSlots =
         match rule with
-        | Production(_, ProdSimple s, _)
-        | Interpretation(_, InterpSimple s, _) -> Simple(succ s)
-        | Production(_, ProdBlock _, _)
-        | Interpretation(_, InterpBlock _, _) -> failwith "v1.0 P1 rule block checking lands in PR 3"
-        | Production(_, ProdGuarded(bs, e), _)
-        | Interpretation(_, InterpGuarded(bs, e), _) -> guarded bs e
+        | Production(_, ProdSimple s, _) -> Simple(succ true s), headSlots
+        | Interpretation(_, InterpSimple s, _) -> Simple(succ false s), headSlots
+        | Production(_, ProdBlock stmts, _) ->
+            let compiled, maxSlots, _, hasProduce =
+                compileBlock
+                    ctx
+                    env
+                    ProdBlockKind
+                    $"rule at line %s{string rulePos.Line}"
+                    None
+                    true
+                    headLocals
+                    headSlots
+                    stmts
+
+            if not hasProduce then
+                ctx.Warn
+                    Codes.EmptyProductionBlock
+                    rulePos
+                    "production `do { ... }` block contains no `produce` statements and can never fire"
+
+            Block compiled, maxSlots
+        | Interpretation(_, InterpBlock stmts, _) ->
+            let compiled, maxSlots, _, hasProduce =
+                compileBlock
+                    ctx
+                    env
+                    InterpBlockKind
+                    $"interpretation rule at line %s{string rulePos.Line}"
+                    None
+                    false
+                    headLocals
+                    headSlots
+                    stmts
+
+            if not hasProduce then
+                ctx.Warn
+                    Codes.EmptyProductionBlock
+                    rulePos
+                    "interpretation `as do { ... }` block contains no `produce` statements and can never fire"
+
+            Block compiled, maxSlots
+        | Production(_, ProdGuarded(bs, e), _) -> guarded true bs e, headSlots
+        | Interpretation(_, InterpGuarded(bs, e), _) -> guarded false bs e, headSlots
         | Production(_, ProdWeighted(bs, e), _) ->
             Weighted(
                 bs
                 |> List.map (fun b ->
-                    { Guard = Option.map expr b.Guard
-                      Weight = expr b.Weight
-                      Successor = succ b.Successor }),
-                Option.map succ e
-            )
+                    { Guard = Option.map (checkFloatExpr false "`when` guard") b.Guard
+                      Weight = checkFloatExpr false "`weight` expression" b.Weight
+                      Successor = succ true b.Successor }),
+                Option.map (succ true) e
+            ),
+            headSlots
 
     { Left = left
       LeftKind = head.LeftKind
       Pred = pred
       Right = right
       RightKind = head.RightKind
-      FrameSlots = paramSlots.Count
+      FrameSlots = frameSlots
       Body = body
-      Pos = Rule.pos rule }
+      Pos = rulePos }
 
 /// A rule that fires whenever its predecessor matches: later rules without
 /// context for the same module can never fire (§4.4, lint).
@@ -489,13 +1575,28 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
     let modules = collectModules file
     let allDefines = Dictionary<string, Pos>()
     let allFns = Dictionary<string, Pos>()
+    let allRecords = Dictionary<string, Pos>()
+    let allModuleDecls = Dictionary<string, Pos>()
+    let allIncludes = Dictionary<string, Pos>()
     let diags = ResizeArray<Diagnostic>()
 
     let ctx =
         { Modules = modules
           AllDefines = allDefines
           AllFns = allFns
-          Diags = diags }
+          AllRecords = allRecords
+          AllModuleDecls = allModuleDecls
+          AllIncludes = allIncludes
+          Diags = diags
+          ErrorCount = 0 }
+
+    // Pre-scan `include` surface names so `module` declarations can reject them regardless of order.
+    for item in file do
+        match item with
+        | Include(name, namePos, _, _) ->
+            if not (allIncludes.ContainsKey name) then
+                allIncludes[name] <- namePos
+        | _ -> ()
 
     // `let`s: unique, and not clashing with modules or built-ins.
     for item in file do
@@ -517,7 +1618,7 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                     ctx.Error Codes.NamespaceClash pos $"`%s{name}` is a built-in function and can't be a `let`"
         | _ -> ()
 
-    // `fn`s: unique, and not clashing with modules, `let`s (checked one-way here), or built-ins.
+    // `fn`s: unique, and not clashing with modules, `let`s, or built-ins.
     for item in file do
         match item with
         | Fn decl ->
@@ -549,6 +1650,78 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                             $"`%s{decl.Name}` is a built-in function and can't be a `fn`"
         | _ -> ()
 
+    // `record`s: unique, and not clashing with modules, `let`s, `fn`s, or built-ins.
+    for item in file do
+        match item with
+        | Record decl ->
+            match allRecords.TryGetValue decl.Name with
+            | true, first ->
+                ctx.Error
+                    Codes.DuplicateDeclaration
+                    decl.NamePos
+                    $"record `%s{decl.Name}` is already defined (line %s{string first.Line})"
+            | _ ->
+                allRecords[decl.Name] <- decl.NamePos
+
+                match modules.TryGetValue decl.Name with
+                | true, mp ->
+                    ctx.Error
+                        Codes.NamespaceClash
+                        decl.NamePos
+                        $"`%s{decl.Name}` is used as a module (%s{lineOf mp}) and as a `record` (line %s{string decl.NamePos.Line})"
+                | _ ->
+                    if allDefines.ContainsKey decl.Name then
+                        ctx.Error
+                            Codes.NamespaceClash
+                            decl.NamePos
+                            $"`%s{decl.Name}` is used as a `let` (line %s{string (allDefines[decl.Name].Line)}) and as a `record` (line %s{string decl.NamePos.Line})"
+                    elif allFns.ContainsKey decl.Name then
+                        ctx.Error
+                            Codes.NamespaceClash
+                            decl.NamePos
+                            $"`%s{decl.Name}` is used as a `fn` (line %s{string (allFns[decl.Name].Line)}) and as a `record` (line %s{string decl.NamePos.Line})"
+                    elif Builtins.isBuiltin decl.Name then
+                        ctx.Error
+                            Codes.NamespaceClash
+                            decl.NamePos
+                            $"`%s{decl.Name}` is a built-in function and can't be a `record`"
+        | _ -> ()
+
+    // `module` declarations: unique, and cannot name turtle/query/`include` or built-in names.
+    // Invalid names are NOT recorded in `allModuleDecls` (nor `moduleSchemas` below) so valid uses
+    // of those turtle/surface modules don't cascade spurious RP0138/RP0139 errors.
+    for item in file do
+        match item with
+        | ModuleDeclItem decl ->
+            if
+                turtleNameSet.Contains decl.Name
+                || turtleModuleNames.Contains decl.Name
+                || queryModuleNames.Contains decl.Name
+            then
+                ctx.Error
+                    Codes.UndeclaredTypedModule
+                    decl.NamePos
+                    $"cannot declare `module` for predefined turtle or query name `%s{decl.Name}`"
+            elif allIncludes.ContainsKey decl.Name then
+                ctx.Error
+                    Codes.UndeclaredTypedModule
+                    decl.NamePos
+                    $"cannot declare `module` for `include` surface `%s{decl.Name}` (line %s{string (allIncludes[decl.Name].Line)})"
+            elif Builtins.isBuiltin decl.Name then
+                ctx.Error
+                    Codes.NamespaceClash
+                    decl.NamePos
+                    $"`%s{decl.Name}` is a built-in function and can't be a `module`"
+            else
+                match allModuleDecls.TryGetValue decl.Name with
+                | true, first ->
+                    ctx.Error
+                        Codes.DuplicateDeclaration
+                        decl.NamePos
+                        $"module `%s{decl.Name}` is already declared (line %s{string first.Line})"
+                | _ -> allModuleDecls[decl.Name] <- decl.NamePos
+        | _ -> ()
+
     // Modules named like built-in functions.
     for kv in modules do
         match kv.Value with
@@ -556,13 +1729,25 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
             ctx.Error Codes.NamespaceClash pos $"`%s{kv.Key}` is a built-in function and can't be used as a module"
         | _ -> ()
 
-    // Everything else, in source order: `let`s and `fn`s are only visible after their definition.
-    let mutable defines = Map.empty<string, float>
-    let mutable fnEnv = Map.empty<string, int * int>
+    // Everything else, in source order: `record`, `module`, `let`, and `fn` are only visible after definition.
+    let records = ResizeArray<RecordSchema>()
+    let mutable recordsByName = Map.empty<string, RecordSchema>
+    let mutable moduleSchemas = Map.empty<string, ModuleSchema>
+    let mutable defines = Map.empty<string, RType * float[]>
+    let mutable fnEnv = Map.empty<string, int>
     let mutable fnBuf: CFn[] = [||]
     let mutable fnCount = 0
+    let fnValid = ResizeArray<bool>()
 
-    let appendFn (compiled: CFn) =
+    let currentEnv () =
+        { Records = records
+          RecordsByName = recordsByName
+          ModuleSchemas = moduleSchemas
+          Defines = defines
+          FnEnv = fnEnv
+          FnBuf = fnBuf }
+
+    let appendFn (compiled: CFn) (isValid: bool) =
         if fnCount = fnBuf.Length then
             let newCap = if fnBuf.Length = 0 then 4 else fnBuf.Length * 2
             let next = Array.zeroCreate<CFn> newCap
@@ -571,6 +1756,7 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
 
         fnBuf[fnCount] <- compiled
         fnCount <- fnCount + 1
+        fnValid.Add isValid
 
     let mutable settingsSeen = Map.empty<SettingKey, Pos>
     let mutable scalars = Map.empty<ScalarKey, float * Pos>
@@ -600,6 +1786,7 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
             firstTimedPos <- Some p
 
     let evalModuleString (what: string) (s: ActualString) =
+        let env = currentEnv ()
         let checkedMods = ResizeArray<ActualModule * float option list>()
         let mutable hasCut = false
 
@@ -607,12 +1794,77 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
             elems
             |> List.collect (function
                 | Module m ->
-                    let vals =
+                    let resolved =
                         m.Args
-                        |> List.map (fun e -> resolve ctx defines fnEnv None Map.empty e |> evalConst ctx fnBuf m.Pos what)
+                        |> List.map (fun arg ->
+                            let errsBefore = ctx.ErrorCount
+                            let ce, ty = resolveExpr ctx env None false Map.empty m.Pos arg
+                            let argOk = ctx.ErrorCount = errsBefore && not (exprCallsInvalidFn fnValid ce)
+                            ce, ty, argOk)
 
-                    checkedMods.Add(m, vals)
-                    [ Mod(m.Name, vals |> List.map (Option.defaultValue 0.0) |> Array.ofList) ]
+                    match env.ModuleSchemas.TryFind m.Name with
+                    | Some schema ->
+                        if resolved.Length <> schema.Params.Length then
+                            ctx.Error
+                                Codes.UndeclaredTypedModule
+                                m.Pos
+                                $"declared module `%s{m.Name}` expects %s{string schema.Params.Length} argument(s), got %s{string resolved.Length}"
+
+                            checkedMods.Add(m, [])
+                            [ Mod(m.Name, Array.zeroCreate schema.FlatArity) ]
+                        else
+                            let flat = Array.zeroCreate<float> schema.FlatArity
+                            let scalarVals = ResizeArray<float option>()
+
+                            for i = 0 to schema.Params.Length - 1 do
+                                let ce, ty, argOk = resolved[i]
+                                let ps = schema.Params[i]
+
+                                if ty <> ps.Type then
+                                    ctx.Error
+                                        Codes.TypeMismatch
+                                        m.Pos
+                                        $"argument %s{string (i + 1)} of module `%s{m.Name}` expects `%s{typeNameOf env.Records ps.Type}`, got `%s{typeNameOf env.Records ty}`"
+
+                                    scalarVals.Add None
+                                elif not argOk then
+                                    scalarVals.Add None
+                                else
+                                    let ok = evalConstInto ctx fnBuf m.Pos what flat ps.SlotOffset ce
+
+                                    if ps.Type = TFloat then
+                                        scalarVals.Add(if ok then Some flat[ps.SlotOffset] else None)
+                                    else
+                                        scalarVals.Add None
+
+                            checkedMods.Add(m, List.ofSeq scalarVals)
+                            [ Mod(m.Name, flat) ]
+                    | None ->
+                        match ctx.AllModuleDecls.TryGetValue m.Name with
+                        | true, declPos ->
+                            ctx.Error
+                                Codes.UsedBeforeDefinition
+                                m.Pos
+                                $"module `%s{m.Name}` is used before its `module` declaration (line %s{string declPos.Line})"
+                        | false, _ -> ()
+
+                        let vals =
+                            resolved
+                            |> List.map (fun (ce, ty, argOk) ->
+                                if ty <> TFloat then
+                                    ctx.Error
+                                        Codes.UndeclaredTypedModule
+                                        m.Pos
+                                        $"module `%s{m.Name}` must be declared with `module %s{m.Name}(...);` to carry `%s{typeNameOf env.Records ty}` arguments"
+
+                                    None
+                                elif not argOk then
+                                    None
+                                else
+                                    evalConstFloat ctx fnBuf m.Pos what ce)
+
+                        checkedMods.Add(m, vals)
+                        [ Mod(m.Name, vals |> List.map (Option.defaultValue 0.0) |> Array.ofList) ]
                 | Branch b -> Push :: walk b @ [ Pop ]
                 | ActualElem.Cut ->
                     hasCut <- true
@@ -627,6 +1879,8 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
           (Settings(_, p)
           | Let(_, _, p)
           | Fn { Pos = p }
+          | Record { Pos = p }
+          | ModuleDeclItem { Pos = p }
           | Include(_, _, _, p)
           | Ignore(_, p)
           | Consider(_, p)
@@ -634,21 +1888,38 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
             ctx.Error
                 Codes.DeclarationAfterRules
                 p
-                $"declaration after rules: `settings`, `let`, `fn`, `include`, `ignore:`, `consider:` and `axiom:` must come before the first rule (line %s{string r.Line})"
+                $"declaration after rules: `settings`, `record`, `module`, `let`, `fn`, `include`, `ignore:`, `consider:` and `axiom:` must come before the first rule (line %s{string r.Line})"
         | _ -> ()
 
         match item with
         | Settings(entries, pos) ->
             match settingsBlock with
-            | Some first -> ctx.Error Codes.DuplicateSettings pos $"there is already a `settings` block (line %s{string first.Line})"
+            | Some first ->
+                ctx.Error Codes.DuplicateSettings pos $"there is already a `settings` block (line %s{string first.Line})"
             | None ->
                 settingsBlock <- Some pos
+                let env = currentEnv ()
 
                 for entry in entries do
                     let key = SettingEntry.key entry
                     let pos = SettingEntry.pos entry
                     let what = $"`%s{SettingKey.name key}`"
-                    let value e = resolve ctx defines fnEnv None Map.empty e |> evalConst ctx fnBuf pos what
+
+                    let evalScalarSetting e =
+                        let errsBefore = ctx.ErrorCount
+                        let ce, ty = resolveExpr ctx env None false Map.empty pos e
+
+                        if ty <> TFloat then
+                            ctx.Error
+                                Codes.TypeMismatch
+                                pos
+                                $"%s{what} expects `float`, got `%s{typeNameOf env.Records ty}`"
+
+                            None
+                        elif ctx.ErrorCount <> errsBefore || exprCallsInvalidFn fnValid ce then
+                            None
+                        else
+                            evalConstFloat ctx fnBuf pos what ce
 
                     match key with
                     | ScalarKey Derivations -> recordDiscrete pos
@@ -663,96 +1934,247 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
 
                         match entry with
                         | ScalarEntry(k, e, _) ->
-                            match value e with
+                            match evalScalarSetting e with
                             | Some v -> scalars <- scalars.Add(k, (v, pos))
                             | None -> ()
                         | VectorEntry(k, x, y, z, _) ->
-                            // Evaluate every component, so each error is reported. A
-                            // component in error isn't checked further (no cascade into
-                            // "zero vector").
-                            let before = diags.Count
+                            let before = ctx.ErrorCount
 
-                            match value x, value y, value z with
-                            | Some x, Some y, Some z when diags.Count = before ->
+                            match evalScalarSetting x, evalScalarSetting y, evalScalarSetting z with
+                            | Some x, Some y, Some z when ctx.ErrorCount = before ->
                                 vectors <- vectors.Add(k, (Vec3.create x y z, pos))
                             | _ -> ()
-                        | VectorExprEntry _ -> failwith "v1.0 P1 Vec3 settings checking lands in PR 3"
+                        | VectorExprEntry(k, e, _) ->
+                            let before = ctx.ErrorCount
+                            let ce, ty = resolveExpr ctx env None false Map.empty pos e
+
+                            if ty <> TVec3 then
+                                ctx.Error
+                                    Codes.TypeMismatch
+                                    pos
+                                    $"%s{what} expects `Vec3` or a `(x, y, z)` vector, got `%s{typeNameOf env.Records ty}`"
+                            elif ctx.ErrorCount = before && not (exprCallsInvalidFn fnValid ce) then
+                                let dst = Array.zeroCreate<float> 3
+
+                                if evalConstInto ctx fnBuf pos what dst 0 ce then
+                                    vectors <- vectors.Add(k, (Vec3.create dst[0] dst[1] dst[2], pos))
+        | Record decl ->
+            if not (recordsByName.ContainsKey decl.Name) then
+                let seenFields = HashSet<string>()
+                let fieldInfos = ResizeArray<RecordFieldInfo>()
+                let mutable fieldsByName = Map.empty<string, RecordFieldInfo>
+                let mutable slotOffset = 0
+                let mutable overflowReported = false
+
+                for f in decl.Fields do
+                    if not (seenFields.Add f.Name) then
+                        ctx.Error
+                            Codes.UnknownField
+                            f.NamePos
+                            $"duplicate field `%s{f.Name}` in `record %s{decl.Name}`"
+                    else
+                        let fType =
+                            resolveTypeRef ctx recordsByName (Some decl.Name) f.Type
+                            |> Option.defaultValue TFloat
+
+                        let fWidth = slotCountOf records fType
+
+                        let effOffset =
+                            match addSlotsCapped MaxFlatSlots slotOffset fWidth with
+                            | Some nextOff ->
+                                let off = slotOffset
+                                slotOffset <- nextOff
+                                off
+                            | None ->
+                                if not overflowReported then
+                                    overflowReported <- true
+
+                                    ctx.Error
+                                        Codes.FlatSlotLimitExceeded
+                                        f.Pos
+                                        $"record `%s{decl.Name}` exceeds maximum of %s{string MaxFlatSlots} flat float slots"
+
+                                0
+
+                        let fi =
+                            { Name = f.Name
+                              Type = fType
+                              SlotOffset = effOffset
+                              SlotCount = fWidth }
+
+                        fieldInfos.Add fi
+                        fieldsByName <- fieldsByName.Add(f.Name, fi)
+
+                let totalSlots = if overflowReported then MaxFlatSlots else max 1 slotOffset
+
+                let schema =
+                    { Id = records.Count
+                      Name = decl.Name
+                      Fields = fieldInfos.ToArray()
+                      FieldsByName = fieldsByName
+                      SlotCount = totalSlots }
+
+                records.Add schema
+                recordsByName <- recordsByName.Add(decl.Name, schema)
+        | ModuleDeclItem decl ->
+            if not (moduleSchemas.ContainsKey decl.Name) then
+                let paramInfos = ResizeArray<ModuleParamSchema>()
+                let mutable slotOffset = 0
+                let mutable overflowReported = false
+
+                for tyRef in decl.ParamTypes do
+                    let pType = resolveTypeRef ctx recordsByName None tyRef |> Option.defaultValue TFloat
+                    let pWidth = slotCountOf records pType
+
+                    let effOffset =
+                        match addSlotsCapped MaxFlatSlots slotOffset pWidth with
+                        | Some nextOff ->
+                            let off = slotOffset
+                            slotOffset <- nextOff
+                            off
+                        | None ->
+                            if not overflowReported then
+                                overflowReported <- true
+
+                                ctx.Error
+                                    Codes.FlatSlotLimitExceeded
+                                    decl.Pos
+                                    $"module `%s{decl.Name}` exceeds maximum of %s{string MaxFlatSlots} flat float slots"
+
+                            0
+
+                    paramInfos.Add
+                        { Type = pType
+                          SlotOffset = effOffset
+                          SlotCount = pWidth }
+
+                if allModuleDecls.ContainsKey decl.Name then
+                    let schema =
+                        { Name = decl.Name
+                          Params = paramInfos.ToArray()
+                          FlatArity = if overflowReported then MaxFlatSlots else max 1 slotOffset }
+
+                    moduleSchemas <- moduleSchemas.Add(decl.Name, schema)
         | Let(name, e, pos) ->
             if not (defines.ContainsKey name) then
-                let v =
-                    resolve ctx defines fnEnv None Map.empty e
-                    |> evalConst ctx fnBuf pos $"`let %s{name}`"
+                let env = currentEnv ()
+                let before = ctx.ErrorCount
+                let ce, ty = resolveExpr ctx env None false Map.empty pos e
+                let w = slotCountOf records ty
+                let dst = Array.zeroCreate<float> w
 
-                // On error, still define the name so it doesn't cascade into "unknown name" errors.
-                defines <- defines.Add(name, defaultArg v 0.0)
+                if ctx.ErrorCount = before && not (exprCallsInvalidFn fnValid ce) then
+                    evalConstInto ctx fnBuf pos $"`let %s{name}`" dst 0 ce |> ignore
+
+                // On error, still define the name with its inferred type so it doesn't cascade.
+                defines <- defines.Add(name, (ty, dst))
         | Fn decl ->
             if not (fnEnv.ContainsKey decl.Name) then
-                let paramSlots = Dictionary<string, int>()
-                let mutable slotIdx = 0
+                let fnErrsBefore = ctx.ErrorCount
+                let paramLocals = Dictionary<string, LocalBinding>()
+                let paramTypes = ResizeArray<RType>()
+                let mutable paramSlots = 0
+                let mutable paramCapReported = false
 
                 for p in decl.Params do
                     let pName, pPos = p.Name, p.NamePos
 
-                    if paramSlots.ContainsKey pName then
+                    let pType =
+                        match p.Type with
+                        | None -> TFloat
+                        | Some tyRef -> resolveTypeRef ctx recordsByName None tyRef |> Option.defaultValue TFloat
+
+                    let pWidth = slotCountOf records pType
+                    paramTypes.Add pType
+
+                    let off =
+                        match addSlotsCapped MaxFlatSlots paramSlots pWidth with
+                        | Some nextSlots ->
+                            let o = paramSlots
+                            paramSlots <- nextSlots
+                            o
+                        | None ->
+                            if not paramCapReported then
+                                paramCapReported <- true
+
+                                ctx.Error
+                                    Codes.FlatSlotLimitExceeded
+                                    pPos
+                                    $"`fn %s{decl.Name}` parameters exceed maximum of %s{string MaxFlatSlots} flat float slots"
+
+                            0
+
+                    if paramLocals.ContainsKey pName then
                         ctx.Error
                             Codes.DuplicateParameter
                             pPos
                             $"parameter `%s{pName}` appears more than once in `fn %s{decl.Name}`"
                     else
-                        match ctx.Modules.TryGetValue pName with
-                        | true, mp ->
-                            ctx.Error
-                                Codes.NamespaceClash
-                                pPos
-                                $"`%s{pName}` is used as a module (%s{lineOf mp}) and as a parameter (line %s{string pPos.Line})"
-                        | _ ->
-                            if ctx.AllDefines.ContainsKey pName then
-                                ctx.Error
-                                    Codes.NamespaceClash
-                                    pPos
-                                    $"`%s{pName}` is used as a `let` (line %s{string (ctx.AllDefines[pName].Line)}) and as a parameter (line %s{string pPos.Line})"
-                            elif ctx.AllFns.ContainsKey pName then
-                                ctx.Error
-                                    Codes.NamespaceClash
-                                    pPos
-                                    $"`%s{pName}` is used as a `fn` (line %s{string (ctx.AllFns[pName].Line)}) and as a parameter (line %s{string pPos.Line})"
-                            elif Builtins.isBuiltin pName then
-                                ctx.Error
-                                    Codes.NamespaceClash
-                                    pPos
-                                    $"`%s{pName}` is a built-in function and can't be a parameter"
+                        checkLocalNamespaceClash ctx "parameter" pName pPos
 
-                        paramSlots[pName] <- slotIdx
+                        paramLocals[pName] <-
+                            { SlotOffset = off
+                              SlotCount = pWidth
+                              Type = pType
+                              IsMut = false
+                              Kind = "parameter" }
 
-                    slotIdx <- slotIdx + 1
+                let effParamSlots = if paramCapReported then MaxFlatSlots else paramSlots
+                let env = currentEnv ()
+                let localMap = paramLocals |> Seq.map (fun kv -> kv.Key, kv.Value) |> Map.ofSeq
 
-                let slotMap = paramSlots |> Seq.map (fun kv -> kv.Key, kv.Value) |> Map.ofSeq
-
-                let body =
+                let body, retType, frameSlots =
                     match decl.Body with
-                    | FnExprBody bodyExpr -> resolve ctx defines fnEnv (Some decl.Name) slotMap bodyExpr
-                    | FnBlockBody _ -> failwith "v1.0 P1 block `fn` checking lands in PR 3"
+                    | FnExprBody bodyExpr ->
+                        let ce, rTy = resolveExpr ctx env (Some decl.Name) false localMap decl.Pos bodyExpr
+                        Choice1Of2 ce, rTy, effParamSlots
+                    | FnBlockBody stmts ->
+                        let compiled, maxSlots, retTyOpt, _ =
+                            compileBlock
+                                ctx
+                                env
+                                FnBlockKind
+                                $"`fn %s{decl.Name}`"
+                                (Some decl.Name)
+                                false
+                                localMap
+                                effParamSlots
+                                stmts
+
+                        if not (definiteReturn stmts) then
+                            ctx.Error
+                                Codes.InvalidControlFlow
+                                decl.Pos
+                                $"`fn %s{decl.Name}` does not return a value on all code paths"
+
+                        Choice2Of2 compiled, defaultArg retTyOpt TFloat, maxSlots
 
                 let idx = fnCount
-                let arity = decl.Params.Length
+                let retSlots = slotCountOf records retType
+
+                let callsInvalid =
+                    match body with
+                    | Choice1Of2 ce -> exprCallsInvalidFn fnValid ce
+                    | Choice2Of2 stmts -> stmtsCallInvalidFn fnValid stmts
+
+                let isFnValid = (ctx.ErrorCount = fnErrsBefore) && not callsInvalid
 
                 appendFn
                     { Name = decl.Name
-                      ParamTypes = Array.create arity TFloat
-                      ParamFlatSlots = arity
-                      ReturnType = TFloat
-                      ReturnSlots = 1
-                      FrameSlots = arity
-                      Body = Choice1Of2 body
+                      ParamTypes = paramTypes.ToArray()
+                      ParamFlatSlots = effParamSlots
+                      ReturnType = retType
+                      ReturnSlots = retSlots
+                      FrameSlots = frameSlots
+                      Body = body
                       Pos = decl.Pos }
+                    isFnValid
 
-                fnEnv <- fnEnv.Add(decl.Name, (idx, arity))
-        | Record _
-        | ModuleDeclItem _
+                fnEnv <- fnEnv.Add(decl.Name, idx)
         | Curve _
         | Contour _
         | Schedule _
-        | Group _ -> failwith "v1.0 P1 item checking lands in PRs 3-5"
+        | Group _ -> failwith "v1.0 P1 item checking lands in PRs 4-5"
         | Ignore(names, pos) ->
             match ignoreList, considerList with
             | Some first, _ ->
@@ -792,7 +2214,7 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
             if firstRule.IsNone then
                 firstRule <- Some(Rule.pos r)
 
-            let compiled = compileRule ctx defines fnEnv r
+            let compiled = compileRule ctx (currentEnv ()) r
 
             match r with
             | Production _ ->
@@ -821,6 +2243,11 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
 
             recordTimed r.Pos
 
+            let badTimedSchema =
+                match moduleSchemas.TryFind r.Name with
+                | Some s -> s.Params.Length <> 1 || s.Params[0].Type <> TFloat
+                | None -> false
+
             if turtleModuleNames.Contains r.Name then
                 ctx.Error
                     Codes.InvalidTimedModule
@@ -831,10 +2258,28 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                     Codes.InvalidTimedModule
                     r.NamePos
                     $"query module `%s{r.Name}` cannot be the predecessor of an `at` production"
+            elif badTimedSchema then
+                ctx.Error
+                    Codes.InvalidTimedModule
+                    r.NamePos
+                    $"timed module `%s{r.Name}` must have a single `float` age parameter"
+
+            let env = currentEnv ()
+            let errsBefore = ctx.ErrorCount
+            let cAge, ageTy = resolveExpr ctx env None false Map.empty r.Pos r.TerminalAge
 
             let betaOpt =
-                resolve ctx defines fnEnv None Map.empty r.TerminalAge
-                |> evalConst ctx fnBuf r.Pos $"`%s{r.Name} at ...`"
+                if ageTy <> TFloat then
+                    ctx.Error
+                        Codes.TypeMismatch
+                        r.Pos
+                        $"terminal age for `%s{r.Name}` must be `float`, got `%s{typeNameOf records ageTy}`"
+
+                    None
+                elif ctx.ErrorCount <> errsBefore || exprCallsInvalidFn fnValid cAge then
+                    None
+                else
+                    evalConstFloat ctx fnBuf r.Pos $"`%s{r.Name} at ...`" cAge
 
             let beta =
                 match betaOpt with
@@ -897,15 +2342,24 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                         m.Pos
                         $"query module `%s{m.Name}` cannot appear in a timed model"
                 elif not (turtleModuleNames.Contains m.Name) then
-                    if m.Args.Length <> 1 then
+                    let badTypedSchema =
+                        match moduleSchemas.TryFind m.Name with
+                        | Some s -> s.Params.Length <> 1 || s.Params[0].Type <> TFloat
+                        | None -> false
+
+                    if badTypedSchema then
                         ctx.Error
                             Codes.InvalidTimedModule
                             m.Pos
-                            $"timed module `%s{m.Name}` must have arity 1 (its age parameter), got %s{string m.Args.Length}"
+                            $"timed module `%s{m.Name}` must have a single `float` age parameter"
+                    elif m.Args.Length <> 1 then
+                        ctx.Error
+                            Codes.InvalidTimedModule
+                            m.Pos
+                            $"timed module `%s{m.Name}` must have arity 1 (its `float` age parameter), got %s{string m.Args.Length}"
                     else
-                        match vals[0] with
-                        | None -> ()
-                        | Some tau ->
+                        match vals with
+                        | [ Some tau ] ->
                             if not (System.Double.IsFinite tau) then
                                 ctx.Error
                                     Codes.InvalidTimedAge
@@ -932,6 +2386,7 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                                             m.Pos
                                             $"successor age of `%s{m.Name}` must satisfy 0 <= alpha < %s{formatNumber beta} (ABOP C2), got %s{formatNumber tau}"
                                 | _ -> ()
+                        | _ -> ()
 
         match axiomTimedInfo with
         | Some(mods, hasCut, axPos) -> checkTimedMods true axPos hasCut mods
@@ -1058,10 +2513,26 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
 
             let succHasQuery (s: Successor) = s |> Array.exists csymIsQuery
 
+            let rec stmtsHaveQuery (stmts: CStmt[]) =
+                stmts
+                |> Array.exists (function
+                    | CSProduce s -> succHasQuery s
+                    | CSProduceBranch b -> stmtsHaveQuery b
+                    | CSIf(bs, eb) ->
+                        (bs |> Array.exists (fun (_, b) -> stmtsHaveQuery b))
+                        || (eb |> Option.exists stmtsHaveQuery)
+                    | CSFor(_, _, _, b) -> stmtsHaveQuery b
+                    | CSForChildren arms -> arms |> Array.exists (fun a -> stmtsHaveQuery a.Body)
+                    | CSLocalInit _
+                    | CSAssign _
+                    | CSReturn _
+                    | CSBreak
+                    | CSContinue -> false)
+
             let bodyHasQuery =
                 function
                 | Simple s -> succHasQuery s
-                | Block _ -> false
+                | Block stmts -> stmtsHaveQuery stmts
                 | Guarded(bs, e) ->
                     (bs |> List.exists (fun (_, s) -> succHasQuery s))
                     || (e |> Option.exists succHasQuery)
@@ -1074,8 +2545,8 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
 
         Ok(
             { Settings = checkedSettings
-              Records = [||]
-              ModuleSchemas = Map.empty
+              Records = records.ToArray()
+              ModuleSchemas = moduleSchemas
               Curves = [||]
               Contours = [||]
               Functions = compiledFunctions

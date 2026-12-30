@@ -18,10 +18,10 @@ type LString = Sym[]
 let formatNumber (v: float) =
     v.ToString("R", CultureInfo.InvariantCulture)
 
-/// Formats a string so it can be read back as an axiom: names are separated
-/// by a space only where needed (`F F`), everything else is concatenated.
-/// The empty string is `empty`.
-let format (s: LString) : string =
+/// Formats a string using `formatArgs` for each `Mod(name, args)` (returning `None`
+/// for unparenthesized modules or `Some "a,b"` for parenthesized argument text).
+/// Names are separated by a space only where needed (`F F`); the empty string is `empty`.
+let formatWith (formatArgs: string -> float[] -> string option) (s: LString) : string =
     let sb = StringBuilder()
     // Whether the text so far ends with a name character.
     let mutable afterName = false
@@ -43,13 +43,25 @@ let format (s: LString) : string =
 
             sb.Append name |> ignore
 
-            if args.Length > 0 then
-                sb.Append('(').Append(args |> Array.map formatNumber |> String.concat ",").Append(')')
-                |> ignore
-
-            afterName <- args.Length = 0 && Unicode.endsName name
+            match formatArgs name args with
+            | Some argText ->
+                sb.Append('(').Append(argText).Append(')') |> ignore
+                afterName <- false
+            | None -> afterName <- Unicode.endsName name
 
     if s.Length = 0 then "empty" else sb.ToString()
+
+/// Formats a string so it can be read back as an axiom: names are separated
+/// by a space only where needed (`F F`), everything else is concatenated.
+/// The empty string is `empty`.
+let format (s: LString) : string =
+    formatWith
+        (fun _ args ->
+            if args.Length = 0 then
+                None
+            else
+                Some(args |> Array.map formatNumber |> String.concat ","))
+        s
 
 /// For each bracket, the index of its partner (-1 for modules).
 let matchBrackets (s: LString) : int[] =
