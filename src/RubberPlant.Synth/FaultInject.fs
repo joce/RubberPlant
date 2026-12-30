@@ -195,6 +195,10 @@ let private replaceOneIdentInExpr (target: string) (replacement: string) (expr: 
         | Not x -> Not(go x)
         | Binary(op, a, b) -> Binary(op, go a, go b)
         | Call(n, args, p) -> Call(n, args |> List.map go, p)
+        | FieldAccess(t, f, fp) -> FieldAccess(go t, f, fp)
+        | RecordLit(tn, tp, fs, p) -> RecordLit(tn, tp, fs |> List.map (fun (fn, fp, v) -> fn, fp, go v), p)
+        | RecordWith(t, fs, p) -> RecordWith(go t, fs |> List.map (fun (fn, fp, v) -> fn, fp, go v), p)
+        | IfExpr(bs, eb, p) -> IfExpr(bs |> List.map (fun (c, b, bp) -> go c, go b, bp), go eb, p)
 
     let res = go expr
     res, doneFlag
@@ -235,10 +239,14 @@ let private scopeCandidates (file: File) (isTimed: bool) : (string * File) list 
         | Settings(entries, _) ->
             entries
             |> List.exists (function
-                | ScalarEntry(_, e, _) -> exprMentionsAny s e
+                | ScalarEntry(_, e, _)
+                | VectorExprEntry(_, e, _) -> exprMentionsAny s e
                 | VectorEntry(_, x, y, z, _) -> exprMentionsAny s x || exprMentionsAny s y || exprMentionsAny s z)
         | Let(_, e, _) -> exprMentionsAny s e
-        | Fn d -> exprMentionsAny s d.Body
+        | Fn d ->
+            match d.Body with
+            | FnExprBody body -> exprMentionsAny s body
+            | FnBlockBody _ -> false
         | Axiom(a, _) -> collectActualModules a |> List.exists (fun m -> m.Args |> List.exists (exprMentionsAny s))
         | _ -> false
 
@@ -280,15 +288,18 @@ let private scopeCandidates (file: File) (isTimed: bool) : (string * File) list 
     | Some i ->
         match file[i] with
         | Fn d ->
-            let selfCall =
-                Call(d.Name, d.Params |> List.map (fun (p, _) -> Ident(p, synthPos)), synthPos)
+            match d.Body with
+            | FnExprBody body ->
+                let selfCall =
+                    Call(d.Name, d.Params |> List.map (fun p -> Ident(p.Name, synthPos)), synthPos)
 
-            let brokenFn =
-                file
-                |> List.mapi (fun k it ->
-                    if k = i then Fn { d with Body = Binary(Add, d.Body, selfCall) } else it)
+                let brokenFn =
+                    file
+                    |> List.mapi (fun k it ->
+                        if k = i then Fn { d with Body = FnExprBody(Binary(Add, body, selfCall)) } else it)
 
-            cands.Add("recursive_fn_ref", brokenFn)
+                cands.Add("recursive_fn_ref", brokenFn)
+            | FnBlockBody _ -> ()
         | _ -> ()
     | None -> ()
 
@@ -444,12 +455,17 @@ let private swapBuiltinArgs (builtinName: string) (idxA: int) (idxB: int) (file:
         | Neg x -> Neg(walkExpr x)
         | Not x -> Not(walkExpr x)
         | Binary(op, a, b) -> Binary(op, walkExpr a, walkExpr b)
+        | FieldAccess(t, f, fp) -> FieldAccess(walkExpr t, f, fp)
+        | RecordLit(tn, tp, fs, p) -> RecordLit(tn, tp, fs |> List.map (fun (fn, fp, v) -> fn, fp, walkExpr v), p)
+        | RecordWith(t, fs, p) -> RecordWith(walkExpr t, fs |> List.map (fun (fn, fp, v) -> fn, fp, walkExpr v), p)
+        | IfExpr(bs, eb, p) -> IfExpr(bs |> List.map (fun (c, b, bp) -> walkExpr c, walkExpr b, bp), walkExpr eb, p)
         | Num _
         | Ident _ -> e
 
     let mapRule =
         function
         | Production(h, ProdSimple s, p) -> Production(h, ProdSimple(mapActualStringExprs walkExpr s), p)
+        | Production(h, ProdBlock stmts, p) -> Production(h, ProdBlock stmts, p)
         | Production(h, ProdGuarded(bs, e), p) ->
             Production(
                 h,
@@ -473,6 +489,7 @@ let private swapBuiltinArgs (builtinName: string) (idxA: int) (idxB: int) (file:
                 p
             )
         | Interpretation(h, InterpSimple s, p) -> Interpretation(h, InterpSimple(mapActualStringExprs walkExpr s), p)
+        | Interpretation(h, InterpBlock stmts, p) -> Interpretation(h, InterpBlock stmts, p)
         | Interpretation(h, InterpGuarded(bs, e), p) ->
             Interpretation(
                 h,
@@ -491,11 +508,18 @@ let private swapBuiltinArgs (builtinName: string) (idxA: int) (idxB: int) (file:
                     entries
                     |> List.map (function
                         | ScalarEntry(k, e, ep) -> ScalarEntry(k, walkExpr e, ep)
-                        | VectorEntry(k, x, y, z, ep) -> VectorEntry(k, walkExpr x, walkExpr y, walkExpr z, ep)),
+                        | VectorEntry(k, x, y, z, ep) -> VectorEntry(k, walkExpr x, walkExpr y, walkExpr z, ep)
+                        | VectorExprEntry(k, e, ep) -> VectorExprEntry(k, walkExpr e, ep)),
                     pos
                 )
             | Let(n, e, pos) -> Let(n, walkExpr e, pos)
-            | Fn d -> Fn { d with Body = walkExpr d.Body }
+            | Fn d ->
+                Fn
+                    { d with
+                        Body =
+                            match d.Body with
+                            | FnExprBody body -> FnExprBody(walkExpr body)
+                            | FnBlockBody _ as b -> b }
             | Axiom(a, pos) -> Axiom(mapActualStringExprs walkExpr a, pos)
             | RuleItem r -> RuleItem(mapRule r)
             | TimedRuleItem tr -> TimedRuleItem { tr with TerminalAge = walkExpr tr.TerminalAge; Successor = mapActualStringExprs walkExpr tr.Successor }
@@ -570,8 +594,10 @@ let private makeRunawayCandidate (file: File) : File list =
         RuleItem(
             Production(
                 { Left = []
+                  LeftKind = OldContext
                   Pred = { Name = freshName; Params = []; Pos = synthPos }
-                  Right = [] },
+                  Right = []
+                  RightKind = OldContext },
                 ProdSimple [ splitMod; Branch [ splitMod ] ],
                 synthPos
             )
@@ -734,6 +760,7 @@ let private dropFirstModuleInFile (target: string) (file: File) : File option =
     let mapRule =
         function
         | Production(h, ProdSimple s, p) -> Production(h, ProdSimple(tryDrop s), p)
+        | Production(h, ProdBlock stmts, p) -> Production(h, ProdBlock stmts, p)
         | Production(h, ProdGuarded(bs, e), p) ->
             Production(
                 h,
@@ -753,6 +780,7 @@ let private dropFirstModuleInFile (target: string) (file: File) : File option =
                 p
             )
         | Interpretation(h, InterpSimple s, p) -> Interpretation(h, InterpSimple(tryDrop s), p)
+        | Interpretation(h, InterpBlock stmts, p) -> Interpretation(h, InterpBlock stmts, p)
         | Interpretation(h, InterpGuarded(bs, e), p) ->
             Interpretation(
                 h,
@@ -794,6 +822,7 @@ let private makeBlankGeometry (file: File) : File =
     let mapRule =
         function
         | Production(h, ProdSimple s, p) -> Production(h, ProdSimple(stripDrawingElems s), p)
+        | Production(h, ProdBlock stmts, p) -> Production(h, ProdBlock stmts, p)
         | Production(h, ProdGuarded(bs, e), p) ->
             Production(
                 h,
@@ -813,6 +842,7 @@ let private makeBlankGeometry (file: File) : File =
                 p
             )
         | Interpretation(h, InterpSimple s, p) -> Interpretation(h, InterpSimple(stripDrawingElems s), p)
+        | Interpretation(h, InterpBlock stmts, p) -> Interpretation(h, InterpBlock stmts, p)
         | Interpretation(h, InterpGuarded(bs, e), p) ->
             Interpretation(
                 h,
@@ -877,11 +907,13 @@ let private warningOrBlankCandidates (file: File) (isTimed: bool) : (string * Fi
         | RuleItem(Production(h, _, _)) ->
             let wildHead =
                 { Left = []
+                  LeftKind = OldContext
                   Pred =
                     { Name = h.Pred.Name
                       Params = List.replicate h.Pred.Params.Length PWild
                       Pos = synthPos }
-                  Right = [] }
+                  Right = []
+                  RightKind = OldContext }
 
             let catcher = RuleItem(Production(wildHead, ProdSimple [], synthPos))
             let shadowed = file[.. i - 1] @ [ catcher ] @ file[i..]
@@ -889,11 +921,13 @@ let private warningOrBlankCandidates (file: File) (isTimed: bool) : (string * Fi
         | RuleItem(Interpretation(h, _, _)) ->
             let wildHead =
                 { Left = []
+                  LeftKind = OldContext
                   Pred =
                     { Name = h.Pred.Name
                       Params = List.replicate h.Pred.Params.Length PWild
                       Pos = synthPos }
-                  Right = [] }
+                  Right = []
+                  RightKind = OldContext }
 
             let catcher = RuleItem(Interpretation(wildHead, InterpSimple [], synthPos))
             let shadowed = file[.. i - 1] @ [ catcher ] @ file[i..]

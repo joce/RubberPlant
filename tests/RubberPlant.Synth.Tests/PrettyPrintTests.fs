@@ -42,6 +42,11 @@ let rec private normExpr (e: Expr) : Expr =
     | Num v -> Num(normZero v)
     | Ident(n, _) -> Ident(n, dummyPos)
     | Call(n, args, _) -> Call(n, List.map normExpr args, dummyPos)
+    | FieldAccess(t, f, _) -> FieldAccess(normExpr t, f, dummyPos)
+    | RecordLit(tn, _, fs, _) -> RecordLit(tn, dummyPos, fs |> List.map (fun (k, _, v) -> k, dummyPos, normExpr v), dummyPos)
+    | RecordWith(t, fs, _) -> RecordWith(normExpr t, fs |> List.map (fun (k, _, v) -> k, dummyPos, normExpr v), dummyPos)
+    | IfExpr(bs, eb, _) ->
+        IfExpr(bs |> List.map (fun (c, b, _) -> normExpr c, normExpr b, dummyPos), normExpr eb, dummyPos)
     | Neg inner -> Neg(normExpr inner)
     | Not inner -> Not(normExpr inner)
     | Binary(op, l, r) -> Binary(op, normExpr l, normExpr r)
@@ -83,8 +88,10 @@ let rec private normRightElem =
 
 let private normHead (h: Head) : Head =
     { Left = List.map normLeftElem h.Left
+      LeftKind = h.LeftKind
       Pred = normFormalMod h.Pred
-      Right = List.map normRightElem h.Right }
+      Right = List.map normRightElem h.Right
+      RightKind = h.RightKind }
 
 let private normGuardBranch (b: GuardBranch) : GuardBranch =
     { Guard = normExpr b.Guard
@@ -98,12 +105,14 @@ let private normWeightBranch (b: WeightBranch) : WeightBranch =
 let private normProdBody =
     function
     | ProdSimple s -> ProdSimple(normActualStr s)
+    | ProdBlock stmts -> ProdBlock stmts
     | ProdGuarded(bs, e) -> ProdGuarded(List.map normGuardBranch bs, Option.map normActualStr e)
     | ProdWeighted(bs, e) -> ProdWeighted(List.map normWeightBranch bs, Option.map normActualStr e)
 
 let private normInterpBody =
     function
     | InterpSimple s -> InterpSimple(normActualStr s)
+    | InterpBlock stmts -> InterpBlock stmts
     | InterpGuarded(bs, e) -> InterpGuarded(List.map normGuardBranch bs, Option.map normActualStr e)
 
 let private normRule =
@@ -115,6 +124,13 @@ let private normSettingEntry =
     function
     | ScalarEntry(k, e, _) -> ScalarEntry(k, normExpr e, dummyPos)
     | VectorEntry(k, x, y, z, _) -> VectorEntry(k, normExpr x, normExpr y, normExpr z, dummyPos)
+    | VectorExprEntry(k, e, _) -> VectorExprEntry(k, normExpr e, dummyPos)
+
+let private normTypeRef =
+    function
+    | TyFloat -> TyFloat
+    | TyVec3 -> TyVec3
+    | TyNamed(n, _) -> TyNamed(n, dummyPos)
 
 let private normItem =
     function
@@ -124,8 +140,11 @@ let private normItem =
         Fn
             { Name = d.Name
               NamePos = dummyPos
-              Params = d.Params |> List.map (fun (n, _) -> n, dummyPos)
-              Body = normExpr d.Body
+              Params = d.Params |> List.map (fun p -> { Name = p.Name; NamePos = dummyPos; Type = Option.map normTypeRef p.Type })
+              Body =
+                match d.Body with
+                | FnExprBody e -> FnExprBody(normExpr e)
+                | FnBlockBody stmts -> FnBlockBody stmts
               Pos = dummyPos }
     | Include(n, _, path, _) -> Include(n, dummyPos, path, dummyPos)
     | Ignore(ns, _) -> Ignore(ns |> List.map (fun (n, _) -> n, dummyPos), dummyPos)
@@ -139,6 +158,7 @@ let private normItem =
               TerminalAge = normExpr t.TerminalAge
               Successor = normActualStr t.Successor
               Pos = dummyPos }
+    | (Record _ | ModuleDeclItem _ | Curve _ | Contour _ | Schedule _ | Group _) as other -> other
 
 let private normFile (f: Ast.File) : Ast.File = List.map normItem f
 
@@ -363,7 +383,11 @@ let private formal name ps =
     { Name = name; Params = ps; Pos = dummyPos }
 
 let private simpleHead name ps =
-    { Left = []; Pred = formal name ps; Right = [] }
+    { Left = []
+      LeftKind = OldContext
+      Pred = formal name ps
+      Right = []
+      RightKind = OldContext }
 
 [<Tests>]
 let corpusRoundTripTests =
@@ -657,13 +681,17 @@ let rejectionTests =
         [ test "RBranch [] (top-level and nested)" {
               let h1 =
                   { Left = []
+                    LeftKind = OldContext
                     Pred = formal "A" []
-                    Right = [ RBranch [] ] }
+                    Right = [ RBranch [] ]
+                    RightKind = OldContext }
 
               let h2 =
                   { Left = []
+                    LeftKind = OldContext
                     Pred = formal "A" []
-                    Right = [ RBranch [ RModule(formal "B" []); RBranch [] ] ] }
+                    Right = [ RBranch [ RModule(formal "B" []); RBranch [] ] ]
+                    RightKind = OldContext }
 
               expectFormatError "top-level RBranch []" [ RuleItem(Production(h1, ProdSimple [], dummyPos)) ]
               expectFormatError "nested RBranch []" [ RuleItem(Production(h2, ProdSimple [], dummyPos)) ]
@@ -680,7 +708,7 @@ let rejectionTests =
                       { Name = "f"
                         NamePos = dummyPos
                         Params = []
-                        Body = Num 1.0
+                        Body = FnExprBody(Num 1.0)
                         Pos = dummyPos }
 
               expectFormatError "Fn Params = []" [ badFn ]
@@ -755,7 +783,7 @@ let rejectionTests =
               let loneSurrogate = string (char 0xD800)
               let bom = string (char 0xFEFF)
 
-              for badId in [ ""; "let"; "empty"; "module"; "angle"; "_"; "a b"; "1x"; loneSurrogate; bom ] do
+              for badId in [ ""; "let"; "empty"; "module"; "world"; "material"; "record"; "curve"; "Vec3"; "angle"; "_"; "a b"; "1x"; loneSurrogate; bom ] do
                   expectFormatError $"Let %A{badId}" [ Let(badId, Num 1.0, dummyPos) ]
                   expectFormatError $"Ident %A{badId}" [ Let("ok", Ident(badId, dummyPos), dummyPos) ]
                   expectFormatError $"Call %A{badId}" [ Let("ok", Call(badId, [], dummyPos), dummyPos) ]
@@ -766,11 +794,11 @@ let rejectionTests =
                       [ Fn
                             { Name = "ok"
                               NamePos = dummyPos
-                              Params = [ badId, dummyPos ]
-                              Body = Num 1.0
+                              Params = [ { Name = badId; NamePos = dummyPos; Type = None } ]
+                              Body = FnExprBody(Num 1.0)
                               Pos = dummyPos } ]
 
-              for badMod in [ ""; "let"; "empty"; "module"; "angle"; "_"; "?"; "?X"; "["; "]"; "%"; "->"; "a b"; "−"; loneSurrogate; bom ] do
+              for badMod in [ ""; "let"; "empty"; "module"; "world"; "material"; "record"; "curve"; "Vec3"; "angle"; "_"; "?"; "?X"; "["; "]"; "%"; "->"; "a b"; "−"; loneSurrogate; bom ] do
                   expectFormatError $"ActualModule %A{badMod}" [ Axiom([ modElem badMod [] ], dummyPos) ]
                   expectFormatError $"FormalModule %A{badMod}" [ RuleItem(Production(simpleHead badMod [], ProdSimple [], dummyPos)) ]
                   expectFormatError $"Ignore %A{badMod}" [ Ignore([ badMod, dummyPos ], dummyPos) ]
@@ -785,4 +813,164 @@ let rejectionTests =
                               TerminalAge = Num 1.0
                               Successor = []
                               Pos = dummyPos } ]
+          }
+
+          test "P1 synthetic AST nodes format cleanly with canonical LF and nested NoRecExpr parens" {
+              let recLit = RecordLit("Seg", dummyPos, [ "len", dummyPos, Num 1.0; "width", dummyPos, Num 0.1 ], dummyPos)
+              let nestedRecCond = Binary(Gt, FieldAccess(recLit, "len", dummyPos), Num 0.0)
+              let nestedRecBound = FieldAccess(recLit, "len", dummyPos)
+
+              let p1File: Ast.File =
+                  [ Record
+                        { Name = "Seg"
+                          NamePos = dummyPos
+                          Fields =
+                            [ { Name = "len"; NamePos = dummyPos; Type = TyFloat; Pos = dummyPos }
+                              { Name = "width"; NamePos = dummyPos; Type = TyFloat; Pos = dummyPos }
+                              { Name = "angle"; NamePos = dummyPos; Type = TyFloat; Pos = dummyPos }
+                              { Name = "length"; NamePos = dummyPos; Type = TyFloat; Pos = dummyPos } ]
+                          Pos = dummyPos }
+                    ModuleDeclItem
+                        { Name = "I"
+                          NamePos = dummyPos
+                          ParamTypes = [ TyNamed("Seg", dummyPos); TyVec3 ]
+                          Pos = dummyPos }
+                    Curve
+                        { Name = "taper_c"
+                          NamePos = dummyPos
+                          Knots = [ Num 0.0, Num 1.0, dummyPos; Num 1.0, Num 0.0, dummyPos ]
+                          Pos = dummyPos }
+                    Contour
+                        { Name = "blade"
+                          NamePos = dummyPos
+                          Closed = false
+                          Points = [ Num -0.5, Num 0.0, dummyPos; Num 0.5, Num 0.0, dummyPos ]
+                          Pos = dummyPos }
+                    Settings([ VectorExprEntry(Tropism, Call("vec3", [ Num 0.0; Neg(Num 1.0); Num 0.0 ], dummyPos), dummyPos) ], dummyPos)
+                    Let("chosen", IfExpr([ nestedRecCond, recLit, dummyPos ], recLit, dummyPos), dummyPos)
+                    Schedule
+                        { Init = Some [ RunGroup("setup", dummyPos) ]
+                          RepeatDerivations = [ RepeatBlock(nestedRecBound, [ RunGroup("grow", dummyPos) ], dummyPos) ]
+                          Finalize = None
+                          Pos = dummyPos }
+                    Group
+                        { Name = "grow"
+                          NamePos = dummyPos
+                          Dir = Backward
+                          Filter = Some(GroupIgnore([ "+", dummyPos ], dummyPos))
+                          Rules =
+                            [ Production(
+                                  { Left = []
+                                    LeftKind = OldContext
+                                    Pred = formal "I" [ PVar("s", dummyPos) ]
+                                    Right = [ RModule(formal "I" [ PVar("r", dummyPos) ]) ]
+                                    RightKind = NewContext },
+                                  ProdBlock
+                                      [ LocalLet(true, "x", dummyPos, FieldAccess(Ident("s", dummyPos), "width", dummyPos), dummyPos)
+                                        AssignStmt({ Root = "x"; RootPos = dummyPos; Fields = [] }, AddAssign, Num 1.0, dummyPos)
+                                        IfStmt(
+                                            [ nestedRecCond, [ ProduceStmt([ modElem "F" [ Ident("x", dummyPos) ] ], dummyPos) ], dummyPos ],
+                                            None,
+                                            dummyPos
+                                        )
+                                        ForStmt("k", dummyPos, Num 0.0, nestedRecBound, [ ProduceStmt([ modElem "F" [ Ident("k", dummyPos) ] ], dummyPos) ], dummyPos) ],
+                                  dummyPos
+                              ) ]
+                          Pos = dummyPos } ]
+
+              match PrettyPrint.formatFile p1File with
+              | Error err -> failtestf "expected P1 PrettyPrint Ok, got Error: %s" err
+              | Ok text ->
+                  Expect.isFalse (text.Contains "\r") "LF only"
+                  Expect.stringContains text "record Seg {" "record"
+                  Expect.stringContains text "  width: float;" "setting name accepted as FieldName"
+                  Expect.stringContains text "  angle: float;" "setting name accepted as FieldName"
+                  Expect.stringContains text "  length: float;" "builtin name accepted as FieldName"
+                  Expect.stringContains text "module I(Seg, Vec3);" "module decl"
+                  Expect.stringContains text "curve taper_c = [(0, 1), (1, 0)];" "curve"
+                  Expect.stringContains text "contour blade = open [(-0.5, 0), (0.5, 0)];" "contour"
+                  Expect.stringContains text "if (Seg { len = 1; width = 0.1; }).len > 0 { Seg { len = 1; width = 0.1; } } else { Seg { len = 1; width = 0.1; } }" "IfExpr wraps NoRecExpr condition but not branch body"
+                  Expect.stringContains text "repeat (Seg { len = 1; width = 0.1; }).len {" "repeat NoRecExpr wraps nested RecordLit"
+                  Expect.stringContains text "if (Seg { len = 1; width = 0.1; }).len > 0 {" "if stmt NoRecExpr wraps nested RecordLit"
+                  Expect.stringContains text "for k in 0..(Seg { len = 1; width = 0.1; }).len {" "for bound NoRecExpr wraps nested RecordLit"
+                  Expect.stringContains text ">> I(r) -> do {" "NewContext >> and ProdBlock"
+          }
+
+          test "P1 synthetic AST rejections (invalid FieldName, << + >>, block-kind statements, Group rules)" {
+              for badField in [ "record"; "if"; "world"; "material"; "module"; "_" ] do
+                  expectFormatError $"FieldAccess %s{badField}" [ Let("a", FieldAccess(Ident("s", dummyPos), badField, dummyPos), dummyPos) ]
+
+                  expectFormatError
+                      $"RecordField %s{badField}"
+                      [ Record
+                            { Name = "R"
+                              NamePos = dummyPos
+                              Fields = [ { Name = badField; NamePos = dummyPos; Type = TyFloat; Pos = dummyPos } ]
+                              Pos = dummyPos } ]
+
+              // Combined << and >> in one head (RP0030)
+              let badHead =
+                  { Left = [ LAny ]
+                    LeftKind = NewContext
+                    Pred = formal "A" []
+                    Right = [ RAny ]
+                    RightKind = NewContext }
+
+              expectFormatError "combined << and >>" [ RuleItem(Production(badHead, ProdSimple [], dummyPos)) ]
+
+              // Interpretation inside Group (RP0030)
+              expectFormatError
+                  "Interpretation inside Group"
+                  [ Group
+                        { Name = "g"
+                          NamePos = dummyPos
+                          Dir = Forward
+                          Filter = None
+                          Rules = [ Interpretation(simpleHead "A" [], InterpSimple [], dummyPos) ]
+                          Pos = dummyPos } ]
+
+              // Leading `}` module in Group and ForChildrenStmt
+              expectFormatError
+                  "leading } in Group"
+                  [ Group
+                        { Name = "g"
+                          NamePos = dummyPos
+                          Dir = Forward
+                          Filter = None
+                          Rules = [ Production(simpleHead "}" [], ProdSimple [], dummyPos) ]
+                          Pos = dummyPos } ]
+
+              expectFormatError
+                  "leading } in ForChildrenStmt"
+                  [ RuleItem(
+                        Production(
+                            simpleHead "A" [],
+                            ProdBlock [ ForChildrenStmt([ { Pattern = ChildModule(formal "}" []); Body = []; Pos = dummyPos } ], dummyPos) ],
+                            dummyPos
+                        )
+                    ) ]
+
+              // Block-kind statement legality
+              expectFormatError
+                  "ReturnStmt in ProdBlock"
+                  [ RuleItem(Production(simpleHead "A" [], ProdBlock [ ReturnStmt(Num 1.0, dummyPos) ], dummyPos)) ]
+
+              expectFormatError
+                  "ForChildrenStmt in InterpBlock"
+                  [ RuleItem(
+                        Interpretation(
+                            simpleHead "A" [],
+                            InterpBlock [ ForChildrenStmt([ { Pattern = ChildAny dummyPos; Body = []; Pos = dummyPos } ], dummyPos) ],
+                            dummyPos
+                        )
+                    ) ]
+
+              expectFormatError
+                  "ProduceStmt in FnBlock"
+                  [ Fn
+                        { Name = "f"
+                          NamePos = dummyPos
+                          Params = [ { Name = "x"; NamePos = dummyPos; Type = None } ]
+                          Body = FnBlockBody [ ProduceStmt([], dummyPos) ]
+                          Pos = dummyPos } ]
           } ]

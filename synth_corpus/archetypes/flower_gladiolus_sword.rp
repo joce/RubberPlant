@@ -32,12 +32,12 @@ GladFan(i, n) :
     GladFan(i + 1, n)
   else -> empty;
 
-GladSwordSeg(s, len, w0, curve) :
+GladSwordSeg(s, len, w0, bend) :
   when s < 8 ->
-    +(curve) ContourV(0.46 - 0.03 * s) !(glad_sword_w((s + 0.5) / 8.5, w0)) F(len / 8.2)
-    GladSwordSeg(s + 1, len, w0, curve)
+    +(bend) ContourV(0.46 - 0.03 * s) !(glad_sword_w((s + 0.5) / 8.5, w0)) F(len / 8.2)
+    GladSwordSeg(s + 1, len, w0, bend)
   else ->
-    +(curve * 0.4) ContourV(0.18) !(0) F(len * 0.08) EndGC;
+    +(bend * 0.4) ContourV(0.18) !(0) F(len * 0.08) EndGC;
 
 GladSpikes(k, n) :
   when k < n ->

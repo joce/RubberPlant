@@ -975,3 +975,248 @@ let faultInjectTests =
 
               Expect.isGreaterThanOrEqual kindsSeen.Count 3 $"diverse warning/blank fault kinds: %A{kindsSeen}"
           } ]
+
+[<Tests>]
+let v1GuardTests =
+    let baseV03Src =
+        """settings { derivations = 2; angle = 25; }
+let trunk_h = 1.5;
+let tip_s = 0.8;
+fn scale_w(x) = x * 0.5;
+axiom: A(trunk_h);
+A(l) -> F(l) [ +(25) A(l * tip_s) ] F(scale_w(l));
+"""
+
+    let baseV03Ast = mustParse baseV03Src
+
+    let p1Cases: (string * Ast.File) list =
+        [ "Record item",
+          Record
+              { Name = "Seg"
+                NamePos = synthPos
+                Fields = [ { Name = "len"; NamePos = synthPos; Type = TyFloat; Pos = synthPos } ]
+                Pos = synthPos }
+          :: baseV03Ast
+          "ModuleDeclItem",
+          ModuleDeclItem
+              { Name = "A"
+                NamePos = synthPos
+                ParamTypes = [ TyFloat ]
+                Pos = synthPos }
+          :: baseV03Ast
+          "Curve item",
+          Curve
+              { Name = "c"
+                NamePos = synthPos
+                Knots = [ Num 0.0, Num 0.0, synthPos; Num 1.0, Num 1.0, synthPos ]
+                Pos = synthPos }
+          :: baseV03Ast
+          "Contour item",
+          Contour
+              { Name = "ct"
+                NamePos = synthPos
+                Closed = false
+                Points = [ Num -0.5, Num 0.0, synthPos; Num 0.5, Num 0.0, synthPos ]
+                Pos = synthPos }
+          :: baseV03Ast
+          "Schedule item",
+          Schedule
+              { Init = None
+                RepeatDerivations = [ RunGroup("g", synthPos) ]
+                Finalize = None
+                Pos = synthPos }
+          :: baseV03Ast
+          "Group item",
+          Group
+              { Name = "g"
+                NamePos = synthPos
+                Dir = Forward
+                Filter = None
+                Rules = []
+                Pos = synthPos }
+          :: baseV03Ast
+          "Typed FnParam",
+          Fn
+              { Name = "tf"
+                NamePos = synthPos
+                Params = [ { Name = "x"; NamePos = synthPos; Type = Some TyFloat } ]
+                Body = FnExprBody(Ident("x", synthPos))
+                Pos = synthPos }
+          :: baseV03Ast
+          "FnBlockBody",
+          Fn
+              { Name = "bf"
+                NamePos = synthPos
+                Params = [ { Name = "x"; NamePos = synthPos; Type = None } ]
+                Body = FnBlockBody [ ReturnStmt(Ident("x", synthPos), synthPos) ]
+                Pos = synthPos }
+          :: baseV03Ast
+          "ProdBlock",
+          baseV03Ast
+          @ [ RuleItem(
+                  Production(
+                      { Left = []
+                        LeftKind = OldContext
+                        Pred = { Name = "B"; Params = []; Pos = synthPos }
+                        Right = []
+                        RightKind = OldContext },
+                      ProdBlock [ ProduceStmt([], synthPos) ],
+                      synthPos
+                  )
+              ) ]
+          "InterpBlock",
+          baseV03Ast
+          @ [ RuleItem(
+                  Interpretation(
+                      { Left = []
+                        LeftKind = OldContext
+                        Pred = { Name = "B"; Params = []; Pos = synthPos }
+                        Right = []
+                        RightKind = OldContext },
+                      InterpBlock [ ProduceStmt([], synthPos) ],
+                      synthPos
+                  )
+              ) ]
+          "NewContext <<",
+          baseV03Ast
+          @ [ RuleItem(
+                  Production(
+                      { Left = [ LAny ]
+                        LeftKind = NewContext
+                        Pred = { Name = "B"; Params = []; Pos = synthPos }
+                        Right = []
+                        RightKind = OldContext },
+                      ProdSimple [],
+                      synthPos
+                  )
+              ) ]
+          "NewContext >>",
+          baseV03Ast
+          @ [ RuleItem(
+                  Production(
+                      { Left = []
+                        LeftKind = OldContext
+                        Pred = { Name = "B"; Params = []; Pos = synthPos }
+                        Right = [ RAny ]
+                        RightKind = NewContext },
+                      ProdSimple [],
+                      synthPos
+                  )
+              ) ]
+          "VectorExprEntry",
+          Settings([ VectorExprEntry(Tropism, Ident("v", synthPos), synthPos) ], synthPos) :: baseV03Ast
+          "FieldAccess expr", Let("fx", FieldAccess(Ident("v", synthPos), "x", synthPos), synthPos) :: baseV03Ast
+          "RecordLit expr",
+          Let("rl", RecordLit("Seg", synthPos, [ "len", synthPos, Num 1.0 ], synthPos), synthPos) :: baseV03Ast
+          "RecordWith expr",
+          Let("rw", RecordWith(Ident("s", synthPos), [ "len", synthPos, Num 2.0 ], synthPos), synthPos) :: baseV03Ast
+          "IfExpr expr",
+          Let("ie", IfExpr([ Num 1.0, Num 2.0, synthPos ], Num 3.0, synthPos), synthPos) :: baseV03Ast
+          "Contour module",
+          mustParse "axiom: Contour(1) F;\nF -> F;"
+          "ContourBlend module",
+          mustParse "axiom: ContourBlend(1, 2, 0.5) F;\nF -> F;"
+          "Contour in rule head/context",
+          mustParse "axiom: A;\nContour(i) < A > [ ContourBlend(a, b, t) ] -> F;"
+          "Contour in Ignore",
+          mustParse "ignore: Contour;\naxiom: F;"
+          "ContourBlend in Consider",
+          mustParse "consider: ContourBlend;\naxiom: F;"
+          "Contour in Include",
+          Include("Contour", synthPos, "leaf.s", synthPos) :: baseV03Ast
+          "ContourBlend in TimedRuleItem",
+          TimedRuleItem
+              { Name = "ContourBlend"
+                NamePos = synthPos
+                TerminalAge = Num 1.0
+                Successor = []
+                Pos = synthPos }
+          :: baseV03Ast
+          "Call vec3", mustParse "let v = vec3(1, 2, 3);\naxiom: F;"
+          "Call dot", mustParse "let d = dot(a, b);\naxiom: F;"
+          "Call cross", mustParse "let c = cross(a, b);\naxiom: F;"
+          "Call length", mustParse "let l = length(v);\naxiom: F;"
+          "Call normalize", mustParse "let n = normalize(v);\naxiom: F;"
+          "Call rotate_axis", mustParse "let r = rotate_axis(v, u, 45);\naxiom: F;"
+          "Call rand", mustParse "axiom: A;\nA -> F(rand(0.5, 1.5));"
+          "Call randn", mustParse "axiom: A;\nA -> F(randn(1.0, 0.1));" ]
+
+    testList
+        "v1.0-P1 Synth guards"
+        [ test "hasV1Features returns false on v0.3 files including scalar hash/noise3/fbm3 calls" {
+              Expect.isFalse (hasV1Features baseV03Ast) "plain v0.3"
+
+              let noiseV03 =
+                  mustParse
+                      """settings { derivations = 1; }
+let h = hash(1) + hash2(1, 2) + noise3(0.5, 0.5, 0.5) + fbm3(0.5, 0.5, 0.5, 3);
+axiom: F(1 + abs(h));
+"""
+
+              Expect.isFalse (hasV1Features noiseV03) "scalar hash/noise3/fbm3 allowed in v0.3"
+          }
+
+          test "hasV1Features detects every P1 AST node, Contour/ContourBlend, and Vec3/rand/randn calls" {
+              for label, ast in p1Cases do
+                  Expect.isTrue (hasV1Features ast) $"hasV1Features should be true for %s{label}"
+          }
+
+          test "all 17 mutators and mutateLetThenRename return NotApplicable on P1 inputs" {
+              for label, ast in p1Cases do
+                  for op in MutationOp.all do
+                      match Mutate.mutateAst op 0L [] ast with
+                      | NotApplicable msg ->
+                          Expect.stringContains msg "v1.0 P1" $"%s{label} / %s{MutationOp.toWireName op}"
+                      | other -> failtestf "%s / %A: expected NotApplicable, got %A" label op other
+
+                  for multi in [ false; true ] do
+                      match Mutate.mutateLetThenRename multi 0L 1L [] ast with
+                      | NotApplicable msg -> Expect.stringContains msg "v1.0 P1" $"%s{label} / mutateLetThenRename(%b{multi})"
+                      | other -> failtestf "%s / mutateLetThenRename(%b): expected NotApplicable, got %A" label multi other
+          }
+
+          test "Rename.reservedNames protects all new P1 keywords, world/material, and all 12 new built-ins" {
+              let mustProtect =
+                  [ "record"
+                    "curve"
+                    "contour"
+                    "group"
+                    "schedule"
+                    "run"
+                    "init"
+                    "finalize"
+                    "repeat"
+                    "forward"
+                    "backward"
+                    "do"
+                    "if"
+                    "for"
+                    "in"
+                    "with"
+                    "mut"
+                    "return"
+                    "break"
+                    "continue"
+                    "produce"
+                    "produce_branch"
+                    "for_children"
+                    "float"
+                    "Vec3"
+                    "world"
+                    "material"
+                    "vec3"
+                    "dot"
+                    "cross"
+                    "length"
+                    "normalize"
+                    "rotate_axis"
+                    "hash"
+                    "hash2"
+                    "noise3"
+                    "fbm3"
+                    "rand"
+                    "randn" ]
+
+              for name in mustProtect do
+                  Expect.isTrue (Rename.reservedNames.Contains name) $"Rename.reservedNames contains %s{name}"
+          } ]

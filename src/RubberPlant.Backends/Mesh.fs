@@ -38,12 +38,6 @@ let private isFinite (v: Vec3) = Vec3.isFinite v
 
 // ---------------------------------------------------------------- width scale
 
-let private effectiveWidth (s: CrossSection) =
-    if s.ScaleL = 1.0 && s.ScaleU = 1.0 then
-        s.Width
-    else
-        s.Width * max s.ScaleL s.ScaleU
-
 /// Accumulates the world-space AABB of geometry control points and the maximum
 /// stroke/contour width (`Segment` width or `GeneralizedCylinder` effective width).
 let geometryBoundsAndMaxWidth (geometry: Geometry) : struct (Vec3 * Vec3 * bool * float) =
@@ -77,7 +71,7 @@ let geometryBoundsAndMaxWidth (geometry: Geometry) : struct (Vec3 * Vec3 * bool 
         | GeneralizedCylinder gc ->
             for s in gc.Sections do
                 addPoint s.P
-                widest <- max widest (effectiveWidth s)
+                widest <- max widest (RubberPlant.Geometry.effectiveWidth s)
         | Surface inst ->
             for poly in Bezier.surfaceBoundaryPolygons inst do
                 for p in poly do

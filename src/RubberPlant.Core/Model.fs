@@ -6,34 +6,86 @@ open RubberPlant.Ast
 open RubberPlant.Builtins
 open RubberPlant.LString
 open RubberPlant.Geometry
+open RubberPlant.Spline
 
-/// A resolved expression. Formal parameters are slots into the rule's
-/// or `fn`'s binding array; defines are folded to numbers.
+type RType =
+    | TFloat
+    | TVec3
+    | TRecord of recordId: int
+
+type RecordFieldInfo =
+    { Name: string
+      Type: RType
+      SlotOffset: int
+      SlotCount: int }
+
+type RecordSchema =
+    { Id: int
+      Name: string
+      Fields: RecordFieldInfo[]
+      FieldsByName: Map<string, RecordFieldInfo>
+      SlotCount: int }
+
+type ModuleParamSchema =
+    { Type: RType
+      SlotOffset: int
+      SlotCount: int }
+
+type ModuleSchema =
+    { Name: string
+      Params: ModuleParamSchema[]
+      FlatArity: int }
+
+type Vec3BinOp =
+    | VAdd
+    | VSub
+
+/// Compiled scalar (`float`) or composite (`Vec3`/`record`) expression.
+/// Scalar expressions run on the unboxed `evalFloat` fast path; composite
+/// expressions write directly into a destination slice via `evalInto`.
 type CExpr =
     | CNum of float
+    /// Folded prelude `Vec3` or `record` constant (O(1) slice copy).
+    | CConst of float[]
     | CParam of slot: int
+    | CSlice of slotOffset: int * slotCount: int
+    | CFieldOf of target: CExpr * targetWidth: int * fieldOffset: int * fieldWidth: int
+    | CVec3 of x: CExpr * y: CExpr * z: CExpr
+    | CVec3Bin of Vec3BinOp * CExpr * CExpr
+    /// Preserves source operand evaluation order (`k * v` vs `v * k`) for `rand()` and errors.
+    | CVec3Scale of scalarFirst: bool * scalar: CExpr * vec: CExpr
+    | CVec3Div of CExpr * CExpr
+    | CVec3Neg of CExpr
+    | CVec3Dot of CExpr * CExpr
+    | CVec3Cross of CExpr * CExpr
+    | CVec3Length of CExpr
+    | CVec3Normalize of CExpr
+    | CVec3RotateAxis of v: CExpr * axis: CExpr * deg: CExpr
+    | CVec3Lerp of a: CExpr * b: CExpr * t: CExpr
+    | CRecordLit of slotCount: int * inits: (int * int * CExpr)[]
+    | CRecordWith of baseExpr: CExpr * slotCount: int * updates: (int * int * CExpr)[]
+    | CCurveCall of curveIdx: int * arg: CExpr
+    | CRand of lo: CExpr * hi: CExpr
+    | CRandn of mu: CExpr * sigma: CExpr
+    | CIfExpr of branches: (CExpr * CExpr)[] * elseBranch: CExpr * slotCount: int
     | CCall of Builtin * CExpr[]
-    | CUserCall of fnIndex: int * args: CExpr[]
+    | CUserCall of fnIndex: int * argWidths: int[] * args: CExpr[]
     | CNeg of CExpr
     | CNot of CExpr
     | CBin of BinOp * CExpr * CExpr
 
-/// A compiled pure user-defined prelude helper (BP.3.5).
-/// Parameter slots `0 .. Arity - 1` index the call's argument array;
-/// earlier `let` constants are already folded to `CNum`, and earlier `fn`
-/// calls reference strictly smaller indices in `Model.Functions`.
-type CFn =
-    { Name: string
-      Arity: int
-      Body: CExpr
-      Pos: Pos }
-
 type CPattern =
-    | Bind of slot: int
+    | Bind of slotOffset: int * slotCount: int
     | Literal of float
-    | Skip
+    | Skip of slotCount: int
 
-type CFormal = { Name: string; Params: CPattern[] }
+type CFormal =
+    { Name: string
+      /// Logical parameter count from source (used by `Stats.RuleFiring.Arity`).
+      LogicalArity: int
+      /// Flattened float count matching `Mod(name, args)` at runtime.
+      FlatArity: int
+      Params: CPattern[] }
 
 type CLeft =
     | CLModule of CFormal
@@ -58,21 +110,78 @@ type CWeightBranch =
       Weight: CExpr
       Successor: Successor }
 
+type CStmt =
+    | CSLocalInit of slotOffset: int * slotCount: int * expr: CExpr
+    | CSAssign of slotOffset: int * slotCount: int * op: AssignOp * expr: CExpr
+    | CSIf of branches: (CExpr * CStmt[])[] * elseBranch: CStmt[] option
+    | CSFor of varSlot: int * startExpr: CExpr * endExpr: CExpr * body: CStmt[]
+    | CSForChildren of arms: CChildArm[]
+    | CSProduce of Successor
+    | CSProduceBranch of CStmt[]
+    | CSReturn of expr: CExpr
+    | CSBreak
+    | CSContinue
+
+and CChildArm =
+    { Formal: CFormal option
+      Body: CStmt[] }
+
 type Body =
     | Simple of Successor
+    | Block of CStmt[]
     | Guarded of (CExpr * Successor) list * elseBranch: Successor option
     | Weighted of CWeightBranch list * elseBranch: Successor option
 
+/// A compiled pure user-defined prelude helper (`BP.3.5` + `v1.0-P1`).
+type CFn =
+    { Name: string
+      ParamTypes: RType[]
+      ParamFlatSlots: int
+      ReturnType: RType
+      ReturnSlots: int
+      FrameSlots: int
+      Body: Choice<CExpr, CStmt[]>
+      Pos: Pos }
+
+    member f.Arity = f.ParamTypes.Length
+
 type CRule =
     { Left: CLeft list
+      LeftKind: ContextKind
       Pred: CFormal
       Right: CRight list
-      /// Number of parameter slots bound by the head.
-      Slots: int
+      RightKind: ContextKind
+      /// Total flat float slots in this rule's frame (head bindings + locals).
+      FrameSlots: int
       Body: Body
       Pos: Pos }
 
     member r.HasContext = not r.Left.IsEmpty || not r.Right.IsEmpty
+
+type CGroup =
+    { Name: string
+      Dir: GroupDir
+      Context: ContextFilter
+      Rules: CRule list
+      /// Global 0-based index offset into `RuleFirings` for deterministic telemetry.
+      RuleIndexOffset: int
+      Pos: Pos }
+
+and ContextFilter =
+    /// `ignore:`: every module except these (no list: every module).
+    | IgnoreList of Set<string>
+    /// `consider:` (v0.2): only these modules. The cut `%` can't be listed, so
+    /// it is skipped.
+    | ConsiderList of Set<string>
+
+type CScheduleStep =
+    | SRun of groupIndex: int
+    | SRepeat of count: int * body: CScheduleStep[]
+
+type CSchedule =
+    { Init: CScheduleStep[]
+      RepeatDerivations: CScheduleStep[]
+      Finalize: CScheduleStep[] }
 
 type IncludeDecl =
     { Name: string
@@ -118,14 +227,6 @@ let defaultSettings =
       WidthScale = None
       Seed = 0L }
 
-/// Which modules exist during context matching (§4.5). Brackets always do.
-type ContextFilter =
-    /// `ignore:`: every module except these (no list: every module).
-    | IgnoreList of Set<string>
-    /// `consider:` (v0.2): only these modules. The cut `%` can't be listed, so
-    /// it is skipped.
-    | ConsiderList of Set<string>
-
 module ContextFilter =
     let none = IgnoreList Set.empty
 
@@ -153,6 +254,10 @@ let queryModuleNames = set [ "?P"; "?H" ]
 
 type Model =
     { Settings: Settings
+      Records: RecordSchema[]
+      ModuleSchemas: Map<string, ModuleSchema>
+      Curves: CurveDef[]
+      Contours: CustomContourData[]
       Functions: CFn[]
       HasQueries: bool
       Includes: IncludeDecl list
@@ -161,7 +266,9 @@ type Model =
       Axiom: LString
       Productions: CRule list
       TimedProductions: CTimedRule list
-      Interpretations: CRule list }
+      Interpretations: CRule list
+      Groups: CGroup[]
+      Schedule: CSchedule option }
 
 module Model =
     let isTimed (m: Model) =
@@ -173,13 +280,17 @@ type Limits =
     { /// Maximum number of symbols (`Sym`) in an L-string (axiom, derivation, interpretation).
       MaxModules: int option
       /// Maximum number of primitives emitted by the turtle.
-      MaxPrimitives: int option }
+      MaxPrimitives: int option
+      /// Maximum number of scheduled `run` passes (`v1.0-P1` §7.4).
+      MaxPasses: int option }
 
 module Limits =
     let defaults =
         { MaxModules = Some 1_000_000
-          MaxPrimitives = Some 250_000 }
+          MaxPrimitives = Some 250_000
+          MaxPasses = Some 10_000 }
 
     let unlimited =
         { MaxModules = None
-          MaxPrimitives = None }
+          MaxPrimitives = None
+          MaxPasses = None }

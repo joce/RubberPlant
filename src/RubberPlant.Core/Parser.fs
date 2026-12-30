@@ -44,20 +44,63 @@ let private isDigit c = c >= '0' && c <= '9'
 let private ruleKeywords = set [ "as"; "when"; "else"; "weight"; "at" ]
 
 /// Keywords that start a prelude statement.
-let private declKeywords = set [ "settings"; "let"; "fn"; "include"; "ignore"; "consider"; "axiom" ]
+let private declKeywords =
+    set
+        [ "settings"
+          "let"
+          "fn"
+          "include"
+          "ignore"
+          "consider"
+          "axiom"
+          "record"
+          "curve"
+          "contour"
+          "group"
+          "schedule" ]
+
+/// Scripting, scheduling, and built-in type keywords (`v1.0-P1` §3.1).
+/// `closed` and `open` are intentionally NOT globally reserved (contextual only in PR 4).
+let private scriptAndTypeKeywords =
+    set
+        [ "run"
+          "init"
+          "finalize"
+          "repeat"
+          "forward"
+          "backward"
+          "do"
+          "if"
+          "for"
+          "in"
+          "with"
+          "mut"
+          "return"
+          "break"
+          "continue"
+          "produce"
+          "produce_branch"
+          "for_children"
+          "float"
+          "Vec3" ]
 
 /// The empty module string (v0.2, "empty" in Appendix A.1).
 [<Literal>]
 let private Empty = "empty"
 
-/// Keywords end a module string or an expression (§2.2, §2.5).
-let keywords: Set<string> = ruleKeywords + declKeywords + set [ Empty ]
+/// Keywords end a module string or an expression (§2.2, §2.5, `v1.0-P1` §3.1).
+let keywords: Set<string> =
+    ruleKeywords + declKeywords + scriptAndTypeKeywords + set [ Empty ]
+
+/// Names reserved globally for upcoming language features (`RP0013` everywhere).
+/// `module` stays here during PR 2 until PR 3 activates `ModuleDecl`.
+let futureReservedNames: Set<string> = set [ "module"; "world"; "material" ]
 
 let private settingNames = SettingKey.all |> List.map SettingKey.name |> set
 
 /// Why a name that isn't a keyword can't be used at all (§2.6), if it can't.
 let private reservedReason (n: string) =
-    if n = "module" then
+    if futureReservedNames.Contains n then
         Some $"`%s{n}` is reserved and not supported yet"
     elif settingNames.Contains n then
         Some $"`%s{n}` is a setting name: it can only be a key in the `settings` block, and settings aren't values"
@@ -300,7 +343,8 @@ let private misplacedKeyword (k: string) (inWhat: string) =
         | "as" -> "; `as` starts an interpretation rule's successor"
         | "at" -> "; `at` starts a timed production's terminal age"
         | Empty -> "; `empty` can only be a whole module string, e.g. `S -> empty;`"
-        | _ -> $"; `%s{k}` starts a statement"
+        | _ when declKeywords.Contains k -> $"; `%s{k}` starts a statement"
+        | _ -> $"; `%s{k}` is a reserved keyword"
 
     $"keyword `%s{k}` can't appear in %s{inWhat}%s{hint}"
 
@@ -736,13 +780,25 @@ let private head: P<Head> =
                     let r = (ws >>. rightContext) s
 
                     if r.Status = Ok then
-                        Reply({ Left = left; Pred = pred; Right = r.Result })
+                        Reply(
+                            { Left = left
+                              LeftKind = OldContext
+                              Pred = pred
+                              Right = r.Result
+                              RightKind = OldContext }
+                        )
                     elif r.Status = Error then
                         moduleExpected "a right context after `>`" s
                     else
                         Reply(r.Status, r.Error)
                 else
-                    Reply({ Left = left; Pred = pred; Right = [] })
+                    Reply(
+                        { Left = left
+                          LeftKind = OldContext
+                          Pred = pred
+                          Right = []
+                          RightKind = OldContext }
+                    )
 
 let private semicolon: P<unit> =
     fun s ->
@@ -1114,8 +1170,13 @@ let private fnStatement: P<Item> =
                     Fn
                         { Name = name
                           NamePos = namePos
-                          Params = ps
-                          Body = body
+                          Params =
+                            ps
+                            |> List.map (fun (pn, pp) ->
+                                { Name = pn
+                                  NamePos = pp
+                                  Type = None })
+                          Body = FnExprBody body
                           Pos = p }
 
 /// The value of a scalar setting. A vector there gets a targeted error.

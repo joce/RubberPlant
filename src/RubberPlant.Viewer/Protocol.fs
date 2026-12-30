@@ -150,7 +150,8 @@ let toMeshOptions (o: LoadOptions) : Mesh.MeshOptions =
 
 let toLimits (o: LoadOptions) : Limits =
     { MaxModules = defaultArg o.MaxModules Limits.defaults.MaxModules
-      MaxPrimitives = defaultArg o.MaxPrimitives Limits.defaults.MaxPrimitives }
+      MaxPrimitives = defaultArg o.MaxPrimitives Limits.defaults.MaxPrimitives
+      MaxPasses = Limits.defaults.MaxPasses }
 
 type CameraDist =
     | KeepOrAutoFit

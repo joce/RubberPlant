@@ -34,12 +34,12 @@ DaffLeaves(i, n) :
     DaffLeaves(i + 1, n)
   else -> empty;
 
-DaffStrapSeg(s, len, curve) :
+DaffStrapSeg(s, len, bend) :
   when s < 7 ->
-    &(curve) ContourCup(0.22 - 0.02 * s) !(strap_w((s + 0.5) / 7.5, 0.14)) F(len / 7.2)
-    DaffStrapSeg(s + 1, len, curve)
+    &(bend) ContourCup(0.22 - 0.02 * s) !(strap_w((s + 0.5) / 7.5, 0.14)) F(len / 7.2)
+    DaffStrapSeg(s + 1, len, bend)
   else ->
-    &(curve) ContourCup(0.08) !(0) F(len * 0.08) EndGC;
+    &(bend) ContourCup(0.08) !(0) F(len * 0.08) EndGC;
 
 DaffScapes(k, n) :
   when k < n ->

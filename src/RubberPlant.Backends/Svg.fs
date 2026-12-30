@@ -28,15 +28,9 @@ let private num (v: float) =
     let r = if r = 0.0 then 0.0 else r // no "-0"
     r.ToString("0.##", CultureInfo.InvariantCulture)
 
-let private effectiveWidth (s: CrossSection) =
-    if s.ScaleL = 1.0 && s.ScaleU = 1.0 then
-        s.Width
-    else
-        s.Width * max s.ScaleL s.ScaleU
-
 let private spanWidth (s0: CrossSection) (s1: CrossSection) =
-    let w0 = effectiveWidth s0
-    let w1 = effectiveWidth s1
+    let w0 = RubberPlant.Geometry.effectiveWidth s0
+    let w1 = RubberPlant.Geometry.effectiveWidth s1
     let sum = w0 + w1
     if Double.IsFinite sum then 0.5 * sum else 0.5 * w0 + 0.5 * w1
 

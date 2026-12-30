@@ -319,7 +319,8 @@ let synthPos: Pos = { Line = 1; Column = 1 }
 /// Safety verification limits matching the Python bridge default budget.
 let verifyLimits: Limits =
     { MaxModules = Some 200_000
-      MaxPrimitives = Some 100_000 }
+      MaxPrimitives = Some 100_000
+      MaxPasses = Limits.defaults.MaxPasses }
 
 /// Total geometric primitives emitted in `Stats.Geometry`.
 let totalPrimitives (g: Stats.GeometryStats) : int =
@@ -381,6 +382,108 @@ let roundClean (v: float) : float =
 
 // AST structural helpers ------------------------------------------------------
 
+let private v1BuiltinCalls: Set<string> = Builtins.specialBuiltinNames
+
+let private isV1ContourModule (name: string) =
+    name = "Contour" || name = "ContourBlend"
+
+let rec private exprHasV1Features (e: Expr) : bool =
+    match e with
+    | Num _
+    | Ident _ -> false
+    | Call(name, args, _) -> v1BuiltinCalls.Contains name || (args |> List.exists exprHasV1Features)
+    | FieldAccess _
+    | RecordLit _
+    | RecordWith _
+    | IfExpr _ -> true
+    | Neg x
+    | Not x -> exprHasV1Features x
+    | Binary(_, a, b) -> exprHasV1Features a || exprHasV1Features b
+
+let rec private actualStringHasV1Features (elems: ActualString) : bool =
+    elems
+    |> List.exists (function
+        | Module m -> isV1ContourModule m.Name || (m.Args |> List.exists exprHasV1Features)
+        | Branch b -> actualStringHasV1Features b
+        | Cut -> false)
+
+let rec private rightHasV1Features (elems: RightElem list) : bool =
+    elems
+    |> List.exists (function
+        | RModule fm -> isV1ContourModule fm.Name
+        | RAny -> false
+        | RBranch b -> rightHasV1Features b)
+
+let private headHasV1Features (h: Head) : bool =
+    h.LeftKind = NewContext
+    || h.RightKind = NewContext
+    || isV1ContourModule h.Pred.Name
+    || (h.Left
+        |> List.exists (function
+            | LModule fm -> isV1ContourModule fm.Name
+            | LAny -> false))
+    || rightHasV1Features h.Right
+
+let private ruleHasV1Features (rule: Rule) : bool =
+    match rule with
+    | Production(h, body, _) ->
+        headHasV1Features h
+        || match body with
+           | ProdSimple s -> actualStringHasV1Features s
+           | ProdBlock _ -> true
+           | ProdGuarded(bs, e) ->
+               (bs |> List.exists (fun b -> exprHasV1Features b.Guard || actualStringHasV1Features b.Successor))
+               || (e |> Option.exists actualStringHasV1Features)
+           | ProdWeighted(bs, e) ->
+               (bs
+                |> List.exists (fun b ->
+                    Option.exists exprHasV1Features b.Guard
+                    || exprHasV1Features b.Weight
+                    || actualStringHasV1Features b.Successor))
+               || (e |> Option.exists actualStringHasV1Features)
+    | Interpretation(h, body, _) ->
+        headHasV1Features h
+        || match body with
+           | InterpSimple s -> actualStringHasV1Features s
+           | InterpBlock _ -> true
+           | InterpGuarded(bs, e) ->
+               (bs |> List.exists (fun b -> exprHasV1Features b.Guard || actualStringHasV1Features b.Successor))
+               || (e |> Option.exists actualStringHasV1Features)
+
+/// Returns `true` if `file` uses any `v1.0-P1` AST feature, `Contour`/`ContourBlend`
+/// module, or `Vec3`/`rand`/`randn` built-in call (`docs/v1.0-p1-spec.md` §8.1).
+let hasV1Features (file: File) : bool =
+    file
+    |> List.exists (function
+        | Record _
+        | ModuleDeclItem _
+        | Curve _
+        | Contour _
+        | Schedule _
+        | Group _ -> true
+        | Settings(entries, _) ->
+            entries
+            |> List.exists (function
+                | VectorExprEntry _ -> true
+                | ScalarEntry(_, e, _) -> exprHasV1Features e
+                | VectorEntry(_, x, y, z, _) ->
+                    exprHasV1Features x || exprHasV1Features y || exprHasV1Features z)
+        | Let(_, e, _) -> exprHasV1Features e
+        | Fn d ->
+            (d.Params |> List.exists (fun p -> p.Type.IsSome))
+            || match d.Body with
+               | FnBlockBody _ -> true
+               | FnExprBody e -> exprHasV1Features e
+        | Include(name, _, _, _) -> isV1ContourModule name
+        | Ignore(names, _)
+        | Consider(names, _) -> names |> List.exists (fun (n, _) -> isV1ContourModule n)
+        | Axiom(a, _) -> actualStringHasV1Features a
+        | RuleItem r -> ruleHasV1Features r
+        | TimedRuleItem tr ->
+            isV1ContourModule tr.Name
+            || exprHasV1Features tr.TerminalAge
+            || actualStringHasV1Features tr.Successor)
+
 let rec exprNodeCount (e: Expr) : int =
     match e with
     | Num _
@@ -389,13 +492,29 @@ let rec exprNodeCount (e: Expr) : int =
     | Not x -> 1 + exprNodeCount x
     | Binary(_, a, b) -> 1 + exprNodeCount a + exprNodeCount b
     | Call(_, args, _) -> 1 + (args |> List.sumBy exprNodeCount)
+    | FieldAccess(t, _, _) -> 1 + exprNodeCount t
+    | RecordLit(_, _, fields, _) -> 1 + (fields |> List.sumBy (fun (_, _, v) -> exprNodeCount v))
+    | RecordWith(t, fields, _) -> 1 + exprNodeCount t + (fields |> List.sumBy (fun (_, _, v) -> exprNodeCount v))
+    | IfExpr(bs, eb, _) ->
+        1 + exprNodeCount eb + (bs |> List.sumBy (fun (c, b, _) -> exprNodeCount c + exprNodeCount b))
 
 let rec exprEqualIgnorePos (a: Expr) (b: Expr) : bool =
+    let fieldsEqual fs1 fs2 =
+        List.length fs1 = List.length fs2
+        && List.forall2 (fun (n1, _, e1) (n2, _, e2) -> n1 = n2 && exprEqualIgnorePos e1 e2) fs1 fs2
+
     match a, b with
     | Num x, Num y -> BitConverter.DoubleToInt64Bits(if x = 0.0 then 0.0 else x) = BitConverter.DoubleToInt64Bits(if y = 0.0 then 0.0 else y)
     | Ident(x, _), Ident(y, _) -> x = y
     | Call(f1, a1, _), Call(f2, a2, _) ->
         f1 = f2 && a1.Length = a2.Length && List.forall2 exprEqualIgnorePos a1 a2
+    | FieldAccess(t1, f1, _), FieldAccess(t2, f2, _) -> f1 = f2 && exprEqualIgnorePos t1 t2
+    | RecordLit(n1, _, fs1, _), RecordLit(n2, _, fs2, _) -> n1 = n2 && fieldsEqual fs1 fs2
+    | RecordWith(t1, fs1, _), RecordWith(t2, fs2, _) -> exprEqualIgnorePos t1 t2 && fieldsEqual fs1 fs2
+    | IfExpr(bs1, eb1, _), IfExpr(bs2, eb2, _) ->
+        bs1.Length = bs2.Length
+        && exprEqualIgnorePos eb1 eb2
+        && List.forall2 (fun (c1, b1, _) (c2, b2, _) -> exprEqualIgnorePos c1 c2 && exprEqualIgnorePos b1 b2) bs1 bs2
     | Neg x, Neg y -> exprEqualIgnorePos x y
     | Not x, Not y -> exprEqualIgnorePos x y
     | Binary(o1, l1, r1), Binary(o2, l2, r2) ->
@@ -415,6 +534,21 @@ let rec collectExprIdents (acc: HashSet<string>) (e: Expr) =
     | Call(_, args, _) ->
         for a in args do
             collectExprIdents acc a
+    | FieldAccess(t, _, _) -> collectExprIdents acc t
+    | RecordLit(_, _, fields, _) ->
+        for _, _, v in fields do
+            collectExprIdents acc v
+    | RecordWith(t, fields, _) ->
+        collectExprIdents acc t
+
+        for _, _, v in fields do
+            collectExprIdents acc v
+    | IfExpr(bs, eb, _) ->
+        for c, b, _ in bs do
+            collectExprIdents acc c
+            collectExprIdents acc b
+
+        collectExprIdents acc eb
     | Neg x
     | Not x -> collectExprIdents acc x
     | Binary(_, a, b) ->
@@ -427,6 +561,10 @@ let exprMentionsAny (names: Set<string>) (e: Expr) : bool =
         | Num _ -> false
         | Ident(n, _) -> names.Contains n
         | Call(_, args, _) -> args |> List.exists go
+        | FieldAccess(t, _, _) -> go t
+        | RecordLit(_, _, fields, _) -> fields |> List.exists (fun (_, _, v) -> go v)
+        | RecordWith(t, fields, _) -> go t || (fields |> List.exists (fun (_, _, v) -> go v))
+        | IfExpr(bs, eb, _) -> go eb || (bs |> List.exists (fun (c, b, _) -> go c || go b))
         | Neg x
         | Not x -> go x
         | Binary(_, a, b) -> go a || go b
@@ -465,6 +603,8 @@ let ruleSuccessors (rule: Rule) : ActualString list =
     match rule with
     | Production(_, ProdSimple s, _)
     | Interpretation(_, InterpSimple s, _) -> [ s ]
+    | Production(_, ProdBlock _, _)
+    | Interpretation(_, InterpBlock _, _) -> []
     | Production(_, ProdGuarded(bs, e), _)
     | Interpretation(_, InterpGuarded(bs, e), _) -> (bs |> List.map _.Successor) @ Option.toList e
     | Production(_, ProdWeighted(bs, e), _) -> (bs |> List.map _.Successor) @ Option.toList e
@@ -476,6 +616,8 @@ let ruleExprs (rule: Rule) : Expr list =
     match rule with
     | Production(_, ProdSimple s, _)
     | Interpretation(_, InterpSimple s, _) -> succExprs s
+    | Production(_, ProdBlock _, _)
+    | Interpretation(_, InterpBlock _, _) -> []
     | Production(_, ProdGuarded(bs, e), _)
     | Interpretation(_, InterpGuarded(bs, e), _) ->
         (bs |> List.collect (fun b -> b.Guard :: succExprs b.Successor))
@@ -492,16 +634,26 @@ let fileExprNodeCount (file: File) : int =
         | Settings(entries, _) ->
             entries
             |> List.sumBy (function
-                | ScalarEntry(_, e, _) -> exprNodeCount e
+                | ScalarEntry(_, e, _)
+                | VectorExprEntry(_, e, _) -> exprNodeCount e
                 | VectorEntry(_, x, y, z, _) -> exprNodeCount x + exprNodeCount y + exprNodeCount z)
         | Let(_, e, _) -> exprNodeCount e
-        | Fn d -> exprNodeCount d.Body
+        | Fn d ->
+            match d.Body with
+            | FnExprBody e -> exprNodeCount e
+            | FnBlockBody _ -> 0
         | Axiom(a, _) -> actualStringExprNodeCount a
         | RuleItem r -> ruleExprs r |> List.sumBy exprNodeCount
         | TimedRuleItem tr -> exprNodeCount tr.TerminalAge + actualStringExprNodeCount tr.Successor
         | Include _
         | Ignore _
-        | Consider _ -> 0)
+        | Consider _
+        | Record _
+        | ModuleDeclItem _
+        | Curve _
+        | Contour _
+        | Schedule _
+        | Group _ -> 0)
 
 let fileActualElemCount (file: File) : int =
     file

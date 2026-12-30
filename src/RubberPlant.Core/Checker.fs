@@ -69,6 +69,8 @@ let private successors (r: Rule) : ActualString list =
     match r with
     | Production(_, ProdSimple s, _)
     | Interpretation(_, InterpSimple s, _) -> [ s ]
+    | Production(_, ProdBlock _, _)
+    | Interpretation(_, InterpBlock _, _) -> []
     | Production(_, ProdGuarded(bs, e), _)
     | Interpretation(_, InterpGuarded(bs, e), _) -> (bs |> List.map _.Successor) @ Option.toList e
     | Production(_, ProdWeighted(bs, e), _) -> (bs |> List.map _.Successor) @ Option.toList e
@@ -111,7 +113,13 @@ let private collectModules (file: File) : Dictionary<string, Pos option> =
                 add m.Name m.Pos
         | Settings _
         | Let _
-        | Fn _ -> ()
+        | Fn _
+        | Record _
+        | ModuleDeclItem _
+        | Curve _
+        | Contour _
+        | Schedule _
+        | Group _ -> ()
 
     modules
 
@@ -152,6 +160,10 @@ let rec private resolve
     | Neg e -> CNeg(recur e)
     | Not e -> CNot(recur e)
     | Binary(op, a, b) -> CBin(op, recur a, recur b)
+    | FieldAccess _
+    | RecordLit _
+    | RecordWith _
+    | IfExpr _ -> failwith "v1.0 P1 expression checking lands in PR 3"
     | Ident(name, pos) ->
         match paramSlots.TryFind name, defines.TryFind name with
         | Some slot, _ -> CParam slot
@@ -203,7 +215,7 @@ let rec private resolve
 
                     CNum 0.0
                 else
-                    CUserCall(fnIdx, cargs)
+                    CUserCall(fnIdx, Array.create cargs.Length 1, cargs)
             | None ->
                 match currentFn with
                 | Some cur when cur = name ->
@@ -250,7 +262,7 @@ let private compileHead (ctx: Context) (h: Head) =
 
     let pattern =
         function
-        | PWild -> Skip
+        | PWild -> Skip 1
         | PNum v -> Literal v
         | PVar(name, pos) ->
             if slots.ContainsKey name then
@@ -287,11 +299,15 @@ let private compileHead (ctx: Context) (h: Head) =
                     slots[name] <- s
                     s
 
-            Bind slot
+            Bind(slot, 1)
 
     let formal (m: FormalModule) : CFormal =
+        let ps = m.Params |> List.map pattern |> Array.ofList
+
         { Name = m.Name
-          Params = m.Params |> List.map pattern |> Array.ofList }
+          LogicalArity = ps.Length
+          FlatArity = ps.Length
+          Params = ps }
 
     let left =
         h.Left
@@ -313,7 +329,8 @@ let private compileHead (ctx: Context) (h: Head) =
     left, pred, right, paramSlots
 
 let private compileRule (ctx: Context) (defines: Map<string, float>) (fnEnv: Map<string, int * int>) (rule: Rule) : CRule =
-    let left, pred, right, paramSlots = compileHead ctx (Rule.head rule)
+    let head = Rule.head rule
+    let left, pred, right, paramSlots = compileHead ctx head
     let expr = resolve ctx defines fnEnv None paramSlots
     let succ s = compileActual ctx defines fnEnv paramSlots s |> Array.ofList
 
@@ -324,6 +341,8 @@ let private compileRule (ctx: Context) (defines: Map<string, float>) (fnEnv: Map
         match rule with
         | Production(_, ProdSimple s, _)
         | Interpretation(_, InterpSimple s, _) -> Simple(succ s)
+        | Production(_, ProdBlock _, _)
+        | Interpretation(_, InterpBlock _, _) -> failwith "v1.0 P1 rule block checking lands in PR 3"
         | Production(_, ProdGuarded(bs, e), _)
         | Interpretation(_, InterpGuarded(bs, e), _) -> guarded bs e
         | Production(_, ProdWeighted(bs, e), _) ->
@@ -337,9 +356,11 @@ let private compileRule (ctx: Context) (defines: Map<string, float>) (fnEnv: Map
             )
 
     { Left = left
+      LeftKind = head.LeftKind
       Pred = pred
       Right = right
-      Slots = paramSlots.Count
+      RightKind = head.RightKind
+      FrameSlots = paramSlots.Count
       Body = body
       Pos = Rule.pos rule }
 
@@ -353,6 +374,7 @@ let private alwaysFires (r: CRule) =
            | _ -> true)
     && match r.Body with
        | Simple _ -> true
+       | Block _ -> false
        | Guarded(_, e) -> e.IsSome
        | Weighted(bs, e) -> e.IsSome || bs |> List.exists (fun b -> b.Guard.IsNone)
 
@@ -361,7 +383,7 @@ let private lintUnreachable (ctx: Context) (rules: CRule list) =
 
     for r in rules do
         if not r.HasContext then
-            let key = struct (r.Pred.Name, r.Pred.Params.Length)
+            let key = struct (r.Pred.Name, r.Pred.FlatArity)
 
             match firing.TryGetValue key with
             | true, first ->
@@ -654,6 +676,7 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                             | Some x, Some y, Some z when diags.Count = before ->
                                 vectors <- vectors.Add(k, (Vec3.create x y z, pos))
                             | _ -> ()
+                        | VectorExprEntry _ -> failwith "v1.0 P1 Vec3 settings checking lands in PR 3"
         | Let(name, e, pos) ->
             if not (defines.ContainsKey name) then
                 let v =
@@ -667,7 +690,9 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                 let paramSlots = Dictionary<string, int>()
                 let mutable slotIdx = 0
 
-                for pName, pPos in decl.Params do
+                for p in decl.Params do
+                    let pName, pPos = p.Name, p.NamePos
+
                     if paramSlots.ContainsKey pName then
                         ctx.Error
                             Codes.DuplicateParameter
@@ -702,16 +727,32 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                     slotIdx <- slotIdx + 1
 
                 let slotMap = paramSlots |> Seq.map (fun kv -> kv.Key, kv.Value) |> Map.ofSeq
-                let body = resolve ctx defines fnEnv (Some decl.Name) slotMap decl.Body
+
+                let body =
+                    match decl.Body with
+                    | FnExprBody bodyExpr -> resolve ctx defines fnEnv (Some decl.Name) slotMap bodyExpr
+                    | FnBlockBody _ -> failwith "v1.0 P1 block `fn` checking lands in PR 3"
+
                 let idx = fnCount
+                let arity = decl.Params.Length
 
                 appendFn
                     { Name = decl.Name
-                      Arity = decl.Params.Length
-                      Body = body
+                      ParamTypes = Array.create arity TFloat
+                      ParamFlatSlots = arity
+                      ReturnType = TFloat
+                      ReturnSlots = 1
+                      FrameSlots = arity
+                      Body = Choice1Of2 body
                       Pos = decl.Pos }
 
-                fnEnv <- fnEnv.Add(decl.Name, (idx, decl.Params.Length))
+                fnEnv <- fnEnv.Add(decl.Name, (idx, arity))
+        | Record _
+        | ModuleDeclItem _
+        | Curve _
+        | Contour _
+        | Schedule _
+        | Group _ -> failwith "v1.0 P1 item checking lands in PRs 3-5"
         | Ignore(names, pos) ->
             match ignoreList, considerList with
             | Some first, _ ->
@@ -1020,6 +1061,7 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
             let bodyHasQuery =
                 function
                 | Simple s -> succHasQuery s
+                | Block _ -> false
                 | Guarded(bs, e) ->
                     (bs |> List.exists (fun (_, s) -> succHasQuery s))
                     || (e |> Option.exists succHasQuery)
@@ -1032,6 +1074,10 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
 
         Ok(
             { Settings = checkedSettings
+              Records = [||]
+              ModuleSchemas = Map.empty
+              Curves = [||]
+              Contours = [||]
               Functions = compiledFunctions
               HasQueries = hasQueries
               Includes = List.ofSeq includes
@@ -1040,6 +1086,8 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
               Axiom = fst axiom.Value
               Productions = List.ofSeq productions
               TimedProductions = timedRules |> Seq.map (fun (r, _, _) -> r) |> List.ofSeq
-              Interpretations = List.ofSeq interpretations },
+              Interpretations = List.ofSeq interpretations
+              Groups = [||]
+              Schedule = None },
             all
         )

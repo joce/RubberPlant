@@ -185,6 +185,8 @@ type private GcVariant =
     | VarFlat
     | VarUCup
     | VarVFold
+    | VarCustomClosed
+    | VarCustomOpen
 
 let private variantOf =
     function
@@ -192,6 +194,8 @@ let private variantOf =
     | Flat -> VarFlat
     | UCup _ -> VarUCup
     | VFold _ -> VarVFold
+    | Custom c -> if c.Closed then VarCustomClosed else VarCustomOpen
+    | CustomBlend(c1, _, _) -> if c1.Closed then VarCustomClosed else VarCustomOpen
 
 type private GcBuilder =
     { OpenDepth: int

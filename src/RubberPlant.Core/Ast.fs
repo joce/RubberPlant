@@ -21,6 +21,10 @@ type Expr =
     | Num of float
     | Ident of name: string * pos: Pos
     | Call of name: string * args: Expr list * pos: Pos
+    | FieldAccess of target: Expr * field: string * fieldPos: Pos
+    | RecordLit of typeName: string * typePos: Pos * fields: (string * Pos * Expr) list * pos: Pos
+    | RecordWith of target: Expr * fields: (string * Pos * Expr) list * pos: Pos
+    | IfExpr of branches: (Expr * Expr * Pos) list * elseBranch: Expr * pos: Pos
     | Neg of Expr
     | Not of Expr
     | Binary of BinOp * Expr * Expr
@@ -63,10 +67,91 @@ type RightElem =
     | RAny
     | RBranch of RightElem list
 
+type TypeRef =
+    | TyFloat
+    | TyVec3
+    | TyNamed of name: string * pos: Pos
+
+type RecordFieldDecl =
+    { Name: string
+      NamePos: Pos
+      Type: TypeRef
+      Pos: Pos }
+
+type RecordDecl =
+    { Name: string
+      NamePos: Pos
+      Fields: RecordFieldDecl list
+      Pos: Pos }
+
+type ModuleDecl =
+    { Name: string
+      NamePos: Pos
+      ParamTypes: TypeRef list
+      Pos: Pos }
+
+type CurveDecl =
+    { Name: string
+      NamePos: Pos
+      Knots: (Expr * Expr * Pos) list
+      Pos: Pos }
+
+type ContourDecl =
+    { Name: string
+      NamePos: Pos
+      Closed: bool
+      Points: (Expr * Expr * Pos) list
+      Pos: Pos }
+
+type GroupDir =
+    | Forward
+    | Backward
+
+type ContextKind =
+    | OldContext
+    | NewContext
+
 type Head =
     { Left: LeftElem list
+      LeftKind: ContextKind
       Pred: FormalModule
-      Right: RightElem list }
+      Right: RightElem list
+      RightKind: ContextKind }
+
+// Scripting statements (`v1.0-P1`) ----------------------------------------
+
+type AssignOp =
+    | Assign
+    | AddAssign
+    | SubAssign
+    | MulAssign
+    | DivAssign
+
+type LValue =
+    { Root: string
+      RootPos: Pos
+      Fields: (string * Pos) list }
+
+type ChildPattern =
+    | ChildModule of FormalModule
+    | ChildAny of pos: Pos
+
+type ChildArm =
+    { Pattern: ChildPattern
+      Body: Stmt list
+      Pos: Pos }
+
+and Stmt =
+    | LocalLet of isMut: bool * name: string * namePos: Pos * value: Expr * pos: Pos
+    | AssignStmt of target: LValue * op: AssignOp * value: Expr * pos: Pos
+    | IfStmt of branches: (Expr * Stmt list * Pos) list * elseBranch: Stmt list option * pos: Pos
+    | ForStmt of varName: string * varPos: Pos * startExpr: Expr * endExpr: Expr * body: Stmt list * pos: Pos
+    | ForChildrenStmt of arms: ChildArm list * pos: Pos
+    | ProduceStmt of elems: ActualString * pos: Pos
+    | ProduceBranchStmt of body: Stmt list * pos: Pos
+    | ReturnStmt of value: Expr * pos: Pos
+    | BreakStmt of pos: Pos
+    | ContinueStmt of pos: Pos
 
 // Rules -------------------------------------------------------------------
 
@@ -80,6 +165,8 @@ type WeightBranch =
 type ProdBody =
     /// `Head -> succ`
     | ProdSimple of ActualString
+    /// `Head -> do { ... }` (`v1.0-P1`)
+    | ProdBlock of Stmt list
     /// `Head : when … -> … [else -> …]`
     | ProdGuarded of GuardBranch list * elseBranch: ActualString option
     /// `Head : [when …] weight … -> … [else -> …]`. The parser only allows an
@@ -89,6 +176,8 @@ type ProdBody =
 type InterpBody =
     /// `Head as succ`
     | InterpSimple of ActualString
+    /// `Head as do { ... }` (`v1.0-P1`)
+    | InterpBlock of Stmt list
     /// `Head : when … as … [else as …]`
     | InterpGuarded of GuardBranch list * elseBranch: ActualString option
 
@@ -102,6 +191,30 @@ type TimedProduction =
       NamePos: Pos
       TerminalAge: Expr
       Successor: ActualString
+      Pos: Pos }
+
+// Groups and schedule (`v1.0-P1`) -----------------------------------------
+
+type ScheduleStmt =
+    | RunGroup of name: string * pos: Pos
+    | RepeatBlock of count: Expr * body: ScheduleStmt list * pos: Pos
+
+type ScheduleDecl =
+    { Init: ScheduleStmt list option
+      RepeatDerivations: ScheduleStmt list
+      Finalize: ScheduleStmt list option
+      Pos: Pos }
+
+type GroupFilter =
+    | GroupIgnore of (string * Pos) list * Pos
+    | GroupConsider of (string * Pos) list * Pos
+
+type GroupDecl =
+    { Name: string
+      NamePos: Pos
+      Dir: GroupDir
+      Filter: GroupFilter option
+      Rules: Rule list
       Pos: Pos }
 
 // Prelude and file --------------------------------------------------------
@@ -119,7 +232,7 @@ type ScalarKey =
     /// v0.3: finite > 0
     | WidthScale
 
-/// Settings whose value is a vector `(x, y, z)` (v0.2).
+/// Settings whose value is a vector `(x, y, z)` (v0.2) or `Vec3` expression (`v1.0-P1`).
 type VectorKey = Tropism
 
 type SettingKey =
@@ -131,26 +244,43 @@ type SettingKey =
 type SettingEntry =
     | ScalarEntry of ScalarKey * Expr * pos: Pos
     | VectorEntry of VectorKey * x: Expr * y: Expr * z: Expr * pos: Pos
+    | VectorExprEntry of VectorKey * Expr * pos: Pos
 
-/// Pure, non-recursive prelude helper: `fn name(p1, p2) = expr;` (BP.3.5).
+type FnParam =
+    { Name: string
+      NamePos: Pos
+      /// `None` defaults to `TyFloat` (`v0.3` compatible).
+      Type: TypeRef option }
+
+type FnBody =
+    | FnExprBody of Expr
+    | FnBlockBody of Stmt list
+
+/// Pure, non-recursive prelude helper: `fn name(p1, p2) = expr;` or `fn name(...) { ... }`.
 type FnDecl =
     { Name: string
       NamePos: Pos
-      Params: (string * Pos) list
-      Body: Expr
+      Params: FnParam list
+      Body: FnBody
       Pos: Pos }
 
 type Item =
     | Settings of SettingEntry list * pos: Pos
     | Let of name: string * Expr * pos: Pos
-    /// `fn name(p1, …) = expr;` (BP.3.5)
+    /// `fn name(p1, …) = expr;` or `fn name(…) { … }`
     | Fn of FnDecl
+    | Record of RecordDecl
+    | ModuleDeclItem of ModuleDecl
+    | Curve of CurveDecl
+    | Contour of ContourDecl
+    | Schedule of ScheduleDecl
     /// `include Name = "path.s";` (v0.3)
     | Include of name: string * namePos: Pos * path: string * pos: Pos
     | Ignore of (string * Pos) list * pos: Pos
     /// `consider:` (v0.2)
     | Consider of (string * Pos) list * pos: Pos
     | Axiom of ActualString * pos: Pos
+    | Group of GroupDecl
     | RuleItem of Rule
     /// Timed `at` production (v0.3)
     | TimedRuleItem of TimedProduction
@@ -187,12 +317,14 @@ module SettingEntry =
     let key =
         function
         | ScalarEntry(k, _, _) -> ScalarKey k
-        | VectorEntry(k, _, _, _, _) -> VectorKey k
+        | VectorEntry(k, _, _, _, _)
+        | VectorExprEntry(k, _, _) -> VectorKey k
 
     let pos =
         function
         | ScalarEntry(_, _, p)
-        | VectorEntry(_, _, _, _, p) -> p
+        | VectorEntry(_, _, _, _, p)
+        | VectorExprEntry(_, _, p) -> p
 
 module Rule =
     let head =

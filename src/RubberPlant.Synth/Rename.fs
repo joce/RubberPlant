@@ -30,13 +30,18 @@ let reservedNames: Set<string> =
     for kv in Builtins.byName do
         s.Add kv.Key |> ignore
 
+    for n in Builtins.specialBuiltinNames do
+        s.Add n |> ignore
+
     for k in SettingKey.all do
         s.Add(SettingKey.name k) |> ignore
 
     for k in Parser.keywords do
         s.Add k |> ignore
 
-    s.Add "module" |> ignore
+    for k in Parser.futureReservedNames do
+        s.Add k |> ignore
+
     s.Add "_" |> ignore
     Set.ofSeq s
 
@@ -183,6 +188,21 @@ let private collectUserIdents (file: File) : (string * IdentKind) list =
 
             for a in args do
                 walkExpr a
+        | FieldAccess(t, _, _) -> walkExpr t
+        | RecordLit(_, _, fields, _) ->
+            for _, _, v in fields do
+                walkExpr v
+        | RecordWith(t, fields, _) ->
+            walkExpr t
+
+            for _, _, v in fields do
+                walkExpr v
+        | IfExpr(bs, eb, _) ->
+            for c, b, _ in bs do
+                walkExpr c
+                walkExpr b
+
+            walkExpr eb
         | Neg x
         | Not x -> walkExpr x
         | Binary(_, a, b) ->
@@ -241,7 +261,8 @@ let private collectUserIdents (file: File) : (string * IdentKind) list =
         | Settings(entries, _) ->
             for entry in entries do
                 match entry with
-                | ScalarEntry(_, e, _) -> walkExpr e
+                | ScalarEntry(_, e, _)
+                | VectorExprEntry(_, e, _) -> walkExpr e
                 | VectorEntry(_, x, y, z, _) ->
                     walkExpr x
                     walkExpr y
@@ -252,10 +273,12 @@ let private collectUserIdents (file: File) : (string * IdentKind) list =
         | Fn d ->
             record KindFn d.Name
 
-            for pName, _ in d.Params do
-                record KindParam pName
+            for p in d.Params do
+                record KindParam p.Name
 
-            walkExpr d.Body
+            match d.Body with
+            | FnExprBody body -> walkExpr body
+            | FnBlockBody _ -> ()
         | Include(name, _, _, _) -> record KindModule name
         | Ignore(names, _)
         | Consider(names, _) ->
@@ -267,6 +290,7 @@ let private collectUserIdents (file: File) : (string * IdentKind) list =
 
             match body with
             | ProdSimple s -> walkActual s
+            | ProdBlock _ -> ()
             | ProdGuarded(bs, e) ->
                 for b in bs do
                     walkExpr b.Guard
@@ -285,6 +309,7 @@ let private collectUserIdents (file: File) : (string * IdentKind) list =
 
             match body with
             | InterpSimple s -> walkActual s
+            | InterpBlock _ -> ()
             | InterpGuarded(bs, e) ->
                 for b in bs do
                     walkExpr b.Guard
@@ -295,6 +320,12 @@ let private collectUserIdents (file: File) : (string * IdentKind) list =
             record KindModule tr.Name
             walkExpr tr.TerminalAge
             walkActual tr.Successor
+        | Record _
+        | ModuleDeclItem _
+        | Curve _
+        | Contour _
+        | Schedule _
+        | Group _ -> ()
 
     [ for name in order -> name, seen[name] ]
 
@@ -372,6 +403,11 @@ let applyRenameMap (renameMap: Map<string, string>) (file: File) : File =
             | Num v -> Num v
             | Ident(n, p) -> Ident(mapName n, p)
             | Call(n, args, p) -> Call(mapName n, args |> List.map mapExpr, p)
+            | FieldAccess(t, f, fp) -> FieldAccess(mapExpr t, f, fp)
+            | RecordLit(tn, tp, fs, p) -> RecordLit(tn, tp, fs |> List.map (fun (fn, fp, v) -> fn, fp, mapExpr v), p)
+            | RecordWith(t, fs, p) -> RecordWith(mapExpr t, fs |> List.map (fun (fn, fp, v) -> fn, fp, mapExpr v), p)
+            | IfExpr(bs, eb, p) ->
+                IfExpr(bs |> List.map (fun (c, b, bp) -> mapExpr c, mapExpr b, bp), mapExpr eb, p)
             | Neg x -> Neg(mapExpr x)
             | Not x -> Not(mapExpr x)
             | Binary(op, a, b) -> Binary(op, mapExpr a, mapExpr b)
@@ -411,8 +447,10 @@ let applyRenameMap (renameMap: Map<string, string>) (file: File) : File =
                 |> List.map (function
                     | LModule fm -> LModule(mapFormal fm)
                     | LAny -> LAny)
+              LeftKind = h.LeftKind
               Pred = mapFormal h.Pred
-              Right = mapRight h.Right }
+              Right = mapRight h.Right
+              RightKind = h.RightKind }
 
         let mapRule (r: Rule) : Rule =
             match r with
@@ -420,6 +458,7 @@ let applyRenameMap (renameMap: Map<string, string>) (file: File) : File =
                 let newBody =
                     match body with
                     | ProdSimple s -> ProdSimple(mapActual s)
+                    | ProdBlock _ as b -> b
                     | ProdGuarded(bs, e) ->
                         ProdGuarded(
                             bs
@@ -443,6 +482,7 @@ let applyRenameMap (renameMap: Map<string, string>) (file: File) : File =
                 let newBody =
                     match body with
                     | InterpSimple s -> InterpSimple(mapActual s)
+                    | InterpBlock _ as b -> b
                     | InterpGuarded(bs, e) ->
                         InterpGuarded(
                             bs
@@ -461,7 +501,8 @@ let applyRenameMap (renameMap: Map<string, string>) (file: File) : File =
                     entries
                     |> List.map (function
                         | ScalarEntry(k, e, ep) -> ScalarEntry(k, mapExpr e, ep)
-                        | VectorEntry(k, x, y, z, ep) -> VectorEntry(k, mapExpr x, mapExpr y, mapExpr z, ep))
+                        | VectorEntry(k, x, y, z, ep) -> VectorEntry(k, mapExpr x, mapExpr y, mapExpr z, ep)
+                        | VectorExprEntry(k, e, ep) -> VectorExprEntry(k, mapExpr e, ep))
 
                 Settings(mapped, pos)
             | Let(n, e, pos) -> Let(mapName n, mapExpr e, pos)
@@ -469,8 +510,11 @@ let applyRenameMap (renameMap: Map<string, string>) (file: File) : File =
                 Fn
                     { d with
                         Name = mapName d.Name
-                        Params = d.Params |> List.map (fun (pn, pp) -> mapName pn, pp)
-                        Body = mapExpr d.Body }
+                        Params = d.Params |> List.map (fun p -> { p with Name = mapName p.Name })
+                        Body =
+                            match d.Body with
+                            | FnExprBody e -> FnExprBody(mapExpr e)
+                            | FnBlockBody _ as b -> b }
             | Include(n, np, path, pos) -> Include(mapName n, np, path, pos)
             | Ignore(names, pos) -> Ignore(names |> List.map (fun (n, p) -> mapName n, p), pos)
             | Consider(names, pos) -> Consider(names |> List.map (fun (n, p) -> mapName n, p), pos)
@@ -481,7 +525,8 @@ let applyRenameMap (renameMap: Map<string, string>) (file: File) : File =
                     { tr with
                         Name = mapName tr.Name
                         TerminalAge = mapExpr tr.TerminalAge
-                        Successor = mapActual tr.Successor })
+                        Successor = mapActual tr.Successor }
+            | (Record _ | ModuleDeclItem _ | Curve _ | Contour _ | Schedule _ | Group _) as other -> other)
 
 /// Serializes `renameMap` to JSON `{"rename_map":{...}}` sorted by key.
 let serializeRenameMetadata (renameMap: Map<string, string>) : string =

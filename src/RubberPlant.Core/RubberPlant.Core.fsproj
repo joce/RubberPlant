@@ -13,13 +13,14 @@
     <Compile Include="Ast.fs" />
     <Compile Include="Parser.fs" />
     <Compile Include="Builtins.fs" />
+    <Compile Include="Rng.fs" />
     <Compile Include="LString.fs" />
     <Compile Include="Geometry.fs" />
+    <Compile Include="Spline.fs" />
     <Compile Include="Bezier.fs" />
     <Compile Include="Model.fs" />
     <Compile Include="Eval.fs" />
     <Compile Include="Checker.fs" />
-    <Compile Include="Rng.fs" />
     <Compile Include="Turtle.fs" />
     <Compile Include="Derivation.fs" />
     <Compile Include="TimedDerivation.fs" />
