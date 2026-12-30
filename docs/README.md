@@ -17,6 +17,7 @@
 - [`roadmap.md`](roadmap.md): milestones.
 - [`battle-plan.md`](battle-plan.md): completed `BP.1`–`BP.6` plan (core hardening, 3D viewer, ABOP `v0.3`, and AI/ML Models v1–v2).
 - [`v1.0-battle-plan.md`](v1.0-battle-plan.md): master `v1.0` battle plan (`P1` pure scripting & signaling, `P2` spatial/soil/biomechanics, `P3A` vascular strands/strain bark/PBR/instancing/viewer, `P3B` morphoelastic leaves & flowers, `P3C` living coupled fruits, plus Post-`v1.0` parking lot).
+- [`v1.0-p1-spec.md`](v1.0-p1-spec.md): detailed engineering specification for `v1.0-P1` (unified `{ ... }` pure scripting, `Vec3`/named `record`/`let mut`/`module` flat lowering, full `fdlibm` math & noise/`rand`, monotone `curve` & Catmull-Rom `contour`, `group`/`<<`/`>>`/`for_children`/`schedule`, and 6-PR plan).
 - [`abop-notes.md`](abop-notes.md): ABOP errata candidates, `cpfg` verification findings, and modeling notes.
 - [`fetch_refs.py`](fetch_refs.py): downloads and extracts the reference material.
 
