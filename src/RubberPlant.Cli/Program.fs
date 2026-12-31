@@ -67,6 +67,8 @@ Budget options (guard against runaway grammars):
                                       render, derive, stats)
       --max-primitives <n|unlimited>  max turtle primitives (default 250000;
                                       render, stats)
+      --max-passes <n|unlimited>      max scheduled derivation passes (default 10000;
+                                      render, derive, stats)
 
 Render options:
   -o, --output <file>     output file; its extension (.svg, .obj, .gltf, .glb)
@@ -156,6 +158,8 @@ type Args =
       MaxModules: int option option
       /// Some None: unlimited.
       MaxPrimitives: int option option
+      /// Some None: unlimited.
+      MaxPasses: int option option
       MutationOp: MutationOp option
       BoundsJson: string option
       ParsedBounds: ParamBound list option
@@ -211,6 +215,7 @@ let private parseArgsCore (inputSupplied: InputSource option) (argv: string list
           Seed = None
           MaxModules = None
           MaxPrimitives = None
+          MaxPasses = None
           MutationOp = None
           BoundsJson = None
           ParsedBounds = None
@@ -300,6 +305,7 @@ let private parseArgsCore (inputSupplied: InputSource option) (argv: string list
                 raise (UsageError $"--seed expects an integer between -%s{max} and %s{max}, got '%s{v}'")
         | "--max-modules" :: v :: rest -> go rest { acc with MaxModules = Some(parseLimit "--max-modules" v) }
         | "--max-primitives" :: v :: rest -> go rest { acc with MaxPrimitives = Some(parseLimit "--max-primitives" v) }
+        | "--max-passes" :: v :: rest -> go rest { acc with MaxPasses = Some(parseLimit "--max-passes" v) }
         | "--op" :: v :: rest ->
             match MutationOp.tryParse v with
             | Some op -> go rest { acc with MutationOp = Some op }
@@ -364,6 +370,15 @@ let private parseArgsCore (inputSupplied: InputSource option) (argv: string list
 
     if args.MaxPrimitives.IsSome && args.Command <> Render && args.Command <> Stats then
         raise (UsageError "--max-primitives only applies to render and stats")
+
+    if args.MaxPasses.IsSome && (args.Command = Check || args.Command = Fmt || args.Command = Mutate) then
+        let cmdName =
+            match args.Command with
+            | Fmt -> "fmt"
+            | Mutate -> "mutate"
+            | _ -> "check"
+
+        raise (UsageError $"--max-passes doesn't apply to %s{cmdName}")
 
     if args.Command <> Mutate then
         if args.MutationOp.IsSome then
@@ -604,7 +619,7 @@ let private run (args: Args) (stdout: TextWriter) (stderr: TextWriter) : int =
                     let limits =
                         { MaxModules = defaultArg args.MaxModules Limits.defaults.MaxModules
                           MaxPrimitives = defaultArg args.MaxPrimitives Limits.defaults.MaxPrimitives
-                          MaxPasses = Limits.defaults.MaxPasses }
+                          MaxPasses = defaultArg args.MaxPasses Limits.defaults.MaxPasses }
 
                     match args.Command with
                     | Check

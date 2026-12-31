@@ -1237,4 +1237,94 @@ let gpuTests =
 
                   use d6 = JsonDocument.Parse(lines[6])
                   Expect.equal (d6.RootElement.GetProperty("exit").GetInt32()) 0 "quit ok")
+          }
+
+          test "scheduled model with init, repeat derivations, and non-destructive finalize matches derive -n k across step k, sequence, and --max-passes" {
+              let schedSrc =
+                  """
+settings { derivations = 3; angle = 25; }
+schedule {
+  init { run setup; }
+  repeat derivations { run grow; }
+  finalize { run pipe; }
+}
+axiom: A(1);
+group setup forward {
+  A(n) -> S(n) A(n);
+}
+group grow forward {
+  A(n) -> [ +(25) S(n) A(n + 1) ] [ -(25) S(n) A(n + 1) ];
+}
+group pipe backward {
+  S(_) -> do {
+    let mut sum = 1;
+    for_children {
+      S(v) => { sum += v; }
+    }
+    produce S(sum);
+  }
+}
+S(v) as !(0.1 * v) F(1);
+"""
+
+              withTempDir (fun dir ->
+                  let rpPath = Path.Combine(dir, "sched_tree.rp")
+                  File.WriteAllText(rpPath, schedSrc)
+                  let seqPrefix = Path.Combine(dir, "frame_")
+
+                  // Verify batch --json stepping (step 0, step 1, step 2) matches direct Pipeline.runWith at Derivations = k
+                  let code, outStr, errStr =
+                      runBatchJson
+                          [ JsonSerializer.Serialize({| cmd = "load"; source = schedSrc; args = [| "--max-passes"; "5" |] |})
+                            JsonSerializer.Serialize({| cmd = "stats" |})
+                            JsonSerializer.Serialize({| cmd = "step"; args = [| "0" |] |})
+                            JsonSerializer.Serialize({| cmd = "stats" |})
+                            JsonSerializer.Serialize({| cmd = "step"; args = [| "1" |] |})
+                            JsonSerializer.Serialize({| cmd = "stats" |})
+                            JsonSerializer.Serialize({| cmd = "step"; args = [| "2" |] |})
+                            JsonSerializer.Serialize({| cmd = "stats" |})
+                            JsonSerializer.Serialize({| cmd = "load"; source = schedSrc; args = [| "--max-passes"; "4" |] |})
+                            JsonSerializer.Serialize({| cmd = "quit" |}) ]
+
+                  Expect.equal code 0 $"scheduled batch exit 0 (stderr: %s{errStr})"
+                  let lines = outStr.TrimEnd('\n').Split('\n')
+                  Expect.equal lines.Length 10 "10 responses"
+
+                  // Load at derivations=3 needs 1 (init) + 3 (grow) + 1 (finalize) = 5 passes -> ok at --max-passes 5, fails RP0210 at --max-passes 4.
+                  use d0 = JsonDocument.Parse(lines[0])
+                  Expect.equal (d0.RootElement.GetProperty("exit").GetInt32()) 0 "load ok at --max-passes 5"
+
+                  let compiled, _ = Expect.wantOk (RubberPlant.Pipeline.compile schedSrc) "compile schedSrc"
+
+                  let expectedStatsJson (k: int) =
+                      let mk = { compiled with Settings = { compiled.Settings with Derivations = k } }
+                      let out = Expect.wantOk (RubberPlant.Pipeline.run mk) $"run k=%d{k}"
+                      let st =
+                          Expect.wantOk
+                              (RubberPlant.Stats.analyze out.Derived out.Drawing out.DerivationTrace out.Geometry out.TurtleTrace)
+                              $"stats k=%d{k}"
+                      RubberPlant.Stats.toJson false st
+
+                  for respIdx, k in [ 1, 3; 3, 0; 5, 1; 7, 2 ] do
+                      use d = JsonDocument.Parse(lines[respIdx])
+                      Expect.equal (d.RootElement.GetProperty("exit").GetInt32()) 0 $"stats k=%d{k} ok"
+                      Expect.equal (d.RootElement.GetProperty("stdout").GetString()) (expectedStatsJson k) $"Viewer step %d{k} stats match Pipeline.runWith bit-for-bit"
+
+                  // --max-passes 4 fails with RP0210
+                  use d8 = JsonDocument.Parse(lines[8])
+                  Expect.equal (d8.RootElement.GetProperty("exit").GetInt32()) 1 "load fails at --max-passes 4"
+                  Expect.stringContains (d8.RootElement.GetProperty("stderr").GetString()) "RP0210" "reports RP0210"
+
+                  // sequence across steps 0..2 renders valid PNGs cleanly
+                  let seqCode, seqOut, seqErr =
+                      runCli [ "sequence"; rpPath; "-o"; seqPrefix; "--from"; "0"; "--to"; "2"; "--size"; "128"; "--max-passes"; "5" ]
+
+                  Expect.equal seqCode 0 $"scheduled sequence exit 0 (stderr: %s{seqErr})"
+                  Expect.equal (splitNonEmptyLines seqOut).Length 3 "3 sequence frames written"
+
+                  for i = 0 to 2 do
+                      let fp = $"%s{seqPrefix}000%d{i}.png"
+                      Expect.isTrue (File.Exists fp) $"frame %d{i} exists"
+                      let dec = PngTests.decodePng (File.ReadAllBytes fp)
+                      Expect.isGreaterThan (countNonBackgroundRgb dec) 20 $"frame %d{i} has foreground pixels")
           } ]

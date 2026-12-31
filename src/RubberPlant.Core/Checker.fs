@@ -107,6 +107,40 @@ let private successors (r: Rule) : ActualString list =
     | Interpretation(_, InterpGuarded(bs, e), _) -> (bs |> List.map _.Successor) @ Option.toList e
     | Production(_, ProdWeighted(bs, e), _) -> (bs |> List.map _.Successor) @ Option.toList e
 
+let rec private stmtChildModules (stmts: Stmt list) : FormalModule seq =
+    seq {
+        for st in stmts do
+            match st with
+            | ForChildrenStmt(arms, _) ->
+                for a in arms do
+                    match a.Pattern with
+                    | ChildModule fm -> yield fm
+                    | ChildAny _ -> ()
+
+                    yield! stmtChildModules a.Body
+            | ProduceBranchStmt(body, _)
+            | ForStmt(_, _, _, _, body, _) -> yield! stmtChildModules body
+            | IfStmt(branches, elseBranch, _) ->
+                for _, b, _ in branches do
+                    yield! stmtChildModules b
+
+                match elseBranch with
+                | Some eb -> yield! stmtChildModules eb
+                | None -> ()
+            | LocalLet _
+            | AssignStmt _
+            | ProduceStmt _
+            | ReturnStmt _
+            | BreakStmt _
+            | ContinueStmt _ -> ()
+    }
+
+let private ruleChildModules (r: Rule) : FormalModule seq =
+    match r with
+    | Production(_, ProdBlock stmts, _)
+    | Interpretation(_, InterpBlock stmts, _) -> stmtChildModules stmts
+    | _ -> Seq.empty
+
 /// Every name used as a module, with the position of its first use
 /// (`None` for names predefined by the turtle).
 let private collectModules (file: File) : Dictionary<string, Pos option> =
@@ -119,6 +153,17 @@ let private collectModules (file: File) : Dictionary<string, Pos option> =
         if not (modules.ContainsKey name) then
             modules[name] <- Some pos
 
+    let addRuleModules (r: Rule) =
+        for m in headModules (Rule.head r) do
+            add m.Name m.Pos
+
+        for m in ruleChildModules r do
+            add m.Name m.Pos
+
+        for s in successors r do
+            for m in actualModules s do
+                add m.Name m.Pos
+
     for item in file do
         match item with
         | Axiom(a, _) ->
@@ -128,13 +173,17 @@ let private collectModules (file: File) : Dictionary<string, Pos option> =
         | Consider(names, _) ->
             for n, p in names do
                 add n p
-        | RuleItem r ->
-            for m in headModules (Rule.head r) do
-                add m.Name m.Pos
+        | RuleItem r -> addRuleModules r
+        | Group g ->
+            match g.Filter with
+            | Some(GroupIgnore(names, _))
+            | Some(GroupConsider(names, _)) ->
+                for n, p in names do
+                    add n p
+            | None -> ()
 
-            for s in successors r do
-                for m in actualModules s do
-                    add m.Name m.Pos
+            for r in g.Rules do
+                addRuleModules r
         | Include(name, namePos, _, _) ->
             if not (Builtins.isBuiltin name) then
                 add name namePos
@@ -157,8 +206,7 @@ let private collectModules (file: File) : Dictionary<string, Pos option> =
         | Record _
         | Curve _
         | Contour _
-        | Schedule _
-        | Group _ -> ()
+        | Schedule _ -> ()
 
     modules
 
@@ -181,6 +229,8 @@ type private Context =
       AllCurves: Dictionary<string, Pos>
       /// All `contour` declarations in the file, with their name position.
       AllContours: Dictionary<string, Pos>
+      /// All `group` declarations in the file, with their name position.
+      AllGroups: Dictionary<string, Pos>
       /// All `include` surface names in the file, with their name position.
       AllIncludes: Dictionary<string, Pos>
       Diags: ResizeArray<Diagnostic>
@@ -378,6 +428,11 @@ let private checkLocalNamespaceClash (ctx: Context) (role: string) (name: string
                 Codes.NamespaceClash
                 pos
                 $"`%s{name}` is used as a `contour` (line %s{string (ctx.AllContours[name].Line)}) and as a %s{role} (line %s{string pos.Line})"
+        elif ctx.AllGroups.ContainsKey name then
+            ctx.Error
+                Codes.NamespaceClash
+                pos
+                $"`%s{name}` is used as a `group` (line %s{string (ctx.AllGroups[name].Line)}) and as a %s{role} (line %s{string pos.Line})"
         elif Builtins.isBuiltin name then
             ctx.Error Codes.NamespaceClash pos $"`%s{name}` is a built-in function and can't be a %s{role}"
 
@@ -431,6 +486,8 @@ let rec private resolveExpr
                     Codes.NotAValue
                     pos
                     $"`%s{name}` is a contour, not a value; pass it to `Contour(%s{name})` or `ContourBlend(...)`"
+            elif ctx.AllGroups.ContainsKey name then
+                ctx.Error Codes.NotAValue pos $"`%s{name}` is a group, not a value"
             elif ctx.Modules.ContainsKey name then
                 ctx.Error Codes.NotAValue pos $"`%s{name}` is a module, not a value"
             elif Builtins.isBuiltin name then
@@ -857,6 +914,11 @@ let rec private resolveExpr
                                             Codes.UnknownFunction
                                             pos
                                             $"`%s{name}` is a record type, not a function; use named construction `%s{name} {{ ... }}`"
+                                    elif ctx.AllGroups.ContainsKey name then
+                                        ctx.Error
+                                            Codes.UnknownFunction
+                                            pos
+                                            $"`%s{name}` is a group, not a function; run it from `schedule` with `run %s{name};`"
                                     elif
                                         locals.ContainsKey name
                                         || env.Defines.ContainsKey name
@@ -1244,6 +1306,7 @@ let private compileBlock
     (ctx: Context)
     (env: CheckEnv)
     (kind: BlockKind)
+    (groupDir: GroupDir option)
     (ownerName: string)
     (currentFn: string option)
     (allowRand: bool)
@@ -1276,10 +1339,136 @@ let private compileBlock
 
             0, nextSlot
 
+    let compileChildFormal (outerScope: Map<string, LocalBinding>) (startSlot: int) (fm: FormalModule) =
+        let armBound = Dictionary<string, LocalBinding>()
+        let mutable curScope = outerScope
+        let mutable curSlot = startSlot
+
+        let bindArmParam (name: string) (pos: Pos) (ty: RType) (width: int) : CPattern =
+            if armBound.ContainsKey name then
+                ctx.Error
+                    Codes.DuplicateParameter
+                    pos
+                    $"parameter `%s{name}` appears more than once in this `for_children` arm pattern"
+
+                let existing = armBound[name]
+                Bind(existing.SlotOffset, existing.SlotCount)
+            elif outerScope.ContainsKey name then
+                ctx.Error
+                    Codes.LocalShadowing
+                    pos
+                    $"`for_children` binding `%s{name}` shadows an outer parameter or variable in the same scope"
+
+                Skip width
+            else
+                checkLocalNamespaceClash ctx "`for_children` binding" name pos
+                let off, next' = allocSlots curSlot width pos
+                curSlot <- next'
+
+                let b =
+                    { SlotOffset = off
+                      SlotCount = width
+                      Type = ty
+                      IsMut = false
+                      Kind = "`for_children` binding" }
+
+                armBound[name] <- b
+                curScope <- curScope.Add(name, b)
+                Bind(off, width)
+
+        if fm.Name = "Contour" || fm.Name = "ContourBlend" then
+            ctx.Error
+                Codes.InvalidContour
+                fm.Pos
+                $"`%s{fm.Name}` cannot appear in a `for_children` arm pattern"
+
+            for pat in fm.Params do
+                match pat with
+                | PVar(name, pos) -> bindArmParam name pos TFloat 1 |> ignore
+                | _ -> ()
+
+            { Name = fm.Name
+              LogicalArity = fm.Params.Length
+              FlatArity = fm.Params.Length
+              Params = [||] },
+            curScope,
+            curSlot
+        else
+            match env.ModuleSchemas.TryFind fm.Name with
+            | Some schema ->
+                if fm.Params.Length <> schema.Params.Length then
+                    ctx.Error
+                        Codes.UndeclaredTypedModule
+                        fm.Pos
+                        $"declared module `%s{fm.Name}` expects %s{string schema.Params.Length} parameter(s), got %s{string fm.Params.Length}"
+
+                    for pat in fm.Params do
+                        match pat with
+                        | PVar(name, pos) -> bindArmParam name pos TFloat 1 |> ignore
+                        | _ -> ()
+
+                    { Name = fm.Name
+                      LogicalArity = fm.Params.Length
+                      FlatArity = schema.FlatArity
+                      Params = [||] },
+                    curScope,
+                    curSlot
+                else
+                    let ps =
+                        fm.Params
+                        |> List.mapi (fun i pat ->
+                            let pSchema = schema.Params[i]
+
+                            match pat with
+                            | PWild -> Skip pSchema.SlotCount
+                            | PNum v ->
+                                if pSchema.Type <> TFloat then
+                                    ctx.Error
+                                        Codes.TypeMismatch
+                                        fm.Pos
+                                        $"literal numeric pattern on `%s{fm.Name}` parameter %s{string (i + 1)} requires `float`, got `%s{tyName pSchema.Type}`"
+
+                                    Skip pSchema.SlotCount
+                                else
+                                    Literal v
+                            | PVar(name, pos) -> bindArmParam name pos pSchema.Type pSchema.SlotCount)
+                        |> Array.ofList
+
+                    { Name = fm.Name
+                      LogicalArity = schema.Params.Length
+                      FlatArity = schema.FlatArity
+                      Params = ps },
+                    curScope,
+                    curSlot
+            | None ->
+                match ctx.AllModuleDecls.TryGetValue fm.Name with
+                | true, declPos ->
+                    ctx.Error
+                        Codes.UsedBeforeDefinition
+                        fm.Pos
+                        $"module `%s{fm.Name}` is used before its `module` declaration (line %s{string declPos.Line})"
+                | false, _ -> ()
+
+                let ps =
+                    fm.Params
+                    |> List.map (function
+                        | PWild -> Skip 1
+                        | PNum v -> Literal v
+                        | PVar(name, pos) -> bindArmParam name pos TFloat 1)
+                    |> Array.ofList
+
+                { Name = fm.Name
+                  LogicalArity = ps.Length
+                  FlatArity = ps.Length
+                  Params = ps },
+                curScope,
+                curSlot
+
     let rec compileSeq
         (scope: Map<string, LocalBinding>)
         (nextSlot: int)
         (loopDepth: int)
+        (inForChildren: bool)
         (items: Stmt list)
         : CStmt[] =
         let out = ResizeArray<CStmt>()
@@ -1335,6 +1524,7 @@ let private compileBlock
                         || ctx.AllRecords.ContainsKey target.Root
                         || ctx.AllCurves.ContainsKey target.Root
                         || ctx.AllContours.ContainsKey target.Root
+                        || ctx.AllGroups.ContainsKey target.Root
                         || ctx.Modules.ContainsKey target.Root
                         || Builtins.isBuiltin target.Root
                     then
@@ -1438,12 +1628,12 @@ let private compileBlock
                                 cc
 
                         // Child scope discards inner bindings and reuses frame slots after branch exit.
-                        let cb = compileSeq curScope curSlot loopDepth body
+                        let cb = compileSeq curScope curSlot loopDepth inForChildren body
                         safeCond, cb)
                     |> Array.ofList
 
                 let compiledElse =
-                    elseBranch |> Option.map (fun eb -> compileSeq curScope curSlot loopDepth eb)
+                    elseBranch |> Option.map (fun eb -> compileSeq curScope curSlot loopDepth inForChildren eb)
 
                 out.Add(CSIf(compiledBranches, compiledElse))
             | ForStmt(varName, varPos, startExpr, endExpr, body, pos) ->
@@ -1490,18 +1680,24 @@ let private compileBlock
 
                         curScope.Add(varName, vb), off, next', false
 
-                let compiledBody = compileSeq childScope childNextSlot (loopDepth + 1) body
+                let compiledBody = compileSeq childScope childNextSlot (loopDepth + 1) inForChildren body
 
                 if not varShadowed then
                     out.Add(CSFor(varSlot, safeStart, safeEnd, compiledBody))
             | BreakStmt pos ->
                 if loopDepth = 0 then
-                    ctx.Error Codes.InvalidControlFlow pos "`break` can only be used inside a `for` loop"
+                    ctx.Error
+                        Codes.InvalidControlFlow
+                        pos
+                        "`break` can only be used inside a `for` or `for_children` loop"
                 else
                     out.Add CSBreak
             | ContinueStmt pos ->
                 if loopDepth = 0 then
-                    ctx.Error Codes.InvalidControlFlow pos "`continue` can only be used inside a `for` loop"
+                    ctx.Error
+                        Codes.InvalidControlFlow
+                        pos
+                        "`continue` can only be used inside a `for` or `for_children` loop"
                 else
                     out.Add CSContinue
             | ReturnStmt(value, pos) ->
@@ -1531,19 +1727,58 @@ let private compileBlock
                 if kind = FnBlockKind then
                     ctx.Error Codes.InvalidControlFlow pos "`produce_branch` is not allowed inside a `fn` block"
                 else
-                    let compiledBody = compileSeq curScope curSlot loopDepth body
+                    let compiledBody = compileSeq curScope curSlot loopDepth inForChildren body
                     out.Add(CSProduceBranch compiledBody)
-            | ForChildrenStmt(_, pos) ->
-                ctx.Error Codes.InvalidForChildren pos "`for_children` is not supported yet"
+            | ForChildrenStmt(arms, pos) ->
+                if kind <> ProdBlockKind || groupDir <> Some Backward then
+                    ctx.Error
+                        Codes.InvalidContextDirection
+                        pos
+                        "`for_children` is only allowed inside a `backward` group production"
+                elif inForChildren then
+                    ctx.Error
+                        Codes.InvalidContextDirection
+                        pos
+                        "nested `for_children` inside `for_children` is not allowed"
+
+                // Type-check every arm even after an enclosing direction error so static issues aren't hidden.
+                // Disjoint sibling arms each start at `(curScope, curSlot)` and reuse frame slots cleanly.
+                let compiledArms =
+                    arms
+                    |> List.map (fun arm ->
+                        match arm.Pattern with
+                        | ChildAny _ ->
+                            let compiledBody = compileSeq curScope curSlot (loopDepth + 1) true arm.Body
+                            { Formal = None; Body = compiledBody }
+                        | ChildModule fm ->
+                            let cFormal, armScope, armNextSlot = compileChildFormal curScope curSlot fm
+                            let compiledBody = compileSeq armScope armNextSlot (loopDepth + 1) true arm.Body
+                            { Formal = Some cFormal; Body = compiledBody })
+                    |> Array.ofList
+
+                out.Add(CSForChildren compiledArms)
 
         out.ToArray()
 
-    let compiled = compileSeq initialLocals initialSlot 0 stmts
+    let compiled = compileSeq initialLocals initialSlot 0 false stmts
     compiled, maxFrameSlots, returnTypeOpt, hasProduce
 
-let private compileRule (ctx: Context) (env: CheckEnv) (rule: Rule) : CRule =
+let private compileRule (ctx: Context) (env: CheckEnv) (groupDir: GroupDir option) (rule: Rule) : CRule =
     let head = Rule.head rule
     let rulePos = Rule.pos rule
+
+    if head.LeftKind = NewContext && not head.Left.IsEmpty && groupDir <> Some Forward then
+        ctx.Error
+            Codes.InvalidContextDirection
+            rulePos
+            "new left context `<<` is only allowed inside a `forward` group"
+
+    if head.RightKind = NewContext && not head.Right.IsEmpty && groupDir <> Some Backward then
+        ctx.Error
+            Codes.InvalidContextDirection
+            rulePos
+            "new right context `>>` is only allowed inside a `backward` group"
+
     let left, pred, right, headLocals, headSlots = compileHead ctx env head
 
     let checkFloatExpr (allowRand: bool) (what: string) (e: Expr) : CExpr =
@@ -1577,6 +1812,7 @@ let private compileRule (ctx: Context) (env: CheckEnv) (rule: Rule) : CRule =
                     ctx
                     env
                     ProdBlockKind
+                    groupDir
                     $"rule at line %s{string rulePos.Line}"
                     None
                     true
@@ -1597,6 +1833,7 @@ let private compileRule (ctx: Context) (env: CheckEnv) (rule: Rule) : CRule =
                     ctx
                     env
                     InterpBlockKind
+                    None
                     $"interpretation rule at line %s{string rulePos.Line}"
                     None
                     false
@@ -1752,6 +1989,18 @@ let private checkSettings
       // The seed is a run parameter, set by the host (§4.7).
       Seed = defaultSettings.Seed }
 
+/// Intermediate schedule step with `repeat` counts evaluated at prelude source position
+/// and `run` group names pending resolution against the rules section.
+type private PendingScheduleStep =
+    | PRun of name: string * pos: Pos
+    | PRepeat of count: int * body: PendingScheduleStep[]
+
+type private PendingSchedule =
+    { Init: PendingScheduleStep[]
+      RepeatDerivations: PendingScheduleStep[]
+      Finalize: PendingScheduleStep[]
+      Pos: Pos }
+
 /// Checks a parsed file and compiles it into a model. On success, also
 /// returns the warnings.
 let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
@@ -1762,6 +2011,7 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
     let allModuleDecls = Dictionary<string, Pos>()
     let allCurves = Dictionary<string, Pos>()
     let allContours = Dictionary<string, Pos>()
+    let allGroups = Dictionary<string, Pos>()
     let allIncludes = Dictionary<string, Pos>()
     let diags = ResizeArray<Diagnostic>()
 
@@ -1773,6 +2023,7 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
           AllModuleDecls = allModuleDecls
           AllCurves = allCurves
           AllContours = allContours
+          AllGroups = allGroups
           AllIncludes = allIncludes
           Diags = diags
           ErrorCount = 0 }
@@ -1963,6 +2214,58 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                             $"`%s{decl.Name}` is a built-in function and can't be a `contour`"
         | _ -> ()
 
+    // `group`s: unique, and not clashing with modules, `let`s, `fn`s, `record`s, `curve`s, `contour`s, or built-ins.
+    for item in file do
+        match item with
+        | Group decl ->
+            match allGroups.TryGetValue decl.Name with
+            | true, first ->
+                ctx.Error
+                    Codes.DuplicateDeclaration
+                    decl.NamePos
+                    $"group `%s{decl.Name}` is already defined (line %s{string first.Line})"
+            | _ ->
+                allGroups[decl.Name] <- decl.NamePos
+
+                match modules.TryGetValue decl.Name with
+                | true, mp ->
+                    ctx.Error
+                        Codes.NamespaceClash
+                        decl.NamePos
+                        $"`%s{decl.Name}` is used as a module (%s{lineOf mp}) and as a `group` (line %s{string decl.NamePos.Line})"
+                | _ ->
+                    if allDefines.ContainsKey decl.Name then
+                        ctx.Error
+                            Codes.NamespaceClash
+                            decl.NamePos
+                            $"`%s{decl.Name}` is used as a `let` (line %s{string (allDefines[decl.Name].Line)}) and as a `group` (line %s{string decl.NamePos.Line})"
+                    elif allFns.ContainsKey decl.Name then
+                        ctx.Error
+                            Codes.NamespaceClash
+                            decl.NamePos
+                            $"`%s{decl.Name}` is used as a `fn` (line %s{string (allFns[decl.Name].Line)}) and as a `group` (line %s{string decl.NamePos.Line})"
+                    elif allRecords.ContainsKey decl.Name then
+                        ctx.Error
+                            Codes.NamespaceClash
+                            decl.NamePos
+                            $"`%s{decl.Name}` is used as a `record` (line %s{string (allRecords[decl.Name].Line)}) and as a `group` (line %s{string decl.NamePos.Line})"
+                    elif allCurves.ContainsKey decl.Name then
+                        ctx.Error
+                            Codes.NamespaceClash
+                            decl.NamePos
+                            $"`%s{decl.Name}` is used as a `curve` (line %s{string (allCurves[decl.Name].Line)}) and as a `group` (line %s{string decl.NamePos.Line})"
+                    elif allContours.ContainsKey decl.Name then
+                        ctx.Error
+                            Codes.NamespaceClash
+                            decl.NamePos
+                            $"`%s{decl.Name}` is used as a `contour` (line %s{string (allContours[decl.Name].Line)}) and as a `group` (line %s{string decl.NamePos.Line})"
+                    elif Builtins.isBuiltin decl.Name then
+                        ctx.Error
+                            Codes.NamespaceClash
+                            decl.NamePos
+                            $"`%s{decl.Name}` is a built-in function and can't be a `group`"
+        | _ -> ()
+
     // `module` declarations: unique, and cannot name turtle/query/`include` or built-in names.
     // Invalid names are NOT recorded in `allModuleDecls` (nor `moduleSchemas` below) so valid uses
     // of those turtle/surface modules don't cascade spurious RP0138/RP0139 errors.
@@ -2068,6 +2371,9 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
     let includes = ResizeArray<IncludeDecl>()
     let productions = ResizeArray<CRule>()
     let interpretations = ResizeArray<CRule>()
+    let rawGroups = ResizeArray<GroupDecl * CRule list>()
+    let seenGroupNames = HashSet<string>()
+    let mutable pendingSchedule: PendingSchedule option = None
     let timedRules = ResizeArray<CTimedRule * (ActualModule * float option list) list * bool>()
     let timedByName = Dictionary<string, CTimedRule>()
     let mutable firstDiscretePos: Pos option = None
@@ -2200,6 +2506,7 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
           | ModuleDeclItem { Pos = p }
           | Curve { Pos = p }
           | Contour { Pos = p }
+          | Schedule { Pos = p }
           | Include(_, _, _, p)
           | Ignore(_, p)
           | Consider(_, p)
@@ -2207,7 +2514,7 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
             ctx.Error
                 Codes.DeclarationAfterRules
                 p
-                $"declaration after rules: `settings`, `record`, `module`, `let`, `fn`, `curve`, `contour`, `include`, `ignore:`, `consider:` and `axiom:` must come before the first rule (line %s{string r.Line})"
+                $"declaration after rules: `settings`, `record`, `module`, `let`, `fn`, `curve`, `contour`, `schedule`, `include`, `ignore:`, `consider:` and `axiom:` must come before the first rule or `group` (line %s{string r.Line})"
         | _ -> ()
 
         match item with
@@ -2453,6 +2760,7 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                                 ctx
                                 env
                                 FnBlockKind
+                                None
                                 $"`fn %s{decl.Name}`"
                                 (Some decl.Name)
                                 false
@@ -2602,8 +2910,78 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                             $"contour `%s{decl.Name}` requires between %s{string minPts} and %s{string Spline.MaxContourPoints} points, got %s{string decl.Points.Length}"
 
                     contourEnv <- contourEnv.Add(decl.Name, dummyContour)
-        | Schedule _
-        | Group _ -> failwith "v1.0 P1 schedule/group checking lands in PR 5"
+        | Schedule decl ->
+            recordDiscrete decl.Pos
+
+            match pendingSchedule with
+            | Some first ->
+                ctx.Error
+                    Codes.DuplicateDeclaration
+                    decl.Pos
+                    $"there is already a `schedule` block (line %s{string first.Pos.Line})"
+            | None ->
+                let env = currentEnv ()
+
+                let rec checkSchedStmts (stmts: ScheduleStmt list) : PendingScheduleStep[] =
+                    stmts
+                    |> List.map (function
+                        | RunGroup(name, pos) -> PRun(name, pos)
+                        | RepeatBlock(countExpr, body, pos) ->
+                            let errsBefore = ctx.ErrorCount
+                            let ce, ty = resolveExpr ctx env None false Map.empty pos countExpr
+
+                            let count =
+                                if ty <> TFloat then
+                                    ctx.Error
+                                        Codes.TypeMismatch
+                                        (exprPos pos countExpr)
+                                        $"`repeat` count in `schedule` must be `float`, got `%s{typeNameOf records ty}`"
+
+                                    0
+                                elif ctx.ErrorCount <> errsBefore || exprHasInvalidRef fnValid curveValid ce then
+                                    0
+                                else
+                                    match evalConstFloat ctx curveBuf fnBuf pos "`schedule` repeat count" ce with
+                                    | None -> 0
+                                    | Some v ->
+                                        if
+                                            System.Double.IsFinite v
+                                            && System.Math.Floor v = v
+                                            && v >= 0.0
+                                            && v <= float System.Int32.MaxValue
+                                        then
+                                            int v
+                                        else
+                                            ctx.Error
+                                                Codes.InvalidSchedule
+                                                pos
+                                                $"`repeat` count in `schedule` must be a finite non-negative integer <= %s{string System.Int32.MaxValue}, got %s{formatNumber v}"
+
+                                            0
+
+                            PRepeat(count, checkSchedStmts body))
+                    |> Array.ofList
+
+                let initSteps = decl.Init |> Option.map checkSchedStmts |> Option.defaultValue [||]
+                let repSteps = checkSchedStmts decl.RepeatDerivations
+                let finSteps = decl.Finalize |> Option.map checkSchedStmts |> Option.defaultValue [||]
+
+                pendingSchedule <-
+                    Some
+                        { Init = initSteps
+                          RepeatDerivations = repSteps
+                          Finalize = finSteps
+                          Pos = decl.Pos }
+        | Group decl ->
+            if firstRule.IsNone then
+                firstRule <- Some decl.Pos
+
+            recordDiscrete decl.Pos
+            let env = currentEnv ()
+            let compiledRules = decl.Rules |> List.map (compileRule ctx env (Some decl.Dir))
+
+            if seenGroupNames.Add decl.Name then
+                rawGroups.Add(decl, compiledRules)
         | Ignore(names, pos) ->
             match ignoreList, considerList with
             | Some first, _ ->
@@ -2643,7 +3021,7 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
             if firstRule.IsNone then
                 firstRule <- Some(Rule.pos r)
 
-            let compiled = compileRule ctx (currentEnv ()) r
+            let compiled = compileRule ctx (currentEnv ()) None r
 
             match r with
             | Production _ ->
@@ -2873,9 +3251,23 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                 for m in headModules h do
                     checkQueryArity m.Name m.Params.Length m.Pos
 
+                for m in ruleChildModules r do
+                    checkQueryArity m.Name m.Params.Length m.Pos
+
                 for s in successors r do
                     for m in actualModules s do
                         checkQueryArity m.Name m.Args.Length m.Pos
+            | Group g ->
+                for r in g.Rules do
+                    for m in headModules (Rule.head r) do
+                        checkQueryArity m.Name m.Params.Length m.Pos
+
+                    for m in ruleChildModules r do
+                        checkQueryArity m.Name m.Params.Length m.Pos
+
+                    for s in successors r do
+                        for m in actualModules s do
+                            checkQueryArity m.Name m.Args.Length m.Pos
             | RuleItem(Interpretation(h, _, _) as r) ->
                 for e in h.Left do
                     match e with
@@ -2918,11 +3310,105 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
         else
             IgnoreList(Set.ofSeq listed)
 
+    // Assemble compiled `group`s with resolved local-or-inherited context filters and sequential rule offsets.
+    let groupIndexByName = Dictionary<string, int>()
+    let mutable nextRuleOffset = 0
+
+    let compiledGroups =
+        [| for idx = 0 to rawGroups.Count - 1 do
+               let decl, rules = rawGroups[idx]
+               groupIndexByName[decl.Name] <- idx
+
+               let gContext =
+                   match decl.Filter with
+                   | Some(GroupIgnore(names, _)) -> IgnoreList(names |> List.map fst |> Set.ofList)
+                   | Some(GroupConsider(names, _)) -> ConsiderList(names |> List.map fst |> Set.ofList)
+                   | None -> context
+
+               let offset = nextRuleOffset
+               nextRuleOffset <- nextRuleOffset + rules.Length
+
+               yield
+                   { Name = decl.Name
+                     Dir = decl.Dir
+                     Context = gContext
+                     Rules = rules
+                     RuleIndexOffset = offset
+                     Pos = decl.Pos } |]
+
+    // Strict `group` / `schedule` coupling (`v1.0-P1` §7.1, RP0137).
+    let hasGroups = compiledGroups.Length > 0
+    let hasSchedule = pendingSchedule.IsSome
+
+    if hasGroups && not hasSchedule then
+        ctx.Error
+            Codes.InvalidSchedule
+            compiledGroups[0].Pos
+            "file declares `group` blocks without a `schedule { ... }` block"
+
+    if (hasGroups || hasSchedule) && productions.Count > 0 then
+        for r in productions do
+            ctx.Error
+                Codes.InvalidSchedule
+                r.Pos
+                "ungrouped `->` productions are not allowed in a scheduled file; move this rule into a `group` block"
+
+    // Resolve `schedule` group references, emit static `RP0308` before pruning `repeat 0`,
+    // and prune `SRepeat(0, _)` and recursively empty `SRepeat` blocks at compile time (§7.4).
+    let compiledSchedule =
+        match pendingSchedule with
+        | None -> None
+        | Some sched ->
+            let referencedGroups = HashSet<int>()
+
+            let rec resolveSteps (steps: PendingScheduleStep[]) : CScheduleStep[] =
+                steps
+                |> Array.choose (function
+                    | PRun(name, pos) ->
+                        match groupIndexByName.TryGetValue name with
+                        | true, gIdx ->
+                            referencedGroups.Add gIdx |> ignore
+                            Some(SRun gIdx)
+                        | false, _ ->
+                            ctx.Error Codes.InvalidSchedule pos $"unknown group `%s{name}` in `schedule`"
+                            None
+                    | PRepeat(count, body) -> Some(SRepeat(count, resolveSteps body)))
+
+            let rawInit = resolveSteps sched.Init
+            let rawRepeat = resolveSteps sched.RepeatDerivations
+            let rawFinalize = resolveSteps sched.Finalize
+
+            for i = 0 to compiledGroups.Length - 1 do
+                if not (referencedGroups.Contains i) then
+                    let g = compiledGroups[i]
+
+                    ctx.Warn
+                        Codes.UnusedGroup
+                        g.Pos
+                        $"group `%s{g.Name}` is declared but never referenced in `schedule`"
+
+            let rec pruneSteps (steps: CScheduleStep[]) : CScheduleStep[] =
+                steps
+                |> Array.choose (function
+                    | SRun _ as s -> Some s
+                    | SRepeat(0, _) -> None
+                    | SRepeat(n, body) ->
+                        let pruned = pruneSteps body
+                        if pruned.Length = 0 then None else Some(SRepeat(n, pruned)))
+
+            Some
+                { Init = pruneSteps rawInit
+                  RepeatDerivations = pruneSteps rawRepeat
+                  Finalize = pruneSteps rawFinalize }
+
     if axiom.IsNone then
         diags.Add(Diagnostic.error Codes.MissingAxiom None "missing `axiom:`")
 
     lintUnreachable ctx (List.ofSeq productions)
     lintUnreachable ctx (List.ofSeq interpretations)
+
+    for g in compiledGroups do
+        lintUnreachable ctx g.Rules
 
     let all = diags |> List.ofSeq |> List.sortBy (fun d -> d.Pos)
 
@@ -2981,6 +3467,7 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
 
             (fst axiom.Value |> Array.exists symIsQuery)
             || (productions |> Seq.exists (fun r -> bodyHasQuery r.Body))
+            || (compiledGroups |> Array.exists (fun g -> g.Rules |> List.exists (fun r -> bodyHasQuery r.Body)))
 
         Ok(
             { Settings = checkedSettings
@@ -2997,7 +3484,7 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
               Productions = List.ofSeq productions
               TimedProductions = timedRules |> Seq.map (fun (r, _, _) -> r) |> List.ofSeq
               Interpretations = List.ofSeq interpretations
-              Groups = [||]
-              Schedule = None },
+              Groups = compiledGroups
+              Schedule = compiledSchedule },
             all
         )

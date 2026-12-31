@@ -33,6 +33,53 @@ let MaxLoopItersPerFiring = 10_000
 [<Literal>]
 let private MaxScratchSlots = 128
 
+/// Shared per-pass visit counter and cap for backward `for_children` loops (`v1.0-P1` §7.3).
+/// `Cap < 0L` disables the cap (when `Limits.MaxModules = None`).
+type ChildVisitBudget =
+    { Cap: int64
+      mutable Visits: int64 }
+
+/// Matches a formal module against an actual runtime `Mod(name, args)` and binds
+/// parameters into `binds`. Validates all `Literal` patterns before writing `Bind`
+/// slots so failed matches never leave partial writes in `binds`.
+let matchFormal (f: CFormal) (name: string) (args: float[]) (binds: float[]) : bool =
+    if name <> f.Name || args.Length <> f.FlatArity then
+        false
+    else
+        let mutable ok = true
+        let mutable pIdx = 0
+        let mutable aIdx = 0
+
+        while ok && pIdx < f.Params.Length do
+            match f.Params[pIdx] with
+            | Bind(_, slotCount) -> aIdx <- aIdx + slotCount
+            | Literal v ->
+                ok <- args[aIdx] = v
+                aIdx <- aIdx + 1
+            | Skip slotCount -> aIdx <- aIdx + slotCount
+
+            pIdx <- pIdx + 1
+
+        if not ok then
+            false
+        else
+            let mutable pIdx2 = 0
+            let mutable aIdx2 = 0
+
+            while pIdx2 < f.Params.Length do
+                match f.Params[pIdx2] with
+                | Bind(slotOffset, slotCount) ->
+                    for k = 0 to slotCount - 1 do
+                        binds[slotOffset + k] <- args[aIdx2 + k]
+
+                    aIdx2 <- aIdx2 + slotCount
+                | Literal _ -> aIdx2 <- aIdx2 + 1
+                | Skip slotCount -> aIdx2 <- aIdx2 + slotCount
+
+                pIdx2 <- pIdx2 + 1
+
+            true
+
 [<Struct>]
 type private Flow =
     | Normal
@@ -46,6 +93,9 @@ type private RuleSink =
       EnsureRoom: unit -> unit
       GetCount: unit -> int
       Truncate: int -> unit
+      ChildrenArena: ResizeArray<struct (Sym * int)>
+      ChildrenHead: int
+      VisitBudget: ChildVisitBudget
       mutable ProducedCount: int }
 
 let inline private truth b = if b then 1.0 else 0.0
@@ -840,7 +890,67 @@ and private execStmts
             flow <- Return
         | CSBreak -> flow <- Break
         | CSContinue -> flow <- Continue
-        | CSForChildren _ -> failwith "v1.0 P1 `for_children` execution lands in PR 5"
+        | CSForChildren arms ->
+            let arena = sink.ChildrenArena
+            let budget = sink.VisitBudget
+            let mutable cur = sink.ChildrenHead
+            let mutable doneLoop = false
+
+            while cur <> -1 && not doneLoop do
+                budget.Visits <- budget.Visits + 1L
+
+                if budget.Cap >= 0L && budget.Visits > budget.Cap then
+                    raise (
+                        EvalError(
+                            Codes.EvalLimitExceeded,
+                            $"maximum `for_children` visit count (%s{string budget.Cap}) exceeded in pass"
+                        )
+                    )
+
+                let struct (childSym, nextIdx) = arena[cur]
+                cur <- nextIdx
+
+                let mutable matched = false
+                let mutable ai = 0
+
+                while not matched && ai < arms.Length do
+                    let arm = arms[ai]
+
+                    let armMatches =
+                        match arm.Formal with
+                        | None -> true
+                        | Some fm ->
+                            match childSym with
+                            | Mod(cName, cArgs) -> matchFormal fm cName cArgs frame
+                            | _ -> false
+
+                    if armMatches then
+                        matched <- true
+
+                        match
+                            execStmts
+                                curves
+                                fns
+                                frame
+                                depth
+                                &calls
+                                &iters
+                                &rng
+                                &scratch
+                                sink
+                                retDst
+                                retOffset
+                                &retFloat
+                                arm.Body
+                        with
+                        | Normal
+                        | Continue -> ()
+                        | Break -> doneLoop <- true
+                        | Return ->
+                            flow <- Return
+                            doneLoop <- true
+                    else
+                        ai <- ai + 1
 
         idx <- idx + 1
 
@@ -937,9 +1047,48 @@ let evalSymArgs
         with TaggedEvalError(code, msg) ->
             raise (EvalError(code, msg))
 
-/// Executes a `-> do { ... }` or `as do { ... }` rule block, returning `true` iff at least
-/// one `produce` statement executed (`produce empty;` counts as firing). `rng` advances
+/// Executes a `-> do { ... }` or `as do { ... }` rule block with an optional
+/// backward `for_children` arena view, returning `true` iff at least one `produce`
+/// statement executed (`produce empty;` counts as firing). `rng` advances
 /// monotonically even when 0 `produce` statements execute.
+let execRuleBlockWithChildren
+    (curves: CurveDef[])
+    (fns: CFn[])
+    (frame: float[])
+    (iters: byref<int>)
+    (rng: byref<Rng>)
+    (emitSym: Sym -> unit)
+    (ensureRoom: unit -> unit)
+    (getCount: unit -> int)
+    (truncate: int -> unit)
+    (childrenArena: ResizeArray<struct (Sym * int)>)
+    (childrenHead: int)
+    (visitBudget: ChildVisitBudget)
+    (stmts: CStmt[])
+    : bool =
+    let mutable calls = 0
+    let mutable scratch: float[] = null
+    let mutable dummyRetFloat = 0.0
+
+    let sink =
+        { EmitSym = emitSym
+          EnsureRoom = ensureRoom
+          GetCount = getCount
+          Truncate = truncate
+          ChildrenArena = childrenArena
+          ChildrenHead = childrenHead
+          VisitBudget = visitBudget
+          ProducedCount = 0 }
+
+    try
+        execStmts curves fns frame 0 &calls &iters &rng &scratch sink null 0 &dummyRetFloat stmts
+        |> ignore
+
+        sink.ProducedCount > 0
+    with TaggedEvalError(code, msg) ->
+        raise (EvalError(code, msg))
+
+/// Executes a `-> do { ... }` or `as do { ... }` rule block without `for_children`.
 let execRuleBlock
     (curves: CurveDef[])
     (fns: CFn[])
@@ -952,23 +1101,19 @@ let execRuleBlock
     (truncate: int -> unit)
     (stmts: CStmt[])
     : bool =
-    let mutable calls = 0
-    let mutable scratch: float[] = null
-    let mutable dummyRetFloat = 0.0
-
-    let sink =
-        { EmitSym = emitSym
-          EnsureRoom = ensureRoom
-          GetCount = getCount
-          Truncate = truncate
-          ProducedCount = 0 }
-
-    try
-        execStmts curves fns frame 0 &calls &iters &rng &scratch sink null 0 &dummyRetFloat stmts
-        |> ignore
-
-        sink.ProducedCount > 0
-    with TaggedEvalError(code, msg) ->
-        raise (EvalError(code, msg))
+    execRuleBlockWithChildren
+        curves
+        fns
+        frame
+        &iters
+        &rng
+        emitSym
+        ensureRoom
+        getCount
+        truncate
+        null
+        -1
+        Unchecked.defaultof<ChildVisitBudget>
+        stmts
 
 let isTrue (v: float) = v <> 0.0

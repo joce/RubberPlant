@@ -704,4 +704,36 @@ let tests =
               Expect.equal (r.GetProperty("stdout").GetString()) "{\"ok\":1}\n" "stdout"
               Expect.equal (r.GetProperty("stderr").GetString()) "warn\n" "stderr"
               Expect.equal (r.GetProperty("png_base64").GetBytesFromBase64()) pngSample "base64 round-trip"
+          }
+
+          test "--max-passes parses across view, headless, sequence, and batch load, and maps to Limits.MaxPasses" {
+              match Expect.wantOk (parseCli [ "view"; "a.rp"; "--max-passes"; "42" ]) "view --max-passes 42" with
+              | View v ->
+                  Expect.equal v.Load.MaxPasses (Some(Some 42)) "LoadOptions.MaxPasses"
+                  Expect.equal (toLimits v.Load).MaxPasses (Some 42) "toLimits.MaxPasses"
+              | other -> failwith $"expected View, got %A{other}"
+
+              match Expect.wantOk (parseCli [ "snapshot"; "a.rp"; "-o"; "s.png"; "--max-passes"; "unlimited" ]) "snapshot unlimited" with
+              | Snapshot s ->
+                  Expect.equal s.Base.Load.MaxPasses (Some None) "unlimited option"
+                  Expect.equal (toLimits s.Base.Load).MaxPasses None "toLimits None"
+              | other -> failwith $"expected Snapshot, got %A{other}"
+
+              match Expect.wantOk (parseCli [ "sequence"; "a.rp"; "-o"; "seq_"; "--from"; "0"; "--to"; "2"; "--max-passes"; "15" ]) "sequence --max-passes" with
+              | Sequence sq -> Expect.equal (toLimits sq.Load).MaxPasses (Some 15) "sequence toLimits"
+              | other -> failwith $"expected Sequence, got %A{other}"
+
+              match Expect.wantOk (parseBatchLine "load a.rp --max-passes 7") "batch load --max-passes" with
+              | Load(_, opts, _) -> Expect.equal (toLimits opts).MaxPasses (Some 7) "batch load toLimits"
+              | other -> failwith $"expected Load, got %A{other}"
+
+              match Expect.wantOk (parseBatchJsonLine """{"cmd":"load","source":"axiom: F;","args":["--max-passes","unlimited"]}""") "batch json load --max-passes" with
+              | Load(_, opts, _) -> Expect.equal (toLimits opts).MaxPasses None "batch json toLimits"
+              | other -> failwith $"expected Load, got %A{other}"
+
+              Expect.isError (parseCli [ "view"; "--max-passes"; "10" ]) "bare view rejects --max-passes without file"
+              Expect.isError (parseCli [ "snapshot"; "a.rp"; "-o"; "s.png"; "--max-passes"; "0" ]) "0 rejected"
+              Expect.isError (parseCli [ "snapshot"; "a.rp"; "-o"; "s.png"; "--max-passes"; "-1" ]) "negative rejected"
+              Expect.isError (parseCli [ "snapshot"; "a.rp"; "-o"; "s.png"; "--max-passes"; "nope" ]) "non-int rejected"
+              Expect.isError (parseCli [ "snapshot"; "a.rp"; "-o"; "s.png"; "--max-passes" ]) "missing value rejected"
           } ]

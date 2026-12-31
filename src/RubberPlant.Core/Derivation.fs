@@ -57,31 +57,6 @@ type private Subject =
       Partner: int[]
       Context: ContextFilter }
 
-/// Matches a formal module against an actual one, binding parameters.
-let private matchFormal (f: CFormal) (name: string) (args: float[]) (binds: float[]) =
-    if name <> f.Name || args.Length <> f.FlatArity then
-        false
-    else
-        let mutable ok = true
-        let mutable pIdx = 0
-        let mutable aIdx = 0
-
-        while ok && pIdx < f.Params.Length do
-            match f.Params[pIdx] with
-            | Bind(slotOffset, slotCount) ->
-                for k = 0 to slotCount - 1 do
-                    binds[slotOffset + k] <- args[aIdx + k]
-
-                aIdx <- aIdx + slotCount
-            | Literal v ->
-                ok <- args[aIdx] = v
-                aIdx <- aIdx + 1
-            | Skip slotCount -> aIdx <- aIdx + slotCount
-
-            pIdx <- pIdx + 1
-
-        ok
-
 /// Left context: walk toward the root. Skip ignored modules and complete
 /// sibling branches; step out of the enclosing branch at a `[` (§4.5).
 let private matchLeft (s: Subject) (left: CLeft list) (i: int) (binds: float[]) =
@@ -106,11 +81,47 @@ let private matchLeft (s: Subject) (left: CLeft list) (i: int) (binds: float[]) 
             k >= 0
             && (match f, s.Str[k] with
                 | CLAny, _ -> true
-                | CLModule fm, Mod(n, a) -> matchFormal fm n a binds
+                | CLModule fm, Mod(n, a) -> Eval.matchFormal fm n a binds
                 | CLModule _, _ -> false)
             && go rest (k - 1)
 
     go (List.rev left) (i - 1)
+
+/// New left context (`<<`): walk toward the root through the already-rewritten
+/// output prefix `out`, skipping closed sibling branches in O(1) via `outPartner`.
+let private matchNewLeft
+    (out: ResizeArray<Sym>)
+    (outPartner: ResizeArray<int>)
+    (context: ContextFilter)
+    (left: CLeft list)
+    (binds: float[])
+    =
+    let rec seek j =
+        if j < 0 then
+            -1
+        else
+            match out[j] with
+            | Pop -> seek (outPartner[j] - 1)
+            | Push -> seek (j - 1)
+            | Cut when ContextFilter.skipsCut context -> seek (j - 1)
+            | Mod(n, _) when ContextFilter.skipsModule context n -> seek (j - 1)
+            | Cut
+            | Mod _ -> j
+
+    let rec go formals j =
+        match formals with
+        | [] -> true
+        | f :: rest ->
+            let k = seek j
+
+            k >= 0
+            && (match f, out[k] with
+                | CLAny, _ -> true
+                | CLModule fm, Mod(n, a) -> Eval.matchFormal fm n a binds
+                | CLModule _, _ -> false)
+            && go rest (k - 1)
+
+    go (List.rev left) (out.Count - 1)
 
 /// Right context: walk away from the root. A formal `[` enters an actual
 /// branch; branches the formal string doesn't mention are skipped; the end
@@ -152,11 +163,61 @@ let private matchRight (s: Subject) (right: CRight list) (i: int) (binds: float[
             k >= 0
             && (match f, s.Str[k] with
                 | CRAny, _ -> true
-                | CRModule fm, Mod(name, a) -> matchFormal fm name a binds
+                | CRModule fm, Mod(name, a) -> Eval.matchFormal fm name a binds
                 | _ -> false)
             && go rest (k + 1)
 
     go right (i + 1)
+
+/// New right context (`>>`): walk backward through `revOut` from `revOut.Count - 1`
+/// down to `0` (exact left-to-right logical order over the already-rewritten suffix),
+/// using `revOutPartner` to enter or skip right-hand `[ ... ]` branches in O(1).
+let private matchNewRight
+    (revOut: ResizeArray<Sym>)
+    (revOutPartner: ResizeArray<int>)
+    (context: ContextFilter)
+    (right: CRight list)
+    (binds: float[])
+    =
+    let rec seekModule j =
+        if j < 0 then
+            -1
+        else
+            match revOut[j] with
+            | Push -> seekModule (revOutPartner[j] - 1)
+            | Pop -> -1
+            | Cut when ContextFilter.skipsCut context -> seekModule (j - 1)
+            | Mod(name, _) when ContextFilter.skipsModule context name -> seekModule (j - 1)
+            | Cut
+            | Mod _ -> j
+
+    let rec seekBranch j =
+        if j < 0 then
+            -1
+        else
+            match revOut[j] with
+            | Push -> j
+            | Cut when ContextFilter.skipsCut context -> seekBranch (j - 1)
+            | Mod(name, _) when ContextFilter.skipsModule context name -> seekBranch (j - 1)
+            | _ -> -1
+
+    let rec go formals j =
+        match formals with
+        | [] -> true
+        | CRBranch inner :: rest ->
+            let k = seekBranch j
+            k >= 0 && go inner (k - 1) && go rest (revOutPartner[k] - 1)
+        | f :: rest ->
+            let k = seekModule j
+
+            k >= 0
+            && (match f, revOut[k] with
+                | CRAny, _ -> true
+                | CRModule fm, Mod(name, a) -> Eval.matchFormal fm name a binds
+                | _ -> false)
+            && go rest (k - 1)
+
+    go right (revOut.Count - 1)
 
 /// Picks the successor of a non-block rule whose head matched, or None if no branch
 /// fires (every guard false and no `else`).
@@ -448,7 +509,7 @@ let private populateQueries
                         let mutable ruleRng = dummyRng
 
                         let headMatched =
-                            matchFormal rule.Pred name args binds
+                            Eval.matchFormal rule.Pred name args binds
                             && matchLeft subject rule.Left i binds
                             && matchRight subject rule.Right i binds
 
@@ -534,17 +595,70 @@ let private populateQueries
 
     out
 
-/// One parallel rewriting pass over `str` (§4.4).
+let rec private stmtsUseForChildren (stmts: CStmt[]) : bool =
+    stmts
+    |> Array.exists (function
+        | CSForChildren _ -> true
+        | CSIf(branches, elseBranch) ->
+            (branches |> Array.exists (fun (_, b) -> stmtsUseForChildren b))
+            || (elseBranch |> Option.exists stmtsUseForChildren)
+        | CSFor(_, _, _, b)
+        | CSProduceBranch b -> stmtsUseForChildren b
+        | CSLocalInit _
+        | CSAssign _
+        | CSProduce _
+        | CSReturn _
+        | CSBreak
+        | CSContinue -> false)
+
+type private GroupPlan =
+    { Index: RuleIndex
+      HasNewLeft: bool
+      HasNewRight: bool
+      UsesForChildren: bool }
+
+let private buildGroupPlan (g: CGroup) : GroupPlan =
+    let hasNewLeft =
+        g.Rules |> List.exists (fun r -> not r.Left.IsEmpty && r.LeftKind = Ast.NewContext)
+
+    let hasNewRight =
+        g.Rules |> List.exists (fun r -> not r.Right.IsEmpty && r.RightKind = Ast.NewContext)
+
+    let usesForChildren =
+        g.Rules
+        |> List.exists (fun r ->
+            match r.Body with
+            | Block stmts -> stmtsUseForChildren stmts
+            | _ -> false)
+
+    { Index = buildIndex g.Rules
+      HasNewLeft = hasNewLeft
+      HasNewRight = hasNewRight
+      UsesForChildren = usesForChildren }
+
+let private initialOutCapacity (strLen: int) (maxModules: int option) =
+    let doubled =
+        if strLen > System.Array.MaxLength / 2 then
+            System.Array.MaxLength
+        else
+            strLen * 2
+
+    match maxModules with
+    | Some limit -> min doubled (max 0 limit)
+    | None -> doubled
+
+/// One left-to-right rewriting pass over `str` (§4.4, `v1.0-P1` §7.2).
 /// With `cut`, a `%` drops itself and the rest of its branch, unrewritten
 /// (derivation, "Cutting branches"); otherwise it is copied (interpretation).
-/// Returns the rewritten string, updated RNG, whether any rule fired or any
-/// `%` cut occurred on this pass, and (when `trackQueries`) whether the output
-/// contains any `?P`/`?H` query module.
-let private rewrite
+/// When `trackNewLeft` is true, maintains incremental `outPartner` + `openStack`
+/// for O(1)-branch-skip `<<` new left context matching.
+let private rewriteForward
     (curves: CurveDef[])
     (fns: CFn[])
     (index: RuleIndex)
     (context: ContextFilter)
+    (ruleIndexOffset: int)
+    (trackNewLeft: bool)
     (cut: bool)
     (trackQueries: bool)
     (counts: int64[] voption)
@@ -561,18 +675,10 @@ let private rewrite
           Partner = matchBrackets str
           Context = context }
 
-    let initialCapacity =
-        let doubled =
-            if str.Length > System.Array.MaxLength / 2 then
-                System.Array.MaxLength
-            else
-                str.Length * 2
-
-        match maxModules with
-        | Some limit -> min doubled (max 0 limit)
-        | None -> doubled
-
-    let out = ResizeArray<Sym>(initialCapacity)
+    let cap = initialOutCapacity str.Length maxModules
+    let out = ResizeArray<Sym>(cap)
+    let outPartner = if trackNewLeft then ResizeArray<int>(cap) else null
+    let openStack = if trackNewLeft then Stack<int>() else null
 
     let ensureRoom () =
         match maxModules with
@@ -595,14 +701,42 @@ let private rewrite
             | Mod(name, _) when isQueryName name -> hasQueryOut <- true
             | _ -> ()
 
+        let idx = out.Count
         out.Add sym
+
+        if trackNewLeft then
+            match sym with
+            | Push ->
+                openStack.Push idx
+                outPartner.Add -1
+            | Pop ->
+                let j = openStack.Pop()
+                outPartner[j] <- idx
+                outPartner.Add j
+            | Cut
+            | Mod _ -> outPartner.Add -1
 
     let addSym sym =
         ensureRoom ()
         emitSym sym
 
     let getOutCount () = out.Count
-    let truncateOut n = out.RemoveRange(n, out.Count - n)
+
+    let truncateOut n =
+        if trackNewLeft then
+            for k = out.Count - 1 downto n do
+                match out[k] with
+                | Push -> openStack.Pop() |> ignore
+                | Pop ->
+                    let partnerIdx = outPartner[k]
+                    outPartner[partnerIdx] <- -1
+                    openStack.Push partnerIdx
+                | Cut
+                | Mod _ -> ()
+
+            outPartner.RemoveRange(n, outPartner.Count - n)
+
+        out.RemoveRange(n, out.Count - n)
 
     let mutable rng = rng
     let mutable next = 0
@@ -644,8 +778,13 @@ let private rewrite
 
                     try
                         if
-                            matchFormal rule.Pred name args binds
-                            && matchLeft subject rule.Left i binds
+                            Eval.matchFormal rule.Pred name args binds
+                            && (if rule.Left.IsEmpty then
+                                    true
+                                elif rule.LeftKind = Ast.NewContext then
+                                    matchNewLeft out outPartner context rule.Left binds
+                                else
+                                    matchLeft subject rule.Left i binds)
                             && matchRight subject rule.Right i binds
                         then
                             let mutable iters = 0
@@ -670,7 +809,9 @@ let private rewrite
                                     anyChanged <- true
 
                                     match counts with
-                                    | ValueSome cs -> cs[indexed.Index] <- cs[indexed.Index] + 1L
+                                    | ValueSome cs ->
+                                        let slot = ruleIndexOffset + indexed.Index
+                                        cs[slot] <- cs[slot] + 1L
                                     | ValueNone -> ()
                             | _ ->
                                 match choose curves fns rule.Body binds &iters &rng with
@@ -680,7 +821,9 @@ let private rewrite
                                     anyChanged <- true
 
                                     match counts with
-                                    | ValueSome cs -> cs[indexed.Index] <- cs[indexed.Index] + 1L
+                                    | ValueSome cs ->
+                                        let slot = ruleIndexOffset + indexed.Index
+                                        cs[slot] <- cs[slot] + 1L
                                     | ValueNone -> ()
                                 | None -> ()
                     with Eval.EvalError(code, msg) ->
@@ -702,6 +845,316 @@ let private rewrite
 
     struct (out.ToArray(), rng, anyChanged, hasQueryOut)
 
+/// O(N) iterative pre-pass dead mask for `%` cuts in backward passes (`v1.0-P1` §7.2).
+/// Returns `null` when `str` contains no `Cut`. Otherwise marks each `Cut` and every
+/// doomed symbol up to (not including) the closing `Pop` of its enclosing branch (or
+/// end of `str`), including nested `[ ... ]` subtrees.
+let private computeBackwardDeadMask (str: LString) : bool[] =
+    let mutable firstCut = -1
+    let mutable k = 0
+
+    while firstCut < 0 && k < str.Length do
+        if str[k] = Cut then
+            firstCut <- k
+
+        k <- k + 1
+
+    if firstCut < 0 then
+        null
+    else
+        let isDead = Array.zeroCreate<bool> str.Length
+        let mutable i = firstCut
+
+        while i < str.Length do
+            if str[i] = Cut then
+                isDead[i] <- true
+                let mutable j = i + 1
+                let mutable nested = 0
+                let mutable cutting = true
+
+                while cutting && j < str.Length do
+                    match str[j] with
+                    | Push ->
+                        isDead[j] <- true
+                        nested <- nested + 1
+                        j <- j + 1
+                    | Pop ->
+                        if nested = 0 then
+                            cutting <- false
+                        else
+                            isDead[j] <- true
+                            nested <- nested - 1
+                            j <- j + 1
+                    | Cut
+                    | Mod _ ->
+                        isDead[j] <- true
+                        j <- j + 1
+
+                i <- j
+            else
+                i <- i + 1
+
+        isDead
+
+/// One right-to-left rewriting pass over `str` (`v1.0-P1` §7.2–§7.3).
+/// Computes the `%`-cut pre-pass dead mask, emits rewritten successors in reverse
+/// onto `revOut` + incremental `revOutPartner` (for O(1) `>>` new right context),
+/// maintains the O(N) arena-linked `childStack` when `plan.UsesForChildren = true`,
+/// and reverses `revOut` once in O(N) at pass end.
+let private rewriteBackward
+    (curves: CurveDef[])
+    (fns: CFn[])
+    (plan: GroupPlan)
+    (context: ContextFilter)
+    (ruleIndexOffset: int)
+    (trackQueries: bool)
+    (counts: int64[] voption)
+    (maxModules: int option)
+    (stage: string)
+    (what: string)
+    (rng: Rng)
+    (str: LString)
+    =
+    checkLimit maxModules 0 stage
+
+    let isDead = computeBackwardDeadMask str
+    let mutable anyChanged = not (isNull isDead)
+
+    let subject =
+        { Str = str
+          Partner = if plan.Index.HasContext then matchBrackets str else [||]
+          Context = context }
+
+    let cap = initialOutCapacity str.Length maxModules
+    let revOut = ResizeArray<Sym>(cap)
+    let revOutPartner = if plan.HasNewRight then ResizeArray<int>(cap) else null
+    let closeStack = if plan.HasNewRight then Stack<int>() else null
+
+    let usesChildren = plan.UsesForChildren
+    let arena = if usesChildren then ResizeArray<struct (Sym * int)>() else null
+    let childStack = if usesChildren then Stack<struct (int * int)>() else null
+
+    if usesChildren then
+        childStack.Push(struct (-1, -1))
+
+    let visitCap =
+        match maxModules with
+        | Some limit -> max 1_000_000L (10L * int64 limit)
+        | None -> -1L
+
+    let visitBudget: Eval.ChildVisitBudget = { Cap = visitCap; Visits = 0L }
+    let ruleBuf = ResizeArray<Sym>()
+
+    let ensureRevRoom () =
+        match maxModules with
+        | Some limit when revOut.Count >= limit ->
+            raise (
+                RewriteError(
+                    Diagnostic.error
+                        Codes.ModuleLimitExceeded
+                        None
+                        $"module limit of %s{string limit} exceeded during %s{stage}"
+                )
+            )
+        | _ -> ()
+
+    let ensureRuleBufRoom () =
+        match maxModules with
+        | Some limit when ruleBuf.Count >= limit - revOut.Count ->
+            raise (
+                RewriteError(
+                    Diagnostic.error
+                        Codes.ModuleLimitExceeded
+                        None
+                        $"module limit of %s{string limit} exceeded during %s{stage}"
+                )
+            )
+        | _ -> ()
+
+    let getRuleBufCount () = ruleBuf.Count
+    let truncateRuleBuf n = ruleBuf.RemoveRange(n, ruleBuf.Count - n)
+
+    let mutable hasQueryOut = false
+
+    let pushRevSym sym =
+        if trackQueries then
+            match sym with
+            | Mod(name, _) when isQueryName name -> hasQueryOut <- true
+            | _ -> ()
+
+        let idx = revOut.Count
+        revOut.Add sym
+
+        if plan.HasNewRight then
+            match sym with
+            | Pop ->
+                closeStack.Push idx
+                revOutPartner.Add -1
+            | Push ->
+                let j = closeStack.Pop()
+                revOutPartner[j] <- idx
+                revOutPartner.Add j
+            | Cut
+            | Mod _ -> revOutPartner.Add -1
+
+    let feedChildEvent sym =
+        match sym with
+        | Pop -> childStack.Push(struct (-1, -1))
+        | Push ->
+            let struct (bHead, bTail) = childStack.Pop()
+
+            if bHead <> -1 then
+                let struct (pHead, pTail) = childStack.Pop()
+                let struct (tailSym, _) = arena[bTail]
+                arena[bTail] <- struct (tailSym, pHead)
+                let newTail = if pTail = -1 then bTail else pTail
+                childStack.Push(struct (bHead, newTail))
+        | Cut ->
+            if not (ContextFilter.skipsCut context) then
+                let idx = arena.Count
+                arena.Add(struct (Cut, -1))
+                childStack.Pop() |> ignore
+                childStack.Push(struct (idx, idx))
+        | Mod(name, _) ->
+            if not (ContextFilter.skipsModule context name) then
+                let idx = arena.Count
+                arena.Add(struct (sym, -1))
+                childStack.Pop() |> ignore
+                childStack.Push(struct (idx, idx))
+
+    let commitRevSym sym =
+        pushRevSym sym
+
+        if usesChildren then
+            feedChildEvent sym
+
+    let commitRuleBuf () =
+        for k = ruleBuf.Count - 1 downto 0 do
+            commitRevSym ruleBuf[k]
+
+        ruleBuf.Clear()
+
+    let mutable rng = rng
+
+    for i = str.Length - 1 downto 0 do
+        if isNull isDead || not isDead[i] then
+            match str[i] with
+            | Push
+            | Pop as b ->
+                ensureRevRoom ()
+                commitRevSym b
+            | Cut -> ()
+            | Mod(name, args) as m ->
+                match plan.Index.Rules.TryGetValue(struct (name, args.Length)) with
+                | false, _ ->
+                    ensureRevRoom ()
+                    commitRevSym m
+                | true, rules ->
+                    let mutable fired = false
+                    let mutable r = 0
+
+                    while not fired && r < rules.Length do
+                        let indexed = rules[r]
+                        let rule = indexed.Rule
+                        let binds = Array.zeroCreate rule.FrameSlots
+
+                        try
+                            if
+                                Eval.matchFormal rule.Pred name args binds
+                                && matchLeft subject rule.Left i binds
+                                && (if rule.Right.IsEmpty then
+                                        true
+                                    elif rule.RightKind = Ast.NewContext then
+                                        matchNewRight revOut revOutPartner context rule.Right binds
+                                    else
+                                        matchRight subject rule.Right i binds)
+                            then
+                                let mutable iters = 0
+
+                                match rule.Body with
+                                | Block stmts ->
+                                    ruleBuf.Clear()
+
+                                    let childrenHead =
+                                        if usesChildren then
+                                            let struct (h, _) = childStack.Peek()
+                                            h
+                                        else
+                                            -1
+
+                                    let blockFired =
+                                        Eval.execRuleBlockWithChildren
+                                            curves
+                                            fns
+                                            binds
+                                            &iters
+                                            &rng
+                                            ruleBuf.Add
+                                            ensureRuleBufRoom
+                                            getRuleBufCount
+                                            truncateRuleBuf
+                                            arena
+                                            childrenHead
+                                            visitBudget
+                                            stmts
+
+                                    if blockFired then
+                                        commitRuleBuf ()
+                                        fired <- true
+                                        anyChanged <- true
+
+                                        match counts with
+                                        | ValueSome cs ->
+                                            let slot = ruleIndexOffset + indexed.Index
+                                            cs[slot] <- cs[slot] + 1L
+                                        | ValueNone -> ()
+                                | _ ->
+                                    match choose curves fns rule.Body binds &iters &rng with
+                                    | Some succ ->
+                                        ruleBuf.Clear()
+                                        emit curves fns ruleBuf.Add ensureRuleBufRoom succ binds &iters &rng
+                                        commitRuleBuf ()
+                                        fired <- true
+                                        anyChanged <- true
+
+                                        match counts with
+                                        | ValueSome cs ->
+                                            let slot = ruleIndexOffset + indexed.Index
+                                            cs[slot] <- cs[slot] + 1L
+                                        | ValueNone -> ()
+                                    | None -> ()
+                        with Eval.EvalError(code, msg) ->
+                            let modText = format [| m |]
+
+                            raise (
+                                RewriteError(
+                                    Diagnostic.error
+                                        code
+                                        (Some rule.Pos)
+                                        $"%s{msg} in the rule at line %s{string rule.Pos.Line}, %s{what} `%s{modText}`"
+                                )
+                            )
+
+                        r <- r + 1
+
+                    if not fired then
+                        ensureRevRoom ()
+                        commitRevSym m
+
+    let result = Array.zeroCreate<Sym> revOut.Count
+    let last = revOut.Count - 1
+
+    for k = 0 to last do
+        result[k] <- revOut[last - k]
+
+    struct (result, rng, anyChanged, hasQueryOut)
+
+type private ScheduleState =
+    { mutable Str: LString
+      mutable Rng: Rng
+      mutable Passes: int64
+      mutable AnyChanged: bool }
+
 /// Shared derivation loop driving both `deriveStepsWith` and `deriveWithTrace`.
 let private deriveCore
     (limits: Limits)
@@ -709,8 +1162,6 @@ let private deriveCore
     (counts: int64[] voption)
     (onStep: (LString -> unit) voption)
     : Result<LString * bool, Diagnostic list> =
-    let index = buildIndex model.Productions
-
     let interpIndex =
         if model.HasQueries && not model.Interpretations.IsEmpty then
             Some(buildIndex model.Interpretations)
@@ -748,53 +1199,213 @@ let private deriveCore
                     "query pass (the axiom)"
                     current
 
-        match onStep with
-        | ValueSome record -> record current
-        | ValueNone -> ()
-
-        for step in 1 .. model.Settings.Derivations do
-            let stage = $"derivation step %s{string step}"
-
-            let struct (rewritten, rng', anyChanged, hasQueryOut) =
-                rewrite
-                    model.Curves
-                    model.Functions
-                    index
-                    model.Context
-                    true
-                    model.HasQueries
-                    counts
-                    limits.MaxModules
-                    stage
-                    $"rewriting (%s{stage})"
-                    rng
-                    current
-
-            let next =
-                if model.HasQueries && anyChanged && hasQueryOut then
-                    populateQueries
-                        (getKctx ())
-                        model.Curves
-                        model.Functions
-                        interpIndex
-                        model.Context
-                        limits.MaxModules
-                        $"query pass (%s{stage})"
-                        rewritten
-                else
-                    rewritten
-
-            if step = model.Settings.Derivations && counts.IsSome then
-                fixedPointReached <- not anyChanged || lstringEqual current next
-
-            rng <- rng'
-            current <- next
+        match model.Schedule with
+        | None ->
+            let index = buildIndex model.Productions
 
             match onStep with
             | ValueSome record -> record current
             | ValueNone -> ()
 
-        Ok(current, fixedPointReached)
+            for step in 1 .. model.Settings.Derivations do
+                let stage = $"derivation step %s{string step}"
+
+                let struct (rewritten, rng', anyChanged, hasQueryOut) =
+                    rewriteForward
+                        model.Curves
+                        model.Functions
+                        index
+                        model.Context
+                        0
+                        false
+                        true
+                        model.HasQueries
+                        counts
+                        limits.MaxModules
+                        stage
+                        $"rewriting (%s{stage})"
+                        rng
+                        current
+
+                let next =
+                    if model.HasQueries && anyChanged && hasQueryOut then
+                        populateQueries
+                            (getKctx ())
+                            model.Curves
+                            model.Functions
+                            interpIndex
+                            model.Context
+                            limits.MaxModules
+                            $"query pass (%s{stage})"
+                            rewritten
+                    else
+                        rewritten
+
+                if step = model.Settings.Derivations && counts.IsSome then
+                    fixedPointReached <- not anyChanged || lstringEqual current next
+
+                rng <- rng'
+                current <- next
+
+                match onStep with
+                | ValueSome record -> record current
+                | ValueNone -> ()
+
+            Ok(current, fixedPointReached)
+        | Some sched ->
+            let groupPlans = model.Groups |> Array.map buildGroupPlan
+
+            let runSteps (phaseLabel: string) (countFirings: bool) (steps: CScheduleStep[]) (state: ScheduleState) =
+                let rec go (xs: CScheduleStep[]) =
+                    for s in xs do
+                        match s with
+                        | SRun gIdx ->
+                            state.Passes <- state.Passes + 1L
+
+                            match limits.MaxPasses with
+                            | Some maxP when state.Passes > int64 maxP ->
+                                raise (
+                                    RewriteError(
+                                        Diagnostic.error
+                                            Codes.EvalLimitExceeded
+                                            None
+                                            $"pass limit of %s{string maxP} exceeded in %s{phaseLabel} (group `%s{model.Groups[gIdx].Name}`)"
+                                    )
+                                )
+                            | _ -> ()
+
+                            let g = model.Groups[gIdx]
+                            let plan = groupPlans[gIdx]
+                            let stage = $"%s{phaseLabel}, group `%s{g.Name}`"
+                            let what = $"rewriting (%s{stage})"
+                            let passCounts = if countFirings then counts else ValueNone
+
+                            let struct (rewritten, rng', passChanged, hasQueryOut) =
+                                match g.Dir with
+                                | Ast.Forward ->
+                                    rewriteForward
+                                        model.Curves
+                                        model.Functions
+                                        plan.Index
+                                        g.Context
+                                        g.RuleIndexOffset
+                                        plan.HasNewLeft
+                                        true
+                                        model.HasQueries
+                                        passCounts
+                                        limits.MaxModules
+                                        stage
+                                        what
+                                        state.Rng
+                                        state.Str
+                                | Ast.Backward ->
+                                    rewriteBackward
+                                        model.Curves
+                                        model.Functions
+                                        plan
+                                        g.Context
+                                        g.RuleIndexOffset
+                                        model.HasQueries
+                                        passCounts
+                                        limits.MaxModules
+                                        stage
+                                        what
+                                        state.Rng
+                                        state.Str
+
+                            let nextStr =
+                                if model.HasQueries && passChanged && hasQueryOut then
+                                    populateQueries
+                                        (getKctx ())
+                                        model.Curves
+                                        model.Functions
+                                        interpIndex
+                                        model.Context
+                                        limits.MaxModules
+                                        $"query pass (%s{stage})"
+                                        rewritten
+                                else
+                                    rewritten
+
+                            if passChanged then
+                                state.AnyChanged <- true
+
+                            state.Str <- nextStr
+                            state.Rng <- rng'
+                        | SRepeat(n, body) ->
+                            for _ = 1 to n do
+                                go body
+
+                go steps
+
+            let baseState: ScheduleState =
+                { Str = current
+                  Rng = rng
+                  Passes = 0L
+                  AnyChanged = false }
+
+            // Stage 0: run `init` steps -> (base_0, rng_0, passCount_0).
+            if sched.Init.Length > 0 then
+                runSteps "init" true sched.Init baseState
+
+            // Non-destructive `finalize` on a snapshot of `(base_k, rng_k, passCount_k)`.
+            let displayFor (stepIdx: int) (countFinalize: bool) : LString =
+                if sched.Finalize.Length = 0 then
+                    baseState.Str
+                else
+                    let snapState: ScheduleState =
+                        { Str = baseState.Str
+                          Rng = baseState.Rng
+                          Passes = baseState.Passes
+                          AnyChanged = false }
+
+                    runSteps $"finalize (step %s{string stepIdx})" countFinalize sched.Finalize snapState
+                    snapState.Str
+
+            if model.Settings.Derivations = 0 then
+                let displayed0 = displayFor 0 counts.IsSome
+
+                match onStep with
+                | ValueSome record -> record displayed0
+                | ValueNone -> ()
+
+                Ok(displayed0, false)
+            elif sched.RepeatDerivations.Length = 0 && onStep.IsNone then
+                // O(1) short-circuit when `repeat derivations` pruned empty (e.g. `repeat 0`),
+                // preventing CPU spin when `derivations = Int32.MaxValue` while `Passes = 0`.
+                let displayed = displayFor model.Settings.Derivations counts.IsSome
+                Ok(displayed, counts.IsSome)
+            else
+                match onStep with
+                | ValueSome record -> record (displayFor 0 false)
+                | ValueNone -> ()
+
+                let mutable finalResult = baseState.Str
+
+                for cycle in 1 .. model.Settings.Derivations do
+                    let isLast = cycle = model.Settings.Derivations
+                    let prevBase = if isLast && counts.IsSome then baseState.Str else null
+                    baseState.AnyChanged <- false
+
+                    if sched.RepeatDerivations.Length > 0 then
+                        runSteps $"derivation step %s{string cycle}" true sched.RepeatDerivations baseState
+
+                    if isLast then
+                        if counts.IsSome then
+                            fixedPointReached <- not baseState.AnyChanged || lstringEqual prevBase baseState.Str
+
+                        let displayed = displayFor cycle counts.IsSome
+                        finalResult <- displayed
+
+                        match onStep with
+                        | ValueSome record -> record displayed
+                        | ValueNone -> ()
+                    else
+                        match onStep with
+                        | ValueSome record -> record (displayFor cycle false)
+                        | ValueNone -> ()
+
+                Ok(finalResult, fixedPointReached)
     with RewriteError d ->
         Error [ d ]
 
@@ -811,17 +1422,36 @@ let deriveSteps (model: Model) : Result<LString list, Diagnostic list> = deriveS
 /// The derived string and telemetry trace after `derivations` steps under `limits`,
 /// without retaining intermediate strings.
 let deriveWithTrace (limits: Limits) (model: Model) : Result<LString * DerivationTrace, Diagnostic list> =
-    let counts = Array.zeroCreate<int64> model.Productions.Length
+    let totalProds =
+        match model.Schedule with
+        | None -> model.Productions.Length
+        | Some _ -> model.Groups |> Array.sumBy (fun g -> g.Rules.Length)
+
+    let counts = Array.zeroCreate<int64> totalProds
 
     deriveCore limits model (ValueSome counts) ValueNone
     |> Result.map (fun (current, fixedPointReached) ->
         let ruleFirings =
-            model.Productions
-            |> List.mapi (fun i r ->
-                { Line = r.Pos.Line
-                  Predecessor = r.Pred.Name
-                  Arity = r.Pred.LogicalArity
-                  Count = counts[i] })
+            match model.Schedule with
+            | None ->
+                model.Productions
+                |> List.mapi (fun i r ->
+                    { Line = r.Pos.Line
+                      Predecessor = r.Pred.Name
+                      Arity = r.Pred.LogicalArity
+                      Count = counts[i] })
+            | Some _ ->
+                [ for g in model.Groups do
+                      let mutable i = 0
+
+                      for r in g.Rules do
+                          yield
+                              { Line = r.Pos.Line
+                                Predecessor = r.Pred.Name
+                                Arity = r.Pred.LogicalArity
+                                Count = counts[g.RuleIndexOffset + i] }
+
+                          i <- i + 1 ]
 
         let trace =
             { Steps = model.Settings.Derivations
@@ -850,11 +1480,13 @@ let interpretWith (limits: Limits) (model: Model) (derived: LString) : Result<LS
             let index = buildIndex model.Interpretations
             // Interpretation rules have no weights, so the generator is never used.
             let struct (drawing, _, _, _) =
-                rewrite
+                rewriteForward
                     model.Curves
                     model.Functions
                     index
                     model.Context
+                    0
+                    false
                     false
                     false
                     ValueNone

@@ -342,6 +342,30 @@ let private statementAhead (s: CharStream<unit>) =
         | "settings" ->
             s.Skip k.Length
             (skipTrivia s).Status = Ok && s.Peek() = '{'
+        | "schedule" ->
+            s.Skip k.Length
+            (skipTrivia s).Status = Ok && s.Peek() = '{'
+        | "group" ->
+            s.Skip k.Length
+
+            if (skipTrivia s).Status = Ok && nameLength s > 0 then
+                s.Skip(nameLength s)
+
+                if (skipTrivia s).Status = Ok then
+                    if s.Peek() = '{' then
+                        true
+                    else
+                        let dir = peekName s
+
+                        if dir = "forward" || dir = "backward" then
+                            s.Skip dir.Length
+                            (skipTrivia s).Status = Ok && s.Peek() = '{'
+                        else
+                            false
+                else
+                    false
+            else
+                false
         | "axiom"
         | "ignore"
         | "consider" -> nameThenSeparator s
@@ -1071,19 +1095,25 @@ let private head: P<Head> =
 
             let leftAndPred =
                 if s.Peek() = '<' then
-                    s.Skip()
+                    let leftKind, opStr =
+                        if s.Peek 1 = '<' then
+                            s.Skip 2
+                            NewContext, "<<"
+                        else
+                            s.Skip 1
+                            OldContext, "<"
 
                     let r = (ws >>. formalModule) s
 
                     if r.Status = Ok then
-                        Result.Ok(elems, r.Result)
+                        Result.Ok(elems, leftKind, r.Result)
                     elif r.Status = Error then
-                        Result.Error(moduleExpected "the predecessor after `<`" s)
+                        Result.Error(moduleExpected $"the predecessor after `%s{opStr}`" s)
                     else
                         Result.Error(Reply(r.Status, r.Error))
                 else
                     match elems with
-                    | [ LModule m ] -> Result.Ok([], m)
+                    | [ LModule m ] -> Result.Ok([], OldContext, m)
                     | [ LAny ] ->
                         Result.Error(fatal Codes.Syntax "`*` can't be a predecessor; it's only allowed in a context" s)
                     | _ ->
@@ -1096,27 +1126,42 @@ let private head: P<Head> =
 
             match leftAndPred with
             | Result.Error reply -> reply
-            | Result.Ok(left, pred) ->
+            | Result.Ok(left, leftKind, pred) ->
                 if s.Peek() = '>' then
-                    s.Skip()
-                    let r = (ws >>. rightContext) s
+                    let rightOpPos = toPos s.Position
 
-                    if r.Status = Ok then
-                        Reply(
-                            { Left = left
-                              LeftKind = OldContext
-                              Pred = pred
-                              Right = r.Result
-                              RightKind = OldContext }
-                        )
-                    elif r.Status = Error then
-                        moduleExpected "a right context after `>`" s
+                    let rightKind, opStr =
+                        if s.Peek 1 = '>' then
+                            s.Skip 2
+                            NewContext, ">>"
+                        else
+                            s.Skip 1
+                            OldContext, ">"
+
+                    if leftKind = NewContext && rightKind = NewContext then
+                        fatalAt
+                            rightOpPos
+                            Codes.InvalidGroupOrSchedule
+                            "a rule head cannot use both `<<` and `>>` new-context operators"
                     else
-                        Reply(r.Status, r.Error)
+                        let r = (ws >>. rightContext) s
+
+                        if r.Status = Ok then
+                            Reply(
+                                { Left = left
+                                  LeftKind = leftKind
+                                  Pred = pred
+                                  Right = r.Result
+                                  RightKind = rightKind }
+                            )
+                        elif r.Status = Error then
+                            moduleExpected $"a right context after `%s{opStr}`" s
+                        else
+                            Reply(r.Status, r.Error)
                 else
                     Reply(
                         { Left = left
-                          LeftKind = OldContext
+                          LeftKind = leftKind
                           Pred = pred
                           Right = []
                           RightKind = OldContext }
@@ -1440,7 +1485,121 @@ and private stmt (kind: BlockKind) : P<Stmt> =
                 else
                     (stmtBlock kind "`produce_branch` body" |>> fun b -> ProduceBranchStmt(b, stmtPos)) s
         | "for_children" ->
-            fatalAt stmtPos Codes.InvalidForChildren "`for_children` is not supported yet"
+            if kind = FnBlockKind then
+                fatalAt
+                    stmtPos
+                    Codes.InvalidBlock
+                    "`for_children` is only allowed inside `-> do { ... }` production blocks"
+            elif kind = InterpBlockKind then
+                fatalAt
+                    stmtPos
+                    Codes.InvalidForChildren
+                    "`for_children` is not allowed inside `as do { ... }` interpretation blocks; it is only valid in `backward` production groups"
+            else
+                s.Skip 12
+                let w = ws s
+
+                if w.Status <> Ok then
+                    Reply(w.Status, w.Error)
+                else
+                    let openPos = toPos s.Position
+
+                    if s.Peek() <> '{' then
+                        fatalAt
+                            openPos
+                            Codes.InvalidForChildren
+                            $"expected `{{` to start `for_children`, got %s{describeHere s}"
+                    else
+                        s.Skip()
+                        let w1 = ws s
+
+                        if w1.Status <> Ok then
+                            Reply(w1.Status, w1.Error)
+                        elif s.Peek() = '}' then
+                            fatalAt openPos Codes.InvalidForChildren "`for_children` must have at least one arm"
+                        else
+                            let arms = ResizeArray<ChildArm>()
+                            let mutable err: Reply<Stmt> option = None
+
+                            while err.IsNone && s.Peek() <> '}' do
+                                if s.IsEndOfStream then
+                                    err <-
+                                        Some(
+                                            fatalAt
+                                                (toPos s.Position)
+                                                Codes.InvalidForChildren
+                                                $"unterminated `for_children` (missing `}}` to close `{{` at line %s{string openPos.Line})"
+                                        )
+                                else
+                                    let armPos = toPos s.Position
+
+                                    let patReply =
+                                        if s.Peek() = '*' then
+                                            s.Skip()
+                                            let wStar = ws s
+
+                                            if wStar.Status = Ok then
+                                                Reply(ChildAny armPos)
+                                            else
+                                                Reply(wStar.Status, wStar.Error)
+                                        else
+                                            let fr = formalModule s
+
+                                            if fr.Status = Ok then
+                                                Reply(ChildModule fr.Result)
+                                            elif fr.Status = FatalError then
+                                                Reply(FatalError, fr.Error)
+                                            else
+                                                fatalAt
+                                                    armPos
+                                                    Codes.InvalidForChildren
+                                                    $"expected a formal module pattern or `*` in `for_children` arm, got %s{describeHere s}"
+
+                                    if patReply.Status <> Ok then
+                                        err <- Some(Reply(patReply.Status, patReply.Error))
+                                    elif s.Peek() <> '=' || s.Peek 1 <> '>' then
+                                        err <-
+                                            Some(
+                                                fatalAt
+                                                    (toPos s.Position)
+                                                    Codes.InvalidForChildren
+                                                    $"expected `=>` after `for_children` arm pattern, got %s{describeHere s}"
+                                            )
+                                    else
+                                        s.Skip 2
+                                        let w2 = ws s
+
+                                        if w2.Status <> Ok then
+                                            err <- Some(Reply(w2.Status, w2.Error))
+                                        elif s.Peek() <> '{' then
+                                            err <-
+                                                Some(
+                                                    fatalAt
+                                                        (toPos s.Position)
+                                                        Codes.InvalidForChildren
+                                                        $"expected `{{` to start `for_children` arm body, got %s{describeHere s}"
+                                                )
+                                        else
+                                            let br = stmtBlock ProdBlockKind "`for_children` arm body" s
+
+                                            if br.Status <> Ok then
+                                                err <- Some(Reply(br.Status, br.Error))
+                                            else
+                                                arms.Add
+                                                    { Pattern = patReply.Result
+                                                      Body = br.Result
+                                                      Pos = armPos }
+
+                            match err with
+                            | Some r -> r
+                            | None ->
+                                s.Skip() // '}'
+                                let wEnd = ws s
+
+                                if wEnd.Status = Ok then
+                                    Reply(ForChildrenStmt(List.ofSeq arms, stmtPos))
+                                else
+                                    Reply(wEnd.Status, wEnd.Error)
         | _ ->
             let rr = identOrWild Use "a statement" s
 
@@ -2554,6 +2713,507 @@ let private axiomStatement: P<Item> =
     preludeKeyword "axiom"
     >>= fun p -> colonAfter "axiom" >>. actualString .>> semicolon |>> fun a -> Axiom(a, p)
 
+let rec private scheduleStmtBlock (what: string) : P<ScheduleStmt list> =
+    fun s ->
+        let openPos = toPos s.Position
+
+        if s.Peek() <> '{' then
+            fatalAt openPos Codes.InvalidGroupOrSchedule $"expected `{{` to start %s{what}, got %s{describeHere s}"
+        else
+            s.Skip()
+            let w = ws s
+
+            if w.Status <> Ok then
+                Reply(w.Status, w.Error)
+            elif s.Peek() = '}' then
+                fatalAt openPos Codes.InvalidGroupOrSchedule $"%s{what} cannot be empty"
+            else
+                let stmts = ResizeArray<ScheduleStmt>()
+                let mutable err: Reply<ScheduleStmt list> option = None
+
+                while err.IsNone && s.Peek() <> '}' do
+                    if s.IsEndOfStream then
+                        err <-
+                            Some(
+                                fatalAt
+                                    (toPos s.Position)
+                                    Codes.InvalidGroupOrSchedule
+                                    $"unterminated %s{what} (missing `}}` to close `{{` at line %s{string openPos.Line})"
+                            )
+                    else
+                        let sr = scheduleStmt s
+
+                        if sr.Status <> Ok then
+                            err <- Some(Reply(sr.Status, sr.Error))
+                        else
+                            stmts.Add sr.Result
+
+                match err with
+                | Some r -> r
+                | None ->
+                    s.Skip() // '}'
+                    let w2 = ws s
+                    if w2.Status = Ok then Reply(List.ofSeq stmts) else Reply(w2.Status, w2.Error)
+
+and private scheduleStmt: P<ScheduleStmt> =
+    fun s ->
+        let stmtPos = toPos s.Position
+
+        match peekName s with
+        | "run" ->
+            s.Skip 3
+            let w = ws s
+
+            if w.Status <> Ok then
+                Reply(w.Status, w.Error)
+            else
+                let nr = identOrWild Bind "a group name" s
+
+                if nr.Status = FatalError then
+                    Reply(FatalError, nr.Error)
+                elif nr.Status <> Ok then
+                    fatal Codes.InvalidGroupOrSchedule $"expected a group name after `run`, got %s{describeHere s}" s
+                else
+                    let gName, gNamePos = nr.Result
+
+                    if s.Peek() = ';' then
+                        s.Skip()
+                        let w2 = ws s
+                        if w2.Status = Ok then Reply(RunGroup(gName, gNamePos)) else Reply(w2.Status, w2.Error)
+                    elif s.IsEndOfStream || s.Peek() = '}' || nameLength s > 0 then
+                        fatal
+                            Codes.MissingSemicolon
+                            $"missing `;` after `run %s{gName}`? unexpected %s{describeHere s}"
+                            s
+                    else
+                        fatal
+                            Codes.InvalidGroupOrSchedule
+                            $"expected `;` after `run %s{gName}`, got %s{describeHere s}"
+                            s
+        | "repeat" ->
+            s.Skip 6
+            let w = ws s
+
+            if w.Status <> Ok then
+                Reply(w.Status, w.Error)
+            else
+                let cr = noRecExpr s
+
+                if cr.Status = FatalError then
+                    Reply(FatalError, cr.Error)
+                elif cr.Status <> Ok then
+                    fatal
+                        Codes.InvalidGroupOrSchedule
+                        $"expected a repeat count expression after `repeat`, got %s{describeHere s}"
+                        s
+                else
+                    let br = scheduleStmtBlock "`repeat` block in `schedule`" s
+
+                    if br.Status <> Ok then
+                        Reply(br.Status, br.Error)
+                    else
+                        Reply(RepeatBlock(cr.Result, br.Result, stmtPos))
+        | _ ->
+            fatalAt
+                stmtPos
+                Codes.InvalidGroupOrSchedule
+                $"expected `run` or `repeat` inside `schedule`, got %s{describeHere s}"
+
+let private scheduleStatement: P<Item> =
+    preludeKeyword "schedule"
+    >>= fun p ->
+        fun s ->
+            let openPos = toPos s.Position
+
+            if s.Peek() <> '{' then
+                fatalAt openPos Codes.InvalidGroupOrSchedule $"expected `{{` to start `schedule`, got %s{describeHere s}"
+            else
+                s.Skip()
+                let w = ws s
+
+                if w.Status <> Ok then
+                    Reply(w.Status, w.Error)
+                else
+                    let mutable initOpt: (ScheduleStmt list * Pos) option = None
+                    let mutable repeatOpt: (ScheduleStmt list * Pos) option = None
+                    let mutable finalizeOpt: (ScheduleStmt list * Pos) option = None
+                    let mutable err: Reply<Item> option = None
+
+                    while err.IsNone && s.Peek() <> '}' do
+                        if s.IsEndOfStream then
+                            err <-
+                                Some(
+                                    fatalAt
+                                        (toPos s.Position)
+                                        Codes.InvalidGroupOrSchedule
+                                        $"unterminated `schedule` block (missing `}}` to close `{{` at line %s{string openPos.Line})"
+                                )
+                        else
+                            let secPos = toPos s.Position
+
+                            match peekName s with
+                            | "init" ->
+                                s.Skip 4
+                                let w1 = ws s
+
+                                if w1.Status <> Ok then
+                                    err <- Some(Reply(w1.Status, w1.Error))
+                                else
+                                    match initOpt with
+                                    | Some(_, firstPos) ->
+                                        err <-
+                                            Some(
+                                                fatalAt
+                                                    secPos
+                                                    Codes.DuplicateDeclaration
+                                                    $"duplicate `init` block in `schedule` (already defined at line %s{string firstPos.Line})"
+                                            )
+                                    | None when repeatOpt.IsSome || finalizeOpt.IsSome ->
+                                        err <-
+                                            Some(
+                                                fatalAt
+                                                    secPos
+                                                    Codes.InvalidGroupOrSchedule
+                                                    "`init` block must appear before `repeat derivations` and `finalize` in `schedule`"
+                                            )
+                                    | None ->
+                                        let br = scheduleStmtBlock "`init` block in `schedule`" s
+
+                                        if br.Status <> Ok then
+                                            err <- Some(Reply(br.Status, br.Error))
+                                        else
+                                            initOpt <- Some(br.Result, secPos)
+                            | "repeat" ->
+                                s.Skip 6
+                                let w1 = ws s
+
+                                if w1.Status <> Ok then
+                                    err <- Some(Reply(w1.Status, w1.Error))
+                                elif peekName s <> "derivations" then
+                                    err <-
+                                        Some(
+                                            fatalAt
+                                                (toPos s.Position)
+                                                Codes.InvalidGroupOrSchedule
+                                                $"expected `derivations` after `repeat` at top level of `schedule`, got %s{describeHere s}"
+                                        )
+                                else
+                                    s.Skip 11
+                                    let w2 = ws s
+
+                                    if w2.Status <> Ok then
+                                        err <- Some(Reply(w2.Status, w2.Error))
+                                    else
+                                        match repeatOpt with
+                                        | Some(_, firstPos) ->
+                                            err <-
+                                                Some(
+                                                    fatalAt
+                                                        secPos
+                                                        Codes.DuplicateDeclaration
+                                                        $"duplicate `repeat derivations` block in `schedule` (already defined at line %s{string firstPos.Line})"
+                                                )
+                                        | None when finalizeOpt.IsSome ->
+                                            err <-
+                                                Some(
+                                                    fatalAt
+                                                        secPos
+                                                        Codes.InvalidGroupOrSchedule
+                                                        "`repeat derivations` block must appear before `finalize` in `schedule`"
+                                                )
+                                        | None ->
+                                            let br = scheduleStmtBlock "`repeat derivations` block in `schedule`" s
+
+                                            if br.Status <> Ok then
+                                                err <- Some(Reply(br.Status, br.Error))
+                                            else
+                                                repeatOpt <- Some(br.Result, secPos)
+                            | "finalize" ->
+                                s.Skip 8
+                                let w1 = ws s
+
+                                if w1.Status <> Ok then
+                                    err <- Some(Reply(w1.Status, w1.Error))
+                                else
+                                    match finalizeOpt with
+                                    | Some(_, firstPos) ->
+                                        err <-
+                                            Some(
+                                                fatalAt
+                                                    secPos
+                                                    Codes.DuplicateDeclaration
+                                                    $"duplicate `finalize` block in `schedule` (already defined at line %s{string firstPos.Line})"
+                                            )
+                                    | None when repeatOpt.IsNone ->
+                                        err <-
+                                            Some(
+                                                fatalAt
+                                                    secPos
+                                                    Codes.InvalidGroupOrSchedule
+                                                    "`finalize` block must appear after `repeat derivations` in `schedule`"
+                                            )
+                                    | None ->
+                                        let br = scheduleStmtBlock "`finalize` block in `schedule`" s
+
+                                        if br.Status <> Ok then
+                                            err <- Some(Reply(br.Status, br.Error))
+                                        else
+                                            finalizeOpt <- Some(br.Result, secPos)
+                            | _ ->
+                                err <-
+                                    Some(
+                                        fatalAt
+                                            secPos
+                                            Codes.InvalidGroupOrSchedule
+                                            $"expected `init`, `repeat derivations`, or `finalize` inside `schedule`, got %s{describeHere s}"
+                                    )
+
+                    match err with
+                    | Some r -> r
+                    | None ->
+                        match repeatOpt with
+                        | None ->
+                            fatalAt
+                                openPos
+                                Codes.InvalidGroupOrSchedule
+                                "`schedule` block requires a `repeat derivations { ... }` section"
+                        | Some(repStmts, _) ->
+                            s.Skip() // '}'
+                            let wEnd = ws s
+
+                            if wEnd.Status = Ok then
+                                Reply(
+                                    Schedule
+                                        { Init = initOpt |> Option.map fst
+                                          RepeatDerivations = repStmts
+                                          Finalize = finalizeOpt |> Option.map fst
+                                          Pos = p }
+                                )
+                            else
+                                Reply(wEnd.Status, wEnd.Error)
+
+let private groupFilterIgnore: P<GroupFilter> =
+    preludeKeyword "ignore"
+    >>= fun p ->
+        colonAfter "ignore" >>. many (listedName "brackets can't be ignored") .>> semicolon
+        >>= fun names _ ->
+            if names.IsEmpty then
+                fatalAt p Codes.EmptyIgnore "`ignore:` needs at least one module; leave it out if nothing is ignored"
+            else
+                Reply(GroupIgnore(names, p))
+
+let private groupFilterConsider: P<GroupFilter> =
+    preludeKeyword "consider"
+    >>= fun p ->
+        colonAfter "consider"
+        >>. many (listedName "brackets always exist during context matching; they can't be listed in `consider:`")
+        .>> semicolon
+        >>= fun names _ ->
+            if names.IsEmpty then
+                fatalAt
+                    p
+                    Codes.EmptyConsider
+                    "`consider:` needs at least one module; leave it out to consider every module"
+            else
+                Reply(GroupConsider(names, p))
+
+let private groupStatement: P<Item> =
+    preludeKeyword "group"
+    >>= fun p ->
+        fun s ->
+            let nr = identOrWild Bind "a group name" s
+
+            if nr.Status = FatalError then
+                Reply(FatalError, nr.Error)
+            elif nr.Status <> Ok then
+                fatal Codes.InvalidGroupOrSchedule $"expected a group name after `group`, got %s{describeHere s}" s
+            else
+                let gName, gNamePos = nr.Result
+
+                let dirRes =
+                    if s.Peek() = '{' then
+                        Result.Ok Forward
+                    else
+                        match peekName s with
+                        | "forward" ->
+                            s.Skip 7
+                            let w = ws s
+                            if w.Status = Ok then Result.Ok Forward else Result.Error(Reply(w.Status, w.Error))
+                        | "backward" ->
+                            s.Skip 8
+                            let w = ws s
+                            if w.Status = Ok then Result.Ok Backward else Result.Error(Reply(w.Status, w.Error))
+                        | _ ->
+                            Result.Error(
+                                fatal
+                                    Codes.InvalidGroupOrSchedule
+                                    $"expected `forward`, `backward`, or `{{` after `group %s{gName}`, got %s{describeHere s}"
+                                    s
+                            )
+
+                match dirRes with
+                | Result.Error r -> r
+                | Result.Ok dir ->
+                    let openPos = toPos s.Position
+
+                    if s.Peek() <> '{' then
+                        fatalAt
+                            openPos
+                            Codes.InvalidGroupOrSchedule
+                            $"expected `{{` to start `group %s{gName}`, got %s{describeHere s}"
+                    else
+                        s.Skip()
+                        let w1 = ws s
+
+                        if w1.Status <> Ok then
+                            Reply(w1.Status, w1.Error)
+                        else
+                            let mutable filter: GroupFilter option = None
+                            let rules = ResizeArray<Rule>()
+                            let mutable err: Reply<Item> option = None
+
+                            while err.IsNone && s.Peek() <> '}' do
+                                if s.IsEndOfStream then
+                                    err <-
+                                        Some(
+                                            fatalAt
+                                                (toPos s.Position)
+                                                Codes.InvalidGroupOrSchedule
+                                                $"unterminated `group %s{gName}` (missing `}}` to close `{{` at line %s{string openPos.Line})"
+                                        )
+                                else
+                                    let nextName = peekName s
+                                    let itemPos = toPos s.Position
+
+                                    if nextName = "ignore" then
+                                        let fr = groupFilterIgnore s
+
+                                        if fr.Status <> Ok then
+                                            err <- Some(Reply(fr.Status, fr.Error))
+                                        else
+                                            match filter with
+                                            | Some(GroupIgnore(_, firstPos)) ->
+                                                err <-
+                                                    Some(
+                                                        fatalAt
+                                                            itemPos
+                                                            Codes.DuplicateIgnore
+                                                            $"there is already an `ignore:` list in `group %s{gName}` (line %s{string firstPos.Line})"
+                                                    )
+                                            | Some(GroupConsider(_, otherPos)) ->
+                                                err <-
+                                                    Some(
+                                                        fatalAt
+                                                            itemPos
+                                                            Codes.IgnoreAndConsider
+                                                            $"`group %s{gName}` can't have both `ignore:` and `consider:`; there is already a `consider:` list (line %s{string otherPos.Line})"
+                                                    )
+                                            | None when rules.Count > 0 ->
+                                                err <-
+                                                    Some(
+                                                        fatalAt
+                                                            itemPos
+                                                            Codes.InvalidGroupOrSchedule
+                                                            $"`ignore:` in `group %s{gName}` must appear before its production rules"
+                                                    )
+                                            | None -> filter <- Some fr.Result
+                                    elif nextName = "consider" then
+                                        let fr = groupFilterConsider s
+
+                                        if fr.Status <> Ok then
+                                            err <- Some(Reply(fr.Status, fr.Error))
+                                        else
+                                            match filter with
+                                            | Some(GroupConsider(_, firstPos)) ->
+                                                err <-
+                                                    Some(
+                                                        fatalAt
+                                                            itemPos
+                                                            Codes.DuplicateConsider
+                                                            $"there is already a `consider:` list in `group %s{gName}` (line %s{string firstPos.Line})"
+                                                    )
+                                            | Some(GroupIgnore(_, otherPos)) ->
+                                                err <-
+                                                    Some(
+                                                        fatalAt
+                                                            itemPos
+                                                            Codes.IgnoreAndConsider
+                                                            $"`group %s{gName}` can't have both `ignore:` and `consider:`; there is already an `ignore:` list (line %s{string otherPos.Line})"
+                                                    )
+                                            | None when rules.Count > 0 ->
+                                                err <-
+                                                    Some(
+                                                        fatalAt
+                                                            itemPos
+                                                            Codes.InvalidGroupOrSchedule
+                                                            $"`consider:` in `group %s{gName}` must appear before its production rules"
+                                                    )
+                                            | None -> filter <- Some fr.Result
+                                    elif declKeywords.Contains nextName then
+                                        let rr = preludeKeyword nextName s
+
+                                        if rr.Status = FatalError then
+                                            err <- Some(Reply(FatalError, rr.Error))
+                                        else
+                                            err <-
+                                                Some(
+                                                    fatalAt
+                                                        itemPos
+                                                        Codes.InvalidGroupOrSchedule
+                                                        $"`%s{nextName}` declaration is not allowed inside `group %s{gName}`"
+                                                )
+                                    else
+                                        let rr = rule s
+
+                                        if rr.Status <> Ok then
+                                            err <- Some(Reply(rr.Status, rr.Error))
+                                        else
+                                            match rr.Result with
+                                            | RuleItem(Production _ as prod) -> rules.Add prod
+                                            | RuleItem(Interpretation(_, _, pos)) ->
+                                                err <-
+                                                    Some(
+                                                        fatalAt
+                                                            pos
+                                                            Codes.InvalidGroupOrSchedule
+                                                            $"interpretation rules (`as`) are not allowed inside `group %s{gName}`; place them at top level"
+                                                    )
+                                            | TimedRuleItem tr ->
+                                                err <-
+                                                    Some(
+                                                        fatalAt
+                                                            tr.Pos
+                                                            Codes.InvalidGroupOrSchedule
+                                                            $"timed `at` productions are not allowed inside `group %s{gName}`"
+                                                    )
+                                            | _ ->
+                                                err <-
+                                                    Some(
+                                                        fatalAt
+                                                            itemPos
+                                                            Codes.InvalidGroupOrSchedule
+                                                            $"only production rules (`->`) are allowed inside `group %s{gName}`"
+                                                    )
+
+                            match err with
+                            | Some r -> r
+                            | None ->
+                                s.Skip() // '}'
+                                let wEnd = ws s
+
+                                if wEnd.Status = Ok then
+                                    Reply(
+                                        Group
+                                            { Name = gName
+                                              NamePos = gNamePos
+                                              Dir = dir
+                                              Filter = filter
+                                              Rules = List.ofSeq rules
+                                              Pos = p }
+                                    )
+                                else
+                                    Reply(wEnd.Status, wEnd.Error)
+
 // File ------------------------------------------------------------------------
 
 /// A prelude statement or a rule. Their order is checked later (A.3).
@@ -2567,10 +3227,12 @@ let private item: P<Item> =
         | "module" -> moduleStatement s
         | "curve" -> curveStatement s
         | "contour" -> contourStatement s
+        | "schedule" -> scheduleStatement s
         | "include" -> includeStatement s
         | "ignore" -> ignoreStatement s
         | "consider" -> considerStatement s
         | "axiom" -> axiomStatement s
+        | "group" -> groupStatement s
         | _ -> rule s
 
 let private file: P<File> = skipTrivia >>. manyTill item eof
