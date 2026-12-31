@@ -3,6 +3,7 @@ module RubberPlant.Derivation
 
 open System.Collections.Generic
 open RubberPlant.Model
+open RubberPlant.Spline
 open RubberPlant.LString
 open RubberPlant.Rng
 
@@ -160,6 +161,7 @@ let private matchRight (s: Subject) (right: CRight list) (i: int) (binds: float[
 /// Picks the successor of a non-block rule whose head matched, or None if no branch
 /// fires (every guard false and no `else`).
 let private choose
+    (curves: CurveDef[])
     (fns: CFn[])
     (body: Body)
     (binds: float[])
@@ -177,7 +179,7 @@ let private choose
             let g, succ = rest.Head
             rest <- rest.Tail
 
-            if Eval.isTrue (Eval.evalExpr fns binds &iters &rng g) then
+            if Eval.isTrue (Eval.evalExpr curves fns binds &iters &rng g) then
                 fired <- Some succ
 
         Option.orElse elseB fired
@@ -188,7 +190,7 @@ let private choose
             match b.Guard with
             | None -> eligible.Add b
             | Some g ->
-                if Eval.isTrue (Eval.evalExpr fns binds &iters &rng g) then
+                if Eval.isTrue (Eval.evalExpr curves fns binds &iters &rng g) then
                     eligible.Add b
 
         if eligible.Count = 0 then
@@ -198,7 +200,7 @@ let private choose
             let mutable maxWeight = 0.0
 
             for b in eligible do
-                let w = Eval.evalExpr fns binds &iters &rng b.Weight
+                let w = Eval.evalExpr curves fns binds &iters &rng b.Weight
 
                 if w < 0.0 || System.Double.IsInfinity w then
                     raise (
@@ -264,6 +266,7 @@ let private checkLimit (maxModules: int option) (count: int) (stage: string) =
     | _ -> ()
 
 let private emit
+    (curves: CurveDef[])
     (fns: CFn[])
     (addSym: Sym -> unit)
     (ensureRoom: unit -> unit)
@@ -279,7 +282,7 @@ let private emit
         | TPush -> addSym Push
         | TPop -> addSym Pop
         | TCut -> addSym Cut
-        | TMod(name, args) -> addSym (Mod(name, Eval.evalSymArgs fns binds &iters &rng args))
+        | TMod(name, args) -> addSym (Mod(name, Eval.evalSymArgs curves fns binds &iters &rng args))
 
 let private symEqual (a: Sym) (b: Sym) =
     match a, b with
@@ -337,6 +340,7 @@ let private hasQuery (str: LString) =
 /// the derived string and counts the post-`as` virtual string length against `maxModules`.
 let private populateQueries
     (kctx: Turtle.KinematicContext)
+    (curves: CurveDef[])
     (fns: CFn[])
     (interpIndex: RuleIndex option)
     (context: ContextFilter)
@@ -469,6 +473,7 @@ let private populateQueries
 
                                     let blockFired =
                                         Eval.execRuleBlock
+                                            curves
                                             fns
                                             binds
                                             &iters
@@ -486,7 +491,7 @@ let private populateQueries
                                         for sym in buf do
                                             stepSym sym
                                 | _ ->
-                                    match choose fns rule.Body binds &iters &ruleRng with
+                                    match choose curves fns rule.Body binds &iters &ruleRng with
                                     | Some succ ->
                                         fired <- true
 
@@ -501,7 +506,7 @@ let private populateQueries
                                                 | TMod(tName, tArgs) ->
                                                     Mod(
                                                         tName,
-                                                        Eval.evalSymArgs fns binds &iters &ruleRng tArgs
+                                                        Eval.evalSymArgs curves fns binds &iters &ruleRng tArgs
                                                     )
 
                                             stepSym sym
@@ -536,6 +541,7 @@ let private populateQueries
 /// `%` cut occurred on this pass, and (when `trackQueries`) whether the output
 /// contains any `?P`/`?H` query module.
 let private rewrite
+    (curves: CurveDef[])
     (fns: CFn[])
     (index: RuleIndex)
     (context: ContextFilter)
@@ -648,6 +654,7 @@ let private rewrite
                             | Block stmts ->
                                 let blockFired =
                                     Eval.execRuleBlock
+                                        curves
                                         fns
                                         binds
                                         &iters
@@ -666,9 +673,9 @@ let private rewrite
                                     | ValueSome cs -> cs[indexed.Index] <- cs[indexed.Index] + 1L
                                     | ValueNone -> ()
                             | _ ->
-                                match choose fns rule.Body binds &iters &rng with
+                                match choose curves fns rule.Body binds &iters &rng with
                                 | Some succ ->
-                                    emit fns emitSym ensureRoom succ binds &iters &rng
+                                    emit curves fns emitSym ensureRoom succ binds &iters &rng
                                     fired <- true
                                     anyChanged <- true
 
@@ -733,6 +740,7 @@ let private deriveCore
             current <-
                 populateQueries
                     (getKctx ())
+                    model.Curves
                     model.Functions
                     interpIndex
                     model.Context
@@ -749,6 +757,7 @@ let private deriveCore
 
             let struct (rewritten, rng', anyChanged, hasQueryOut) =
                 rewrite
+                    model.Curves
                     model.Functions
                     index
                     model.Context
@@ -765,6 +774,7 @@ let private deriveCore
                 if model.HasQueries && anyChanged && hasQueryOut then
                     populateQueries
                         (getKctx ())
+                        model.Curves
                         model.Functions
                         interpIndex
                         model.Context
@@ -841,6 +851,7 @@ let interpretWith (limits: Limits) (model: Model) (derived: LString) : Result<LS
             // Interpretation rules have no weights, so the generator is never used.
             let struct (drawing, _, _, _) =
                 rewrite
+                    model.Curves
                     model.Functions
                     index
                     model.Context

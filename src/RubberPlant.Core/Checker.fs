@@ -5,6 +5,7 @@ module RubberPlant.Checker
 open System.Collections.Generic
 open RubberPlant.Ast
 open RubberPlant.Model
+open RubberPlant.Spline
 open RubberPlant.LString
 open RubberPlant.Geometry
 
@@ -28,7 +29,9 @@ let turtleNames =
       "ContourCup"
       "ContourV"
       "ScaleContour"
-      "ContourSides" ]
+      "ContourSides"
+      "Contour"
+      "ContourBlend" ]
 
 let private turtleNameSet = set turtleNames
 
@@ -174,6 +177,10 @@ type private Context =
       AllRecords: Dictionary<string, Pos>
       /// All `module` declarations in the file, with their name position.
       AllModuleDecls: Dictionary<string, Pos>
+      /// All `curve` declarations in the file, with their name position.
+      AllCurves: Dictionary<string, Pos>
+      /// All `contour` declarations in the file, with their name position.
+      AllContours: Dictionary<string, Pos>
       /// All `include` surface names in the file, with their name position.
       AllIncludes: Dictionary<string, Pos>
       Diags: ResizeArray<Diagnostic>
@@ -205,7 +212,10 @@ type private CheckEnv =
       ModuleSchemas: Map<string, ModuleSchema>
       Defines: Map<string, RType * float[]>
       FnEnv: Map<string, int>
-      FnBuf: CFn[] }
+      FnBuf: CFn[]
+      CurveEnv: Map<string, int>
+      CurveBuf: CurveDef[]
+      ContourEnv: Map<string, CustomContourData> }
 
 let private slotCountOf (records: ResizeArray<RecordSchema>) (ty: RType) : int =
     match ty with
@@ -225,7 +235,7 @@ let private zeroExprOf (records: ResizeArray<RecordSchema>) (ty: RType) : CExpr 
     | TVec3 -> CConst [| 0.0; 0.0; 0.0 |]
     | TRecord id -> CConst(Array.zeroCreate records[id].SlotCount)
 
-let rec private exprCallsInvalidFn (fnValid: ResizeArray<bool>) (e: CExpr) : bool =
+let rec private exprHasInvalidRef (fnValid: ResizeArray<bool>) (curveValid: ResizeArray<bool>) (e: CExpr) : bool =
     match e with
     | CNum _
     | CConst _
@@ -235,9 +245,10 @@ let rec private exprCallsInvalidFn (fnValid: ResizeArray<bool>) (e: CExpr) : boo
     | CVec3Neg target
     | CVec3Length target
     | CVec3Normalize target
-    | CCurveCall(_, target)
     | CNeg target
-    | CNot target -> exprCallsInvalidFn fnValid target
+    | CNot target -> exprHasInvalidRef fnValid curveValid target
+    | CCurveCall(curveIdx, target) ->
+        not curveValid[curveIdx] || exprHasInvalidRef fnValid curveValid target
     | CVec3Bin(_, a, b)
     | CVec3Scale(_, a, b)
     | CVec3Div(a, b)
@@ -245,48 +256,50 @@ let rec private exprCallsInvalidFn (fnValid: ResizeArray<bool>) (e: CExpr) : boo
     | CVec3Cross(a, b)
     | CRand(a, b)
     | CRandn(a, b)
-    | CBin(_, a, b) -> exprCallsInvalidFn fnValid a || exprCallsInvalidFn fnValid b
+    | CBin(_, a, b) -> exprHasInvalidRef fnValid curveValid a || exprHasInvalidRef fnValid curveValid b
     | CVec3(a, b, c)
     | CVec3RotateAxis(a, b, c)
     | CVec3Lerp(a, b, c) ->
-        exprCallsInvalidFn fnValid a
-        || exprCallsInvalidFn fnValid b
-        || exprCallsInvalidFn fnValid c
-    | CRecordLit(_, inits) -> inits |> Array.exists (fun (_, _, ex) -> exprCallsInvalidFn fnValid ex)
+        exprHasInvalidRef fnValid curveValid a
+        || exprHasInvalidRef fnValid curveValid b
+        || exprHasInvalidRef fnValid curveValid c
+    | CRecordLit(_, inits) -> inits |> Array.exists (fun (_, _, ex) -> exprHasInvalidRef fnValid curveValid ex)
     | CRecordWith(baseExpr, _, updates) ->
-        exprCallsInvalidFn fnValid baseExpr
-        || (updates |> Array.exists (fun (_, _, ex) -> exprCallsInvalidFn fnValid ex))
+        exprHasInvalidRef fnValid curveValid baseExpr
+        || (updates |> Array.exists (fun (_, _, ex) -> exprHasInvalidRef fnValid curveValid ex))
     | CIfExpr(branches, elseBranch, _) ->
         (branches
-         |> Array.exists (fun (c, b) -> exprCallsInvalidFn fnValid c || exprCallsInvalidFn fnValid b))
-        || exprCallsInvalidFn fnValid elseBranch
-    | CCall(_, args) -> args |> Array.exists (exprCallsInvalidFn fnValid)
+         |> Array.exists (fun (c, b) ->
+             exprHasInvalidRef fnValid curveValid c || exprHasInvalidRef fnValid curveValid b))
+        || exprHasInvalidRef fnValid curveValid elseBranch
+    | CCall(_, args) -> args |> Array.exists (exprHasInvalidRef fnValid curveValid)
     | CUserCall(fnIdx, _, args) ->
-        not fnValid[fnIdx] || (args |> Array.exists (exprCallsInvalidFn fnValid))
+        not fnValid[fnIdx] || (args |> Array.exists (exprHasInvalidRef fnValid curveValid))
 
-let rec private stmtsCallInvalidFn (fnValid: ResizeArray<bool>) (stmts: CStmt[]) : bool =
+let rec private stmtsHaveInvalidRef (fnValid: ResizeArray<bool>) (curveValid: ResizeArray<bool>) (stmts: CStmt[]) : bool =
     stmts
     |> Array.exists (function
         | CSLocalInit(_, _, ex)
         | CSAssign(_, _, _, ex)
-        | CSReturn ex -> exprCallsInvalidFn fnValid ex
+        | CSReturn ex -> exprHasInvalidRef fnValid curveValid ex
         | CSIf(branches, elseBranch) ->
             (branches
-             |> Array.exists (fun (c, b) -> exprCallsInvalidFn fnValid c || stmtsCallInvalidFn fnValid b))
-            || (elseBranch |> Option.exists (stmtsCallInvalidFn fnValid))
+             |> Array.exists (fun (c, b) ->
+                 exprHasInvalidRef fnValid curveValid c || stmtsHaveInvalidRef fnValid curveValid b))
+            || (elseBranch |> Option.exists (stmtsHaveInvalidRef fnValid curveValid))
         | CSFor(_, s, e, body) ->
-            exprCallsInvalidFn fnValid s
-            || exprCallsInvalidFn fnValid e
-            || stmtsCallInvalidFn fnValid body
+            exprHasInvalidRef fnValid curveValid s
+            || exprHasInvalidRef fnValid curveValid e
+            || stmtsHaveInvalidRef fnValid curveValid body
         | CSProduce succ ->
             succ
             |> Array.exists (function
-                | TMod(_, args) -> args |> Array.exists (exprCallsInvalidFn fnValid)
+                | TMod(_, args) -> args |> Array.exists (exprHasInvalidRef fnValid curveValid)
                 | TPush
                 | TPop
                 | TCut -> false)
-        | CSProduceBranch body -> stmtsCallInvalidFn fnValid body
-        | CSForChildren arms -> arms |> Array.exists (fun a -> stmtsCallInvalidFn fnValid a.Body)
+        | CSProduceBranch body -> stmtsHaveInvalidRef fnValid curveValid body
+        | CSForChildren arms -> arms |> Array.exists (fun a -> stmtsHaveInvalidRef fnValid curveValid a.Body)
         | CSBreak
         | CSContinue -> false)
 
@@ -355,6 +368,16 @@ let private checkLocalNamespaceClash (ctx: Context) (role: string) (name: string
                 Codes.NamespaceClash
                 pos
                 $"`%s{name}` is used as a `record` (line %s{string (ctx.AllRecords[name].Line)}) and as a %s{role} (line %s{string pos.Line})"
+        elif ctx.AllCurves.ContainsKey name then
+            ctx.Error
+                Codes.NamespaceClash
+                pos
+                $"`%s{name}` is used as a `curve` (line %s{string (ctx.AllCurves[name].Line)}) and as a %s{role} (line %s{string pos.Line})"
+        elif ctx.AllContours.ContainsKey name then
+            ctx.Error
+                Codes.NamespaceClash
+                pos
+                $"`%s{name}` is used as a `contour` (line %s{string (ctx.AllContours[name].Line)}) and as a %s{role} (line %s{string pos.Line})"
         elif Builtins.isBuiltin name then
             ctx.Error Codes.NamespaceClash pos $"`%s{name}` is a built-in function and can't be a %s{role}"
 
@@ -398,6 +421,16 @@ let rec private resolveExpr
                     Codes.NotAValue
                     pos
                     $"`%s{name}` is a record type, not a value; construct it with `%s{name} {{ ... }}`"
+            elif ctx.AllCurves.ContainsKey name then
+                ctx.Error
+                    Codes.NotAValue
+                    pos
+                    $"`%s{name}` is a curve; call it with one argument, e.g. `%s{name}(x)`"
+            elif ctx.AllContours.ContainsKey name then
+                ctx.Error
+                    Codes.NotAValue
+                    pos
+                    $"`%s{name}` is a contour, not a value; pass it to `Contour(%s{name})` or `ContourBlend(...)`"
             elif ctx.Modules.ContainsKey name then
                 ctx.Error Codes.NotAValue pos $"`%s{name}` is a module, not a value"
             elif Builtins.isBuiltin name then
@@ -789,38 +822,64 @@ let rec private resolveExpr
                              CConst(Array.zeroCreate retW)),
                         fn.ReturnType
                 | None ->
-                    match currentFn with
-                    | Some cur when cur = name ->
-                        ctx.Error Codes.FnUsedBeforeDefinition pos $"`%s{name}` cannot call itself recursively"
-                    | _ ->
-                        match ctx.AllFns.TryGetValue name with
-                        | true, defPos ->
-                            ctx.Error
-                                Codes.FnUsedBeforeDefinition
-                                pos
-                                $"`%s{name}` is used before its definition (line %s{string defPos.Line})"
-                        | false, _ ->
-                            if ctx.AllRecords.ContainsKey name then
+                    match env.CurveEnv.TryFind name with
+                    | Some curveIdx ->
+                        if checkArity 1 && checkArgTypes [| TFloat |] then
+                            CCurveCall(curveIdx, cargs[0]), TFloat
+                        else
+                            CNum 0.0, TFloat
+                    | None ->
+                        match currentFn with
+                        | Some cur when cur = name ->
+                            ctx.Error Codes.FnUsedBeforeDefinition pos $"`%s{name}` cannot call itself recursively"
+                        | _ ->
+                            match ctx.AllFns.TryGetValue name with
+                            | true, defPos ->
                                 ctx.Error
-                                    Codes.UnknownFunction
+                                    Codes.FnUsedBeforeDefinition
                                     pos
-                                    $"`%s{name}` is a record type, not a function; use named construction `%s{name} {{ ... }}`"
-                            elif
-                                locals.ContainsKey name
-                                || env.Defines.ContainsKey name
-                                || ctx.AllDefines.ContainsKey name
-                                || ctx.Modules.ContainsKey name
-                            then
-                                ctx.Error Codes.UnknownFunction pos $"`%s{name}` is not a function"
-                            else
-                                ctx.Error Codes.UnknownFunction pos $"unknown function `%s{name}`"
+                                    $"`%s{name}` is used before its definition (line %s{string defPos.Line})"
+                            | false, _ ->
+                                match ctx.AllCurves.TryGetValue name with
+                                | true, defPos ->
+                                    ctx.Error
+                                        Codes.UsedBeforeDefinition
+                                        pos
+                                        $"curve `%s{name}` is used before its definition (line %s{string defPos.Line})"
+                                | false, _ ->
+                                    if ctx.AllContours.ContainsKey name then
+                                        ctx.Error
+                                            Codes.UnknownFunction
+                                            pos
+                                            $"`%s{name}` is a contour, not a function; use `Contour(%s{name})`"
+                                    elif ctx.AllRecords.ContainsKey name then
+                                        ctx.Error
+                                            Codes.UnknownFunction
+                                            pos
+                                            $"`%s{name}` is a record type, not a function; use named construction `%s{name} {{ ... }}`"
+                                    elif
+                                        locals.ContainsKey name
+                                        || env.Defines.ContainsKey name
+                                        || ctx.AllDefines.ContainsKey name
+                                        || ctx.Modules.ContainsKey name
+                                    then
+                                        ctx.Error Codes.UnknownFunction pos $"`%s{name}` is not a function"
+                                    else
+                                        ctx.Error Codes.UnknownFunction pos $"unknown function `%s{name}`"
 
-                    CNum 0.0, TFloat
+                        CNum 0.0, TFloat
 
 /// Evaluates a constant scalar expression (prelude values).
-let private evalConstFloat (ctx: Context) (fns: CFn[]) (pos: Pos) (what: string) (e: CExpr) : float option =
+let private evalConstFloat
+    (ctx: Context)
+    (curves: CurveDef[])
+    (fns: CFn[])
+    (pos: Pos)
+    (what: string)
+    (e: CExpr)
+    : float option =
     try
-        Some(Eval.eval fns [||] e)
+        Some(Eval.evalWithCurves curves fns [||] e)
     with Eval.EvalError(code, msg) ->
         ctx.Error code pos $"in %s{what}: %s{msg}"
         None
@@ -828,6 +887,7 @@ let private evalConstFloat (ctx: Context) (fns: CFn[]) (pos: Pos) (what: string)
 /// Evaluates a constant expression (`float`, `Vec3`, or `record`) into `dst[dstOffset..]`.
 let private evalConstInto
     (ctx: Context)
+    (curves: CurveDef[])
     (fns: CFn[])
     (pos: Pos)
     (what: string)
@@ -836,11 +896,104 @@ let private evalConstInto
     (e: CExpr)
     : bool =
     try
-        Eval.evalConstInto fns dst dstOffset e
+        Eval.evalConstInto curves fns dst dstOffset e
         true
     with Eval.EvalError(code, msg) ->
         ctx.Error code pos $"in %s{what}: %s{msg}"
         false
+
+/// Resolves a contour identifier argument inside `Contour(name)` or `ContourBlend(c1, c2, t)` (`v1.0-P1` §6.2).
+let private resolveContourArg
+    (ctx: Context)
+    (env: CheckEnv)
+    (sitePos: Pos)
+    (modName: string)
+    (arg: Expr)
+    : CustomContourData option =
+    match arg with
+    | Ident(cName, cPos) ->
+        match env.ContourEnv.TryFind cName with
+        | Some cData -> Some cData
+        | None ->
+            match ctx.AllContours.TryGetValue cName with
+            | true, defPos ->
+                ctx.Error
+                    Codes.UsedBeforeDefinition
+                    cPos
+                    $"contour `%s{cName}` is used before its definition (line %s{string defPos.Line})"
+            | false, _ ->
+                ctx.Error
+                    Codes.InvalidContour
+                    cPos
+                    $"`%s{modName}` expects a declared `contour` name, got `%s{cName}`"
+
+            None
+    | _ ->
+        ctx.Error Codes.InvalidContour (exprPos sitePos arg) $"`%s{modName}` expects a `contour` identifier name"
+        None
+
+/// Validates and lowers `Contour(name)` or `ContourBlend(c1, c2, t)` (`v1.0-P1` §6.2).
+/// Returns `Some (cargs, tExprOpt)` when `m` is `Contour` or `ContourBlend`, else `None`.
+let private compileContourModule
+    (ctx: Context)
+    (env: CheckEnv)
+    (allowRand: bool)
+    (locals: Map<string, LocalBinding>)
+    (m: ActualModule)
+    : (CExpr[] * (CExpr * bool) option) option =
+    if m.Name = "Contour" then
+        if m.Args.Length <> 1 then
+            ctx.Error
+                Codes.InvalidContour
+                m.Pos
+                $"`Contour` expects 1 contour name argument, got %s{string m.Args.Length}"
+
+            Some([| CNum 0.0 |], None)
+        else
+            let cOpt = resolveContourArg ctx env m.Pos "Contour" m.Args[0]
+            let id = cOpt |> Option.map (fun c -> float c.Id) |> Option.defaultValue 0.0
+            Some([| CNum id |], None)
+    elif m.Name = "ContourBlend" then
+        if m.Args.Length <> 3 then
+            ctx.Error
+                Codes.InvalidContour
+                m.Pos
+                $"`ContourBlend` expects 3 arguments `(c1, c2, t)`, got %s{string m.Args.Length}"
+
+            Some([| CNum 0.0; CNum 0.0; CNum 0.0 |], None)
+        else
+            let c1Opt = resolveContourArg ctx env m.Pos "ContourBlend" m.Args[0]
+            let c2Opt = resolveContourArg ctx env m.Pos "ContourBlend" m.Args[1]
+
+            match c1Opt, c2Opt with
+            | Some c1, Some c2 when c1.Closed <> c2.Closed ->
+                let k1 = if c1.Closed then "closed" else "open"
+                let k2 = if c2.Closed then "closed" else "open"
+
+                ctx.Error
+                    Codes.InvalidContour
+                    m.Pos
+                    $"`ContourBlend` cannot blend %s{k1} contour `%s{c1.Name}` with %s{k2} contour `%s{c2.Name}`"
+            | _ -> ()
+
+            let errsBefore = ctx.ErrorCount
+            let ct, tTy = resolveExpr ctx env None allowRand locals m.Pos m.Args[2]
+            let tOk =
+                if tTy <> TFloat then
+                    ctx.Error
+                        Codes.TypeMismatch
+                        (exprPos m.Pos m.Args[2])
+                        $"blend factor `t` of `ContourBlend` must be `float`, got `%s{typeNameOf env.Records tTy}`"
+
+                    false
+                else
+                    ctx.ErrorCount = errsBefore
+
+            let id1 = c1Opt |> Option.map (fun c -> float c.Id) |> Option.defaultValue 0.0
+            let id2 = c2Opt |> Option.map (fun c -> float c.Id) |> Option.defaultValue 0.0
+            Some([| CNum id1; CNum id2; ct |], Some(ct, tOk))
+    else
+        None
 
 let rec private compileActual
     (ctx: Context)
@@ -852,42 +1005,45 @@ let rec private compileActual
     s
     |> List.collect (function
         | Module m ->
-            let resolved = m.Args |> List.map (resolveExpr ctx env None allowRand locals m.Pos)
-            let cargs = resolved |> List.map fst |> Array.ofList
-            let targs = resolved |> List.map snd |> Array.ofList
-
-            match env.ModuleSchemas.TryFind m.Name with
-            | Some schema ->
-                if cargs.Length <> schema.Params.Length then
-                    ctx.Error
-                        Codes.UndeclaredTypedModule
-                        m.Pos
-                        $"declared module `%s{m.Name}` expects %s{string schema.Params.Length} argument(s), got %s{string cargs.Length}"
-                else
-                    for i = 0 to schema.Params.Length - 1 do
-                        let expected = schema.Params[i].Type
-
-                        if targs[i] <> expected then
-                            ctx.Error
-                                Codes.TypeMismatch
-                                m.Pos
-                                $"argument %s{string (i + 1)} of module `%s{m.Name}` expects `%s{typeNameOf env.Records expected}`, got `%s{typeNameOf env.Records targs[i]}`"
+            match compileContourModule ctx env allowRand locals m with
+            | Some(cargs, _) -> [ TMod(m.Name, cargs) ]
             | None ->
-                match ctx.AllModuleDecls.TryGetValue m.Name with
-                | true, declPos ->
-                    ctx.Error
-                        Codes.UsedBeforeDefinition
-                        m.Pos
-                        $"module `%s{m.Name}` is used before its `module` declaration (line %s{string declPos.Line})"
-                | false, _ ->
-                    for i = 0 to targs.Length - 1 do
-                        if targs[i] <> TFloat then
-                            ctx.Error
-                                Codes.UndeclaredTypedModule
-                                m.Pos
-                                $"module `%s{m.Name}` must be declared with `module %s{m.Name}(...);` to carry `%s{typeNameOf env.Records targs[i]}` arguments"
+                let resolved = m.Args |> List.map (resolveExpr ctx env None allowRand locals m.Pos)
+                let cargs = resolved |> List.map fst |> Array.ofList
+                let targs = resolved |> List.map snd |> Array.ofList
 
-            [ TMod(m.Name, cargs) ]
+                match env.ModuleSchemas.TryFind m.Name with
+                | Some schema ->
+                    if cargs.Length <> schema.Params.Length then
+                        ctx.Error
+                            Codes.UndeclaredTypedModule
+                            m.Pos
+                            $"declared module `%s{m.Name}` expects %s{string schema.Params.Length} argument(s), got %s{string cargs.Length}"
+                    else
+                        for i = 0 to schema.Params.Length - 1 do
+                            let expected = schema.Params[i].Type
+
+                            if targs[i] <> expected then
+                                ctx.Error
+                                    Codes.TypeMismatch
+                                    m.Pos
+                                    $"argument %s{string (i + 1)} of module `%s{m.Name}` expects `%s{typeNameOf env.Records expected}`, got `%s{typeNameOf env.Records targs[i]}`"
+                | None ->
+                    match ctx.AllModuleDecls.TryGetValue m.Name with
+                    | true, declPos ->
+                        ctx.Error
+                            Codes.UsedBeforeDefinition
+                            m.Pos
+                            $"module `%s{m.Name}` is used before its `module` declaration (line %s{string declPos.Line})"
+                    | false, _ ->
+                        for i = 0 to targs.Length - 1 do
+                            if targs[i] <> TFloat then
+                                ctx.Error
+                                    Codes.UndeclaredTypedModule
+                                    m.Pos
+                                    $"module `%s{m.Name}` must be declared with `module %s{m.Name}(...);` to carry `%s{typeNameOf env.Records targs[i]}` arguments"
+
+                [ TMod(m.Name, cargs) ]
         | Branch b -> TPush :: compileActual ctx env allowRand locals b @ [ TPop ]
         | ActualElem.Cut -> [ TCut ])
 
@@ -915,101 +1071,43 @@ let private compileHead (ctx: Context) (env: CheckEnv) (h: Head) =
             0
 
     let compileFormal (m: FormalModule) : CFormal =
-        match env.ModuleSchemas.TryFind m.Name with
-        | Some schema ->
-            if m.Params.Length <> schema.Params.Length then
-                ctx.Error
-                    Codes.UndeclaredTypedModule
-                    m.Pos
-                    $"declared module `%s{m.Name}` expects %s{string schema.Params.Length} parameter(s), got %s{string m.Params.Length}"
+        if m.Name = "Contour" || m.Name = "ContourBlend" then
+            ctx.Error
+                Codes.InvalidContour
+                m.Pos
+                $"`%s{m.Name}` cannot appear in a rule head or context"
 
-                // Bind parameter names for error recovery so rule bodies don't cascade RP0103.
-                for pat in m.Params do
-                    match pat with
-                    | PVar(name, pos) when not (locals.ContainsKey name) ->
-                        let off = allocSlots pos 1
+            // Bind any PVar names for error recovery so rule bodies don't cascade RP0103.
+            for pat in m.Params do
+                match pat with
+                | PVar(name, pos) when not (locals.ContainsKey name) ->
+                    let off = allocSlots pos 1
 
-                        locals[name] <-
-                            { SlotOffset = off
-                              SlotCount = 1
-                              Type = TFloat
-                              IsMut = false
-                              Kind = "parameter" }
-                    | _ -> ()
+                    locals[name] <-
+                        { SlotOffset = off
+                          SlotCount = 1
+                          Type = TFloat
+                          IsMut = false
+                          Kind = "parameter" }
+                | _ -> ()
 
-                { Name = m.Name
-                  LogicalArity = m.Params.Length
-                  FlatArity = schema.FlatArity
-                  Params = [||] }
-            else
-                let ps =
-                    m.Params
-                    |> List.mapi (fun i pat ->
-                        let pSchema = schema.Params[i]
+            { Name = m.Name
+              LogicalArity = m.Params.Length
+              FlatArity = m.Params.Length
+              Params = [||] }
+        else
+            match env.ModuleSchemas.TryFind m.Name with
+            | Some schema ->
+                if m.Params.Length <> schema.Params.Length then
+                    ctx.Error
+                        Codes.UndeclaredTypedModule
+                        m.Pos
+                        $"declared module `%s{m.Name}` expects %s{string schema.Params.Length} parameter(s), got %s{string m.Params.Length}"
 
+                    // Bind parameter names for error recovery so rule bodies don't cascade RP0103.
+                    for pat in m.Params do
                         match pat with
-                        | PWild -> Skip pSchema.SlotCount
-                        | PNum v ->
-                            if pSchema.Type <> TFloat then
-                                ctx.Error
-                                    Codes.TypeMismatch
-                                    m.Pos
-                                    $"literal numeric pattern on `%s{m.Name}` parameter %s{string (i + 1)} requires `float`, got `%s{typeNameOf env.Records pSchema.Type}`"
-
-                                Skip pSchema.SlotCount
-                            else
-                                Literal v
-                        | PVar(name, pos) ->
-                            if locals.ContainsKey name then
-                                ctx.Error
-                                    Codes.DuplicateParameter
-                                    pos
-                                    $"parameter `%s{name}` appears more than once in this rule's head"
-
-                                let existing = locals[name]
-                                Bind(existing.SlotOffset, existing.SlotCount)
-                            else
-                                checkLocalNamespaceClash ctx "parameter" name pos
-                                let off = allocSlots pos pSchema.SlotCount
-
-                                locals[name] <-
-                                    { SlotOffset = off
-                                      SlotCount = pSchema.SlotCount
-                                      Type = pSchema.Type
-                                      IsMut = false
-                                      Kind = "parameter" }
-
-                                Bind(off, pSchema.SlotCount))
-                    |> Array.ofList
-
-                { Name = m.Name
-                  LogicalArity = schema.Params.Length
-                  FlatArity = schema.FlatArity
-                  Params = ps }
-        | None ->
-            match ctx.AllModuleDecls.TryGetValue m.Name with
-            | true, declPos ->
-                ctx.Error
-                    Codes.UsedBeforeDefinition
-                    m.Pos
-                    $"module `%s{m.Name}` is used before its `module` declaration (line %s{string declPos.Line})"
-            | false, _ -> ()
-
-            let ps =
-                m.Params
-                |> List.map (function
-                    | PWild -> Skip 1
-                    | PNum v -> Literal v
-                    | PVar(name, pos) ->
-                        if locals.ContainsKey name then
-                            ctx.Error
-                                Codes.DuplicateParameter
-                                pos
-                                $"parameter `%s{name}` appears more than once in this rule's head"
-
-                            Bind(locals[name].SlotOffset, 1)
-                        else
-                            checkLocalNamespaceClash ctx "parameter" name pos
+                        | PVar(name, pos) when not (locals.ContainsKey name) ->
                             let off = allocSlots pos 1
 
                             locals[name] <-
@@ -1018,14 +1116,97 @@ let private compileHead (ctx: Context) (env: CheckEnv) (h: Head) =
                                   Type = TFloat
                                   IsMut = false
                                   Kind = "parameter" }
+                        | _ -> ()
 
-                            Bind(off, 1))
-                |> Array.ofList
+                    { Name = m.Name
+                      LogicalArity = m.Params.Length
+                      FlatArity = schema.FlatArity
+                      Params = [||] }
+                else
+                    let ps =
+                        m.Params
+                        |> List.mapi (fun i pat ->
+                            let pSchema = schema.Params[i]
 
-            { Name = m.Name
-              LogicalArity = ps.Length
-              FlatArity = ps.Length
-              Params = ps }
+                            match pat with
+                            | PWild -> Skip pSchema.SlotCount
+                            | PNum v ->
+                                if pSchema.Type <> TFloat then
+                                    ctx.Error
+                                        Codes.TypeMismatch
+                                        m.Pos
+                                        $"literal numeric pattern on `%s{m.Name}` parameter %s{string (i + 1)} requires `float`, got `%s{typeNameOf env.Records pSchema.Type}`"
+
+                                    Skip pSchema.SlotCount
+                                else
+                                    Literal v
+                            | PVar(name, pos) ->
+                                if locals.ContainsKey name then
+                                    ctx.Error
+                                        Codes.DuplicateParameter
+                                        pos
+                                        $"parameter `%s{name}` appears more than once in this rule's head"
+
+                                    let existing = locals[name]
+                                    Bind(existing.SlotOffset, existing.SlotCount)
+                                else
+                                    checkLocalNamespaceClash ctx "parameter" name pos
+                                    let off = allocSlots pos pSchema.SlotCount
+
+                                    locals[name] <-
+                                        { SlotOffset = off
+                                          SlotCount = pSchema.SlotCount
+                                          Type = pSchema.Type
+                                          IsMut = false
+                                          Kind = "parameter" }
+
+                                    Bind(off, pSchema.SlotCount))
+                        |> Array.ofList
+
+                    { Name = m.Name
+                      LogicalArity = schema.Params.Length
+                      FlatArity = schema.FlatArity
+                      Params = ps }
+            | None ->
+                match ctx.AllModuleDecls.TryGetValue m.Name with
+                | true, declPos ->
+                    ctx.Error
+                        Codes.UsedBeforeDefinition
+                        m.Pos
+                        $"module `%s{m.Name}` is used before its `module` declaration (line %s{string declPos.Line})"
+                | false, _ -> ()
+
+                let ps =
+                    m.Params
+                    |> List.map (function
+                        | PWild -> Skip 1
+                        | PNum v -> Literal v
+                        | PVar(name, pos) ->
+                            if locals.ContainsKey name then
+                                ctx.Error
+                                    Codes.DuplicateParameter
+                                    pos
+                                    $"parameter `%s{name}` appears more than once in this rule's head"
+
+                                Bind(locals[name].SlotOffset, 1)
+                            else
+                                checkLocalNamespaceClash ctx "parameter" name pos
+                                let off = allocSlots pos 1
+
+                                locals[name] <-
+                                    { SlotOffset = off
+                                      SlotCount = 1
+                                      Type = TFloat
+                                      IsMut = false
+                                      Kind = "parameter" }
+
+                                Bind(off, 1))
+                    |> Array.ofList
+
+                { Name = m.Name
+                  LogicalArity = ps.Length
+                  FlatArity = ps.Length
+                  Params = ps }
 
     let left =
         h.Left
@@ -1152,6 +1333,8 @@ let private compileBlock
                     elif
                         ctx.AllFns.ContainsKey target.Root
                         || ctx.AllRecords.ContainsKey target.Root
+                        || ctx.AllCurves.ContainsKey target.Root
+                        || ctx.AllContours.ContainsKey target.Root
                         || ctx.Modules.ContainsKey target.Root
                         || Builtins.isBuiltin target.Root
                     then
@@ -1577,6 +1760,8 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
     let allFns = Dictionary<string, Pos>()
     let allRecords = Dictionary<string, Pos>()
     let allModuleDecls = Dictionary<string, Pos>()
+    let allCurves = Dictionary<string, Pos>()
+    let allContours = Dictionary<string, Pos>()
     let allIncludes = Dictionary<string, Pos>()
     let diags = ResizeArray<Diagnostic>()
 
@@ -1586,6 +1771,8 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
           AllFns = allFns
           AllRecords = allRecords
           AllModuleDecls = allModuleDecls
+          AllCurves = allCurves
+          AllContours = allContours
           AllIncludes = allIncludes
           Diags = diags
           ErrorCount = 0 }
@@ -1687,6 +1874,95 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                             $"`%s{decl.Name}` is a built-in function and can't be a `record`"
         | _ -> ()
 
+    // `curve`s: unique, and not clashing with modules, `let`s, `fn`s, `record`s, or built-ins.
+    for item in file do
+        match item with
+        | Curve decl ->
+            match allCurves.TryGetValue decl.Name with
+            | true, first ->
+                ctx.Error
+                    Codes.DuplicateDeclaration
+                    decl.NamePos
+                    $"curve `%s{decl.Name}` is already defined (line %s{string first.Line})"
+            | _ ->
+                allCurves[decl.Name] <- decl.NamePos
+
+                match modules.TryGetValue decl.Name with
+                | true, mp ->
+                    ctx.Error
+                        Codes.NamespaceClash
+                        decl.NamePos
+                        $"`%s{decl.Name}` is used as a module (%s{lineOf mp}) and as a `curve` (line %s{string decl.NamePos.Line})"
+                | _ ->
+                    if allDefines.ContainsKey decl.Name then
+                        ctx.Error
+                            Codes.NamespaceClash
+                            decl.NamePos
+                            $"`%s{decl.Name}` is used as a `let` (line %s{string (allDefines[decl.Name].Line)}) and as a `curve` (line %s{string decl.NamePos.Line})"
+                    elif allFns.ContainsKey decl.Name then
+                        ctx.Error
+                            Codes.NamespaceClash
+                            decl.NamePos
+                            $"`%s{decl.Name}` is used as a `fn` (line %s{string (allFns[decl.Name].Line)}) and as a `curve` (line %s{string decl.NamePos.Line})"
+                    elif allRecords.ContainsKey decl.Name then
+                        ctx.Error
+                            Codes.NamespaceClash
+                            decl.NamePos
+                            $"`%s{decl.Name}` is used as a `record` (line %s{string (allRecords[decl.Name].Line)}) and as a `curve` (line %s{string decl.NamePos.Line})"
+                    elif Builtins.isBuiltin decl.Name then
+                        ctx.Error
+                            Codes.NamespaceClash
+                            decl.NamePos
+                            $"`%s{decl.Name}` is a built-in function and can't be a `curve`"
+        | _ -> ()
+
+    // `contour`s: unique, and not clashing with modules, `let`s, `fn`s, `record`s, `curve`s, or built-ins.
+    for item in file do
+        match item with
+        | Contour decl ->
+            match allContours.TryGetValue decl.Name with
+            | true, first ->
+                ctx.Error
+                    Codes.DuplicateDeclaration
+                    decl.NamePos
+                    $"contour `%s{decl.Name}` is already defined (line %s{string first.Line})"
+            | _ ->
+                allContours[decl.Name] <- decl.NamePos
+
+                match modules.TryGetValue decl.Name with
+                | true, mp ->
+                    ctx.Error
+                        Codes.NamespaceClash
+                        decl.NamePos
+                        $"`%s{decl.Name}` is used as a module (%s{lineOf mp}) and as a `contour` (line %s{string decl.NamePos.Line})"
+                | _ ->
+                    if allDefines.ContainsKey decl.Name then
+                        ctx.Error
+                            Codes.NamespaceClash
+                            decl.NamePos
+                            $"`%s{decl.Name}` is used as a `let` (line %s{string (allDefines[decl.Name].Line)}) and as a `contour` (line %s{string decl.NamePos.Line})"
+                    elif allFns.ContainsKey decl.Name then
+                        ctx.Error
+                            Codes.NamespaceClash
+                            decl.NamePos
+                            $"`%s{decl.Name}` is used as a `fn` (line %s{string (allFns[decl.Name].Line)}) and as a `contour` (line %s{string decl.NamePos.Line})"
+                    elif allRecords.ContainsKey decl.Name then
+                        ctx.Error
+                            Codes.NamespaceClash
+                            decl.NamePos
+                            $"`%s{decl.Name}` is used as a `record` (line %s{string (allRecords[decl.Name].Line)}) and as a `contour` (line %s{string decl.NamePos.Line})"
+                    elif allCurves.ContainsKey decl.Name then
+                        ctx.Error
+                            Codes.NamespaceClash
+                            decl.NamePos
+                            $"`%s{decl.Name}` is used as a `curve` (line %s{string (allCurves[decl.Name].Line)}) and as a `contour` (line %s{string decl.NamePos.Line})"
+                    elif Builtins.isBuiltin decl.Name then
+                        ctx.Error
+                            Codes.NamespaceClash
+                            decl.NamePos
+                            $"`%s{decl.Name}` is a built-in function and can't be a `contour`"
+        | _ -> ()
+
     // `module` declarations: unique, and cannot name turtle/query/`include` or built-in names.
     // Invalid names are NOT recorded in `allModuleDecls` (nor `moduleSchemas` below) so valid uses
     // of those turtle/surface modules don't cascade spurious RP0138/RP0139 errors.
@@ -1729,7 +2005,8 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
             ctx.Error Codes.NamespaceClash pos $"`%s{kv.Key}` is a built-in function and can't be used as a module"
         | _ -> ()
 
-    // Everything else, in source order: `record`, `module`, `let`, and `fn` are only visible after definition.
+    // Everything else, in source order: `record`, `module`, `let`, `fn`, `curve`, and `contour`
+    // are only visible after definition.
     let records = ResizeArray<RecordSchema>()
     let mutable recordsByName = Map.empty<string, RecordSchema>
     let mutable moduleSchemas = Map.empty<string, ModuleSchema>
@@ -1738,6 +2015,12 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
     let mutable fnBuf: CFn[] = [||]
     let mutable fnCount = 0
     let fnValid = ResizeArray<bool>()
+    let mutable curveEnv = Map.empty<string, int>
+    let mutable curveBuf: CurveDef[] = [||]
+    let mutable curveCount = 0
+    let curveValid = ResizeArray<bool>()
+    let contours = ResizeArray<CustomContourData>()
+    let mutable contourEnv = Map.empty<string, CustomContourData>
 
     let currentEnv () =
         { Records = records
@@ -1745,7 +2028,10 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
           ModuleSchemas = moduleSchemas
           Defines = defines
           FnEnv = fnEnv
-          FnBuf = fnBuf }
+          FnBuf = fnBuf
+          CurveEnv = curveEnv
+          CurveBuf = curveBuf
+          ContourEnv = contourEnv }
 
     let appendFn (compiled: CFn) (isValid: bool) =
         if fnCount = fnBuf.Length then
@@ -1757,6 +2043,17 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
         fnBuf[fnCount] <- compiled
         fnCount <- fnCount + 1
         fnValid.Add isValid
+
+    let appendCurve (compiled: CurveDef) (isValid: bool) =
+        if curveCount = curveBuf.Length then
+            let newCap = if curveBuf.Length = 0 then 4 else curveBuf.Length * 2
+            let next = Array.zeroCreate<CurveDef> newCap
+            System.Array.Copy(curveBuf, next, curveCount)
+            curveBuf <- next
+
+        curveBuf[curveCount] <- compiled
+        curveCount <- curveCount + 1
+        curveValid.Add isValid
 
     let mutable settingsSeen = Map.empty<SettingKey, Pos>
     let mutable scalars = Map.empty<ScalarKey, float * Pos>
@@ -1794,77 +2091,97 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
             elems
             |> List.collect (function
                 | Module m ->
-                    let resolved =
-                        m.Args
-                        |> List.map (fun arg ->
-                            let errsBefore = ctx.ErrorCount
-                            let ce, ty = resolveExpr ctx env None false Map.empty m.Pos arg
-                            let argOk = ctx.ErrorCount = errsBefore && not (exprCallsInvalidFn fnValid ce)
-                            ce, ty, argOk)
-
-                    match env.ModuleSchemas.TryFind m.Name with
-                    | Some schema ->
-                        if resolved.Length <> schema.Params.Length then
-                            ctx.Error
-                                Codes.UndeclaredTypedModule
-                                m.Pos
-                                $"declared module `%s{m.Name}` expects %s{string schema.Params.Length} argument(s), got %s{string resolved.Length}"
-
-                            checkedMods.Add(m, [])
-                            [ Mod(m.Name, Array.zeroCreate schema.FlatArity) ]
-                        else
-                            let flat = Array.zeroCreate<float> schema.FlatArity
-                            let scalarVals = ResizeArray<float option>()
-
-                            for i = 0 to schema.Params.Length - 1 do
-                                let ce, ty, argOk = resolved[i]
-                                let ps = schema.Params[i]
-
-                                if ty <> ps.Type then
-                                    ctx.Error
-                                        Codes.TypeMismatch
-                                        m.Pos
-                                        $"argument %s{string (i + 1)} of module `%s{m.Name}` expects `%s{typeNameOf env.Records ps.Type}`, got `%s{typeNameOf env.Records ty}`"
-
-                                    scalarVals.Add None
-                                elif not argOk then
-                                    scalarVals.Add None
+                    match compileContourModule ctx env false Map.empty m with
+                    | Some(cargs, tInfo) ->
+                        match m.Name, cargs, tInfo with
+                        | "Contour", [| CNum id |], None ->
+                            checkedMods.Add(m, [ Some id ])
+                            [ Mod("Contour", [| id |]) ]
+                        | "ContourBlend", [| CNum id1; CNum id2; _ |], Some(ct, tOk) ->
+                            let tVal =
+                                if tOk && not (exprHasInvalidRef fnValid curveValid ct) then
+                                    evalConstFloat ctx curveBuf fnBuf m.Pos what ct |> Option.defaultValue 0.0
                                 else
-                                    let ok = evalConstInto ctx fnBuf m.Pos what flat ps.SlotOffset ce
+                                    0.0
 
-                                    if ps.Type = TFloat then
-                                        scalarVals.Add(if ok then Some flat[ps.SlotOffset] else None)
-                                    else
-                                        scalarVals.Add None
-
-                            checkedMods.Add(m, List.ofSeq scalarVals)
-                            [ Mod(m.Name, flat) ]
+                            checkedMods.Add(m, [ Some id1; Some id2; Some tVal ])
+                            [ Mod("ContourBlend", [| id1; id2; tVal |]) ]
+                        | _ ->
+                            let zeros = Array.zeroCreate<float> cargs.Length
+                            checkedMods.Add(m, List.replicate cargs.Length None)
+                            [ Mod(m.Name, zeros) ]
                     | None ->
-                        match ctx.AllModuleDecls.TryGetValue m.Name with
-                        | true, declPos ->
-                            ctx.Error
-                                Codes.UsedBeforeDefinition
-                                m.Pos
-                                $"module `%s{m.Name}` is used before its `module` declaration (line %s{string declPos.Line})"
-                        | false, _ -> ()
+                        let resolved =
+                            m.Args
+                            |> List.map (fun arg ->
+                                let errsBefore = ctx.ErrorCount
+                                let ce, ty = resolveExpr ctx env None false Map.empty m.Pos arg
+                                let argOk = ctx.ErrorCount = errsBefore && not (exprHasInvalidRef fnValid curveValid ce)
+                                ce, ty, argOk)
 
-                        let vals =
-                            resolved
-                            |> List.map (fun (ce, ty, argOk) ->
-                                if ty <> TFloat then
-                                    ctx.Error
-                                        Codes.UndeclaredTypedModule
-                                        m.Pos
-                                        $"module `%s{m.Name}` must be declared with `module %s{m.Name}(...);` to carry `%s{typeNameOf env.Records ty}` arguments"
+                        match env.ModuleSchemas.TryFind m.Name with
+                        | Some schema ->
+                            if resolved.Length <> schema.Params.Length then
+                                ctx.Error
+                                    Codes.UndeclaredTypedModule
+                                    m.Pos
+                                    $"declared module `%s{m.Name}` expects %s{string schema.Params.Length} argument(s), got %s{string resolved.Length}"
 
-                                    None
-                                elif not argOk then
-                                    None
-                                else
-                                    evalConstFloat ctx fnBuf m.Pos what ce)
+                                checkedMods.Add(m, [])
+                                [ Mod(m.Name, Array.zeroCreate schema.FlatArity) ]
+                            else
+                                let flat = Array.zeroCreate<float> schema.FlatArity
+                                let scalarVals = ResizeArray<float option>()
 
-                        checkedMods.Add(m, vals)
-                        [ Mod(m.Name, vals |> List.map (Option.defaultValue 0.0) |> Array.ofList) ]
+                                for i = 0 to schema.Params.Length - 1 do
+                                    let ce, ty, argOk = resolved[i]
+                                    let ps = schema.Params[i]
+
+                                    if ty <> ps.Type then
+                                        ctx.Error
+                                            Codes.TypeMismatch
+                                            m.Pos
+                                            $"argument %s{string (i + 1)} of module `%s{m.Name}` expects `%s{typeNameOf env.Records ps.Type}`, got `%s{typeNameOf env.Records ty}`"
+
+                                        scalarVals.Add None
+                                    elif not argOk then
+                                        scalarVals.Add None
+                                    else
+                                        let ok = evalConstInto ctx curveBuf fnBuf m.Pos what flat ps.SlotOffset ce
+
+                                        if ps.Type = TFloat then
+                                            scalarVals.Add(if ok then Some flat[ps.SlotOffset] else None)
+                                        else
+                                            scalarVals.Add None
+
+                                checkedMods.Add(m, List.ofSeq scalarVals)
+                                [ Mod(m.Name, flat) ]
+                        | None ->
+                            match ctx.AllModuleDecls.TryGetValue m.Name with
+                            | true, declPos ->
+                                ctx.Error
+                                    Codes.UsedBeforeDefinition
+                                    m.Pos
+                                    $"module `%s{m.Name}` is used before its `module` declaration (line %s{string declPos.Line})"
+                            | false, _ -> ()
+
+                            let vals =
+                                resolved
+                                |> List.map (fun (ce, ty, argOk) ->
+                                    if ty <> TFloat then
+                                        ctx.Error
+                                            Codes.UndeclaredTypedModule
+                                            m.Pos
+                                            $"module `%s{m.Name}` must be declared with `module %s{m.Name}(...);` to carry `%s{typeNameOf env.Records ty}` arguments"
+
+                                        None
+                                    elif not argOk then
+                                        None
+                                    else
+                                        evalConstFloat ctx curveBuf fnBuf m.Pos what ce)
+
+                            checkedMods.Add(m, vals)
+                            [ Mod(m.Name, vals |> List.map (Option.defaultValue 0.0) |> Array.ofList) ]
                 | Branch b -> Push :: walk b @ [ Pop ]
                 | ActualElem.Cut ->
                     hasCut <- true
@@ -1881,6 +2198,8 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
           | Fn { Pos = p }
           | Record { Pos = p }
           | ModuleDeclItem { Pos = p }
+          | Curve { Pos = p }
+          | Contour { Pos = p }
           | Include(_, _, _, p)
           | Ignore(_, p)
           | Consider(_, p)
@@ -1888,7 +2207,7 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
             ctx.Error
                 Codes.DeclarationAfterRules
                 p
-                $"declaration after rules: `settings`, `record`, `module`, `let`, `fn`, `include`, `ignore:`, `consider:` and `axiom:` must come before the first rule (line %s{string r.Line})"
+                $"declaration after rules: `settings`, `record`, `module`, `let`, `fn`, `curve`, `contour`, `include`, `ignore:`, `consider:` and `axiom:` must come before the first rule (line %s{string r.Line})"
         | _ -> ()
 
         match item with
@@ -1916,10 +2235,10 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                                 $"%s{what} expects `float`, got `%s{typeNameOf env.Records ty}`"
 
                             None
-                        elif ctx.ErrorCount <> errsBefore || exprCallsInvalidFn fnValid ce then
+                        elif ctx.ErrorCount <> errsBefore || exprHasInvalidRef fnValid curveValid ce then
                             None
                         else
-                            evalConstFloat ctx fnBuf pos what ce
+                            evalConstFloat ctx curveBuf fnBuf pos what ce
 
                     match key with
                     | ScalarKey Derivations -> recordDiscrete pos
@@ -1953,10 +2272,10 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                                     Codes.TypeMismatch
                                     pos
                                     $"%s{what} expects `Vec3` or a `(x, y, z)` vector, got `%s{typeNameOf env.Records ty}`"
-                            elif ctx.ErrorCount = before && not (exprCallsInvalidFn fnValid ce) then
+                            elif ctx.ErrorCount = before && not (exprHasInvalidRef fnValid curveValid ce) then
                                 let dst = Array.zeroCreate<float> 3
 
-                                if evalConstInto ctx fnBuf pos what dst 0 ce then
+                                if evalConstInto ctx curveBuf fnBuf pos what dst 0 ce then
                                     vectors <- vectors.Add(k, (Vec3.create dst[0] dst[1] dst[2], pos))
         | Record decl ->
             if not (recordsByName.ContainsKey decl.Name) then
@@ -2063,8 +2382,8 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                 let w = slotCountOf records ty
                 let dst = Array.zeroCreate<float> w
 
-                if ctx.ErrorCount = before && not (exprCallsInvalidFn fnValid ce) then
-                    evalConstInto ctx fnBuf pos $"`let %s{name}`" dst 0 ce |> ignore
+                if ctx.ErrorCount = before && not (exprHasInvalidRef fnValid curveValid ce) then
+                    evalConstInto ctx curveBuf fnBuf pos $"`let %s{name}`" dst 0 ce |> ignore
 
                 // On error, still define the name with its inferred type so it doesn't cascade.
                 defines <- defines.Add(name, (ty, dst))
@@ -2154,8 +2473,8 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
 
                 let callsInvalid =
                     match body with
-                    | Choice1Of2 ce -> exprCallsInvalidFn fnValid ce
-                    | Choice2Of2 stmts -> stmtsCallInvalidFn fnValid stmts
+                    | Choice1Of2 ce -> exprHasInvalidRef fnValid curveValid ce
+                    | Choice2Of2 stmts -> stmtsHaveInvalidRef fnValid curveValid stmts
 
                 let isFnValid = (ctx.ErrorCount = fnErrsBefore) && not callsInvalid
 
@@ -2171,10 +2490,120 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                     isFnValid
 
                 fnEnv <- fnEnv.Add(decl.Name, idx)
-        | Curve _
-        | Contour _
+        | Curve decl ->
+            if not (curveEnv.ContainsKey decl.Name) then
+                let env = currentEnv ()
+                let errsBefore = ctx.ErrorCount
+                let knotVals = ResizeArray<struct (float * float)>(decl.Knots.Length)
+                let mutable allEvalOk = true
+
+                for xExpr, yExpr, pairPos in decl.Knots do
+                    let evalCoord (coordName: string) (e: Expr) =
+                        let b = ctx.ErrorCount
+                        let ce, ty = resolveExpr ctx env None false Map.empty pairPos e
+
+                        if ty <> TFloat then
+                            ctx.Error
+                                Codes.TypeMismatch
+                                (exprPos pairPos e)
+                                $"%s{coordName} coordinate in `curve %s{decl.Name}` must be `float`, got `%s{typeNameOf records ty}`"
+
+                            None
+                        elif ctx.ErrorCount <> b || exprHasInvalidRef fnValid curveValid ce then
+                            None
+                        else
+                            evalConstFloat ctx curveBuf fnBuf pairPos $"`curve %s{decl.Name}`" ce
+
+                    match evalCoord "x" xExpr, evalCoord "y" yExpr with
+                    | Some x, Some y -> knotVals.Add(struct (x, y))
+                    | _ -> allEvalOk <- false
+
+                let idx = curveCount
+
+                let dummyCurve: CurveDef =
+                    { Name = decl.Name
+                      X = [| 0.0; 1.0 |]
+                      Y = [| 0.0; 0.0 |]
+                      M = [| 0.0; 0.0 |] }
+
+                if allEvalOk && ctx.ErrorCount = errsBefore then
+                    match Spline.buildCurve decl.Name (knotVals.ToArray()) with
+                    | Ok curveDef -> appendCurve curveDef true
+                    | Error msg ->
+                        ctx.Error Codes.InvalidCurve decl.Pos msg
+                        appendCurve dummyCurve false
+                else
+                    if decl.Knots.Length < Spline.MinCurveKnots || decl.Knots.Length > Spline.MaxCurveKnots then
+                        ctx.Error
+                            Codes.InvalidCurve
+                            decl.Pos
+                            $"curve `%s{decl.Name}` requires between %s{string Spline.MinCurveKnots} and %s{string Spline.MaxCurveKnots} knots, got %s{string decl.Knots.Length}"
+
+                    appendCurve dummyCurve false
+
+                curveEnv <- curveEnv.Add(decl.Name, idx)
+        | Contour decl ->
+            if not (contourEnv.ContainsKey decl.Name) then
+                let env = currentEnv ()
+                let errsBefore = ctx.ErrorCount
+                let ptVals = ResizeArray<struct (float * float)>(decl.Points.Length)
+                let mutable allEvalOk = true
+
+                for xExpr, yExpr, pairPos in decl.Points do
+                    let evalCoord (coordName: string) (e: Expr) =
+                        let b = ctx.ErrorCount
+                        let ce, ty = resolveExpr ctx env None false Map.empty pairPos e
+
+                        if ty <> TFloat then
+                            ctx.Error
+                                Codes.TypeMismatch
+                                (exprPos pairPos e)
+                                $"%s{coordName} coordinate in `contour %s{decl.Name}` must be `float`, got `%s{typeNameOf records ty}`"
+
+                            None
+                        elif ctx.ErrorCount <> b || exprHasInvalidRef fnValid curveValid ce then
+                            None
+                        else
+                            evalConstFloat ctx curveBuf fnBuf pairPos $"`contour %s{decl.Name}`" ce
+
+                    match evalCoord "x" xExpr, evalCoord "y" yExpr with
+                    | Some x, Some y -> ptVals.Add(struct (x, y))
+                    | _ -> allEvalOk <- false
+
+                let dummyContour: CustomContourData =
+                    { Id = contours.Count
+                      Name = decl.Name
+                      Closed = decl.Closed
+                      Points = [||]
+                      Lut = [||]
+                      TotalLength = 1.0
+                      MaxDiamL = 1.0
+                      MaxDiamU = 1.0 }
+
+                if allEvalOk && ctx.ErrorCount = errsBefore then
+                    match Spline.buildContour contours.Count decl.Name decl.Closed (ptVals.ToArray()) with
+                    | Ok cData ->
+                        contours.Add cData
+                        contourEnv <- contourEnv.Add(decl.Name, cData)
+                    | Error msg ->
+                        ctx.Error Codes.InvalidContour decl.Pos msg
+                        contourEnv <- contourEnv.Add(decl.Name, dummyContour)
+                else
+                    let minPts =
+                        if decl.Closed then
+                            Spline.MinClosedContourPoints
+                        else
+                            Spline.MinOpenContourPoints
+
+                    if decl.Points.Length < minPts || decl.Points.Length > Spline.MaxContourPoints then
+                        ctx.Error
+                            Codes.InvalidContour
+                            decl.Pos
+                            $"contour `%s{decl.Name}` requires between %s{string minPts} and %s{string Spline.MaxContourPoints} points, got %s{string decl.Points.Length}"
+
+                    contourEnv <- contourEnv.Add(decl.Name, dummyContour)
         | Schedule _
-        | Group _ -> failwith "v1.0 P1 item checking lands in PRs 4-5"
+        | Group _ -> failwith "v1.0 P1 schedule/group checking lands in PR 5"
         | Ignore(names, pos) ->
             match ignoreList, considerList with
             | Some first, _ ->
@@ -2248,7 +2677,12 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                 | Some s -> s.Params.Length <> 1 || s.Params[0].Type <> TFloat
                 | None -> false
 
-            if turtleModuleNames.Contains r.Name then
+            if r.Name = "Contour" || r.Name = "ContourBlend" then
+                ctx.Error
+                    Codes.InvalidContour
+                    r.NamePos
+                    $"`%s{r.Name}` cannot be the predecessor of an `at` production"
+            elif turtleModuleNames.Contains r.Name then
                 ctx.Error
                     Codes.InvalidTimedModule
                     r.NamePos
@@ -2276,10 +2710,10 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
                         $"terminal age for `%s{r.Name}` must be `float`, got `%s{typeNameOf records ageTy}`"
 
                     None
-                elif ctx.ErrorCount <> errsBefore || exprCallsInvalidFn fnValid cAge then
+                elif ctx.ErrorCount <> errsBefore || exprHasInvalidRef fnValid curveValid cAge then
                     None
                 else
-                    evalConstFloat ctx fnBuf r.Pos $"`%s{r.Name} at ...`" cAge
+                    evalConstFloat ctx curveBuf fnBuf r.Pos $"`%s{r.Name} at ...`" cAge
 
             let beta =
                 match betaOpt with
@@ -2500,6 +2934,11 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
             elif fnCount = fnBuf.Length then fnBuf
             else Array.sub fnBuf 0 fnCount
 
+        let compiledCurves =
+            if curveCount = 0 then [||]
+            elif curveCount = curveBuf.Length then curveBuf
+            else Array.sub curveBuf 0 curveCount
+
         let hasQueries =
             let symIsQuery =
                 function
@@ -2547,8 +2986,8 @@ let check (file: File) : Result<Model * Diagnostic list, Diagnostic list> =
             { Settings = checkedSettings
               Records = records.ToArray()
               ModuleSchemas = moduleSchemas
-              Curves = [||]
-              Contours = [||]
+              Curves = compiledCurves
+              Contours = contours.ToArray()
               Functions = compiledFunctions
               HasQueries = hasQueries
               Includes = List.ofSeq includes

@@ -73,7 +73,7 @@ let runWith (limits: Limits) (model: Model) : Result<Output, Diagnostic list> =
     |> Result.bind (fun (derived, derivationTrace) ->
         Derivation.interpretWith limits model derived
         |> Result.bind (fun drawing ->
-            Turtle.interpretWithSurfacesTrace limits model.Settings model.Surfaces drawing
+            Turtle.interpretWithSurfacesAndContoursTrace limits model.Settings model.Surfaces model.Contours drawing
             |> Result.map (fun (geometry, turtleTrace, warnings) ->
                 { Model = model
                   Derived = derived

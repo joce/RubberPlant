@@ -1,9 +1,11 @@
-/// Unified swept-contour mesh builder for generalized cylinders (v0.3-organs-animation.md §3.2).
-/// Supports closed circular (`Circle`) and open (`Flat`, `UCup`, `VFold`) contours with zero-trig
-/// parallel transport, bit-identical cross-platform math, and clean palette-boundary handling.
+/// Unified swept-contour mesh builder for generalized cylinders (v0.3-organs-animation.md §3.2, v1.0-p1-spec.md §6.2).
+/// Supports built-in (`Circle`, `Flat`, `UCup`, `VFold`) and custom closed/open (`Custom`, `CustomBlend`) contours
+/// with zero-trig parallel transport, bit-identical cross-platform math, and clean palette-boundary handling.
 module RubberPlant.Backends.SweptMesh
 
 open System
+open System.Collections.Generic
+open System.Runtime.CompilerServices
 open RubberPlant
 open RubberPlant.Geometry
 
@@ -130,10 +132,17 @@ let private depthOf =
     | Custom _
     | CustomBlend _ -> 0.0
 
+type private CustomContourRefComparer() =
+    interface IEqualityComparer<CustomContourData> with
+        member _.Equals(a, b) = obj.ReferenceEquals(a, b)
+        member _.GetHashCode(c) = RuntimeHelpers.GetHashCode c
+
+let private contourRefComparer = CustomContourRefComparer()
+
 type private StripSpec =
     { Closed: bool
       Count: int
-      PointAt: float -> int -> struct (float * float) }
+      PointAt: ContourKind -> int -> struct (float * float) }
 
 let private stripsFor (s: int) (contour: ContourKind) : bool * StripSpec list =
     match contour with
@@ -143,9 +152,10 @@ let private stripsFor (s: int) (contour: ContourKind) : bool * StripSpec list =
         let spec =
             { Closed = true
               Count = s
-              PointAt = fun _ j ->
-                  let struct (c, sn) = ring[j]
-                  struct (0.5 * c, 0.5 * sn) }
+              PointAt =
+                fun _ j ->
+                    let struct (c, sn) = ring[j]
+                    struct (0.5 * c, 0.5 * sn) }
 
         true, [ spec ]
     | Flat ->
@@ -162,25 +172,67 @@ let private stripsFor (s: int) (contour: ContourKind) : bool * StripSpec list =
         let spec =
             { Closed = false
               Count = m
-              PointAt = fun depth j ->
-                  let u = 1.0 - 2.0 * float j / denom
-                  struct (0.5 * u, 0.5 * depth * u * u) }
+              PointAt =
+                fun ck j ->
+                    let depth = depthOf ck
+                    let u = 1.0 - 2.0 * float j / denom
+                    struct (0.5 * u, 0.5 * depth * u * u) }
 
         false, [ spec ]
     | VFold _ ->
         let s0 =
             { Closed = false
               Count = 2
-              PointAt = fun depth j -> if j = 0 then struct (0.5, 0.5 * depth) else struct (0.0, 0.0) }
+              PointAt = fun ck j -> if j = 0 then struct (0.5, 0.5 * depthOf ck) else struct (0.0, 0.0) }
 
         let s1 =
             { Closed = false
               Count = 2
-              PointAt = fun depth j -> if j = 0 then struct (0.0, 0.0) else struct (-0.5, 0.5 * depth) }
+              PointAt = fun ck j -> if j = 0 then struct (0.0, 0.0) else struct (-0.5, 0.5 * depthOf ck) }
 
         false, [ s0; s1 ]
-    | Custom _
-    | CustomBlend _ -> failwith "v1.0 P1 custom contour sweeping lands in PR 4"
+    | Custom c0
+    | CustomBlend(c0, _, _) ->
+        let cache = Dictionary<CustomContourData, struct (float * float)[]>(contourRefComparer)
+        let mutable lastC1: CustomContourData = Unchecked.defaultof<_>
+        let mutable lastP1: struct (float * float)[] = null
+        let mutable lastC2: CustomContourData = Unchecked.defaultof<_>
+        let mutable lastP2: struct (float * float)[] = null
+
+        let getResampled (c: CustomContourData) =
+            if obj.ReferenceEquals(c, lastC1) then
+                lastP1
+            elif obj.ReferenceEquals(c, lastC2) then
+                lastP2
+            else
+                let pts =
+                    match cache.TryGetValue c with
+                    | true, cached -> cached
+                    | false, _ ->
+                        let resampled = Spline.resampleContour c s
+                        cache[c] <- resampled
+                        resampled
+
+                lastC2 <- lastC1
+                lastP2 <- lastP1
+                lastC1 <- c
+                lastP1 <- pts
+                pts
+
+        let spec =
+            { Closed = c0.Closed
+              Count = s
+              PointAt =
+                fun ck j ->
+                    match ck with
+                    | Custom c -> (getResampled c)[j]
+                    | CustomBlend(c1, c2, t) ->
+                        let struct (x1, y1) = (getResampled c1)[j]
+                        let struct (x2, y2) = (getResampled c2)[j]
+                        struct (Builtins.lerp x1 x2 t, Builtins.lerp y1 y2 t)
+                    | _ -> (getResampled c0)[j] }
+
+        c0.Closed, [ spec ]
 
 let private isNonDegenerateTri (a: Vec3) (b: Vec3) (c: Vec3) : struct (bool * Vec3) =
     let e1 = b - a
@@ -234,13 +286,13 @@ let private emitStrip
         let sU = widthScale * sec.Width * sec.ScaleU
         isCollapsed[k] <- strip.Closed && sL = 0.0 && sU = 0.0
         hasArea[k] <- sL > 0.0 && sU > 0.0
-        let d = depthOf sec.Contour
+        let contour = sec.Contour
         let nL = framesL[k]
         let nU = framesU[k]
         let row = k * ringLen
 
         for j = 0 to ringLen - 1 do
-            let struct (x, y) = strip.PointAt d j
+            let struct (x, y) = strip.PointAt contour j
             positions[row + j] <- sec.P + (x * sL) * nL + (y * sU) * nU
 
     let allFinite = Array.forall Vec3.isFinite positions
@@ -340,7 +392,7 @@ let private emitStrip
             let spanHasTris (s: int) =
                 s >= 0 && s < m - 1 && spanTriangles[s].Count > 0
 
-            // One-sided collapsed-pole welding for pinched closed `Circle` sweeps (BP.3.5 §3.2).
+            // One-sided collapsed-pole welding for pinched closed sweeps (`Circle` and closed custom contours).
             if strip.Closed then
                 for k = 0 to m - 1 do
                     if isCollapsed[k] then

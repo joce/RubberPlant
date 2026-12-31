@@ -211,7 +211,20 @@ let private normItem =
               TerminalAge = normExpr t.TerminalAge
               Successor = normActualStr t.Successor
               Pos = dummyPos }
-    | (Curve _ | Contour _ | Schedule _ | Group _) as other -> other
+    | Curve c ->
+        Curve
+            { Name = c.Name
+              NamePos = dummyPos
+              Knots = c.Knots |> List.map (fun (x, y, _) -> normExpr x, normExpr y, dummyPos)
+              Pos = dummyPos }
+    | Contour c ->
+        Contour
+            { Name = c.Name
+              NamePos = dummyPos
+              Closed = c.Closed
+              Points = c.Points |> List.map (fun (x, y, _) -> normExpr x, normExpr y, dummyPos)
+              Pos = dummyPos }
+    | (Schedule _ | Group _) as other -> other
 
 let private normFile (f: Ast.File) : Ast.File = List.map normItem f
 
@@ -1114,6 +1127,57 @@ I(s, _) as do {
                               | Ok r1, Ok r2 ->
                                   Expect.equal (Model.formatLString m2 r2.Derived) (Model.formatLString m1 r1.Derived) "derived matches"
                                   Expect.equal (Model.formatLString m2 r2.Drawing) (Model.formatLString m1 r1.Drawing) "drawing matches"
+                              | a, b -> failtestf "pipeline mismatch: %A vs %A" a b
+                          | a, b -> failtestf "checker mismatch: %A vs %A" a b
+          }
+
+          test "PR 4 curve, contour, Contour, and ContourBlend parse -> PrettyPrint -> re-parse round-trip + Mutate NotApplicable" {
+              let src =
+                  """
+let peak = 0.75;
+curve taper_c = [(0, 1), (0.5, peak), (1, 0),];
+contour bark = closed [(0.5, 0), (0, 0.5), (-0.5, 0), (0, -0.5),];
+contour square = closed [(0.45, 0.45), (-0.45, 0.45), (-0.45, -0.45), (0.45, -0.45)];
+contour blade = open [(-0.5, 0), (0, 0.2), (0.5, 0)];
+
+settings {
+  derivations = 1;
+}
+
+axiom: A;
+
+A -> Contour(bark) StartGC !(taper_c(0)) F(1) ContourBlend(bark, square, 0.5) !(taper_c(0.5)) F(1) Contour(square) !(taper_c(1)) F(1) EndGC [ +(30) Contour(blade) StartGC F(1) EndGC ];
+"""
+
+              match Parser.parse src with
+              | Error ds -> failtestf "parse failed: %A" ds
+              | Ok ast1 ->
+                  Expect.isTrue (Types.hasV1Features ast1) "hasV1Features detects curve/contour"
+
+                  match Mutate.mutateAst Types.MutationOp.AlphaRename 0L [] ast1 with
+                  | Types.NotApplicable _ -> ()
+                  | other -> failtestf "expected NotApplicable on P1 curve/contour AST, got %A" other
+
+                  match PrettyPrint.formatFile ast1 with
+                  | Error err -> failtestf "formatFile failed: %s" err
+                  | Ok formatted ->
+                      Expect.isFalse (formatted.Contains "\r") "LF only"
+
+                      match Parser.parse formatted with
+                      | Error ds -> failtestf "re-parse failed:\n%s\nerrors: %A" formatted ds
+                      | Ok ast2 ->
+                          Expect.equal (normFile ast2) (normFile ast1) "AST round-trip modulo Pos"
+
+                          match PrettyPrint.formatFile ast2 with
+                          | Error err -> failtestf "second format failed: %s" err
+                          | Ok formatted2 -> Expect.equal formatted2 formatted "canonical idempotence"
+
+                          match Checker.check ast1, Checker.check ast2 with
+                          | Ok(m1, _), Ok(m2, _) ->
+                              match Pipeline.run m1, Pipeline.run m2 with
+                              | Ok r1, Ok r2 ->
+                                  Expect.equal (Model.formatLString m2 r2.Derived) (Model.formatLString m1 r1.Derived) "derived matches"
+                                  Expect.equal r2.Geometry r1.Geometry "geometry matches bit-for-bit"
                               | a, b -> failtestf "pipeline mismatch: %A vs %A" a b
                           | a, b -> failtestf "checker mismatch: %A vs %A" a b
           } ]

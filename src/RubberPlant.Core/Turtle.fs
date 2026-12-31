@@ -178,7 +178,9 @@ let private turtleArity =
           "ContourCup", 1
           "ContourV", 1
           "ScaleContour", 2
-          "ContourSides", 1 ]
+          "ContourSides", 1
+          "Contour", 1
+          "ContourBlend", 3 ]
 
 type private GcVariant =
     | VarCircle
@@ -378,14 +380,15 @@ type TurtleTrace =
       /// for a `Polygon`, depth when `{` was opened.
       PrimitiveDepths: int[] }
 
-/// Interprets a drawing string under `limits` and declared `surfaces`.
+/// Interprets a drawing string under `limits`, declared `surfaces`, and custom `contours`.
 /// Returns the geometry, trace, and any warnings, or an error if the turtle meets
-/// a non-finite value, an invalid width, or exceeds the primitive budget:
+/// a non-finite value, an invalid width/contour, or exceeds the primitive budget:
 /// backends must only ever receive finite geometry.
-let interpretWithSurfacesTrace
+let interpretWithSurfacesAndContoursTrace
     (limits: Limits)
     (settings: Settings)
     (surfaces: Map<string, BezierSurface>)
+    (contours: CustomContourData[])
     (drawing: LString)
     : Result<Geometry * TurtleTrace * Diagnostic list, Diagnostic list> =
     let out = ResizeArray<Primitive>()
@@ -591,6 +594,22 @@ let interpretWithSurfacesTrace
 
                     let arg (setting: string) (dflt: float) = argAt 0 (Some setting) dflt
 
+                    let resolveContourId (argIdx: int) =
+                        if args.Length <= argIdx then
+                            invalidGeometry $"`%s{format [| sym |]}`: missing contour identifier"
+
+                        let raw = args[argIdx]
+
+                        if
+                            System.Double.IsFinite raw
+                            && System.Math.Floor raw = raw
+                            && raw >= 0.0
+                            && raw < float contours.Length
+                        then
+                            contours[int raw]
+                        else
+                            invalidGeometry $"`%s{format [| sym |]}`: invalid contour identifier %s{formatNumber raw}"
+
                     match name with
                     | "F" -> move (arg "step" settings.Step) true true
                     | "f" -> move (arg "step" settings.Step) false true
@@ -699,6 +718,37 @@ let interpretWithSurfacesTrace
                         | Some gc when gc.ContourVariant <> VarVFold ->
                             warnUnbalancedGC "cannot switch contour kind inside an active generalized cylinder; ignored"
                         | _ -> t <- { t with Contour = VFold d }
+                    | "Contour" ->
+                        let c = resolveContourId 0
+                        let desired = if c.Closed then VarCustomClosed else VarCustomOpen
+
+                        match activeGC with
+                        | Some gc when gc.ContourVariant <> desired ->
+                            warnUnbalancedGC "cannot switch contour kind inside an active generalized cylinder; ignored"
+                        | _ -> t <- { t with Contour = Custom c }
+                    | "ContourBlend" ->
+                        let c1 = resolveContourId 0
+                        let c2 = resolveContourId 1
+
+                        if c1.Closed <> c2.Closed then
+                            invalidGeometry $"`%s{format [| sym |]}`: cannot blend closed and open contours"
+
+                        if args.Length <= 2 then
+                            invalidGeometry $"`%s{format [| sym |]}`: missing contour blend factor"
+
+                        let rawT = args[2]
+
+                        if not (System.Double.IsFinite rawT) then
+                            invalidGeometry $"`%s{format [| sym |]}`: contour blend factor must be finite"
+
+                        let clamped = max 0.0 (min 1.0 rawT)
+                        let tBlend = if clamped = 0.0 then 0.0 else clamped
+                        let desired = if c1.Closed then VarCustomClosed else VarCustomOpen
+
+                        match activeGC with
+                        | Some gc when gc.ContourVariant <> desired ->
+                            warnUnbalancedGC "cannot switch contour kind inside an active generalized cylinder; ignored"
+                        | _ -> t <- { t with Contour = CustomBlend(c1, c2, tBlend) }
                     | "ScaleContour" ->
                         let sL = argAt 0 None 1.0
                         let sU = argAt 1 None 1.0
@@ -763,6 +813,15 @@ let interpretWithSurfacesTrace
         Ok(List.ofSeq out, { PrimitiveDepths = depths.ToArray() }, List.ofSeq warnings)
     with TurtleError(code, msg) ->
         Error [ Diagnostic.error code None msg ]
+
+/// Interprets a drawing string under `limits` and declared `surfaces` (no custom contours).
+let interpretWithSurfacesTrace
+    (limits: Limits)
+    (settings: Settings)
+    (surfaces: Map<string, BezierSurface>)
+    (drawing: LString)
+    : Result<Geometry * TurtleTrace * Diagnostic list, Diagnostic list> =
+    interpretWithSurfacesAndContoursTrace limits settings surfaces [||] drawing
 
 /// Interprets a drawing string under `limits`. Returns the geometry, trace, and
 /// any warnings, or an error if the turtle meets a non-finite value, an invalid
