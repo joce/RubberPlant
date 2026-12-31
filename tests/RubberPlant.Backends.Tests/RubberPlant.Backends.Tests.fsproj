@@ -12,6 +12,7 @@
     <Compile Include="SvgTests.fs" />
     <Compile Include="MeshFixtures.fs" />
     <Compile Include="MeshTests.fs" />
+    <Compile Include="P1ContoursMeshTests.fs" />
     <Compile Include="ObjTests.fs" />
     <Compile Include="GltfTests.fs" />
     <Compile Include="MeshDigestTests.fs" />

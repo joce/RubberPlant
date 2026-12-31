@@ -7,6 +7,7 @@ module RubberPlant.Eval
 open System
 open RubberPlant.Ast
 open RubberPlant.Model
+open RubberPlant.Spline
 open RubberPlant.LString
 open RubberPlant.Rng
 
@@ -150,6 +151,7 @@ let private scaleSafeNormalize (what: string) (x: float) (y: float) (z: float) :
         struct (sx / slen, sy / slen, sz / slen)
 
 let rec private evalFloat
+    (curves: CurveDef[])
     (fns: CFn[])
     (frame: float[])
     (depth: int)
@@ -161,28 +163,31 @@ let rec private evalFloat
     match e with
     | CNum v -> v
     | CParam i -> frame[i]
-    | CNeg e -> -(evalFloat fns frame depth &calls &iters &rng e)
-    | CNot e -> truth (evalFloat fns frame depth &calls &iters &rng e = 0.0)
+    | CNeg e -> -(evalFloat curves fns frame depth &calls &iters &rng e)
+    | CNot e -> truth (evalFloat curves fns frame depth &calls &iters &rng e = 0.0)
     | CCall(f, xs) ->
         let vals = Array.zeroCreate<float> xs.Length
 
         for i = 0 to xs.Length - 1 do
-            vals[i] <- evalFloat fns frame depth &calls &iters &rng xs[i]
+            vals[i] <- evalFloat curves fns frame depth &calls &iters &rng xs[i]
 
         try
             Builtins.apply f vals |> check
         with Builtins.DomainError msg ->
             raise (EvalError(Codes.DomainError, msg))
     | CVec3Dot(a, b) ->
-        let struct (ax, ay, az) = evalVec3 fns frame depth &calls &iters &rng a
-        let struct (bx, by, bz) = evalVec3 fns frame depth &calls &iters &rng b
+        let struct (ax, ay, az) = evalVec3 curves fns frame depth &calls &iters &rng a
+        let struct (bx, by, bz) = evalVec3 curves fns frame depth &calls &iters &rng b
         ax * bx + ay * by + az * bz |> check
     | CVec3Length v ->
-        let struct (vx, vy, vz) = evalVec3 fns frame depth &calls &iters &rng v
+        let struct (vx, vy, vz) = evalVec3 curves fns frame depth &calls &iters &rng v
         scaleSafeLength vx vy vz
+    | CCurveCall(curveIdx, argExpr) ->
+        let x = evalFloat curves fns frame depth &calls &iters &rng argExpr |> check
+        Spline.evalCurve curves[curveIdx] x |> check
     | CRand(loExpr, hiExpr) ->
-        let lo = evalFloat fns frame depth &calls &iters &rng loExpr |> check
-        let hi = evalFloat fns frame depth &calls &iters &rng hiExpr |> check
+        let lo = evalFloat curves fns frame depth &calls &iters &rng loExpr |> check
+        let hi = evalFloat curves fns frame depth &calls &iters &rng hiExpr |> check
 
         if not (Double.IsFinite lo && Double.IsFinite hi) || lo > hi then
             raise (
@@ -196,8 +201,8 @@ let rec private evalFloat
         rng <- rng'
         Builtins.lerp lo hi u |> check
     | CRandn(muExpr, sigmaExpr) ->
-        let mu = evalFloat fns frame depth &calls &iters &rng muExpr |> check
-        let sigma = evalFloat fns frame depth &calls &iters &rng sigmaExpr |> check
+        let mu = evalFloat curves fns frame depth &calls &iters &rng muExpr |> check
+        let sigma = evalFloat curves fns frame depth &calls &iters &rng sigmaExpr |> check
 
         if not (Double.IsFinite mu && Double.IsFinite sigma) || sigma < 0.0 then
             raise (
@@ -216,7 +221,7 @@ let rec private evalFloat
         mu + sigma * r * c |> check
     | CFieldOf(target, targetWidth, fieldOffset, 1) ->
         if targetWidth = 3 && isVec3Expr target then
-            let struct (x, y, z) = evalVec3 fns frame depth &calls &iters &rng target
+            let struct (x, y, z) = evalVec3 curves fns frame depth &calls &iters &rng target
 
             match fieldOffset with
             | 0 -> x
@@ -224,7 +229,7 @@ let rec private evalFloat
             | _ -> z
         else
             let tmp = Array.zeroCreate<float> targetWidth
-            evalInto fns frame depth &calls &iters &rng tmp 0 target
+            evalInto curves fns frame depth &calls &iters &rng tmp 0 target
             tmp[fieldOffset]
     | CIfExpr(branches, elseBranch, 1) ->
         let mutable i = 0
@@ -234,13 +239,13 @@ let rec private evalFloat
         while not matched && i < branches.Length do
             let cond, body = branches[i]
 
-            if evalFloat fns frame depth &calls &iters &rng cond <> 0.0 then
+            if evalFloat curves fns frame depth &calls &iters &rng cond <> 0.0 then
                 chosen <- body
                 matched <- true
             else
                 i <- i + 1
 
-        evalFloat fns frame depth &calls &iters &rng chosen
+        evalFloat curves fns frame depth &calls &iters &rng chosen
     | CUserCall(idx, argWidths, xs) ->
         let fn = fns[idx]
         let callFrame = Array.zeroCreate<float> fn.FrameSlots
@@ -250,9 +255,9 @@ let rec private evalFloat
             let w = argWidths[i]
 
             if w = 1 && isDirectFloatExpr fns xs[i] then
-                callFrame[off] <- evalFloat fns frame depth &calls &iters &rng xs[i]
+                callFrame[off] <- evalFloat curves fns frame depth &calls &iters &rng xs[i]
             else
-                evalInto fns frame depth &calls &iters &rng callFrame off xs[i]
+                evalInto curves fns frame depth &calls &iters &rng callFrame off xs[i]
 
             off <- off + w
 
@@ -260,13 +265,13 @@ let rec private evalFloat
 
         try
             match fn.Body with
-            | Choice1Of2 bodyExpr -> evalFloat fns callFrame (depth + 1) &calls &iters &rng bodyExpr
+            | Choice1Of2 bodyExpr -> evalFloat curves fns callFrame (depth + 1) &calls &iters &rng bodyExpr
             | Choice2Of2 bodyStmts ->
                 let mutable retVal = 0.0
                 let mutable scratch: float[] = null
                 let nullSink = Unchecked.defaultof<RuleSink>
 
-                execStmts fns callFrame (depth + 1) &calls &iters &rng &scratch nullSink null 0 &retVal bodyStmts
+                execStmts curves fns callFrame (depth + 1) &calls &iters &rng &scratch nullSink null 0 &retVal bodyStmts
                 |> ignore
 
                 retVal
@@ -275,17 +280,17 @@ let rec private evalFloat
     // && and || short-circuit, so `x != 0 && 1/x > 2` is safe.
     | CBin(And, a, b) ->
         truth (
-            evalFloat fns frame depth &calls &iters &rng a <> 0.0
-            && evalFloat fns frame depth &calls &iters &rng b <> 0.0
+            evalFloat curves fns frame depth &calls &iters &rng a <> 0.0
+            && evalFloat curves fns frame depth &calls &iters &rng b <> 0.0
         )
     | CBin(Or, a, b) ->
         truth (
-            evalFloat fns frame depth &calls &iters &rng a <> 0.0
-            || evalFloat fns frame depth &calls &iters &rng b <> 0.0
+            evalFloat curves fns frame depth &calls &iters &rng a <> 0.0
+            || evalFloat curves fns frame depth &calls &iters &rng b <> 0.0
         )
     | CBin(op, a, b) ->
-        let x = evalFloat fns frame depth &calls &iters &rng a
-        let y = evalFloat fns frame depth &calls &iters &rng b
+        let x = evalFloat curves fns frame depth &calls &iters &rng a
+        let y = evalFloat curves fns frame depth &calls &iters &rng b
 
         match op with
         | Lt -> truth (x < y)
@@ -304,7 +309,6 @@ let rec private evalFloat
         | Pow -> Builtins.pow x y |> check
         | And
         | Or -> failwith "unreachable"
-    | CCurveCall _ -> failwith "v1.0 P1 curve evaluation lands in PR 4"
     | CConst _
     | CSlice _
     | CFieldOf _
@@ -355,6 +359,7 @@ and private checkFnBudget (fn: CFn) (depth: int) (calls: byref<int>) =
 
 /// Stack-allocated `Vec3` evaluator avoiding intermediate 3-float array allocations.
 and private evalVec3
+    (curves: CurveDef[])
     (fns: CFn[])
     (frame: float[])
     (depth: int)
@@ -367,13 +372,13 @@ and private evalVec3
     | CConst vals -> struct (vals[0], vals[1], vals[2])
     | CSlice(off, _) -> struct (frame[off], frame[off + 1], frame[off + 2])
     | CVec3(ex, ey, ez) ->
-        let x = evalFloat fns frame depth &calls &iters &rng ex |> check
-        let y = evalFloat fns frame depth &calls &iters &rng ey |> check
-        let z = evalFloat fns frame depth &calls &iters &rng ez |> check
+        let x = evalFloat curves fns frame depth &calls &iters &rng ex |> check
+        let y = evalFloat curves fns frame depth &calls &iters &rng ey |> check
+        let z = evalFloat curves fns frame depth &calls &iters &rng ez |> check
         struct (x, y, z)
     | CVec3Bin(op, a, b) ->
-        let struct (ax, ay, az) = evalVec3 fns frame depth &calls &iters &rng a
-        let struct (bx, by, bz) = evalVec3 fns frame depth &calls &iters &rng b
+        let struct (ax, ay, az) = evalVec3 curves fns frame depth &calls &iters &rng a
+        let struct (bx, by, bz) = evalVec3 curves fns frame depth &calls &iters &rng b
 
         match op with
         | VAdd -> struct (check (ax + bx), check (ay + by), check (az + bz))
@@ -381,29 +386,29 @@ and private evalVec3
     | CVec3Scale(scalarFirst, sExpr, vExpr) ->
         let struct (k, vx, vy, vz) =
             if scalarFirst then
-                let k = evalFloat fns frame depth &calls &iters &rng sExpr
-                let struct (vx, vy, vz) = evalVec3 fns frame depth &calls &iters &rng vExpr
+                let k = evalFloat curves fns frame depth &calls &iters &rng sExpr
+                let struct (vx, vy, vz) = evalVec3 curves fns frame depth &calls &iters &rng vExpr
                 struct (k, vx, vy, vz)
             else
-                let struct (vx, vy, vz) = evalVec3 fns frame depth &calls &iters &rng vExpr
-                let k = evalFloat fns frame depth &calls &iters &rng sExpr
+                let struct (vx, vy, vz) = evalVec3 curves fns frame depth &calls &iters &rng vExpr
+                let k = evalFloat curves fns frame depth &calls &iters &rng sExpr
                 struct (k, vx, vy, vz)
 
         struct (check (vx * k), check (vy * k), check (vz * k))
     | CVec3Div(vExpr, sExpr) ->
-        let struct (vx, vy, vz) = evalVec3 fns frame depth &calls &iters &rng vExpr
-        let k = evalFloat fns frame depth &calls &iters &rng sExpr
+        let struct (vx, vy, vz) = evalVec3 curves fns frame depth &calls &iters &rng vExpr
+        let k = evalFloat curves fns frame depth &calls &iters &rng sExpr
 
         if k = 0.0 then
             raise (EvalError(Codes.DivisionByZero, "division by zero"))
 
         struct (check (vx / k), check (vy / k), check (vz / k))
     | CVec3Neg vExpr ->
-        let struct (vx, vy, vz) = evalVec3 fns frame depth &calls &iters &rng vExpr
+        let struct (vx, vy, vz) = evalVec3 curves fns frame depth &calls &iters &rng vExpr
         struct (check -vx, check -vy, check -vz)
     | CVec3Cross(a, b) ->
-        let struct (ax, ay, az) = evalVec3 fns frame depth &calls &iters &rng a
-        let struct (bx, by, bz) = evalVec3 fns frame depth &calls &iters &rng b
+        let struct (ax, ay, az) = evalVec3 curves fns frame depth &calls &iters &rng a
+        let struct (bx, by, bz) = evalVec3 curves fns frame depth &calls &iters &rng b
 
         struct (
             check (ay * bz - az * by),
@@ -411,12 +416,12 @@ and private evalVec3
             check (ax * by - ay * bx)
         )
     | CVec3Normalize vExpr ->
-        let struct (vx, vy, vz) = evalVec3 fns frame depth &calls &iters &rng vExpr
+        let struct (vx, vy, vz) = evalVec3 curves fns frame depth &calls &iters &rng vExpr
         scaleSafeNormalize "normalize" vx vy vz
     | CVec3RotateAxis(vExpr, axisExpr, degExpr) ->
-        let struct (vx, vy, vz) = evalVec3 fns frame depth &calls &iters &rng vExpr
-        let struct (ax, ay, az) = evalVec3 fns frame depth &calls &iters &rng axisExpr
-        let deg = evalFloat fns frame depth &calls &iters &rng degExpr
+        let struct (vx, vy, vz) = evalVec3 curves fns frame depth &calls &iters &rng vExpr
+        let struct (ax, ay, az) = evalVec3 curves fns frame depth &calls &iters &rng axisExpr
+        let deg = evalFloat curves fns frame depth &calls &iters &rng degExpr
         let struct (kx, ky, kz) = scaleSafeNormalize "rotate_axis" ax ay az
         let struct (s, c) = Builtins.sinCosDeg deg
         let s = check s
@@ -427,9 +432,9 @@ and private evalVec3
         let d = (kx * vx + ky * vy + kz * vz) * (1.0 - c)
         struct (check (vx * c + cx * s + kx * d), check (vy * c + cy * s + ky * d), check (vz * c + cz * s + kz * d))
     | CVec3Lerp(aExpr, bExpr, tExpr) ->
-        let struct (ax, ay, az) = evalVec3 fns frame depth &calls &iters &rng aExpr
-        let struct (bx, by, bz) = evalVec3 fns frame depth &calls &iters &rng bExpr
-        let t = evalFloat fns frame depth &calls &iters &rng tExpr
+        let struct (ax, ay, az) = evalVec3 curves fns frame depth &calls &iters &rng aExpr
+        let struct (bx, by, bz) = evalVec3 curves fns frame depth &calls &iters &rng bExpr
+        let t = evalFloat curves fns frame depth &calls &iters &rng tExpr
 
         struct (
             Builtins.lerp ax bx t |> check,
@@ -444,26 +449,27 @@ and private evalVec3
         while not matched && i < branches.Length do
             let cond, body = branches[i]
 
-            if evalFloat fns frame depth &calls &iters &rng cond <> 0.0 then
+            if evalFloat curves fns frame depth &calls &iters &rng cond <> 0.0 then
                 chosen <- body
                 matched <- true
             else
                 i <- i + 1
 
-        evalVec3 fns frame depth &calls &iters &rng chosen
+        evalVec3 curves fns frame depth &calls &iters &rng chosen
     | CFieldOf(target, targetWidth, fieldOffset, 3) ->
         let tmp = Array.zeroCreate<float> targetWidth
-        evalInto fns frame depth &calls &iters &rng tmp 0 target
+        evalInto curves fns frame depth &calls &iters &rng tmp 0 target
         struct (tmp[fieldOffset], tmp[fieldOffset + 1], tmp[fieldOffset + 2])
     | CUserCall _ ->
         let tmp = Array.zeroCreate<float> 3
-        evalInto fns frame depth &calls &iters &rng tmp 0 e
+        evalInto curves fns frame depth &calls &iters &rng tmp 0 e
         struct (tmp[0], tmp[1], tmp[2])
     | _ -> failwith "non-Vec3 expression passed to evalVec3"
 
 /// Destination-passing evaluator for any expression (`TFloat`, `TVec3`, or `TRecord`),
 /// writing its flattened floats directly into `dst[dstOffset..]`.
 and private evalInto
+    (curves: CurveDef[])
     (fns: CFn[])
     (frame: float[])
     (depth: int)
@@ -485,12 +491,12 @@ and private evalInto
     | CCall _
     | CNeg _
     | CNot _
-    | CBin _ -> dst[dstOffset] <- evalFloat fns frame depth &calls &iters &rng e
+    | CBin _ -> dst[dstOffset] <- evalFloat curves fns frame depth &calls &iters &rng e
     | CConst vals -> Array.Copy(vals, 0, dst, dstOffset, vals.Length)
     | CSlice(slotOff, slotCount) -> Array.Copy(frame, slotOff, dst, dstOffset, slotCount)
     | CFieldOf(target, targetWidth, fieldOffset, fieldWidth) ->
         let tmp = Array.zeroCreate<float> targetWidth
-        evalInto fns frame depth &calls &iters &rng tmp 0 target
+        evalInto curves fns frame depth &calls &iters &rng tmp 0 target
         Array.Copy(tmp, fieldOffset, dst, dstOffset, fieldWidth)
     | CVec3 _
     | CVec3Bin _
@@ -501,20 +507,20 @@ and private evalInto
     | CVec3Normalize _
     | CVec3RotateAxis _
     | CVec3Lerp _ ->
-        let struct (x, y, z) = evalVec3 fns frame depth &calls &iters &rng e
+        let struct (x, y, z) = evalVec3 curves fns frame depth &calls &iters &rng e
         dst[dstOffset] <- x
         dst[dstOffset + 1] <- y
         dst[dstOffset + 2] <- z
     | CRecordLit(_, inits) ->
         for i = 0 to inits.Length - 1 do
             let fOff, _, fExpr = inits[i]
-            evalInto fns frame depth &calls &iters &rng dst (dstOffset + fOff) fExpr
+            evalInto curves fns frame depth &calls &iters &rng dst (dstOffset + fOff) fExpr
     | CRecordWith(baseExpr, _, updates) ->
-        evalInto fns frame depth &calls &iters &rng dst dstOffset baseExpr
+        evalInto curves fns frame depth &calls &iters &rng dst dstOffset baseExpr
 
         for i = 0 to updates.Length - 1 do
             let fOff, _, fExpr = updates[i]
-            evalInto fns frame depth &calls &iters &rng dst (dstOffset + fOff) fExpr
+            evalInto curves fns frame depth &calls &iters &rng dst (dstOffset + fOff) fExpr
     | CIfExpr(branches, elseBranch, _) ->
         let mutable i = 0
         let mutable chosen = elseBranch
@@ -523,18 +529,18 @@ and private evalInto
         while not matched && i < branches.Length do
             let cond, body = branches[i]
 
-            if evalFloat fns frame depth &calls &iters &rng cond <> 0.0 then
+            if evalFloat curves fns frame depth &calls &iters &rng cond <> 0.0 then
                 chosen <- body
                 matched <- true
             else
                 i <- i + 1
 
-        evalInto fns frame depth &calls &iters &rng dst dstOffset chosen
+        evalInto curves fns frame depth &calls &iters &rng dst dstOffset chosen
     | CUserCall(idx, argWidths, xs) ->
         let fn = fns[idx]
 
         if fn.ReturnType = TFloat then
-            dst[dstOffset] <- evalFloat fns frame depth &calls &iters &rng e
+            dst[dstOffset] <- evalFloat curves fns frame depth &calls &iters &rng e
         else
             let callFrame = Array.zeroCreate<float> fn.FrameSlots
             let mutable off = 0
@@ -543,9 +549,9 @@ and private evalInto
                 let w = argWidths[i]
 
                 if w = 1 && isDirectFloatExpr fns xs[i] then
-                    callFrame[off] <- evalFloat fns frame depth &calls &iters &rng xs[i]
+                    callFrame[off] <- evalFloat curves fns frame depth &calls &iters &rng xs[i]
                 else
-                    evalInto fns frame depth &calls &iters &rng callFrame off xs[i]
+                    evalInto curves fns frame depth &calls &iters &rng callFrame off xs[i]
 
                 off <- off + w
 
@@ -553,13 +559,14 @@ and private evalInto
 
             try
                 match fn.Body with
-                | Choice1Of2 bodyExpr -> evalInto fns callFrame (depth + 1) &calls &iters &rng dst dstOffset bodyExpr
+                | Choice1Of2 bodyExpr -> evalInto curves fns callFrame (depth + 1) &calls &iters &rng dst dstOffset bodyExpr
                 | Choice2Of2 bodyStmts ->
                     let mutable dummyRetFloat = 0.0
                     let mutable scratch: float[] = null
                     let nullSink = Unchecked.defaultof<RuleSink>
 
                     execStmts
+                        curves
                         fns
                         callFrame
                         (depth + 1)
@@ -577,6 +584,7 @@ and private evalInto
                 raise (TaggedEvalError(code, $"%s{msg} (in `fn %s{fn.Name}` at line %s{string fn.Pos.Line})"))
 
 and private evalSymArgsCore
+    (curves: CurveDef[])
     (fns: CFn[])
     (frame: float[])
     (depth: int)
@@ -603,7 +611,7 @@ and private evalSymArgsCore
             let res = Array.zeroCreate<float> args.Length
 
             for i = 0 to args.Length - 1 do
-                res[i] <- evalFloat fns frame depth &calls &iters &rng args[i]
+                res[i] <- evalFloat curves fns frame depth &calls &iters &rng args[i]
 
             res
         else
@@ -613,13 +621,14 @@ and private evalSymArgsCore
             for i = 0 to args.Length - 1 do
                 let e = args[i]
                 let w = exprSlotCount fns e
-                evalInto fns frame depth &calls &iters &rng res off e
+                evalInto curves fns frame depth &calls &iters &rng res off e
                 off <- off + w
 
             res
 
 /// Unified statement executor for both block `fn`s (`sink = null`) and rule `do { ... }` blocks.
 and private execStmts
+    (curves: CurveDef[])
     (fns: CFn[])
     (frame: float[])
     (depth: int)
@@ -640,26 +649,26 @@ and private execStmts
         match stmts[idx] with
         | CSLocalInit(slotOffset, slotCount, expr) ->
             if slotCount = 1 && isDirectFloatExpr fns expr then
-                frame[slotOffset] <- evalFloat fns frame depth &calls &iters &rng expr
+                frame[slotOffset] <- evalFloat curves fns frame depth &calls &iters &rng expr
             else
-                evalInto fns frame depth &calls &iters &rng frame slotOffset expr
+                evalInto curves fns frame depth &calls &iters &rng frame slotOffset expr
         | CSAssign(slotOffset, slotCount, op, expr) ->
             match op with
             | Assign ->
                 if slotCount = 1 && isDirectFloatExpr fns expr then
-                    frame[slotOffset] <- evalFloat fns frame depth &calls &iters &rng expr
+                    frame[slotOffset] <- evalFloat curves fns frame depth &calls &iters &rng expr
                 else
                     // Alias-safe composite assignment: evaluate RHS into a per-call 128-float
                     // scratch buffer before copying into `frame[slotOffset..]`.
                     if isNull scratch then
                         scratch <- Array.zeroCreate<float> MaxScratchSlots
 
-                    evalInto fns frame depth &calls &iters &rng scratch 0 expr
+                    evalInto curves fns frame depth &calls &iters &rng scratch 0 expr
                     Array.Copy(scratch, 0, frame, slotOffset, slotCount)
             | AddAssign
             | SubAssign ->
                 if slotCount = 1 then
-                    let rhs = evalFloat fns frame depth &calls &iters &rng expr
+                    let rhs = evalFloat curves fns frame depth &calls &iters &rng expr
 
                     let next =
                         if op = AddAssign then
@@ -669,7 +678,7 @@ and private execStmts
 
                     frame[slotOffset] <- check next
                 else
-                    let struct (rx, ry, rz) = evalVec3 fns frame depth &calls &iters &rng expr
+                    let struct (rx, ry, rz) = evalVec3 curves fns frame depth &calls &iters &rng expr
 
                     let struct (nx, ny, nz) =
                         if op = AddAssign then
@@ -690,7 +699,7 @@ and private execStmts
                     frame[slotOffset + 2] <- nz
             | MulAssign
             | DivAssign ->
-                let k = evalFloat fns frame depth &calls &iters &rng expr
+                let k = evalFloat curves fns frame depth &calls &iters &rng expr
 
                 if op = DivAssign && k = 0.0 then
                     raise (EvalError(Codes.DivisionByZero, "division by zero"))
@@ -728,8 +737,8 @@ and private execStmts
             while not taken && bi < branches.Length do
                 let cond, body = branches[bi]
 
-                if evalFloat fns frame depth &calls &iters &rng cond <> 0.0 then
-                    flow <- execStmts fns frame depth &calls &iters &rng &scratch sink retDst retOffset &retFloat body
+                if evalFloat curves fns frame depth &calls &iters &rng cond <> 0.0 then
+                    flow <- execStmts curves fns frame depth &calls &iters &rng &scratch sink retDst retOffset &retFloat body
                     taken <- true
                 else
                     bi <- bi + 1
@@ -737,11 +746,11 @@ and private execStmts
             if not taken then
                 match elseBranch with
                 | Some eb ->
-                    flow <- execStmts fns frame depth &calls &iters &rng &scratch sink retDst retOffset &retFloat eb
+                    flow <- execStmts curves fns frame depth &calls &iters &rng &scratch sink retDst retOffset &retFloat eb
                 | None -> ()
         | CSFor(varSlot, startExpr, endExpr, body) ->
-            let startVal = evalFloat fns frame depth &calls &iters &rng startExpr
-            let endVal = evalFloat fns frame depth &calls &iters &rng endExpr
+            let startVal = evalFloat curves fns frame depth &calls &iters &rng startExpr
+            let endVal = evalFloat curves fns frame depth &calls &iters &rng endExpr
 
             if not (isValidForBound startVal) then
                 raise (
@@ -779,7 +788,7 @@ and private execStmts
 
                     frame[varSlot] <- float k
 
-                    match execStmts fns frame depth &calls &iters &rng &scratch sink retDst retOffset &retFloat body with
+                    match execStmts curves fns frame depth &calls &iters &rng &scratch sink retDst retOffset &retFloat body with
                     | Normal
                     | Continue -> ()
                     | Break -> doneLoop <- true
@@ -803,7 +812,7 @@ and private execStmts
                 | TPop -> sink.EmitSym Pop
                 | TCut -> sink.EmitSym Cut
                 | TMod(name, args) ->
-                    let vals = evalSymArgsCore fns frame depth &calls &iters &rng args
+                    let vals = evalSymArgsCore curves fns frame depth &calls &iters &rng args
                     sink.EmitSym(Mod(name, vals))
         | CSProduceBranch body ->
             let beforeLen = sink.GetCount()
@@ -811,7 +820,7 @@ and private execStmts
             // Speculatively emit Push without failing MaxModules on an empty branch;
             // committed branches check EnsureRoom on every CSProduce symbol and on Pop.
             sink.EmitSym Push
-            let innerFlow = execStmts fns frame depth &calls &iters &rng &scratch sink retDst retOffset &retFloat body
+            let innerFlow = execStmts curves fns frame depth &calls &iters &rng &scratch sink retDst retOffset &retFloat body
 
             // Always run commit/rollback epilogue on normal exit AND on break/continue
             // before propagating control flow outward (never leaving an unmatched `[`).
@@ -824,9 +833,9 @@ and private execStmts
             flow <- innerFlow
         | CSReturn expr ->
             if isNull retDst then
-                retFloat <- evalFloat fns frame depth &calls &iters &rng expr
+                retFloat <- evalFloat curves fns frame depth &calls &iters &rng expr
             else
-                evalInto fns frame depth &calls &iters &rng retDst retOffset expr
+                evalInto curves fns frame depth &calls &iters &rng retDst retOffset expr
 
             flow <- Return
         | CSBreak -> flow <- Break
@@ -837,31 +846,35 @@ and private execStmts
 
     flow
 
-/// Evaluates scalar `e` with the compiled prelude functions and parameter bindings (no RNG).
-let eval (fns: CFn[]) (args: float[]) (e: CExpr) : float =
+/// Evaluates scalar `e` with the compiled prelude curves, functions, and parameter bindings (no RNG).
+let evalWithCurves (curves: CurveDef[]) (fns: CFn[]) (args: float[]) (e: CExpr) : float =
     let mutable calls = 0
     let mutable iters = 0
     let mutable rng = Rng.create 0L
 
     try
-        evalFloat fns args 0 &calls &iters &rng e
+        evalFloat curves fns args 0 &calls &iters &rng e
     with TaggedEvalError(code, msg) ->
         raise (EvalError(code, msg))
 
+/// Evaluates scalar `e` with the compiled prelude functions and parameter bindings (no curves, no RNG).
+let eval (fns: CFn[]) (args: float[]) (e: CExpr) : float = evalWithCurves [||] fns args e
+
 /// Evaluates constant prelude expression `e` (`TFloat`, `TVec3`, or `TRecord`) directly into `dst[dstOffset..]`.
-let evalConstInto (fns: CFn[]) (dst: float[]) (dstOffset: int) (e: CExpr) : unit =
+let evalConstInto (curves: CurveDef[]) (fns: CFn[]) (dst: float[]) (dstOffset: int) (e: CExpr) : unit =
     let mutable calls = 0
     let mutable iters = 0
     let mutable rng = Rng.create 0L
 
     try
-        evalInto fns [||] 0 &calls &iters &rng dst dstOffset e
+        evalInto curves fns [||] 0 &calls &iters &rng dst dstOffset e
     with TaggedEvalError(code, msg) ->
         raise (EvalError(code, msg))
 
 /// Evaluates scalar `e` with a fresh per-expression `fn` call budget (`MaxFnCallsPerExpr`)
 /// while sharing per-firing `iters` and `rng` state.
 let evalExpr
+    (curves: CurveDef[])
     (fns: CFn[])
     (frame: float[])
     (iters: byref<int>)
@@ -871,7 +884,7 @@ let evalExpr
     let mutable calls = 0
 
     try
-        evalFloat fns frame 0 &calls &iters &rng e
+        evalFloat curves fns frame 0 &calls &iters &rng e
     with TaggedEvalError(code, msg) ->
         raise (EvalError(code, msg))
 
@@ -879,6 +892,7 @@ let evalExpr
 /// giving each top-level argument expression its own `MaxFnCallsPerExpr` budget while
 /// sharing per-firing `iters` and `rng` state.
 let evalSymArgs
+    (curves: CurveDef[])
     (fns: CFn[])
     (frame: float[])
     (iters: byref<int>)
@@ -905,7 +919,7 @@ let evalSymArgs
 
                 for i = 0 to args.Length - 1 do
                     let mutable calls = 0
-                    res[i] <- evalFloat fns frame 0 &calls &iters &rng args[i]
+                    res[i] <- evalFloat curves fns frame 0 &calls &iters &rng args[i]
 
                 res
             else
@@ -916,7 +930,7 @@ let evalSymArgs
                     let e = args[i]
                     let w = exprSlotCount fns e
                     let mutable calls = 0
-                    evalInto fns frame 0 &calls &iters &rng res off e
+                    evalInto curves fns frame 0 &calls &iters &rng res off e
                     off <- off + w
 
                 res
@@ -927,6 +941,7 @@ let evalSymArgs
 /// one `produce` statement executed (`produce empty;` counts as firing). `rng` advances
 /// monotonically even when 0 `produce` statements execute.
 let execRuleBlock
+    (curves: CurveDef[])
     (fns: CFn[])
     (frame: float[])
     (iters: byref<int>)
@@ -949,7 +964,7 @@ let execRuleBlock
           ProducedCount = 0 }
 
     try
-        execStmts fns frame 0 &calls &iters &rng &scratch sink null 0 &dummyRetFloat stmts
+        execStmts curves fns frame 0 &calls &iters &rng &scratch sink null 0 &dummyRetFloat stmts
         |> ignore
 
         sink.ProducedCount > 0

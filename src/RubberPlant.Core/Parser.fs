@@ -290,7 +290,9 @@ let private statementAhead (s: CharStream<unit>) =
 
     let hit =
         match k with
-        | "let" ->
+        | "let"
+        | "curve"
+        | "contour" ->
             s.Skip k.Length
             (skipTrivia s).Status = Ok && nameLength s > 0 && nameThenSeparator s
         | "fn" ->
@@ -2128,6 +2130,223 @@ let private moduleStatement: P<Item> =
                                                    Pos = p })
                                             s
 
+/// `[ (Expr, Expr), ... [,] ]` pair list for `curve` and `contour` declarations (`RP0028`).
+let private pairList (what: string) : P<(Expr * Expr * Pos) list> =
+    fun s ->
+        let openPos = toPos s.Position
+
+        if s.Peek() <> '[' then
+            fatalAt openPos Codes.InvalidCurveOrContour $"expected `[` to start %s{what}, got %s{describeHere s}"
+        else
+            s.Skip()
+            let w = ws s
+
+            if w.Status <> Ok then
+                Reply(w.Status, w.Error)
+            elif s.Peek() = ']' then
+                fatalAt openPos Codes.InvalidCurveOrContour $"%s{what} cannot be empty"
+            else
+                let pairs = ResizeArray<Expr * Expr * Pos>()
+                let mutable doneList = false
+                let mutable err: Reply<(Expr * Expr * Pos) list> option = None
+
+                while not doneList && err.IsNone do
+                    let pairPos = toPos s.Position
+
+                    if s.Peek() <> '(' then
+                        err <-
+                            Some(
+                                fatalAt
+                                    pairPos
+                                    Codes.InvalidCurveOrContour
+                                    $"expected `(` for an `(x, y)` pair in %s{what}, got %s{describeHere s}"
+                            )
+                    else
+                        s.Skip()
+                        let w1 = ws s
+
+                        if w1.Status <> Ok then
+                            err <- Some(Reply(w1.Status, w1.Error))
+                        else
+                            let xr = expr s
+
+                            if xr.Status = FatalError then
+                                err <- Some(Reply(FatalError, xr.Error))
+                            elif xr.Status <> Ok then
+                                err <-
+                                    Some(
+                                        fatalAt
+                                            (toPos s.Position)
+                                            Codes.InvalidCurveOrContour
+                                            $"expected an x expression in %s{what}, got %s{describeHere s}"
+                                    )
+                            elif s.Peek() <> ',' then
+                                err <-
+                                    Some(
+                                        fatalAt
+                                            (toPos s.Position)
+                                            Codes.InvalidCurveOrContour
+                                            $"expected `,` between x and y in %s{what}, got %s{describeHere s}"
+                                    )
+                            else
+                                s.Skip()
+                                let w2 = ws s
+
+                                if w2.Status <> Ok then
+                                    err <- Some(Reply(w2.Status, w2.Error))
+                                else
+                                    let yr = expr s
+
+                                    if yr.Status = FatalError then
+                                        err <- Some(Reply(FatalError, yr.Error))
+                                    elif yr.Status <> Ok then
+                                        err <-
+                                            Some(
+                                                fatalAt
+                                                    (toPos s.Position)
+                                                    Codes.InvalidCurveOrContour
+                                                    $"expected a y expression in %s{what}, got %s{describeHere s}"
+                                            )
+                                    elif s.Peek() <> ')' then
+                                        err <-
+                                            Some(
+                                                fatalAt
+                                                    (toPos s.Position)
+                                                    Codes.InvalidCurveOrContour
+                                                    $"expected `)` to close pair in %s{what}, got %s{describeHere s}"
+                                            )
+                                    else
+                                        s.Skip()
+                                        let w3 = ws s
+
+                                        if w3.Status <> Ok then
+                                            err <- Some(Reply(w3.Status, w3.Error))
+                                        else
+                                            pairs.Add(xr.Result, yr.Result, pairPos)
+
+                                            if s.Peek() = ',' then
+                                                s.Skip()
+                                                let w4 = ws s
+
+                                                if w4.Status <> Ok then
+                                                    err <- Some(Reply(w4.Status, w4.Error))
+                                                elif s.Peek() = ']' then
+                                                    doneList <- true
+                                            elif s.Peek() = ']' then
+                                                doneList <- true
+                                            else
+                                                err <-
+                                                    Some(
+                                                        fatalAt
+                                                            (toPos s.Position)
+                                                            Codes.InvalidCurveOrContour
+                                                            $"expected `,` or `]` after pair in %s{what}, got %s{describeHere s}"
+                                                    )
+
+                match err with
+                | Some r -> r
+                | None ->
+                    s.Skip() // ']'
+                    let wEnd = ws s
+                    if wEnd.Status = Ok then Reply(List.ofSeq pairs) else Reply(wEnd.Status, wEnd.Error)
+
+let private curveStatement: P<Item> =
+    preludeKeyword "curve"
+    >>= fun p ->
+        fun s ->
+            let nr = identOrWild Bind "a curve name" s
+
+            if nr.Status = FatalError then
+                Reply(FatalError, nr.Error)
+            elif nr.Status <> Ok then
+                fatal Codes.InvalidCurveOrContour $"expected a curve name after `curve`, got %s{describeHere s}" s
+            else
+                let cName, cNamePos = nr.Result
+
+                if s.Peek() = ':' then
+                    fatal Codes.WrongSeparator "use `=` here: `=` introduces an expression or list, `:` a module string" s
+                elif s.Peek() <> '=' || s.Peek 1 = '=' then
+                    fatal
+                        Codes.InvalidCurveOrContour
+                        $"expected `=` after `curve %s{cName}`, got %s{describeHere s}"
+                        s
+                else
+                    s.Skip()
+                    let w = ws s
+
+                    if w.Status <> Ok then
+                        Reply(w.Status, w.Error)
+                    else
+                        let pr = pairList $"`curve %s{cName}`" s
+
+                        if pr.Status <> Ok then
+                            Reply(pr.Status, pr.Error)
+                        else
+                            (exprSemicolon
+                             >>% Curve
+                                     { Name = cName
+                                       NamePos = cNamePos
+                                       Knots = pr.Result
+                                       Pos = p })
+                                s
+
+let private contourStatement: P<Item> =
+    preludeKeyword "contour"
+    >>= fun p ->
+        fun s ->
+            let nr = identOrWild Bind "a contour name" s
+
+            if nr.Status = FatalError then
+                Reply(FatalError, nr.Error)
+            elif nr.Status <> Ok then
+                fatal Codes.InvalidCurveOrContour $"expected a contour name after `contour`, got %s{describeHere s}" s
+            else
+                let cName, cNamePos = nr.Result
+
+                if s.Peek() = ':' then
+                    fatal Codes.WrongSeparator "use `=` here: `=` introduces an expression or list, `:` a module string" s
+                elif s.Peek() <> '=' || s.Peek 1 = '=' then
+                    fatal
+                        Codes.InvalidCurveOrContour
+                        $"expected `=` after `contour %s{cName}`, got %s{describeHere s}"
+                        s
+                else
+                    s.Skip()
+                    let w = ws s
+
+                    if w.Status <> Ok then
+                        Reply(w.Status, w.Error)
+                    else
+                        // `closed` and `open` are strictly contextual keywords (`v1.0-P1` §3.1).
+                        let kindName = peekName s
+
+                        if kindName <> "closed" && kindName <> "open" then
+                            fatal
+                                Codes.InvalidCurveOrContour
+                                $"expected `closed` or `open` after `contour %s{cName} =`, got %s{describeHere s}"
+                                s
+                        else
+                            let isClosed = kindName = "closed"
+                            s.Skip kindName.Length
+                            let w2 = ws s
+
+                            if w2.Status <> Ok then
+                                Reply(w2.Status, w2.Error)
+                            else
+                                let pr = pairList $"`contour %s{cName}`" s
+
+                                if pr.Status <> Ok then
+                                    Reply(pr.Status, pr.Error)
+                                else
+                                    (exprSemicolon
+                                     >>% Contour
+                                             { Name = cName
+                                               NamePos = cNamePos
+                                               Closed = isClosed
+                                               Points = pr.Result
+                                               Pos = p })
+                                        s
+
 /// The value of a scalar setting. A vector there gets a targeted error.
 let private scalarValue (key: string) : P<Expr> =
     fun s ->
@@ -2346,6 +2565,8 @@ let private item: P<Item> =
         | "fn" -> fnStatement s
         | "record" -> recordStatement s
         | "module" -> moduleStatement s
+        | "curve" -> curveStatement s
+        | "contour" -> contourStatement s
         | "include" -> includeStatement s
         | "ignore" -> ignoreStatement s
         | "consider" -> considerStatement s

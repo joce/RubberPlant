@@ -61,6 +61,13 @@ type CrossSection =
       Color: int
       Contour: ContourKind }
 
+let inline private axisEffectiveWidth (w: float) (scale: float) (diam: float) : float =
+    if w = 0.0 && System.Double.IsFinite scale && System.Double.IsFinite diam then
+        0.0
+    else
+        let sd = scale * diam
+        if System.Double.IsFinite sd then w * sd else (w * scale) * diam
+
 /// Centralized effective contour width shared by `Mesh.fs`, `Svg.fs`, and `Stats.fs`
 /// (`v1.0-P1` §1.2, §6.2). Preserves exact `v0.3` bits on built-in contours.
 let effectiveWidth (s: CrossSection) : float =
@@ -73,11 +80,11 @@ let effectiveWidth (s: CrossSection) : float =
             s.Width
         else
             s.Width * max s.ScaleL s.ScaleU
-    | Custom c -> s.Width * max (s.ScaleL * c.MaxDiamL) (s.ScaleU * c.MaxDiamU)
+    | Custom c -> max (axisEffectiveWidth s.Width s.ScaleL c.MaxDiamL) (axisEffectiveWidth s.Width s.ScaleU c.MaxDiamU)
     | CustomBlend(c1, c2, t) ->
         let diamL = Builtins.lerp c1.MaxDiamL c2.MaxDiamL t
         let diamU = Builtins.lerp c1.MaxDiamU c2.MaxDiamU t
-        s.Width * max (s.ScaleL * diamL) (s.ScaleU * diamU)
+        max (axisEffectiveWidth s.Width s.ScaleL diamL) (axisEffectiveWidth s.Width s.ScaleU diamU)
 
 type GeneralizedCylinder =
     { Sides: int

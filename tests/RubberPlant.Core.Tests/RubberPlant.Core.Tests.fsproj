@@ -20,6 +20,7 @@
     <Compile Include="MathBuiltinsTests.fs" />
     <Compile Include="P1MathNoiseTests.fs" />
     <Compile Include="P1TypesBlocksTests.fs" />
+    <Compile Include="P1SplinesContoursTests.fs" />
     <Compile Include="Main.fs" />
   </ItemGroup>
 
