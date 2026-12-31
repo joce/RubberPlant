@@ -102,17 +102,52 @@ let private normWeightBranch (b: WeightBranch) : WeightBranch =
       Weight = normExpr b.Weight
       Successor = normActualStr b.Successor }
 
+let private normLValue (lv: LValue) : LValue =
+    { Root = lv.Root
+      RootPos = dummyPos
+      Fields = lv.Fields |> List.map (fun (n, _) -> n, dummyPos) }
+
+let rec private normStmt (s: Stmt) : Stmt =
+    match s with
+    | LocalLet(isMut, name, _, value, _) -> LocalLet(isMut, name, dummyPos, normExpr value, dummyPos)
+    | AssignStmt(lv, op, value, _) -> AssignStmt(normLValue lv, op, normExpr value, dummyPos)
+    | IfStmt(branches, elseBranch, _) ->
+        IfStmt(
+            branches |> List.map (fun (c, b, _) -> normExpr c, List.map normStmt b, dummyPos),
+            Option.map (List.map normStmt) elseBranch,
+            dummyPos
+        )
+    | ForStmt(v, _, sExpr, eExpr, body, _) ->
+        ForStmt(v, dummyPos, normExpr sExpr, normExpr eExpr, List.map normStmt body, dummyPos)
+    | ForChildrenStmt(arms, _) ->
+        ForChildrenStmt(
+            arms
+            |> List.map (fun a ->
+                { Pattern =
+                    match a.Pattern with
+                    | ChildModule fm -> ChildModule(normFormalMod fm)
+                    | ChildAny _ -> ChildAny dummyPos
+                  Body = List.map normStmt a.Body
+                  Pos = dummyPos }),
+            dummyPos
+        )
+    | ProduceStmt(elems, _) -> ProduceStmt(normActualStr elems, dummyPos)
+    | ProduceBranchStmt(body, _) -> ProduceBranchStmt(List.map normStmt body, dummyPos)
+    | ReturnStmt(v, _) -> ReturnStmt(normExpr v, dummyPos)
+    | BreakStmt _ -> BreakStmt dummyPos
+    | ContinueStmt _ -> ContinueStmt dummyPos
+
 let private normProdBody =
     function
     | ProdSimple s -> ProdSimple(normActualStr s)
-    | ProdBlock stmts -> ProdBlock stmts
+    | ProdBlock stmts -> ProdBlock(List.map normStmt stmts)
     | ProdGuarded(bs, e) -> ProdGuarded(List.map normGuardBranch bs, Option.map normActualStr e)
     | ProdWeighted(bs, e) -> ProdWeighted(List.map normWeightBranch bs, Option.map normActualStr e)
 
 let private normInterpBody =
     function
     | InterpSimple s -> InterpSimple(normActualStr s)
-    | InterpBlock stmts -> InterpBlock stmts
+    | InterpBlock stmts -> InterpBlock(List.map normStmt stmts)
     | InterpGuarded(bs, e) -> InterpGuarded(List.map normGuardBranch bs, Option.map normActualStr e)
 
 let private normRule =
@@ -144,7 +179,25 @@ let private normItem =
               Body =
                 match d.Body with
                 | FnExprBody e -> FnExprBody(normExpr e)
-                | FnBlockBody stmts -> FnBlockBody stmts
+                | FnBlockBody stmts -> FnBlockBody(List.map normStmt stmts)
+              Pos = dummyPos }
+    | Record r ->
+        Record
+            { Name = r.Name
+              NamePos = dummyPos
+              Fields =
+                r.Fields
+                |> List.map (fun f ->
+                    { Name = f.Name
+                      NamePos = dummyPos
+                      Type = normTypeRef f.Type
+                      Pos = dummyPos })
+              Pos = dummyPos }
+    | ModuleDeclItem md ->
+        ModuleDeclItem
+            { Name = md.Name
+              NamePos = dummyPos
+              ParamTypes = List.map normTypeRef md.ParamTypes
               Pos = dummyPos }
     | Include(n, _, path, _) -> Include(n, dummyPos, path, dummyPos)
     | Ignore(ns, _) -> Ignore(ns |> List.map (fun (n, _) -> n, dummyPos), dummyPos)
@@ -158,7 +211,7 @@ let private normItem =
               TerminalAge = normExpr t.TerminalAge
               Successor = normActualStr t.Successor
               Pos = dummyPos }
-    | (Record _ | ModuleDeclItem _ | Curve _ | Contour _ | Schedule _ | Group _) as other -> other
+    | (Curve _ | Contour _ | Schedule _ | Group _) as other -> other
 
 let private normFile (f: Ast.File) : Ast.File = List.map normItem f
 
@@ -973,4 +1026,94 @@ let rejectionTests =
                           Params = [ { Name = "x"; NamePos = dummyPos; Type = None } ]
                           Body = FnBlockBody [ ProduceStmt([], dummyPos) ]
                           Pos = dummyPos } ]
+          }
+
+          test "PR 3 full syntax parse -> PrettyPrint.formatFile -> re-parse round-trip (incl. RecordLit in NoRecExpr)" {
+              let src =
+                  """
+settings {
+  derivations = 2;
+  tropism = vec3(0, -1, 0);
+  elasticity = 0.2;
+}
+
+record Seg {
+  len: float;
+  width: float;
+  dir: Vec3;
+}
+
+module I(Seg, Vec3);
+
+let base_seg = Seg { len = 1.5; width = 0.2; dir = vec3(0, 1, 0); };
+
+fn step_seg(s: Seg, k) {
+  let mut cur = s;
+  cur.len += k;
+  cur.dir *= 1;
+  cur.dir /= 1;
+  cur.dir -= vec3(0, 0, 0);
+  cur = cur with { width = if (Seg { len = k; width = 0.1; dir = vec3(0, 1, 0); }).len > 0 { cur.width * 0.9 } else { cur.width }; };
+  for i in 0..(Seg { len = 2; width = 0.1; dir = vec3(0, 1, 0); }).len {
+    if i == 1 {
+      continue;
+    } else if i == 2 {
+      break;
+    } else {
+      cur.len += 0.1;
+    }
+  }
+  return cur;
+}
+
+fn dir_len(v: Vec3) = length(v);
+
+axiom: I(base_seg, vec3(0, 1, 0));
+
+I(s, v) -> do {
+  let next = step_seg(s, 0.5);
+  if (Seg { len = next.len; width = next.width; dir = v; }).len > 0 {
+    produce I(next, rotate_axis(v, vec3(0, 0, 1), 15));
+    produce_branch {
+      produce +(20) F(next.len + dir_len(v) + rand(0, 0.1));
+    }
+  } else {
+    produce empty;
+  }
+}
+
+I(s, _) as do {
+  produce !(s.width) F(s.len);
+}
+"""
+
+              match Parser.parse src with
+              | Error ds -> failtestf "parse failed: %A" ds
+              | Ok ast1 ->
+                  match PrettyPrint.formatFile ast1 with
+                  | Error err -> failtestf "formatFile failed: %s" err
+                  | Ok formatted ->
+                      Expect.isFalse (formatted.Contains "\r") "LF only"
+
+                      match Parser.parse formatted with
+                      | Error ds -> failtestf "re-parse failed:\n%s\nerrors: %A" formatted ds
+                      | Ok ast2 ->
+                          Expect.equal (normFile ast2) (normFile ast1) "AST round-trip modulo Pos"
+
+                          match PrettyPrint.formatFile ast2 with
+                          | Error err -> failtestf "second format failed: %s" err
+                          | Ok formatted2 -> Expect.equal formatted2 formatted "canonical idempotence"
+
+                          // Also verify compiled derivation output matches bit-for-bit
+                          match Checker.check ast1, Checker.check ast2 with
+                          | Ok(m1, _), Ok(m2, _) ->
+                              let o1 = Pipeline.run m1
+                              let o2 = Pipeline.run m2
+
+                              match o1, o2 with
+                              | Ok r1, Ok r2 ->
+                                  Expect.equal (Model.formatLString m2 r2.Derived) (Model.formatLString m1 r1.Derived) "derived matches"
+                                  Expect.equal (Model.formatLString m2 r2.Drawing) (Model.formatLString m1 r1.Drawing) "drawing matches"
+                              | a, b -> failtestf "pipeline mismatch: %A vs %A" a b
+                          | a, b -> failtestf "checker mismatch: %A vs %A" a b
           } ]

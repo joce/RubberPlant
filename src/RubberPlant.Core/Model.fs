@@ -274,6 +274,58 @@ module Model =
     let isTimed (m: Model) =
         m.Settings.Time.IsSome || not m.TimedProductions.IsEmpty
 
+    let private tryContourIndex (contours: CustomContourData[]) (v: float) =
+        if System.Double.IsFinite v && System.Math.Floor v = v && v >= 0.0 && v < float contours.Length then
+            Some(int v)
+        else
+            None
+
+    /// Formats an L-string using `model`'s declared `module`/`record` schemas and
+    /// custom `contour` names so `rubberplant derive` output round-trips as `axiom:`.
+    /// Untyped `v0.3` modules format identically to `LString.format`.
+    let formatLString (model: Model) (s: LString) : string =
+        let rec formatValue (ty: RType) (args: float[]) (offset: int) : string =
+            match ty with
+            | TFloat -> formatNumber args[offset]
+            | TVec3 ->
+                $"vec3(%s{formatNumber args[offset]},%s{formatNumber args[offset + 1]},%s{formatNumber args[offset + 2]})"
+            | TRecord rid ->
+                let schema = model.Records[rid]
+
+                let fields =
+                    schema.Fields
+                    |> Array.map (fun f -> $"%s{f.Name} = %s{formatValue f.Type args (offset + f.SlotOffset)};")
+                    |> String.concat " "
+
+                $"%s{schema.Name} {{ %s{fields} }}"
+
+        let formatMod (name: string) (args: float[]) : string option =
+            if name = "Contour" && args.Length = 1 && model.Contours.Length > 0 then
+                match tryContourIndex model.Contours args[0] with
+                | Some id -> Some model.Contours[id].Name
+                | None -> Some(formatNumber args[0])
+            elif name = "ContourBlend" && args.Length = 3 && model.Contours.Length > 0 then
+                match tryContourIndex model.Contours args[0], tryContourIndex model.Contours args[1] with
+                | Some id1, Some id2 ->
+                    Some $"%s{model.Contours[id1].Name},%s{model.Contours[id2].Name},%s{formatNumber args[2]}"
+                | _ -> Some(args |> Array.map formatNumber |> String.concat ",")
+            else
+                match model.ModuleSchemas.TryFind name with
+                | Some schema when schema.FlatArity = args.Length ->
+                    Some(
+                        schema.Params
+                        |> Array.map (fun p -> formatValue p.Type args p.SlotOffset)
+                        |> String.concat ","
+                    )
+                | _ when args.Length = 0 -> None
+                | _ -> Some(args |> Array.map formatNumber |> String.concat ",")
+
+        LString.formatWith formatMod s
+
+/// Formats an L-string using `model`'s declared `module`/`record` schemas and
+/// custom `contour` names (alias of `Model.Model.formatLString`).
+let formatLString (model: Model) (s: LString) : string = Model.formatLString model s
+
 /// Execution budgets guarding against runaway derivation or geometry (core-hardening.md §2).
 /// Budgets never alter the output of a model that stays within them.
 type Limits =

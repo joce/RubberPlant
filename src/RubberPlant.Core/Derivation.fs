@@ -157,69 +157,95 @@ let private matchRight (s: Subject) (right: CRight list) (i: int) (binds: float[
 
     go right (i + 1)
 
-/// Picks the successor of a rule whose head matched, or None if no branch
+/// Picks the successor of a non-block rule whose head matched, or None if no branch
 /// fires (every guard false and no `else`).
-let private choose (fns: CFn[]) (body: Body) (binds: float[]) (rng: Rng) : struct (Successor option * Rng) =
-    let eval = Eval.eval fns binds
-
+let private choose
+    (fns: CFn[])
+    (body: Body)
+    (binds: float[])
+    (iters: byref<int>)
+    (rng: byref<Rng>)
+    : Successor option =
     match body with
-    | Simple succ -> struct (Some succ, rng)
-    | Block _ -> failwith "v1.0 P1 block rule execution lands in PR 3"
+    | Simple succ -> Some succ
+    | Block _ -> failwith "unreachable: Block rules execute via Eval.execRuleBlock"
     | Guarded(branches, elseB) ->
-        let fired =
-            branches
-            |> List.tryPick (fun (g, succ) -> if Eval.isTrue (eval g) then Some succ else None)
+        let mutable fired: Successor option = None
+        let mutable rest = branches
 
-        struct (Option.orElse elseB fired, rng)
+        while fired.IsNone && not rest.IsEmpty do
+            let g, succ = rest.Head
+            rest <- rest.Tail
+
+            if Eval.isTrue (Eval.evalExpr fns binds &iters &rng g) then
+                fired <- Some succ
+
+        Option.orElse elseB fired
     | Weighted(branches, elseB) ->
-        let eligible =
-            branches
-            |> List.filter (fun b ->
-                match b.Guard with
-                | None -> true
-                | Some g -> Eval.isTrue (eval g))
+        let eligible = ResizeArray<CWeightBranch>()
 
-        if eligible.IsEmpty then
-            struct (elseB, rng)
+        for b in branches do
+            match b.Guard with
+            | None -> eligible.Add b
+            | Some g ->
+                if Eval.isTrue (Eval.evalExpr fns binds &iters &rng g) then
+                    eligible.Add b
+
+        if eligible.Count = 0 then
+            elseB
         else
-            let weighted =
-                eligible
-                |> List.map (fun b ->
-                    let w = eval b.Weight
+            let weighted = ResizeArray<float * Successor>(eligible.Count)
+            let mutable maxWeight = 0.0
 
-                    if w < 0.0 || System.Double.IsInfinity w then
-                        raise (
-                            Eval.EvalError(
-                                Codes.InvalidWeight,
-                                $"invalid weight %s{formatNumber w}: weights are finite and non-negative"
-                            )
+            for b in eligible do
+                let w = Eval.evalExpr fns binds &iters &rng b.Weight
+
+                if w < 0.0 || System.Double.IsInfinity w then
+                    raise (
+                        Eval.EvalError(
+                            Codes.InvalidWeight,
+                            $"invalid weight %s{formatNumber w}: weights are finite and non-negative"
                         )
+                    )
 
-                    w, b.Successor)
+                if w > maxWeight then
+                    maxWeight <- w
 
-            let maxWeight = weighted |> List.map fst |> List.max
+                weighted.Add(w, b.Successor)
 
             if maxWeight <= 0.0 then
                 raise (Eval.EvalError(Codes.NoPositiveWeight, "no eligible branch has a positive weight"))
 
             // Scale by the largest weight so the sum can't overflow and tiny
             // (subnormal) weights still compare correctly. Zero weights never fire.
-            let positive =
-                weighted
-                |> List.filter (fun (w, _) -> w > 0.0)
-                |> List.map (fun (w, succ) -> w / maxWeight, succ)
+            let positive = ResizeArray<float * Successor>(weighted.Count)
+            let mutable total = 0.0
 
-            let total = positive |> List.sumBy fst
-            let struct (u, rng) = Rng.next rng
+            for w, succ in weighted do
+                if w > 0.0 then
+                    let scaled = w / maxWeight
+                    total <- total + scaled
+                    positive.Add(scaled, succ)
+
+            let struct (u, rng') = Rng.next rng
+            rng <- rng'
             let target = u * total
+            let mutable acc = 0.0
+            let mutable chosen = snd positive[positive.Count - 1]
+            let mutable i = 0
+            let mutable found = false
 
-            let rec pick acc =
-                function
-                | [ (_, succ) ] -> succ
-                | (w, succ) :: rest -> if target < acc + w then succ else pick (acc + w) rest
-                | [] -> failwith "unreachable"
+            while not found && i < positive.Count - 1 do
+                let w, succ = positive[i]
 
-            struct (Some(pick 0.0 positive), rng)
+                if target < acc + w then
+                    chosen <- succ
+                    found <- true
+                else
+                    acc <- acc + w
+                    i <- i + 1
+
+            Some chosen
 
 /// Raised with a fully formed diagnostic; caught at the API boundary.
 exception private RewriteError of Diagnostic
@@ -237,7 +263,15 @@ let private checkLimit (maxModules: int option) (count: int) (stage: string) =
         )
     | _ -> ()
 
-let private emit (fns: CFn[]) (addSym: Sym -> unit) (ensureRoom: unit -> unit) (succ: Successor) (binds: float[]) =
+let private emit
+    (fns: CFn[])
+    (addSym: Sym -> unit)
+    (ensureRoom: unit -> unit)
+    (succ: Successor)
+    (binds: float[])
+    (iters: byref<int>)
+    (rng: byref<Rng>)
+    =
     for t in succ do
         ensureRoom ()
 
@@ -245,7 +279,7 @@ let private emit (fns: CFn[]) (addSym: Sym -> unit) (ensureRoom: unit -> unit) (
         | TPush -> addSym Push
         | TPop -> addSym Pop
         | TCut -> addSym Cut
-        | TMod(name, args) -> addSym (Mod(name, args |> Array.map (Eval.eval fns binds)))
+        | TMod(name, args) -> addSym (Mod(name, Eval.evalSymArgs fns binds &iters &rng args))
 
 let private symEqual (a: Sym) (b: Sym) =
     match a, b with
@@ -406,18 +440,72 @@ let private populateQueries
                     while not fired && r < rules.Length do
                         let rule = rules[r].Rule
                         let binds = Array.zeroCreate rule.FrameSlots
+                        let mutable iters = 0
+                        let mutable ruleRng = dummyRng
 
-                        let succOpt =
+                        let headMatched =
+                            matchFormal rule.Pred name args binds
+                            && matchLeft subject rule.Left i binds
+                            && matchRight subject rule.Right i binds
+
+                        if headMatched then
                             try
-                                if
-                                    matchFormal rule.Pred name args binds
-                                    && matchLeft subject rule.Left i binds
-                                    && matchRight subject rule.Right i binds
-                                then
-                                    let struct (sOpt, _) = choose fns rule.Body binds dummyRng
-                                    sOpt
-                                else
-                                    None
+                                match rule.Body with
+                                | Block stmts ->
+                                    let buf = ResizeArray<Sym>()
+
+                                    let ensureBufRoom () =
+                                        match maxModules with
+                                        | Some limit when buf.Count >= limit - virtualCount ->
+                                            raise (
+                                                RewriteError(
+                                                    Diagnostic.error
+                                                        Codes.ModuleLimitExceeded
+                                                        None
+                                                        $"module limit of %s{string limit} exceeded during %s{stage}"
+                                                )
+                                            )
+                                        | _ -> ()
+
+                                    let blockFired =
+                                        Eval.execRuleBlock
+                                            fns
+                                            binds
+                                            &iters
+                                            &ruleRng
+                                            buf.Add
+                                            ensureBufRoom
+                                            (fun () -> buf.Count)
+                                            (fun n -> buf.RemoveRange(n, buf.Count - n))
+                                            stmts
+
+                                    if blockFired then
+                                        fired <- true
+                                        virtualCount <- virtualCount + buf.Count
+
+                                        for sym in buf do
+                                            stepSym sym
+                                | _ ->
+                                    match choose fns rule.Body binds &iters &ruleRng with
+                                    | Some succ ->
+                                        fired <- true
+
+                                        for t in succ do
+                                            ensureVirtualRoom ()
+
+                                            let sym =
+                                                match t with
+                                                | TPush -> Push
+                                                | TPop -> Pop
+                                                | TCut -> Cut
+                                                | TMod(tName, tArgs) ->
+                                                    Mod(
+                                                        tName,
+                                                        Eval.evalSymArgs fns binds &iters &ruleRng tArgs
+                                                    )
+
+                                            stepSym sym
+                                    | None -> ()
                             with Eval.EvalError(code, msg) ->
                                 let modText = format [| m |]
 
@@ -429,42 +517,6 @@ let private populateQueries
                                             $"%s{msg} in the rule at line %s{string rule.Pos.Line}, interpreting (%s{stage}) `%s{modText}`"
                                     )
                                 )
-
-                        match succOpt with
-                        | Some succ ->
-                            fired <- true
-
-                            for t in succ do
-                                ensureVirtualRoom ()
-
-                                let sym =
-                                    match t with
-                                    | TPush -> Push
-                                    | TPop -> Pop
-                                    | TCut -> Cut
-                                    | TMod(tName, tArgs) ->
-                                        let evalArgs =
-                                            if tArgs.Length = 0 then
-                                                [||]
-                                            else
-                                                try
-                                                    tArgs |> Array.map (Eval.eval fns binds)
-                                                with Eval.EvalError(code, msg) ->
-                                                    let modText = format [| m |]
-
-                                                    raise (
-                                                        RewriteError(
-                                                            Diagnostic.error
-                                                                code
-                                                                (Some rule.Pos)
-                                                                $"%s{msg} in the rule at line %s{string rule.Pos.Line}, interpreting (%s{stage}) `%s{modText}`"
-                                                        )
-                                                    )
-
-                                        Mod(tName, evalArgs)
-
-                                stepSym sym
-                        | None -> ()
 
                         r <- r + 1
 
@@ -543,6 +595,9 @@ let private rewrite
         ensureRoom ()
         emitSym sym
 
+    let getOutCount () = out.Count
+    let truncateOut n = out.RemoveRange(n, out.Count - n)
+
     let mutable rng = rng
     let mutable next = 0
     let mutable anyChanged = false
@@ -587,19 +642,40 @@ let private rewrite
                             && matchLeft subject rule.Left i binds
                             && matchRight subject rule.Right i binds
                         then
-                            let struct (succ, rng') = choose fns rule.Body binds rng
-                            rng <- rng'
+                            let mutable iters = 0
 
-                            match succ with
-                            | Some succ ->
-                                emit fns emitSym ensureRoom succ binds
-                                fired <- true
-                                anyChanged <- true
+                            match rule.Body with
+                            | Block stmts ->
+                                let blockFired =
+                                    Eval.execRuleBlock
+                                        fns
+                                        binds
+                                        &iters
+                                        &rng
+                                        emitSym
+                                        ensureRoom
+                                        getOutCount
+                                        truncateOut
+                                        stmts
 
-                                match counts with
-                                | ValueSome cs -> cs[indexed.Index] <- cs[indexed.Index] + 1L
-                                | ValueNone -> ()
-                            | None -> ()
+                                if blockFired then
+                                    fired <- true
+                                    anyChanged <- true
+
+                                    match counts with
+                                    | ValueSome cs -> cs[indexed.Index] <- cs[indexed.Index] + 1L
+                                    | ValueNone -> ()
+                            | _ ->
+                                match choose fns rule.Body binds &iters &rng with
+                                | Some succ ->
+                                    emit fns emitSym ensureRoom succ binds &iters &rng
+                                    fired <- true
+                                    anyChanged <- true
+
+                                    match counts with
+                                    | ValueSome cs -> cs[indexed.Index] <- cs[indexed.Index] + 1L
+                                    | ValueNone -> ()
+                                | None -> ()
                     with Eval.EvalError(code, msg) ->
                         let modText = format [| m |]
 

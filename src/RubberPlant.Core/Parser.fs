@@ -54,6 +54,7 @@ let private declKeywords =
           "consider"
           "axiom"
           "record"
+          "module"
           "curve"
           "contour"
           "group"
@@ -93,8 +94,7 @@ let keywords: Set<string> =
     ruleKeywords + declKeywords + scriptAndTypeKeywords + set [ Empty ]
 
 /// Names reserved globally for upcoming language features (`RP0013` everywhere).
-/// `module` stays here during PR 2 until PR 3 activates `ModuleDecl`.
-let futureReservedNames: Set<string> = set [ "module"; "world"; "material" ]
+let futureReservedNames: Set<string> = set [ "world"; "material" ]
 
 let private settingNames = SettingKey.all |> List.map SettingKey.name |> set
 
@@ -301,6 +301,22 @@ let private statementAhead (s: CharStream<unit>) =
                 (skipTrivia s).Status = Ok && s.Peek() = '('
             else
                 false
+        | "record" ->
+            s.Skip k.Length
+
+            if (skipTrivia s).Status = Ok && nameLength s > 0 then
+                s.Skip(nameLength s)
+                (skipTrivia s).Status = Ok && s.Peek() = '{'
+            else
+                false
+        | "module" ->
+            s.Skip k.Length
+
+            if (skipTrivia s).Status = Ok && nameLength s > 0 then
+                s.Skip(nameLength s)
+                (skipTrivia s).Status = Ok && s.Peek() = '('
+            else
+                false
         | "include" ->
             s.Skip k.Length
             (skipTrivia s).Status = Ok
@@ -448,6 +464,53 @@ let private identOrWild (role: IdentRole) (what: string) : P<string * Pos> =
             let r = ws s
             if r.Status = Ok then Reply((n, p)) else Reply(r.Status, r.Error)
 
+/// A field-local name (`record` fields, `.field`, `Seg { field = ... }`, `with`, `LValue`).
+/// Allows setting names (`width`, `angle`, `taper`, ...) and built-ins (`length`, ...).
+let private fieldName (errCode: string) (what: string) : P<string * Pos> =
+    fun s ->
+        let p = toPos s.Position
+        let n = peekName s
+
+        if n = "" then
+            fatalAt p errCode $"expected %s{what}, got %s{describeHere s}"
+        elif keywords.Contains n then
+            fatalAt p Codes.ReservedName (keywordAsName n)
+        elif futureReservedNames.Contains n then
+            fatalAt p Codes.ReservedName $"`%s{n}` is reserved and not supported yet"
+        elif n = "_" then
+            fatalAt p Codes.ReservedName "`_` cannot be used as a field name"
+        else
+            s.Skip n.Length
+            let r = ws s
+            if r.Status = Ok then Reply((n, p)) else Reply(r.Status, r.Error)
+
+/// A type name: `float`, `Vec3`, or a record `Ident`.
+let private typeRef (errCode: string) (what: string) : P<TypeRef> =
+    fun s ->
+        let p = toPos s.Position
+        let n = peekName s
+
+        if n = "float" then
+            s.Skip 5
+            let r = ws s
+            if r.Status = Ok then Reply(TyFloat) else Reply(r.Status, r.Error)
+        elif n = "Vec3" then
+            s.Skip 4
+            let r = ws s
+            if r.Status = Ok then Reply(TyVec3) else Reply(r.Status, r.Error)
+        elif n = "" then
+            fatalAt p errCode $"expected a type name in %s{what}, got %s{describeHere s}"
+        elif keywords.Contains n then
+            fatalAt p Codes.ReservedName (keywordAsName n)
+        elif (reservedReason n).IsSome then
+            fatalAt p Codes.ReservedName (reservedReason n).Value
+        elif n = "_" then
+            fatalAt p Codes.ReservedName "`_` cannot be used as a type name"
+        else
+            s.Skip n.Length
+            let r = ws s
+            if r.Status = Ok then Reply(TyNamed(n, p)) else Reply(r.Status, r.Error)
+
 
 /// An operator token: one of `ops` (first match wins), not followed by any
 /// character in `notBefore`.
@@ -464,10 +527,10 @@ let private op (ops: (string * 'r) list) (notBefore: string) : P<'r> =
             if w.Status = Ok then Reply(r) else Reply(w.Status, w.Error)
         | None -> Reply(Error, NoErrorMessages)
 
-let private minus = op [ "-", (); "−", () ] ">"
+let private minus = op [ "-", (); "−", () ] ">="
 let private powOp = op [ "^", (); "∧", () ] ""
-let private mulOp = op [ "*", Mul; "/", Div; "%", Mod ] ""
-let private addOp = op [ "+", Add; "-", Sub; "−", Sub ] ">"
+let private mulOp = op [ "*", Mul; "/", Div; "%", Mod ] "="
+let private addOp = op [ "+", Add; "-", Sub; "−", Sub ] ">="
 let private notOp = op [ "!", () ] "="
 
 let private relOp =
@@ -483,62 +546,319 @@ let private noReservedOperator: P<unit> =
         let p = toPos s.Position
 
         match s.Peek() with
-        | '=' -> fatalAt p Codes.UseCOperator "use `==` for comparison"
+        | '=' when s.Peek 1 <> '=' -> fatalAt p Codes.UseCOperator "use `==` for comparison"
+        | ('+' | '-' | '−' | '*' | '/') as c when s.Peek 1 = '=' ->
+            let opStr = if c = '−' then "-=" else $"%s{string c}="
+
+            fatalAt
+                p
+                Codes.UseCOperator
+                $"assignment operator `%s{opStr}` can only be used in statements, not expressions"
         | '&' -> fatalAt p Codes.UseCOperator "use `&&` for logical and"
         | '|' -> fatalAt p Codes.UseCOperator "use `||` for logical or"
         | '#' -> fatalAt p Codes.ReservedChar "`#` is reserved here"
         | _ -> Reply(())
 
 let private expr, private exprRef = createParserForwardedToRef<Expr, unit> ()
+let private noRecExpr, private noRecExprRef = createParserForwardedToRef<Expr, unit> ()
 
 let private foldLeft (first: Expr) (rest: (BinOp * Expr) list) =
     List.fold (fun acc (o, e) -> Binary(o, acc, e)) first rest
 
-let private atom: P<Expr> =
-    let args = punct '(' >>. sepBy expr (punct ',') .>> punct ')'
+/// `{ FieldAssign { FieldAssign } }` for named record literals and `with` updates (`RP0027`).
+let private fieldAssignList (what: string) : P<(string * Pos * Expr) list> =
+    fun s ->
+        let openPos = toPos s.Position
 
-    choice
-        [ number .>> ws |>> Num
-          identOrWild Use "name" .>>. opt args
-          |>> (fun ((n, p), a) ->
-              match a with
-              | None -> Ident(n, p)
-              | Some a -> Call(n, a, p))
-          punct '(' >>. expr .>> punct ')' ]
+        if s.Peek() <> '{' then
+            fatalAt openPos Codes.InvalidRecord $"expected `{{` in %s{what}, got %s{describeHere s}"
+        else
+            s.Skip()
+            let w = ws s
 
-let private unary, private unaryRef = createParserForwardedToRef<Expr, unit> ()
+            if w.Status <> Ok then
+                Reply(w.Status, w.Error)
+            elif s.Peek() = '}' then
+                fatalAt openPos Codes.InvalidRecord $"%s{what} must specify at least one field assignment"
+            else
+                let items = ResizeArray<string * Pos * Expr>()
+                let mutable err: Reply<(string * Pos * Expr) list> option = None
 
-let private pow =
-    atom .>>. opt (powOp >>. unary)
-    |>> fun (a, e) ->
-        match e with
-        | None -> a
-        | Some e -> Binary(Pow, a, e)
+                while err.IsNone && s.Peek() <> '}' do
+                    if s.IsEndOfStream then
+                        err <-
+                            Some(
+                                fatalAt
+                                    (toPos s.Position)
+                                    Codes.InvalidRecord
+                                    $"unterminated %s{what} (missing `}}` to close `{{` at line %s{string openPos.Line})"
+                            )
+                    else
+                        let fr = fieldName Codes.InvalidRecord $"a field name in %s{what}" s
 
-unaryRef.Value <- (minus >>. unary |>> Neg) <|> pow <??> "expression"
+                        if fr.Status <> Ok then
+                            err <- Some(Reply(fr.Status, fr.Error))
+                        else
+                            let fName, fPos = fr.Result
 
-let private mul = unary .>>. many (mulOp .>>. unary) |>> fun (a, r) -> foldLeft a r
-let private add = mul .>>. many (addOp .>>. mul) |>> fun (a, r) -> foldLeft a r
+                            if s.Peek() <> '=' || s.Peek 1 = '=' then
+                                err <-
+                                    Some(
+                                        fatalAt
+                                            (toPos s.Position)
+                                            Codes.InvalidRecord
+                                            $"expected `=` after field `%s{fName}` in %s{what}, got %s{describeHere s}"
+                                    )
+                            else
+                                s.Skip()
+                                let w2 = ws s
 
-let private rel =
-    add .>>. opt (relOp .>>. add)
-    |>> fun (a, r) ->
-        match r with
-        | None -> a
-        | Some(o, b) -> Binary(o, a, b)
+                                if w2.Status <> Ok then
+                                    err <- Some(Reply(w2.Status, w2.Error))
+                                else
+                                    let er = expr s
 
-let private notExpr, private notRef = createParserForwardedToRef<Expr, unit> ()
-notRef.Value <- (notOp >>. notExpr |>> Not) <|> rel
+                                    if er.Status <> Ok then
+                                        err <- Some(Reply(er.Status, er.Error))
+                                    elif s.Peek() <> ';' then
+                                        err <-
+                                            Some(
+                                                fatalAt
+                                                    (toPos s.Position)
+                                                    Codes.InvalidRecord
+                                                    $"expected `;` after field `%s{fName}` in %s{what}, got %s{describeHere s}"
+                                            )
+                                    else
+                                        s.Skip()
+                                        let w3 = ws s
 
-let private andExpr =
-    notExpr .>>. many (andOp >>. notExpr)
-    |>> fun (a, r) -> List.fold (fun acc e -> Binary(And, acc, e)) a r
+                                        if w3.Status <> Ok then
+                                            err <- Some(Reply(w3.Status, w3.Error))
+                                        else
+                                            items.Add(fName, fPos, er.Result)
 
-let private orExpr =
-    andExpr .>>. many (orOp >>. andExpr)
-    |>> fun (a, r) -> List.fold (fun acc e -> Binary(Or, acc, e)) a r
+                match err with
+                | Some r -> r
+                | None ->
+                    s.Skip()
+                    let w4 = ws s
+                    if w4.Status = Ok then Reply(List.ofSeq items) else Reply(w4.Status, w4.Error)
 
-exprRef.Value <- orExpr .>> noReservedOperator
+/// Self-delimited `if NoRecExpr { Expr } { else if ... } else { Expr }` expression (`RP0029`).
+let private ifExpr: P<Expr> =
+    fun s ->
+        let startPos = toPos s.Position
+        s.Skip 2 // "if"
+        let w = ws s
+
+        if w.Status <> Ok then
+            Reply(w.Status, w.Error)
+        else
+            let parseBracedExpr (ctxLabel: string) (s: CharStream<unit>) : Reply<Expr> =
+                let bp = toPos s.Position
+
+                if s.Peek() <> '{' then
+                    fatalAt bp Codes.InvalidBlock $"expected `{{` for %s{ctxLabel}, got %s{describeHere s}"
+                else
+                    s.Skip()
+                    let w1 = ws s
+
+                    if w1.Status <> Ok then
+                        Reply(w1.Status, w1.Error)
+                    else
+                        let er = expr s
+
+                        if er.Status <> Ok then
+                            er
+                        elif s.Peek() <> '}' then
+                            fatalAt
+                                (toPos s.Position)
+                                Codes.InvalidBlock
+                                $"expected `}}` to close %s{ctxLabel} (started at line %s{string bp.Line}), got %s{describeHere s}"
+                        else
+                            s.Skip()
+                            let w2 = ws s
+                            if w2.Status = Ok then er else Reply(w2.Status, w2.Error)
+
+            let branches = ResizeArray<Expr * Expr * Pos>()
+            let c0 = noRecExpr s
+
+            if c0.Status <> Ok then
+                Reply(c0.Status, c0.Error)
+            else
+                let b0 = parseBracedExpr "`if` expression branch" s
+
+                if b0.Status <> Ok then
+                    Reply(b0.Status, b0.Error)
+                else
+                    branches.Add(c0.Result, b0.Result, startPos)
+                    let mutable elseExpr: Expr option = None
+                    let mutable err: Reply<Expr> option = None
+
+                    while err.IsNone && elseExpr.IsNone && peekName s = "else" do
+                        s.Skip 4
+                        let we = ws s
+
+                        if we.Status <> Ok then
+                            err <- Some(Reply(we.Status, we.Error))
+                        elif peekName s = "if" then
+                            let elifPos = toPos s.Position
+                            s.Skip 2
+                            let wi = ws s
+
+                            if wi.Status <> Ok then
+                                err <- Some(Reply(wi.Status, wi.Error))
+                            else
+                                let ci = noRecExpr s
+
+                                if ci.Status <> Ok then
+                                    err <- Some(Reply(ci.Status, ci.Error))
+                                else
+                                    let bi = parseBracedExpr "`else if` expression branch" s
+
+                                    if bi.Status <> Ok then
+                                        err <- Some(Reply(bi.Status, bi.Error))
+                                    else
+                                        branches.Add(ci.Result, bi.Result, elifPos)
+                        else
+                            let eb = parseBracedExpr "`else` expression branch" s
+
+                            if eb.Status <> Ok then
+                                err <- Some(Reply(eb.Status, eb.Error))
+                            else
+                                elseExpr <- Some eb.Result
+
+                    match err, elseExpr with
+                    | Some r, _ -> r
+                    | None, None ->
+                        fatalAt
+                            (toPos s.Position)
+                            Codes.InvalidBlock
+                            $"expression `if` at line %s{string startPos.Line} requires an `else {{ ... }}` branch"
+                    | None, Some eb -> Reply(IfExpr(List.ofSeq branches, eb, startPos))
+
+let private mkExpr (allowRecordLit: bool) : P<Expr> =
+    let atom: P<Expr> =
+        fun s ->
+            if peekName s = "if" then
+                ifExpr s
+            elif s.Peek() = '(' then
+                (punct '(' >>. expr .>> punct ')') s
+            else
+                let nr = (number .>> ws) s
+
+                if nr.Status = Ok then
+                    Reply(Num nr.Result)
+                elif nr.Status = FatalError then
+                    Reply(FatalError, nr.Error)
+                else
+                    let ir = identOrWild Use "name" s
+
+                    if ir.Status <> Ok then
+                        Reply(ir.Status, ir.Error)
+                    else
+                        let n, p = ir.Result
+
+                        if s.Peek() = '(' then
+                            let ar = (punct '(' >>. sepBy expr (punct ',') .>> punct ')') s
+
+                            if ar.Status = Ok then
+                                Reply(Call(n, ar.Result, p))
+                            else
+                                Reply(ar.Status, ar.Error)
+                        elif allowRecordLit && s.Peek() = '{' then
+                            let fr = fieldAssignList $"`%s{n}` record literal" s
+
+                            if fr.Status = Ok then
+                                Reply(RecordLit(n, p, fr.Result, p))
+                            else
+                                Reply(fr.Status, fr.Error)
+                        else
+                            Reply(Ident(n, p))
+
+    let postfix: P<Expr> =
+        fun s ->
+            let first = atom s
+
+            if first.Status <> Ok then
+                first
+            else
+                let mutable acc = first.Result
+                let mutable go = true
+                let mutable err: Reply<Expr> option = None
+
+                while go && err.IsNone do
+                    if s.Peek() = '.' && s.Peek 1 <> '.' then
+                        s.Skip()
+                        let w = ws s
+
+                        if w.Status <> Ok then
+                            err <- Some(Reply(w.Status, w.Error))
+                        else
+                            let fr = fieldName Codes.InvalidRecord "a field name after `.`" s
+
+                            if fr.Status <> Ok then
+                                err <- Some(Reply(fr.Status, fr.Error))
+                            else
+                                let fName, fPos = fr.Result
+                                acc <- FieldAccess(acc, fName, fPos)
+                    elif peekName s = "with" then
+                        let wp = toPos s.Position
+                        s.Skip 4
+                        let w = ws s
+
+                        if w.Status <> Ok then
+                            err <- Some(Reply(w.Status, w.Error))
+                        else
+                            let fr = fieldAssignList "`with` update" s
+
+                            if fr.Status <> Ok then
+                                err <- Some(Reply(fr.Status, fr.Error))
+                            else
+                                acc <- RecordWith(acc, fr.Result, wp)
+                    else
+                        go <- false
+
+                match err with
+                | Some r -> r
+                | None -> Reply(acc)
+
+    let unary, unaryRef = createParserForwardedToRef<Expr, unit> ()
+
+    let pow =
+        postfix .>>. opt (powOp >>. unary)
+        |>> fun (a, e) ->
+            match e with
+            | None -> a
+            | Some e -> Binary(Pow, a, e)
+
+    unaryRef.Value <- (minus >>. unary |>> Neg) <|> pow <??> "expression"
+
+    let mul = unary .>>. many (mulOp .>>. unary) |>> fun (a, r) -> foldLeft a r
+    let add = mul .>>. many (addOp .>>. mul) |>> fun (a, r) -> foldLeft a r
+
+    let rel =
+        add .>>. opt (relOp .>>. add)
+        |>> fun (a, r) ->
+            match r with
+            | None -> a
+            | Some(o, b) -> Binary(o, a, b)
+
+    let notExpr, notRef = createParserForwardedToRef<Expr, unit> ()
+    notRef.Value <- (notOp >>. notExpr |>> Not) <|> rel
+
+    let andExpr =
+        notExpr .>>. many (andOp >>. notExpr)
+        |>> fun (a, r) -> List.fold (fun acc e -> Binary(And, acc, e)) a r
+
+    let orExpr =
+        andExpr .>>. many (orOp >>. andExpr)
+        |>> fun (a, r) -> List.fold (fun acc e -> Binary(Or, acc, e)) a r
+
+    orExpr .>> noReservedOperator
+
+exprRef.Value <- mkExpr true
+noRecExprRef.Value <- mkExpr false
 
 // Module strings ----------------------------------------------------------------
 
@@ -808,6 +1128,365 @@ let private semicolon: P<unit> =
         else
             moduleStop "`;`" true s
 
+// Unified `{ ... }` scripting statements (`v1.0-P1` §3.3) ---------------------
+
+type private BlockKind =
+    | FnBlockKind
+    | ProdBlockKind
+    | InterpBlockKind
+
+let private produceBlockStarters =
+    set [ "let"; "if"; "for"; "break"; "continue"; "return"; "produce"; "produce_branch"; "for_children" ]
+
+let private produceSemicolon: P<unit> =
+    fun s ->
+        if s.Peek() = ';' then
+            s.Skip()
+            ws s
+        elif produceBlockStarters.Contains(peekName s) then
+            fatal Codes.MissingSemicolon $"missing `;` after `produce`? unexpected %s{describeHere s}" s
+        else
+            moduleStop "`;`" true s
+
+let private stmtSemicolon (what: string) : P<unit> =
+    fun s ->
+        if s.Peek() = ';' then
+            s.Skip()
+            ws s
+        elif s.IsEndOfStream || s.Peek() = '}' || nameLength s > 0 then
+            fatal Codes.MissingSemicolon $"missing `;` after %s{what}? unexpected %s{describeHere s}" s
+        else
+            fatal Codes.InvalidBlock $"expected `;` after %s{what}, got %s{describeHere s}" s
+
+let private parseAssignOp: P<AssignOp> =
+    fun s ->
+        let c0 = s.Peek()
+        let c1 = s.Peek 1
+
+        if c0 = '=' && c1 <> '=' then
+            s.Skip 1
+            let w = ws s
+            if w.Status = Ok then Reply(Assign) else Reply(w.Status, w.Error)
+        elif c0 = '+' && c1 = '=' then
+            s.Skip 2
+            let w = ws s
+            if w.Status = Ok then Reply(AddAssign) else Reply(w.Status, w.Error)
+        elif (c0 = '-' || c0 = '−') && c1 = '=' then
+            s.Skip 2
+            let w = ws s
+            if w.Status = Ok then Reply(SubAssign) else Reply(w.Status, w.Error)
+        elif c0 = '*' && c1 = '=' then
+            s.Skip 2
+            let w = ws s
+            if w.Status = Ok then Reply(MulAssign) else Reply(w.Status, w.Error)
+        elif c0 = '/' && c1 = '=' then
+            s.Skip 2
+            let w = ws s
+            if w.Status = Ok then Reply(DivAssign) else Reply(w.Status, w.Error)
+        else
+            Reply(Error, expected "assignment operator")
+
+let rec private stmtBlock (kind: BlockKind) (what: string) : P<Stmt list> =
+    fun s ->
+        let openPos = toPos s.Position
+
+        if s.Peek() <> '{' then
+            fatalAt openPos Codes.InvalidBlock $"expected `{{` to start %s{what}, got %s{describeHere s}"
+        else
+            s.Skip()
+            let w = ws s
+
+            if w.Status <> Ok then
+                Reply(w.Status, w.Error)
+            else
+                let stmts = ResizeArray<Stmt>()
+                let mutable err: Reply<Stmt list> option = None
+
+                while err.IsNone && s.Peek() <> '}' do
+                    if s.IsEndOfStream then
+                        err <-
+                            Some(
+                                fatalAt
+                                    (toPos s.Position)
+                                    Codes.InvalidBlock
+                                    $"unterminated %s{what} (missing `}}` to close `{{` at line %s{string openPos.Line})"
+                            )
+                    else
+                        let sr = stmt kind s
+
+                        if sr.Status <> Ok then
+                            err <- Some(Reply(sr.Status, sr.Error))
+                        else
+                            stmts.Add sr.Result
+
+                match err with
+                | Some r -> r
+                | None ->
+                    s.Skip() // '}'
+                    let w2 = ws s
+                    if w2.Status = Ok then Reply(List.ofSeq stmts) else Reply(w2.Status, w2.Error)
+
+and private stmt (kind: BlockKind) : P<Stmt> =
+    fun s ->
+        let stmtPos = toPos s.Position
+
+        match peekName s with
+        | "let" ->
+            s.Skip 3
+            let w = ws s
+
+            if w.Status <> Ok then
+                Reply(w.Status, w.Error)
+            else
+                let isMut, wMut =
+                    if peekName s = "mut" then
+                        s.Skip 3
+                        true, ws s
+                    else
+                        false, Reply(())
+
+                if wMut.Status <> Ok then
+                    Reply(wMut.Status, wMut.Error)
+                else
+                    let nr = identOrWild Bind "a variable name" s
+
+                    if nr.Status = FatalError then
+                        Reply(FatalError, nr.Error)
+                    elif nr.Status <> Ok then
+                        fatal Codes.InvalidBlock $"expected a variable name after `let`, got %s{describeHere s}" s
+                    else
+                        let vName, vPos = nr.Result
+
+                        if s.Peek() = ':' then
+                            fatal
+                                Codes.WrongSeparator
+                                "use `=` here: `=` introduces an expression, `:` a module string"
+                                s
+                        elif s.Peek() <> '=' || s.Peek 1 = '=' then
+                            fatal
+                                Codes.InvalidBlock
+                                $"expected `=` after `%s{vName}` in local `let`, got %s{describeHere s}"
+                                s
+                        else
+                            s.Skip()
+                            let w2 = ws s
+
+                            if w2.Status <> Ok then
+                                Reply(w2.Status, w2.Error)
+                            else
+                                (expr .>> stmtSemicolon "local `let` statement"
+                                 |>> fun v -> LocalLet(isMut, vName, vPos, v, stmtPos))
+                                    s
+        | "if" ->
+            s.Skip 2
+            let w = ws s
+
+            if w.Status <> Ok then
+                Reply(w.Status, w.Error)
+            else
+                let branches = ResizeArray<Expr * Stmt list * Pos>()
+                let c0 = noRecExpr s
+
+                if c0.Status <> Ok then
+                    Reply(c0.Status, c0.Error)
+                else
+                    let b0 = stmtBlock kind "`if` body" s
+
+                    if b0.Status <> Ok then
+                        Reply(b0.Status, b0.Error)
+                    else
+                        branches.Add(c0.Result, b0.Result, stmtPos)
+                        let mutable elseBranch: Stmt list option = None
+                        let mutable err: Reply<Stmt> option = None
+
+                        while err.IsNone && elseBranch.IsNone && peekName s = "else" do
+                            s.Skip 4
+                            let we = ws s
+
+                            if we.Status <> Ok then
+                                err <- Some(Reply(we.Status, we.Error))
+                            elif peekName s = "if" then
+                                let elifPos = toPos s.Position
+                                s.Skip 2
+                                let wi = ws s
+
+                                if wi.Status <> Ok then
+                                    err <- Some(Reply(wi.Status, wi.Error))
+                                else
+                                    let ci = noRecExpr s
+
+                                    if ci.Status <> Ok then
+                                        err <- Some(Reply(ci.Status, ci.Error))
+                                    else
+                                        let bi = stmtBlock kind "`else if` body" s
+
+                                        if bi.Status <> Ok then
+                                            err <- Some(Reply(bi.Status, bi.Error))
+                                        else
+                                            branches.Add(ci.Result, bi.Result, elifPos)
+                            else
+                                let eb = stmtBlock kind "`else` body" s
+
+                                if eb.Status <> Ok then
+                                    err <- Some(Reply(eb.Status, eb.Error))
+                                else
+                                    elseBranch <- Some eb.Result
+
+                        match err with
+                        | Some r -> r
+                        | None -> Reply(IfStmt(List.ofSeq branches, elseBranch, stmtPos))
+        | "for" ->
+            s.Skip 3
+            let w = ws s
+
+            if w.Status <> Ok then
+                Reply(w.Status, w.Error)
+            else
+                let vr = identOrWild Bind "a loop variable" s
+
+                if vr.Status = FatalError then
+                    Reply(FatalError, vr.Error)
+                elif vr.Status <> Ok then
+                    fatal Codes.InvalidBlock $"expected a loop variable after `for`, got %s{describeHere s}" s
+                else
+                    let varName, varPos = vr.Result
+
+                    if peekName s <> "in" then
+                        fatal
+                            Codes.InvalidBlock
+                            $"expected `in` after `for %s{varName}`, got %s{describeHere s}"
+                            s
+                    else
+                        s.Skip 2
+                        let w2 = ws s
+
+                        if w2.Status <> Ok then
+                            Reply(w2.Status, w2.Error)
+                        else
+                            let sr = noRecExpr s
+
+                            if sr.Status <> Ok then
+                                Reply(sr.Status, sr.Error)
+                            elif not (s.Match "..") then
+                                fatal
+                                    Codes.InvalidBlock
+                                    $"expected `..` in `for %s{varName}` range, got %s{describeHere s}"
+                                    s
+                            else
+                                s.Skip 2
+                                let w3 = ws s
+
+                                if w3.Status <> Ok then
+                                    Reply(w3.Status, w3.Error)
+                                else
+                                    let er = noRecExpr s
+
+                                    if er.Status <> Ok then
+                                        Reply(er.Status, er.Error)
+                                    else
+                                        let br = stmtBlock kind "`for` body" s
+
+                                        if br.Status <> Ok then
+                                            Reply(br.Status, br.Error)
+                                        else
+                                            Reply(
+                                                ForStmt(varName, varPos, sr.Result, er.Result, br.Result, stmtPos)
+                                            )
+        | "break" ->
+            s.Skip 5
+            (ws >>. stmtSemicolon "`break`" >>% BreakStmt stmtPos) s
+        | "continue" ->
+            s.Skip 8
+            (ws >>. stmtSemicolon "`continue`" >>% ContinueStmt stmtPos) s
+        | "return" ->
+            s.Skip 6
+            let w = ws s
+
+            if w.Status <> Ok then
+                Reply(w.Status, w.Error)
+            elif s.Peek() = ';' then
+                fatal Codes.InvalidBlock "`return` requires an expression value" s
+            else
+                (expr .>> stmtSemicolon "`return` statement" |>> fun v -> ReturnStmt(v, stmtPos)) s
+        | "produce" ->
+            if kind = FnBlockKind then
+                fatalAt
+                    stmtPos
+                    Codes.InvalidBlock
+                    "`produce` is only allowed inside `-> do { ... }` or `as do { ... }` rule blocks"
+            else
+                s.Skip 7
+                let w = ws s
+
+                if w.Status <> Ok then
+                    Reply(w.Status, w.Error)
+                else
+                    let strParser = if kind = InterpBlockKind then interpString else actualString
+                    (strParser .>> produceSemicolon |>> fun elems -> ProduceStmt(elems, stmtPos)) s
+        | "produce_branch" ->
+            if kind = FnBlockKind then
+                fatalAt
+                    stmtPos
+                    Codes.InvalidBlock
+                    "`produce_branch` is only allowed inside `-> do { ... }` or `as do { ... }` rule blocks"
+            else
+                s.Skip 14
+                let w = ws s
+
+                if w.Status <> Ok then
+                    Reply(w.Status, w.Error)
+                else
+                    (stmtBlock kind "`produce_branch` body" |>> fun b -> ProduceBranchStmt(b, stmtPos)) s
+        | "for_children" ->
+            fatalAt stmtPos Codes.InvalidForChildren "`for_children` is not supported yet"
+        | _ ->
+            let rr = identOrWild Use "a statement" s
+
+            if rr.Status = FatalError then
+                Reply(FatalError, rr.Error)
+            elif rr.Status <> Ok then
+                fatalAt stmtPos Codes.InvalidBlock $"unexpected %s{describeHere s} in block"
+            else
+                let rootName, rootPos = rr.Result
+                let fields = ResizeArray<string * Pos>()
+                let mutable err: Reply<Stmt> option = None
+
+                while err.IsNone && s.Peek() = '.' && s.Peek 1 <> '.' do
+                    s.Skip()
+                    let w = ws s
+
+                    if w.Status <> Ok then
+                        err <- Some(Reply(w.Status, w.Error))
+                    else
+                        let fr = fieldName Codes.InvalidRecord "a field name in assignment target" s
+
+                        if fr.Status <> Ok then
+                            err <- Some(Reply(fr.Status, fr.Error))
+                        else
+                            fields.Add fr.Result
+
+                match err with
+                | Some r -> r
+                | None ->
+                    let opr = parseAssignOp s
+
+                    if opr.Status = FatalError then
+                        Reply(FatalError, opr.Error)
+                    elif opr.Status <> Ok then
+                        fatal
+                            Codes.InvalidBlock
+                            $"expected an assignment operator (`=`, `+=`, `-=`, `*=`, `/=`) after `%s{rootName}`, got %s{describeHere s}"
+                            s
+                    else
+                        let lv =
+                            { Root = rootName
+                              RootPos = rootPos
+                              Fields = List.ofSeq fields }
+
+                        (expr .>> stmtSemicolon "assignment statement"
+                         |>> fun v -> AssignStmt(lv, opr.Result, v, stmtPos))
+                            s
+
 type private RawBranch =
     | BGuard of pos: Pos * guard: Expr * isAs: bool * ActualString
     | BWeight of pos: Pos * guard: Expr option * weight: Expr * ActualString
@@ -816,9 +1495,19 @@ type private RawBranch =
 let private arrowOrAs: P<bool> =
     (arrow >>% false) <|> (keyword "as" >>% true)
 
-/// The successor after `->` or `as`: only productions can cut ("%").
-let private successorFor (isAs: bool) =
-    if isAs then interpString else actualString
+/// The successor after `->` or `as` in `:` branches: only productions can cut ("%"),
+/// and `do { ... }` blocks are restricted to simple rules (`v1.0-P1` §3.3).
+let private successorFor (isAs: bool) : P<ActualString> =
+    fun s ->
+        if peekName s = "do" then
+            fatal
+                Codes.InvalidBlock
+                "`do { ... }` blocks are only allowed on simple rules (`-> do { ... }` / `as do { ... }`), not inside `:` branches"
+                s
+        elif isAs then
+            interpString s
+        else
+            actualString s
 
 let private arrowAndSuccessor: P<bool * ActualString> =
     arrowOrAs >>= fun isAs -> successorFor isAs |>> fun succ -> (isAs, succ)
@@ -830,7 +1519,7 @@ let private weightTail (pos: Pos) (guard: Expr option) : P<RawBranch> =
             fatal Codes.MixedBranches "interpretation rules have no weights" s
         else
             arrow s)
-    .>>. actualString
+    .>>. successorFor false
     |>> fun ((w, ()), succ) -> BWeight(pos, guard, w, succ)
 
 let private rawBranch: P<RawBranch> =
@@ -970,32 +1659,61 @@ let private timedTail (h: Head) (rulePos: Pos) : P<Item> =
                         "timed `at` productions cannot have `:` or `when` / `weight` branches"
                         s
                 else
-                    let r2 = (arrow >>. actualString .>> semicolon) s
+                    let rArrow = arrow s
 
-                    if r2.Status <> Ok then
-                        Reply(r2.Status, r2.Error)
+                    if rArrow.Status <> Ok then
+                        Reply(rArrow.Status, rArrow.Error)
+                    elif peekName s = "do" then
+                        fatal Codes.InvalidTimedRule "timed `at` productions cannot use `do { ... }` blocks" s
                     else
-                        Reply(
-                            TimedRuleItem
-                                { Name = h.Pred.Name
-                                  NamePos = h.Pred.Pos
-                                  TerminalAge = termAge
-                                  Successor = r2.Result
-                                  Pos = rulePos }
-                        )
+                        let r2 = (actualString .>> semicolon) s
+
+                        if r2.Status <> Ok then
+                            Reply(r2.Status, r2.Error)
+                        else
+                            Reply(
+                                TimedRuleItem
+                                    { Name = h.Pred.Name
+                                      NamePos = h.Pred.Pos
+                                      TerminalAge = termAge
+                                      Successor = r2.Result
+                                      Pos = rulePos }
+                            )
 
 let private ruleBody (h: Head) (rulePos: Pos) : P<Item> =
     fun s ->
         if peekName s = "at" then
             timedTail h rulePos s
         elif isArrowAt s then
-            (arrow >>. actualString .>> semicolon
-             |>> fun succ -> RuleItem(Production(h, ProdSimple succ, rulePos)))
-                s
+            let rArrow = arrow s
+
+            if rArrow.Status <> Ok then
+                Reply(rArrow.Status, rArrow.Error)
+            elif peekName s = "do" then
+                s.Skip 2
+
+                (ws >>. stmtBlock ProdBlockKind "`-> do` block"
+                 |>> fun stmts -> RuleItem(Production(h, ProdBlock stmts, rulePos)))
+                    s
+            else
+                (actualString .>> semicolon
+                 |>> fun succ -> RuleItem(Production(h, ProdSimple succ, rulePos)))
+                    s
         elif peekName s = "as" then
-            (keyword "as" >>. interpString .>> semicolon
-             |>> fun succ -> RuleItem(Interpretation(h, InterpSimple succ, rulePos)))
-                s
+            let rAs = keyword "as" s
+
+            if rAs.Status <> Ok then
+                Reply(rAs.Status, rAs.Error)
+            elif peekName s = "do" then
+                s.Skip 2
+
+                (ws >>. stmtBlock InterpBlockKind "`as do` block"
+                 |>> fun stmts -> RuleItem(Interpretation(h, InterpBlock stmts, rulePos)))
+                    s
+            else
+                (interpString .>> semicolon
+                 |>> fun succ -> RuleItem(Interpretation(h, InterpSimple succ, rulePos)))
+                    s
         elif s.Peek() = ':' then
             s.Skip()
 
@@ -1082,19 +1800,53 @@ let private exprSemicolon: P<unit> =
 let private letStatement: P<Item> =
     preludeKeyword "let"
     >>= fun p ->
-        identOrWild Bind "a constant name"
-        >>= fun (n, _) -> equalsAfter $"`%s{n}`" >>. expr .>> exprSemicolon |>> fun e -> Let(n, e, p)
+        (fun s ->
+            if peekName s = "mut" && not (nameThenSeparator s) then
+                fatal
+                    Codes.InvalidBlock
+                    "`let mut` is only allowed inside `{ ... }` blocks, not at prelude top level"
+                    s
+            else
+                (identOrWild Bind "a constant name"
+                 >>= fun (n, _) -> equalsAfter $"`%s{n}`" >>. expr .>> exprSemicolon |>> fun e -> Let(n, e, p))
+                    s)
 
-let private fnParam (fnName: string) : P<string * Pos> =
+let private fnParam (fnName: string) : P<FnParam> =
     fun s ->
         let r = identOrWild Bind "a parameter name" s
 
-        if r.Status = Ok || r.Status = FatalError then
-            r
-        else
+        if r.Status = FatalError then
+            Reply(FatalError, r.Error)
+        elif r.Status <> Ok then
             fatal Codes.InvalidFn $"expected a parameter name in `fn %s{fnName}`, got %s{describeHere s}" s
+        else
+            let pName, pPos = r.Result
 
-let private fnParams (fnName: string) : P<(string * Pos) list> =
+            if s.Peek() = ':' then
+                s.Skip()
+                let w = ws s
+
+                if w.Status <> Ok then
+                    Reply(w.Status, w.Error)
+                else
+                    let tr = typeRef Codes.InvalidFn $"parameter `%s{pName}` of `fn %s{fnName}`" s
+
+                    if tr.Status <> Ok then
+                        Reply(tr.Status, tr.Error)
+                    else
+                        Reply(
+                            { Name = pName
+                              NamePos = pPos
+                              Type = Some tr.Result }
+                        )
+            else
+                Reply(
+                    { Name = pName
+                      NamePos = pPos
+                      Type = None }
+                )
+
+let private fnParams (fnName: string) : P<FnParam list> =
     fun s ->
         if s.Peek() = '=' then
             fatal
@@ -1123,9 +1875,9 @@ let private fnParams (fnName: string) : P<(string * Pos) list> =
                 if first.Status <> Ok then
                     Reply(first.Status, first.Error)
                 else
-                    let ps = ResizeArray<string * Pos>()
+                    let ps = ResizeArray<FnParam>()
                     ps.Add first.Result
-                    let mutable err: Reply<(string * Pos) list> option = None
+                    let mutable err: Reply<FnParam list> option = None
 
                     while err.IsNone && s.Peek() = ',' do
                         s.Skip()
@@ -1165,19 +1917,216 @@ let private fnStatement: P<Item> =
         >>= fun (name, namePos) ->
             fnParams name
             >>= fun ps ->
-                equalsAfter $"`fn %s{name}(...)`" >>. expr .>> exprSemicolon
-                |>> fun body ->
-                    Fn
-                        { Name = name
-                          NamePos = namePos
-                          Params =
-                            ps
-                            |> List.map (fun (pn, pp) ->
-                                { Name = pn
-                                  NamePos = pp
-                                  Type = None })
-                          Body = FnExprBody body
-                          Pos = p }
+                fun s ->
+                    if s.Peek() = '{' then
+                        (stmtBlock FnBlockKind $"`fn %s{name}` body"
+                         |>> fun stmts ->
+                             Fn
+                                 { Name = name
+                                   NamePos = namePos
+                                   Params = ps
+                                   Body = FnBlockBody stmts
+                                   Pos = p })
+                            s
+                    else
+                        (equalsAfter $"`fn %s{name}(...)`" >>. expr .>> exprSemicolon
+                         |>> fun body ->
+                             Fn
+                                 { Name = name
+                                   NamePos = namePos
+                                   Params = ps
+                                   Body = FnExprBody body
+                                   Pos = p })
+                            s
+
+let private recordStatement: P<Item> =
+    preludeKeyword "record"
+    >>= fun p ->
+        fun s ->
+            let nr = identOrWild Bind "a record name" s
+
+            if nr.Status = FatalError then
+                Reply(FatalError, nr.Error)
+            elif nr.Status <> Ok then
+                fatal Codes.InvalidRecord $"expected a record name after `record`, got %s{describeHere s}" s
+            else
+                let recName, recNamePos = nr.Result
+                let openPos = toPos s.Position
+
+                if s.Peek() <> '{' then
+                    fatalAt
+                        openPos
+                        Codes.InvalidRecord
+                        $"expected `{{` to start `record %s{recName}`, got %s{describeHere s}"
+                else
+                    s.Skip()
+                    let w = ws s
+
+                    if w.Status <> Ok then
+                        Reply(w.Status, w.Error)
+                    elif s.Peek() = '}' then
+                        fatalAt
+                            openPos
+                            Codes.InvalidRecord
+                            $"`record %s{recName}` must declare at least one field"
+                    else
+                        let fields = ResizeArray<RecordFieldDecl>()
+                        let mutable err: Reply<Item> option = None
+
+                        while err.IsNone && s.Peek() <> '}' do
+                            if s.IsEndOfStream then
+                                err <-
+                                    Some(
+                                        fatalAt
+                                            (toPos s.Position)
+                                            Codes.InvalidRecord
+                                            $"unterminated `record %s{recName}` (missing `}}` to close `{{` at line %s{string openPos.Line})"
+                                    )
+                            else
+                                let fPos = toPos s.Position
+                                let fr = fieldName Codes.InvalidRecord $"a field name in `record %s{recName}`" s
+
+                                if fr.Status <> Ok then
+                                    err <- Some(Reply(fr.Status, fr.Error))
+                                else
+                                    let fName, fNamePos = fr.Result
+
+                                    if s.Peek() <> ':' then
+                                        err <-
+                                            Some(
+                                                fatalAt
+                                                    (toPos s.Position)
+                                                    Codes.InvalidRecord
+                                                    $"expected `:` after field `%s{fName}` in `record %s{recName}`, got %s{describeHere s}"
+                                            )
+                                    else
+                                        s.Skip()
+                                        let w2 = ws s
+
+                                        if w2.Status <> Ok then
+                                            err <- Some(Reply(w2.Status, w2.Error))
+                                        else
+                                            let tr =
+                                                typeRef
+                                                    Codes.InvalidRecord
+                                                    $"field `%s{fName}` of `record %s{recName}`"
+                                                    s
+
+                                            if tr.Status <> Ok then
+                                                err <- Some(Reply(tr.Status, tr.Error))
+                                            elif s.Peek() <> ';' then
+                                                err <-
+                                                    Some(
+                                                        fatalAt
+                                                            (toPos s.Position)
+                                                            Codes.InvalidRecord
+                                                            $"expected `;` after field `%s{fName}` in `record %s{recName}`, got %s{describeHere s}"
+                                                    )
+                                            else
+                                                s.Skip()
+                                                let w3 = ws s
+
+                                                if w3.Status <> Ok then
+                                                    err <- Some(Reply(w3.Status, w3.Error))
+                                                else
+                                                    fields.Add
+                                                        { Name = fName
+                                                          NamePos = fNamePos
+                                                          Type = tr.Result
+                                                          Pos = fPos }
+
+                        match err with
+                        | Some r -> r
+                        | None ->
+                            s.Skip() // '}'
+                            let w4 = ws s
+
+                            if w4.Status <> Ok then
+                                Reply(w4.Status, w4.Error)
+                            else
+                                Reply(
+                                    Record
+                                        { Name = recName
+                                          NamePos = recNamePos
+                                          Fields = List.ofSeq fields
+                                          Pos = p }
+                                )
+
+let private moduleStatement: P<Item> =
+    preludeKeyword "module"
+    >>= fun p ->
+        fun s ->
+            let nr = identOrWild Bind "a module name" s
+
+            if nr.Status = FatalError then
+                Reply(FatalError, nr.Error)
+            elif nr.Status <> Ok then
+                fatal Codes.InvalidModuleDecl $"expected a module name after `module`, got %s{describeHere s}" s
+            else
+                let modName, modNamePos = nr.Result
+
+                if s.Peek() <> '(' then
+                    fatal
+                        Codes.InvalidModuleDecl
+                        $"expected `(` for the parameter types of `module %s{modName}`, got %s{describeHere s}"
+                        s
+                else
+                    s.Skip()
+                    let w = ws s
+
+                    if w.Status <> Ok then
+                        Reply(w.Status, w.Error)
+                    elif s.Peek() = ')' then
+                        fatal
+                            Codes.InvalidModuleDecl
+                            $"`module %s{modName}` must declare at least one parameter type"
+                            s
+                    else
+                        let first = typeRef Codes.InvalidModuleDecl $"`module %s{modName}`" s
+
+                        if first.Status <> Ok then
+                            Reply(first.Status, first.Error)
+                        else
+                            let tys = ResizeArray<TypeRef>()
+                            tys.Add first.Result
+                            let mutable err: Reply<Item> option = None
+
+                            while err.IsNone && s.Peek() = ',' do
+                                s.Skip()
+                                let w2 = ws s
+
+                                if w2.Status <> Ok then
+                                    err <- Some(Reply(w2.Status, w2.Error))
+                                else
+                                    let next = typeRef Codes.InvalidModuleDecl $"`module %s{modName}`" s
+
+                                    if next.Status <> Ok then
+                                        err <- Some(Reply(next.Status, next.Error))
+                                    else
+                                        tys.Add next.Result
+
+                            match err with
+                            | Some r -> r
+                            | None ->
+                                if s.Peek() <> ')' then
+                                    fatal
+                                        Codes.InvalidModuleDecl
+                                        $"expected `)` to close `module %s{modName}`, got %s{describeHere s}"
+                                        s
+                                else
+                                    s.Skip()
+                                    let w3 = ws s
+
+                                    if w3.Status <> Ok then
+                                        Reply(w3.Status, w3.Error)
+                                    else
+                                        (exprSemicolon
+                                         >>% ModuleDeclItem
+                                                 { Name = modName
+                                                   NamePos = modNamePos
+                                                   ParamTypes = List.ofSeq tys
+                                                   Pos = p })
+                                            s
 
 /// The value of a scalar setting. A vector there gets a targeted error.
 let private scalarValue (key: string) : P<Expr> =
@@ -1226,8 +2175,20 @@ let private settingEntry: P<SettingEntry> =
         | Some(VectorKey key) ->
             s.Skip name.Length
 
-            (ws >>. equalsAfter $"`%s{name}`" >>. vectorValue name .>> exprSemicolon
-             |>> fun (x, y, z) -> VectorEntry(key, x, y, z, p))
+            (ws
+             >>. equalsAfter $"`%s{name}`"
+             >>. (fun s ->
+                 let mutable start = s.State
+                 let tupleLookahead = (punct '(' >>. expr >>. punct ',') s
+                 let isTuple = tupleLookahead.Status = Ok
+                 s.BacktrackTo(&start)
+
+                 if isTuple then
+                     (vectorValue name .>> exprSemicolon
+                      |>> fun (x, y, z) -> VectorEntry(key, x, y, z, p))
+                         s
+                 else
+                     (expr .>> exprSemicolon |>> fun e -> VectorExprEntry(key, e, p)) s))
                 s
         | None -> Reply(Error, NoErrorMessages)
 
@@ -1383,6 +2344,8 @@ let private item: P<Item> =
         | "settings" -> settingsBlock s
         | "let" -> letStatement s
         | "fn" -> fnStatement s
+        | "record" -> recordStatement s
+        | "module" -> moduleStatement s
         | "include" -> includeStatement s
         | "ignore" -> ignoreStatement s
         | "consider" -> considerStatement s

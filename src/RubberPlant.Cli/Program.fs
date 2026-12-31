@@ -630,7 +630,7 @@ let private run (args: Args) (stdout: TextWriter) (stderr: TextWriter) : int =
                             report displayName diags stderr
                             1
                         | Ok s ->
-                            stdout.WriteLine(LString.format s)
+                            stdout.WriteLine(Model.formatLString model s)
                             0
                     | Stats ->
                         match Pipeline.runWith limits model with

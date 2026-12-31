@@ -925,6 +925,41 @@ axiom: StartGC + F ?P(0, 0, 0) ?H(0, 0, 0) A EndGC;
                   Expect.equal bout[3] "A?P(0,4,0)" "cmd 3 succeeds at exact limit 5"
                   Expect.equal bout[4] "exit 0" "cmd 3 ok"
                   Expect.stringContains berr[0] "RP0206" "batch reports RP0206 in query pass")
+          }
+
+          test "v1.0-P1 PR 3 derive uses Model.formatLString for lossless typed round-trip" {
+              withTempDir (fun dir ->
+                  let srcPath = Path.Combine(dir, "typed.rp")
+                  let rtPath = Path.Combine(dir, "roundtrip.rp")
+
+                  let prelude =
+                      """record Seg { len: float; dir: Vec3; }
+module I(Seg);
+"""
+
+                  File.WriteAllText(
+                      srcPath,
+                      prelude
+                      + """settings { derivations = 1; }
+axiom: I(Seg { len = 1.5; dir = vec3(0, 1, 0); });
+I(s) -> do {
+  let mut t = s;
+  t.len += 0.5;
+  produce I(t);
+}
+"""
+                  )
+
+                  let code, outLines, errLines = captured (fun () -> run [ "derive"; srcPath ])
+                  Expect.equal code 0 "derive exit 0"
+                  Expect.equal errLines [||] "no stderr"
+                  Expect.equal outLines [| "I(Seg { len = 2; dir = vec3(0,1,0); })" |] "typed derive formatting"
+
+                  File.WriteAllText(rtPath, prelude + $"axiom: %s{outLines[0]};\n")
+                  let codeRt, outRt, errRt = captured (fun () -> run [ "derive"; rtPath ])
+                  Expect.equal codeRt 0 "round-trip derive exit 0"
+                  Expect.equal errRt [||] "round-trip no stderr"
+                  Expect.equal outRt outLines "round-trip output matches byte-for-byte")
           } ]
 
 [<Tests>]

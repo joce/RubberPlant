@@ -614,13 +614,13 @@ let errors =
               expectParseError Codes.ReservedName (1, 31) "settings { angle = 10; step = angle; }"
               expectParseError Codes.ReservedName (1, 11) "A(x) -> B(angle);"
           }
-          test "module is reserved everywhere and include cannot be used as a name" {
+          test "module is an active declaration keyword and include cannot be used as a name" {
               expectParseError Codes.Syntax (1, 10) "include x;"
-              expectParseError Codes.ReservedName (1, 1) "module A;"
+              expectParseError Codes.InvalidModuleDecl (1, 9) "module A;"
               expectParseError Codes.MisplacedKeyword (1, 6) "A -> include;"
-              expectParseError Codes.ReservedName (1, 6) "A -> module;"
-              expectParseError Codes.ReservedName (1, 9) "let a = module;"
-              expectParseError Codes.ReservedName (1, 9) "ignore: module;"
+              expectParseError Codes.MisplacedKeyword (1, 6) "A -> module;"
+              expectParseError Codes.Syntax (1, 9) "let a = module;"
+              expectParseError Codes.MisplacedKeyword (1, 9) "ignore: module;"
           }
           test "number in module mode" { expectParseError Codes.NumberInModuleMode (1, 8) "A -> F 2;" }
           test "number in axiom" { expectParseError Codes.NumberInModuleMode (1, 8) "axiom: 0 1;" }
@@ -781,12 +781,23 @@ let v02 =
                     | [ Settings([ ScalarEntry(Angle, e, _) ], _) ] -> Expect.equal (showExpr e) "1" ""
                     | r -> failtestf "unexpected %A" r
                 }
-                test "tropism needs a vector" {
-                    expectParseError Codes.SettingShape (1, 22) "settings { tropism = 1; }"
-                    expectParseError Codes.SettingShape (1, 22) "settings { tropism = (1); }"
+                test "tropism accepts Vec3 expressions and rejects malformed tuples" {
+                    // Scalar expressions parse as VectorExprEntry and are rejected by Checker as RP0128.
+                    match parseOk "settings { tropism = 1; }" with
+                    | [ Settings([ VectorExprEntry(Tropism, Num 1.0, _) ], _) ] -> ()
+                    | r -> failtestf "unexpected %A" r
+
+                    match parseOk "settings { tropism = (1); }" with
+                    | [ Settings([ VectorExprEntry(Tropism, Num 1.0, _) ], _) ] -> ()
+                    | r -> failtestf "unexpected %A" r
+
+                    match parseOk "settings { tropism = -vec3(0, 1, 0); }" with
+                    | [ Settings([ VectorExprEntry(Tropism, Neg(Call("vec3", _, _)), _) ], _) ] -> ()
+                    | r -> failtestf "unexpected %A" r
+
                     expectParseError Codes.SettingShape (1, 22) "settings { tropism = (1, 2); }"
                     expectParseError Codes.SettingShape (1, 22) "settings { tropism = (1, 2, 3, 4); }"
-                    expectParseError Codes.SettingShape (1, 22) "settings { tropism = -(0, 1, 0); }"
+                    expectParseError Codes.Syntax (1, 25) "settings { tropism = -(0, 1, 0); }"
                 }
                 test "other settings take a single value" {
                     expectParseError Codes.SettingShape (1, 20) "settings { angle = (1, 2, 3); }"
