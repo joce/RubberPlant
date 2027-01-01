@@ -1,24 +1,19 @@
 # Geometry and output backends
 
-Status: **v0.2, implemented**: `Palette` and `Mesh` (§4), OBJ (§5), glTF (§6), the SVG
-backend's 0.2 changes (§7), the CLI (§8), and the tests (§9): the Chapter 2 and 3 examples, the
-mesh fixtures with their OBJ and glTF goldens, the mesh digests and the glTF validator in CI.
-This document specifies
-what the 0.2 milestone adds after the turtle: the meaning of the geometry in 3D, a shared mesh
-builder, the OBJ and glTF backends, the CLI changes, and how all of it is tested. The language side
-(`$`, tropism, `%`, `consider:`, `G`, `.`) is in [`language.md`](language.md).
+Status: **v1.0-P1, implemented**: `Palette` and `Mesh` (§4), generalized cylinders, custom 2D Catmull-Rom contours, mid-GC morphing, and `!(0)` pole welding (§4.6), OBJ (§5), glTF (§6), SVG (§7), CLI (§8), and tests/goldens (§9).
+This document specifies RubberPlant's 3D geometry semantics, shared mesh builder, output backends (SVG, OBJ, glTF/GLB), CLI rendering options, and golden/validator test suite, incorporating `v0.3` generalized cylinders and bicubic Bézier `.s` surfaces ([`v0.3-organs-animation.md`](v0.3-organs-animation.md)), `BP.3.5` pinched-end closed-pole welding ([`bp3.5-language-polish.md`](bp3.5-language-polish.md)), and `v1.0-P1` custom 2D contours and centralized effective width ([`v1.0-p1-spec.md`](v1.0-p1-spec.md)). The language side is in [`language.md`](language.md).
 
 ---
 
 ## 1. Scope
 
-| In 0.2 | Not in 0.2 |
+| Implemented (`v0.2`–`v1.0-P1`) | Deferred (`v1.0-P3A`+) |
 |---|---|
-| Segments rendered as cylinders in 3D | Generalized cylinders (Ch 5, **v0.3**: [`v0.3-organs-animation.md`](v0.3-organs-animation.md); pinched-end closed-pole welding in **BP.3.5**: [`bp3.5-language-polish.md`](bp3.5-language-polish.md#3-pinched-end-closed-generalized-cylinders-sweptmeshfs)) |
-| Flat, two-sided polygons, concave allowed | Predefined surfaces `~` (Ch 5, **v0.3**: [`v0.3-organs-animation.md`](v0.3-organs-animation.md)) |
-| OBJ (+ MTL), glTF (`.gltf` and `.glb`) | Textures, animation (Ch 6 **v0.3**), cameras, lights |
-| SVG keeps its front view of 3D models | Other SVG views, depth sorting |
-| Backend chosen from the output file extension | Several outputs in one run |
+| Segments rendered as cylinders in 3D; flat two-sided concave polygons | PBR materials, UVs, procedural bark textures, GPU instancing (`P3A`) |
+| Generalized cylinders (`StartGC`/`EndGC`), built-in contours (`Circle`, `Flat`, `UCup`, `VFold`), and custom 2D centripetal Catmull-Rom contours (`closed`/`open`, `Contour`, mid-GC `ContourBlend`) with `!(0)` closed-pole welding (`v0.3`, `BP.3.5`, `v1.0-P1`) | Vascular-strand collar welding and geometric macro-displacement (`P3A`) |
+| Predefined bicubic Bézier `.s` surfaces (`include` + `~H`, `v0.3`) | Morphoelastic leaves/flowers (`P3B`) and carpel-lobed/phyllotactic fruits (`P3C`) |
+| OBJ (+ MTL), glTF (`.gltf` and `.glb`), and orthographic front-view SVG | Cameras/lights in glTF; non-front SVG projections |
+| Backend chosen from output extension (or `--format`), plus `batch --json` and `RubberPlant.Viewer` | Multi-output single-command exports |
 
 Architecture stays as in 0.1: every backend is a **pure function** from `Geometry` (plus options) to
 output text or bytes, and the CLI does all the I/O.
@@ -45,16 +40,25 @@ rendering decision, not part of the model.
 
 ## 3. Geometry
 
-The `Geometry` type doesn't change in 0.2:
+The backend-neutral `Geometry` representation (`src/RubberPlant.Core/Geometry.fs`):
 
 ```fsharp
+type ContourKind =
+    | Circle
+    | Flat
+    | UCup of depth: float
+    | VFold of depth: float
+    | Custom of CustomContourData
+    | CustomBlend of c1: CustomContourData * c2: CustomContourData * t: float
+
 type Primitive =
     | Segment of p0: Vec3 * p1: Vec3 * width: float * color: int
     | Polygon of vertices: Vec3 list * color: int
-    (* v0.3 adds GeneralizedCylinder and Surface; see v0.3-organs-animation.md §2–§4 *)
+    | GeneralizedCylinder of GeneralizedCylinder
+    | Surface of SurfaceInstance
 ```
 
-What changes is what it means in 3D:
+In 3D:
 
 - **`Segment` is an open cylinder**, a tube without end caps, of diameter `width` from p0 to p1.
   This is the 3D segment of ABOP's own software (cpfg's and lpfg's `line style: cylinder`, and
@@ -75,9 +79,11 @@ type MeshOptions =
     { /// Facets around a cylinder; at least 3.
       Sides: int
       /// World units per width unit; None means "auto" (§4.4).
-      WidthScale: float option }
+      WidthScale: float option
+      /// Bicubic patch subdivision per axis; None uses `.s` PRECISION (default 6).
+      SurfaceDiv: int option }
 
-let defaultMeshOptions = { Sides = 12; WidthScale = None }
+let defaultMeshOptions = { Sides = 12; WidthScale = None; SurfaceDiv = None }
 
 type MeshGroup =
     { /// Palette entry, 0-7 (§4.5).
@@ -200,7 +206,7 @@ Taken as world units, that trunk would be a blob. Mesh backends therefore multip
 - **Explicit**: `WidthScale = Some k`, with *k* finite and positive (CLI `--width-scale <k>`, or in **v0.3** `settings { width_scale = <expr>; }`).
 - **Auto** (the default): *k* makes the mesh match the SVG that the default options would draw.
   Take *E* = max(x extent, y extent) of all geometry points (the SVG's front view), *W* = the largest
-  segment (or **v0.3** generalized-cylinder effective) width, and the SVG defaults *size* = 800 and *margin* = 10. Then
+  segment width or generalized-cylinder effective width (`Geometry.effectiveWidth`, §4.6), and the SVG defaults *size* = 800 and *margin* = 10. Then
   *k* = *E* / (*size* − 2 (*margin* + *W* / 2)). If the denominator isn't positive, which is the
   case where the SVG backend would refuse to render, `build` fails and suggests `--width-scale`;
   this is checked first. Otherwise *k* = 1 if *E* = 0.
@@ -214,6 +220,57 @@ that *k* depends on the extent of the drawing. That's harmless for still images,
 The color palette moves out of `Svg.fs` into a shared `Palette` module, unchanged: 8 sRGB colors,
 indexed modulo 8 (negative indices wrap too). SVG, MTL and glTF all use it, so a color index looks
 the same in every backend.
+
+### 4.6 Generalized cylinders, custom 2D contours & `!(0)` pole welding (`v0.3` / `BP.3.5` / `v1.0-P1`)
+
+`SweptMesh.addCylinder` tessellates `GeneralizedCylinder` primitives into palette-grouped triangles
+using pure IEEE-754 deterministic math (zero platform `libm` calls):
+
+- **Built-in contours (`v0.3`):** `Circle` (closed, `Sides` ring points on diameter 1.0), `Flat`
+  (open 2-point ribbon `[+0.5 .. -0.5]`), `UCup(depth)` (open parabolic cup), and `VFold(depth)`
+  (two open half-strips meeting at a sharp midrib crease). See [`v0.3-organs-animation.md` §3.2](v0.3-organs-animation.md#32-unified-swept-contour-mesh-builder-srcrubberplantbackendssweptmeshfs).
+- **Custom 2D centripetal Catmull-Rom contours (`v1.0-P1`, `Spline.fs` + `SweptMesh.fs`):**
+  - Declared via `contour name = closed|open [ (x0, y0), ... ];` in normalized diameter space
+    (`+x` along `+L`, `+y` along `+U`; nominal diameter `1.0` matches `Circle` radius `0.5`).
+  - `Spline.buildContour` validates point counts (`2..512` open, `3..512` closed), drops consecutive
+    coincident points (and a trailing duplicate equal to `Points[0]` on closed contours), canonicalizes
+    closed contours to **counter-clockwise outward winding while keeping `Points[0]` anchored** (computed
+    in power-of-two scaled relative coordinates so huge coordinates cannot overflow), and evaluates
+    Barry-Goldman centripetal Catmull-Rom ($\alpha = 0.5$) at `16` uniform parameter substeps per span
+    (periodic wrap for `closed`; phantom reflected endpoints for `open`, reducing to an exact line for 2
+    points) into an immutable cumulative arc-length LUT `(cumArcLen, x, y)` plus bounding diameters
+    `MaxDiamL = 2 * max |x|` and `MaxDiamU = 2 * max |y|`.
+  - **Uniform arc-length resampling to `ContourSides` (`s >= 3`):** `Spline.resampleContour` samples the
+    LUT via binary search + `Builtins.lerp` at uniform arc lengths:
+    - `closed`: $s_j = \frac{j}{s} L$ for $j = 0 \dots s - 1$,
+    - `open`: $s_j = \frac{j}{s - 1} L$ for $j = 0 \dots s - 1$ (hitting exact endpoints).
+- **Mid-GC `Contour` ↔ `ContourBlend` morphing (`v1.0-P1`):**
+  - Within an active generalized cylinder, sections may transition freely between `Contour(c1)`,
+    `ContourBlend(c1, c2, t)` ($t$ clamped to $[0, 1]$), and `Contour(c2)` whenever all referenced
+    contours share the same `closed`/`open` kind (every section shares `ringLen = ContourSides`, locked at
+    `StartGC`). Switching between `closed` and `open` or between custom and built-in contours mid-GC emits
+    `RP0305` and is ignored.
+  - `SweptMesh.fs` caches the resampled `sides`-point array per `CustomContourData` reference per cylinder
+    and evaluates `CustomBlend(c1, c2, t)` point-by-point via `Builtins.lerp`.
+  - **Frame transport:** Closed contours (`Circle` and closed custom contours) use zero-trig minimal-rotation
+    parallel transport along the spine tangents; open contours (`Flat`, `UCup`, `VFold`, and open custom
+    contours) use each section's turtle `(L, U)` frame transported onto the local spine tangent.
+- **One-sided `!(0)` collapsed-pole welding (`BP.3.5` + `v1.0-P1`):**
+  - On any closed sweep (`Circle` or closed custom `Custom` / `CustomBlend` contour), whenever a section
+    has collapsed width (`sL = 0 && sU = 0`) and borders exactly one non-degenerate adjacent span (start,
+    end, or interior pinch boundary) whose neighboring ring has positive area (`sL > 0 && sU > 0`), all
+    `ringLen` ring vertices collapse to a **single shared pole vertex**.
+  - The pole's normal is the scale-safe normalized sum of its incident triangle normals (with axial
+    tangent fallback if the sum cancels), producing watertight closed fruits, buds, and seed pods
+    ($V - E + F = 2$) with zero degenerate pole slivers and 0 `gltf-validator` errors or warnings.
+- **Centralized `Geometry.effectiveWidth` (`v1.0-P1`):**
+  - `Mesh.fs` (auto width scale §4.4), `Svg.fs` (spine-span stroke widths §7), and `Stats.fs`
+    (`width_min`/`width_max`) all call `Geometry.effectiveWidth (s: CrossSection)`:
+    - Built-in contours (`Circle`, `Flat`, `UCup`, `VFold`): `s.Width` when `s.ScaleL = 1 && s.ScaleU = 1`,
+      else `s.Width * max s.ScaleL s.ScaleU` (preserving `v0.3` bits identically),
+    - `Custom c`: `max (s.Width * s.ScaleL * c.MaxDiamL) (s.Width * s.ScaleU * c.MaxDiamU)` (overflow-safe),
+    - `CustomBlend(c1, c2, t)`: same formula with `Builtins.lerp c1.MaxDiamL c2.MaxDiamL t` and
+      `Builtins.lerp c1.MaxDiamU c2.MaxDiamU t`.
 
 ## 5. OBJ backend
 
@@ -428,7 +485,7 @@ The document, with every key in this order (`…` stands for more elements of th
   empty, the BIN chunk (type `BIN\0`, the buffer, already a multiple of 4 bytes).
 - Empty geometry: `asset`, `scene`, `scenes` and `nodes` (one node written `{}`), nothing else.
 
-## 7. SVG backend in 0.2
+## 7. SVG backend
 
 - Line ends change from round to straight (butt), so every golden with segments changes once.
 - 3D models are drawn as before: an orthographic front view (looking down −Z), primitives painted
@@ -443,7 +500,7 @@ The document, with every key in this order (`…` stands for more elements of th
   the lines meet end to end and the width steps, as in the book. SVG is a line drawing, like the
   book's figures, not a projection of the mesh.
 - The palette moves to the shared `Palette` module (§4.5).
-- **(v0.3)** Generalized cylinders draw their spine spans (`0.5 * (w_i + w_{i+1})`), and `.s` surfaces draw a 16-vertex boundary `<polygon>` per patch ([`v0.3-organs-animation.md`](v0.3-organs-animation.md#33-settings--width_scale--expr--and-svg-rendering)).
+- **(v0.3 / v1.0-P1)** Generalized cylinders draw their spine spans using averaged `Geometry.effectiveWidth` (`0.5 * (eff_i + eff_{i+1})`, §4.6), and `.s` surfaces draw a 16-vertex boundary `<polygon>` per patch ([`v0.3-organs-animation.md`](v0.3-organs-animation.md#33-settings--width_scale--expr--and-svg-rendering)).
 
 ## 8. CLI
 
@@ -464,15 +521,19 @@ rubberplant render <file.rp> [-o <out>] [--format svg|obj|gltf|glb] [options]
   | `--format <f>` | render | `svg`, `obj`, `gltf` or `glb`, when there's no `-o` |
   | `--sides <n>` | obj, gltf, glb | cylinder facets, integer ≥ 3 (default 12) |
   | `--width-scale <k\|auto>` | obj, gltf, glb | width scale, finite and > 0, or `auto` (default) |
-  | `--tropism <x,y,z>` | all | overrides the `tropism` setting |
-  | `--elasticity <e>` | all | overrides the `elasticity` setting |
-  | `--time <t>` **(v0.3)** | all (except `check`) | overrides the `time` setting for timed models (mutually exclusive with `-n`) |
+  | `--tropism <x,y,z>` | render, derive, stats, check | overrides the `tropism` setting |
+  | `--elasticity <e>` | render, derive, stats, check | overrides the `elasticity` setting |
+  | `--time <t>` **(v0.3)** | render, derive, stats, check | overrides the `time` setting for timed models (mutually exclusive with `-n`) |
   | `--surface-div <n>` **(v0.3)** | obj, gltf, glb | bicubic patch subdivision per axis, integer ≥ 1 (overrides `.s` `PRECISION`) |
+  | `--max-modules <n\|unlimited>` **(v0.3)** | render, derive, stats | maximum L-string symbols (default `1000000`) |
+  | `--max-primitives <n\|unlimited>` **(v0.3)** | render, stats | maximum turtle primitives (default `250000`) |
+  | `--max-passes <n\|unlimited>` **(v1.0-P1)** | render, derive, stats | maximum scheduled derivation passes (default `10000`) |
 
-- An option that doesn't apply to the chosen format (`--size` with OBJ, `--sides` with SVG) is a
+- An option that doesn't apply to the chosen format (`--size` with OBJ, `--sides` or `--surface-div` with SVG) is a
   usage error, not silently ignored. So is an option that doesn't apply to the command: `-o`,
-  `--format`, `--size`, `--sides` and `--width-scale` with `derive` or `check`, and `--drawing`
-  with anything but `derive`.
+  `--format`, `--size`, `--sides`, `--surface-div`, and `--width-scale` with `derive`, `stats`, `check`,
+  `fmt`, or `mutate`; `--drawing` with anything but `derive`; and setting/budget overrides with `fmt` or
+  `mutate`.
 - Writing is all or nothing, so a failed OBJ render doesn't leave an OBJ next to an MTL it
   doesn't match:
   1. Existing outputs must be writable files: a read-only or locked file, or a directory in the

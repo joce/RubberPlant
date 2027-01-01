@@ -1,0 +1,491 @@
+(* RubberPlant v1.0-P1 Showcase Hero: Carbon-Sink Citrus Bough (Citrus)
+   Demonstrates:
+   - Static value types (`record Stem`, `record Fruit`, `record Apex`) & typed `module`s
+   - Typed expression & block `fn` helpers (`let mut`, explicit `return`)
+   - Overshoot-free PCHIP `curve citrus_profile` + `curve citrus_leaf_w`
+   - Custom closed subtly-ribbed `contour citrus_rind` (watertight `!(0)`-pinched
+     pole welding) + custom open cupped `contour citrus_leaf`
+   - Full declarative `schedule`: `init` + `repeat derivations` (`grow` forward
+     with gravity `tropism` + `noise3`/`randn` -> `carbon_up` backward
+     `for_children` summing leaf photosynthetic supply & fruit sink demand ->
+     `carbon_down` forward `<<` allocating sugar so basal fruits near dense
+     foliage swell visibly plumper than crowded distal fruits) + non-destructive
+     `finalize { run pipe; run collar; }` updating smooth Pipe-Model stem caliper
+     cleanly on every displayed developmental frame `0..N`
+   - `as do { ... }` rules drawing swept arching wood, watertight pinched citrus
+     fruits, crisp 5-sepal calyx crowns, and cupped citrus leaves via
+     `produce_branch` + `for` *)
+
+settings {
+  derivations = 8;
+  width_scale = 1;
+  tropism = vec3(0, -1, 0);
+  elasticity = 0.058;
+}
+
+let pipe_exp = 2.15;
+let base_stem_w = 0.046;
+let photo_rate = 1.25;
+let root_reserve = 0.55;
+let trans_eff = 0.46;
+
+let rind_hi = 0.514;
+let rind_lo = 0.488;
+
+record Stem {
+  len: float;
+  width: float;
+  pwidth: float;
+  sugar: float;
+  demand: float;
+  order: float;
+}
+
+record Fruit {
+  mass: float;
+  age: float;
+  phase: float;
+  drop: float;
+}
+
+record Apex {
+  node: float;
+  order: float;
+  yaw: float;
+}
+
+module Root(Stem);
+module S(Stem);
+module Fr(Fruit);
+module Lf(float);
+module Ap(Apex);
+
+(* Block `fn` computing fruit sink demand as a saturating developmental curve. *)
+fn fruit_demand(fr: Fruit) {
+  let mut d = 0.55 + 0.45 * smoothstep(0, 5, fr.age);
+  if fr.mass > 1.3 {
+    d *= clamp(1.30 - 0.16 * (fr.mass - 1.3), 0.55, 1.0);
+  }
+  return d;
+}
+
+(* Block `fn` mapping accumulated fruit carbon mass to visual citrus diameter. *)
+fn fruit_diam(mass: float) {
+  let m = clamp(mass, 0.05, 2.8);
+  let mut d = 0.18 + 0.40 * (m ^ 0.52);
+  if m > 1.2 {
+    d += 0.04 * smoothstep(1.2, 2.4, m);
+  }
+  return d;
+}
+
+fn fruit_ds(u: float, diam: float) =
+  lerp(0.046, 0.112, sin(180 * clamp(u, 0, 1))) * diam * 0.88;
+
+(* Overshoot-free PCHIP oblate citrus profile pinching cleanly to 0 at both poles. *)
+curve citrus_profile = [
+  (0.00, 0.00),
+  (0.06, 0.42),
+  (0.18, 0.78),
+  (0.36, 0.98),
+  (0.52, 1.00),
+  (0.70, 0.94),
+  (0.86, 0.72),
+  (0.95, 0.40),
+  (1.00, 0.00)
+];
+
+(* Overshoot-free PCHIP elliptic-pointed citrus leaf width outline. *)
+curve citrus_leaf_w = [
+  (0.00, 0.00),
+  (0.10, 0.15),
+  (0.28, 0.44),
+  (0.50, 0.54),
+  (0.74, 0.40),
+  (0.90, 0.16),
+  (1.00, 0.00)
+];
+
+(* Subtly 8-carpel-ribbed closed contour for plump citrus rind (CCW, angle 0 start). *)
+contour citrus_rind = closed [
+  (rind_hi * cos(0),     rind_hi * sin(0)),
+  (rind_lo * cos(22.5),  rind_lo * sin(22.5)),
+  (rind_hi * cos(45),    rind_hi * sin(45)),
+  (rind_lo * cos(67.5),  rind_lo * sin(67.5)),
+  (rind_hi * cos(90),    rind_hi * sin(90)),
+  (rind_lo * cos(112.5), rind_lo * sin(112.5)),
+  (rind_hi * cos(135),   rind_hi * sin(135)),
+  (rind_lo * cos(157.5), rind_lo * sin(157.5)),
+  (rind_hi * cos(180),   rind_hi * sin(180)),
+  (rind_lo * cos(202.5), rind_lo * sin(202.5)),
+  (rind_hi * cos(225),   rind_hi * sin(225)),
+  (rind_lo * cos(247.5), rind_lo * sin(247.5)),
+  (rind_hi * cos(270),   rind_hi * sin(270)),
+  (rind_lo * cos(292.5), rind_lo * sin(292.5)),
+  (rind_hi * cos(315),   rind_hi * sin(315)),
+  (rind_lo * cos(337.5), rind_lo * sin(337.5))
+];
+
+(* Glossy slightly cupped open contour for citrus leaf blades. *)
+contour citrus_leaf = open [
+  ( 0.50,  0.14),
+  ( 0.25,  0.04),
+  ( 0.00, -0.02),
+  (-0.25,  0.04),
+  (-0.50,  0.14)
+];
+
+schedule {
+  init {
+    run setup;
+  }
+  repeat derivations {
+    run grow;
+    run carbon_up;
+    run carbon_down;
+  }
+  finalize {
+    run pipe;
+    run collar;
+  }
+}
+
+axiom:
+  -(18)
+  Root(Stem { len = 0.95; width = 0.14; pwidth = 0.17; sugar = 0; demand = 0; order = 0; })
+  Ap(Apex { node = 0; order = 0; yaw = 24; })
+  EndGC;
+
+(* Init: establish lush basal vegetative shoots framing the woody collar in 3D. *)
+group setup forward {
+  Root(s) -> do {
+    produce Root(s);
+    produce_branch {
+      produce $ +(44) ^(28)
+        S(Stem { len = 0.54; width = base_stem_w; pwidth = base_stem_w; sugar = 0; demand = 0; order = 1; })
+        [ /(35)  &(36) Lf(1.06) ]
+        [ /(160) &(38) Lf(1.02) ]
+        [ /(285) &(34) Lf(0.98) ]
+        Lf(1.04);
+    }
+    produce_branch {
+      produce $ -(46) ^(24)
+        S(Stem { len = 0.50; width = base_stem_w; pwidth = base_stem_w; sugar = 0; demand = 0; order = 1; })
+        [ /(55)  &(38) Lf(1.02) ]
+        [ /(195) &(34) Lf(0.98) ]
+        Lf(1.00);
+    }
+  }
+}
+
+(* Pass 1 (forward): Arching bough elongation with noise3 + randn variation,
+   lush 3D basal foliage & spaced basal fruits vs crowded distal fruits. *)
+group grow forward {
+  Ap(a) -> do {
+    let n = a.node;
+    let wobble = 5.0 * noise3(n * 0.72, a.order * 1.3, 0.4) + randn(0, 2.0);
+    let pitch_j = 3.0 * noise3(n * 0.55, 2.1, a.yaw * 0.02) + randn(0, 1.6);
+
+    if a.order == 0 && n < 7 {
+      let seg_len = clamp(1.16 - 0.055 * n + randn(0, 0.03), 0.72, 1.20);
+      produce $ +(wobble) &(4 + pitch_j)
+        S(Stem { len = seg_len; width = base_stem_w; pwidth = base_stem_w; sugar = 0; demand = 0; order = 0; });
+
+      (* Basal & lower-mid nodes (n = 0..2): dense 3D foliage shoots + 1 plump spaced fruit each *)
+      if n <= 2 {
+        let side_sgn = if n % 2 == 0 { 1 } else { -1 };
+        (* Opposite 3D vegetative shoots extending into +Z and -Z *)
+        produce_branch {
+          produce $ +(side_sgn * (48 + randn(0, 6))) ^(26 + randn(0, 5))
+            S(Stem { len = 0.68; width = base_stem_w; pwidth = base_stem_w; sugar = 0; demand = 0; order = 1; })
+            Ap(Apex { node = 0; order = 1; yaw = a.yaw + 95; });
+        }
+        produce_branch {
+          produce $ +(-side_sgn * (54 + randn(0, 6))) ^(22 + randn(0, 5))
+            S(Stem { len = 0.56; width = base_stem_w; pwidth = base_stem_w; sugar = 0; demand = 0; order = 1; })
+            [ /(40)  &(36) Lf(1.06) ]
+            [ /(165) &(38) Lf(1.02) ]
+            [ /(285) &(34) Lf(0.98) ]
+            Lf(1.04);
+        }
+        (* Well-spaced plump basal fruit hanging cleanly below the arching bough *)
+        let b_drop = if n == 1 { 0.88 } else { 1.08 };
+        produce_branch {
+          produce $ +(side_sgn * (48 + randn(0, 5))) &(38 + randn(0, 4))
+            Fr(Fruit { mass = 0.14; age = 0; phase = n * 47 + 15; drop = b_drop; });
+        }
+      } else if n <= 4 {
+        (* Mid bough (n = 3..4): moderate foliage + spaced transitional fruits *)
+        let side_sgn = if n % 2 == 0 { 1 } else { -1 };
+        produce_branch {
+          produce $ +(side_sgn * (48 + randn(0, 6))) ^(24 + randn(0, 5))
+            S(Stem { len = 0.56; width = base_stem_w; pwidth = base_stem_w; sugar = 0; demand = 0; order = 1; })
+            [ /(45)  &(36) Lf(0.88) ]
+            [ /(195) &(38) Lf(0.84) ]
+            Lf(0.86);
+        }
+        produce_branch {
+          produce $ +(-side_sgn * (44 + randn(0, 6))) ^(28 + randn(0, 5))
+            Lf(0.84);
+        }
+        produce_branch {
+          produce $ +(side_sgn * (54 + randn(0, 5))) &(38 + randn(0, 4))
+            Fr(Fruit { mass = 0.10; age = 0; phase = n * 53 + 22; drop = 0.96 + 0.12 * (n - 3); });
+        }
+      } else {
+        (* Distal nodes (n = 5..6): sparser leaves + fanned competing distal fruit pairs *)
+        let side_sgn = if n % 2 == 0 { 1 } else { -1 };
+        produce_branch {
+          produce $ +(side_sgn * 40) ^(24 + randn(0, 5)) Lf(0.64);
+        }
+        produce_branch {
+          produce $ +(68 + randn(0, 5)) &(34 + randn(0, 4))
+            Fr(Fruit { mass = 0.07; age = 0; phase = n * 31 + 12; drop = 0.92; });
+        }
+        produce_branch {
+          produce $ -(70 + randn(0, 5)) &(42 + randn(0, 4))
+            Fr(Fruit { mass = 0.07; age = 0; phase = n * 31 + 58; drop = 1.24; });
+        }
+      }
+
+      produce Ap(Apex { node = n + 1; order = 0; yaw = a.yaw + 137.5; });
+    } else if a.order == 0 && n == 7 {
+      (* Terminal arched tip with delicate foliage pair and small competing distal fruits *)
+      produce $ +(wobble * 0.5)
+        S(Stem { len = 0.58; width = base_stem_w; pwidth = base_stem_w; sugar = 0; demand = 0; order = 0; });
+      produce_branch {
+        produce $ +(66) &(32) Fr(Fruit { mass = 0.06; age = 0; phase = 19; drop = 0.88; });
+      }
+      produce_branch {
+        produce $ -(68) &(40) Fr(Fruit { mass = 0.06; age = 0; phase = 61; drop = 1.20; });
+      }
+      produce_branch {
+        produce $ +(30) ^(18) Lf(0.58);
+      }
+      produce_branch {
+        produce $ -(32) ^(20) Lf(0.54);
+      }
+      produce Ap(Apex { node = 8; order = 0; yaw = a.yaw; });
+    } else if a.order == 1 && n < 2 {
+      (* Secondary leafy lateral shoot adding 3D foliage breadth & photosynthetic supply *)
+      let l_sub = 0.52 - 0.08 * n + randn(0, 0.03);
+      let sw = if n == 0 { 16 } else { -14 };
+      produce $ +(sw + wobble) ^(10 + pitch_j)
+        S(Stem { len = l_sub; width = base_stem_w; pwidth = base_stem_w; sugar = 0; demand = 0; order = 1; });
+      for k in 0..2 {
+        let az = a.yaw + k * 120 + randn(0, 10);
+        produce_branch {
+          produce /(az) &(38 + randn(0, 5)) Lf(0.98 - 0.08 * n);
+        }
+      }
+      produce Ap(Apex { node = n + 1; order = 1; yaw = a.yaw + 75; });
+    } else {
+      produce Ap(a);
+    }
+  }
+}
+
+(* Pass 2 (backward): Single O(N) pass summing leaf carbon supply and fruit sink demand. *)
+group carbon_up backward {
+  consider: Root S Fr Lf;
+
+  S(s) -> do {
+    let mut sup = 0;
+    let mut dem = 0;
+    for_children {
+      Lf(area) => {
+        sup += area * photo_rate;
+      }
+      Fr(fr) => {
+        dem += fruit_demand(fr);
+      }
+      S(c) => {
+        sup += c.sugar * trans_eff;
+        dem += c.demand;
+      }
+    }
+    produce S(s with { sugar = sup; demand = dem; });
+  }
+
+  Root(s) -> do {
+    let mut sup = root_reserve;
+    let mut dem = 0;
+    for_children {
+      Lf(area) => {
+        sup += area * photo_rate;
+      }
+      Fr(fr) => {
+        dem += fruit_demand(fr);
+      }
+      S(c) => {
+        sup += c.sugar * trans_eff;
+        dem += c.demand;
+      }
+    }
+    produce Root(s with { sugar = sup; demand = dem; });
+  }
+}
+
+(* Pass 3 (forward): Acropetal carbon allocation via `<<`.
+   Basal fruits near dense foliage receive rich sugar + woody reserve;
+   crowded distal fruits share a smaller remaining pool and stay visibly smaller. *)
+group carbon_down forward {
+  consider: Root S Fr;
+
+  Root(p) << S(s) -> do {
+    let share = if p.demand > 1e-5 { p.sugar * (s.demand / p.demand) } else { p.sugar * 0.5 };
+    let pool = s.sugar * 0.72 + share * 0.35;
+    produce S(s with { sugar = pool; });
+  }
+
+  S(p) << S(s) -> do {
+    let share = if p.demand > 1e-5 { p.sugar * (s.demand / p.demand) } else { p.sugar * 0.4 };
+    let pool = s.sugar * 0.68 + share * 0.34;
+    produce S(s with { sugar = pool; });
+  }
+
+  S(p) << Fr(fr) -> do {
+    let d_self = fruit_demand(fr);
+    let ratio = p.sugar / max(p.demand, 0.55);
+    let gain = clamp(d_self * ratio * 0.21, 0.012, 0.34);
+    produce Fr(fr with { mass = fr.mass + gain; age = fr.age + 1; });
+  }
+}
+
+(* Non-destructive finalize pass 1 (backward): Pipe-Model stem caliper updated
+   cleanly on every displayed developmental step `0..N`. *)
+group pipe backward {
+  consider: Root S Fr Lf;
+
+  S(s) -> do {
+    let mut area = base_stem_w ^ pipe_exp;
+    for_children {
+      S(c) => {
+        area += c.width ^ pipe_exp;
+      }
+      Fr(fr) => {
+        let f_sup = 0.048 + 0.028 * sqrt(max(fr.mass, 0.05));
+        area += f_sup ^ pipe_exp;
+      }
+      Lf(a) => {
+        area += (0.026 * a) ^ pipe_exp;
+      }
+    }
+    let w_next = area ^ (1 / pipe_exp);
+    produce S(s with { width = w_next; pwidth = w_next; });
+  }
+
+  Root(s) -> do {
+    let mut area = (base_stem_w * 1.4) ^ pipe_exp;
+    for_children {
+      S(c) => {
+        area += c.width ^ pipe_exp;
+      }
+      Fr(fr) => {
+        let f_sup = 0.048 + 0.028 * sqrt(max(fr.mass, 0.05));
+        area += f_sup ^ pipe_exp;
+      }
+      Lf(a) => {
+        area += (0.026 * a) ^ pipe_exp;
+      }
+    }
+    let w_next = max(area ^ (1 / pipe_exp), 0.13);
+    produce Root(s with { width = w_next; pwidth = w_next * 1.18; });
+  }
+}
+
+(* Non-destructive finalize pass 2 (forward): propagate parent collar caliper
+   via `<<` for liquid-smooth continuous taper from base to tip. *)
+group collar forward {
+  consider: Root S;
+
+  Root(p) << S(s) -> do {
+    let cw = if s.order == p.order { p.width } else { min(p.width * 0.78, s.width * 1.20) };
+    produce S(s with { pwidth = cw; });
+  }
+
+  S(p) << S(s) -> do {
+    let cw = if s.order == p.order { p.width } else { min(p.width * 0.78, s.width * 1.20) };
+    produce S(s with { pwidth = cw; });
+  }
+}
+
+(* Interpretation rules: smoothly tapered woody bough, watertight `!(0)`-pinched
+   oblate citrus fruits with proud 5-sepal calyx crowns, and cupped citrus leaves. *)
+Root(s) as do {
+  produce '(2) ContourSides(14) ContourCircle !(s.pwidth) StartGC;
+  let sub = 4;
+  let dl = s.len / sub;
+  for k in 1..sub {
+    let u = k / sub;
+    let w_k = lerp(s.pwidth, s.width, smoothstep(0, 1, u));
+    produce !(w_k) F(dl);
+  }
+}
+
+S(s) as do {
+  let col = if s.order > 0.5 && s.width < 0.075 { 1 } else { 2 };
+  let sub = 4;
+  let dl = s.len / sub;
+  let w_start = max(s.width, s.pwidth);
+  for k in 1..sub {
+    let u = k / sub;
+    let w_k = lerp(w_start, s.width, smoothstep(0, 1, u));
+    produce '(col) !(w_k) F(dl);
+  }
+}
+
+Fr(fr) as do {
+  let diam = fruit_diam(fr.mass);
+  let ped_l = clamp((0.30 + 0.24 * diam) * fr.drop, 0.28, 0.62);
+  let ped_w = clamp(0.032 + 0.024 * diam, 0.034, 0.058);
+  (* Green pedicel fanning outward then curving downward under fruit weight *)
+  produce EndGC '(1) ContourSides(8) ContourCircle !(ped_w) StartGC
+    !(ped_w * 0.94) F(ped_l * 0.42)
+    $ &(24) !(ped_w * 0.90) F(ped_l * 0.34)
+    $ &(26) !(ped_w * 1.15) F(ped_l * 0.24)
+    EndGC;
+
+  (* Proud 5-sepal green star calyx resting cleanly atop the citrus shoulder:
+     &(102) pitches radially outward just proud of the flat stem pole, then
+     ^(18) arches gently downward over the upper rind without clipping inside. *)
+  let sep_len = diam * 0.35;
+  let sep_w = diam * 0.165;
+  for j in 0..4 {
+    let az = fr.phase + j * 72;
+    produce_branch {
+      produce /(az) &(102) '(1) ContourSides(5) ContourV(0.18) !(sep_w) StartGC
+        F(sep_len * 0.45) ^(18) !(0) F(sep_len * 0.55) EndGC;
+    }
+  }
+
+  (* Tiny green receptacle step so the 5-sepal star sits crisp and proud *)
+  produce f(diam * 0.015);
+
+  (* Ripening cue: well-fed plump basal fruits turn vibrant citrus orange (7),
+     smaller sugar-limited distal fruits show golden-yellow (3) ripening lag. *)
+  let rind_col = if fr.mass >= 0.65 { 7 } else { 3 };
+  let segs = 10;
+  produce '(rind_col) ContourSides(16) Contour(citrus_rind) !(0) StartGC;
+  for k in 1..segs {
+    let u = k / segs;
+    let u_mid = (k - 0.5) / segs;
+    let w_k = citrus_profile(u) * diam;
+    let ds = fruit_ds(u_mid, diam);
+    produce !(w_k) F(ds);
+  }
+  produce EndGC;
+}
+
+Lf(sz) as do {
+  let l_len = 0.82 * sz;
+  let l_wid = 0.46 * sz;
+  produce EndGC '(1) ContourSides(7) Contour(citrus_leaf) !(0) StartGC;
+  let segs = 6;
+  for k in 1..segs {
+    let u = k / segs;
+    let w_k = citrus_leaf_w(u) * l_wid;
+    produce &(6.0) !(w_k) F(l_len / segs);
+  }
+  produce EndGC;
+}

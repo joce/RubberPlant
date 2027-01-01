@@ -1,0 +1,390 @@
+(* RubberPlant v1.0-P1 Showcase Hero: Pipe-Model & Borchert-Honda Oak (Quercus)
+   Demonstrates:
+   - Static value types (`record Seg`, `record Bud`) & typed `module` declarations
+   - Typed expression & block `fn` helpers (`let mut`, explicit `return`)
+   - 5-lobed closed `contour root_flute` smoothly morphing mid-GC via
+     `ContourBlend(root_flute, round_bark, t)` into cylindrical trunk & boughs
+   - Monotone PCHIP lobed oak `curve leaf_w` + open cupped `contour oak_blade`
+   - 3-group FIT `schedule` (`grow` forward with `randn` organic jitter ->
+     `pipe` backward O(N) `for_children` computing Pipe-Model caliper,
+     cumulative flux, and branch depth -> `vigor` forward distributing
+     Borchert-Honda vigor and parent collar width via `<<`)
+   - `as do { ... }` rules sweeping continuous `StartGC ... EndGC` wood and
+     airy rosettes of lobed oak leaves via `produce_branch` + `for` *)
+
+settings {
+  derivations = 7;
+  width_scale = 1;
+  tropism = vec3(0, 1, 0);
+  elasticity = 0.012;
+}
+
+let pipe_exp = 2.20;
+let tip_diam = 0.036;
+let apical_lambda = 0.54;
+let base_vigor = 1.62;
+let vigor_min = 0.48;
+let max_order = 4;
+
+let r_peak = 0.64;
+let r_val = 0.34;
+
+record Seg {
+  len: float;
+  width: float;
+  pwidth: float;
+  flux: float;
+  depth: float;
+  order: float;
+  vigor: float;
+}
+
+record Bud {
+  vigor: float;
+  order: float;
+  age: float;
+  yaw: float;
+  side: float;
+}
+
+module Base(Seg);
+module I(Seg);
+module B(Bud);
+module Tw(float);
+
+(* Typed block `fn` with `let mut` and explicit `return`: Pipe-Model caliper
+   with gentle cambial heartwood thickening on deep trunk & scaffold axes. *)
+fn pipe_caliper(area: float, depth: float) {
+  let mut w = max(area, tip_diam ^ pipe_exp) ^ (1 / pipe_exp);
+  if depth > 4 {
+    let heartwood = 1 + 0.022 * clamp(depth - 4, 0, 5);
+    w *= heartwood;
+  }
+  return w;
+}
+
+(* Borchert-Honda resource split between a child axis and its siblings. *)
+fn bh_share(parent_vigor: float, parent_flux: float, child_flux: float, is_main: float) {
+  let mut w_self = 1 - apical_lambda;
+  let mut w_other = apical_lambda;
+  if is_main > 0.5 {
+    w_self = apical_lambda;
+    w_other = 1 - apical_lambda;
+  }
+  let q_other = max(0, parent_flux - child_flux);
+  let denom = w_self * child_flux + w_other * q_other;
+  if denom <= 1e-6 {
+    return 0;
+  }
+  return parent_vigor * (w_self * child_flux) / denom;
+}
+
+(* Concave buttress flare easing smoothly from flared soil collar into trunk. *)
+fn root_flare_scale(u: float) = 1 + 0.92 * (1 - clamp(u, 0, 1)) ^ 2.3;
+
+(* 5-lobed fluted oak root-buttress contour and matching round bark contour
+   (aligned at angle 0 deg, CCW winding, for twist-free ContourBlend). *)
+contour root_flute = closed [
+  (r_peak * cos(0),   r_peak * sin(0)),
+  (r_val  * cos(36),  r_val  * sin(36)),
+  (r_peak * cos(72),  r_peak * sin(72)),
+  (r_val  * cos(108), r_val  * sin(108)),
+  (r_peak * cos(144), r_peak * sin(144)),
+  (r_val  * cos(180), r_val  * sin(180)),
+  (r_peak * cos(216), r_peak * sin(216)),
+  (r_val  * cos(252), r_val  * sin(252)),
+  (r_peak * cos(288), r_peak * sin(288)),
+  (r_val  * cos(324), r_val  * sin(324))
+];
+
+contour round_bark = closed [
+  (0.5 * cos(0),   0.5 * sin(0)),
+  (0.5 * cos(36),  0.5 * sin(36)),
+  (0.5 * cos(72),  0.5 * sin(72)),
+  (0.5 * cos(108), 0.5 * sin(108)),
+  (0.5 * cos(144), 0.5 * sin(144)),
+  (0.5 * cos(180), 0.5 * sin(180)),
+  (0.5 * cos(216), 0.5 * sin(216)),
+  (0.5 * cos(252), 0.5 * sin(252)),
+  (0.5 * cos(288), 0.5 * sin(288)),
+  (0.5 * cos(324), 0.5 * sin(324))
+];
+
+(* Monotone PCHIP oak leaf outline (3 pairs of rounded lobes, zero overshoot). *)
+curve leaf_w = [
+  (0.00, 0.00),
+  (0.08, 0.05),
+  (0.20, 0.25),
+  (0.31, 0.13),
+  (0.47, 0.46),
+  (0.59, 0.22),
+  (0.75, 0.52),
+  (0.86, 0.25),
+  (0.94, 0.21),
+  (1.00, 0.00)
+];
+
+(* Gently cupped open cross-section for oak leaf blades. *)
+contour oak_blade = open [
+  ( 0.50,  0.10),
+  ( 0.24,  0.03),
+  ( 0.00, -0.02),
+  (-0.24,  0.03),
+  (-0.50,  0.10)
+];
+
+schedule {
+  repeat derivations {
+    run grow;
+    run pipe;
+    run vigor;
+  }
+}
+
+axiom:
+  Base(Seg { len = 1.50; width = 0.09; pwidth = 0.09; flux = 1; depth = 1; order = 0; vigor = base_vigor; })
+  B(Bud { vigor = base_vigor; order = 0; age = 0; yaw = 76; side = 1; })
+  EndGC;
+
+(* Pass 1 (forward): Architectural shoot elongation & branching with randn jitter. *)
+group grow forward {
+  B(b) -> do {
+    if b.order == 0 && b.age == 0 {
+      (* Lower trunk + balanced tripod of wide-spreading lower scaffold boughs *)
+      let l_tr = 1.25 + randn(0, 0.05);
+      produce &(randn(1.5, 1.5)) +(randn(0, 2.5))
+        I(Seg { len = l_tr; width = tip_diam; pwidth = tip_diam; flux = 1; depth = 1; order = 0; vigor = b.vigor; });
+      for k in 0..2 {
+        let az = b.yaw + k * 120 + randn(0, 10);
+        let spread = 60 + randn(0, 4.5);
+        let sc_len = 1.46 + randn(0, 0.09);
+        let sgn = if k % 2 == 0 { 1 } else { -1 };
+        produce_branch {
+          produce /(az) &(spread) $
+            I(Seg { len = sc_len; width = tip_diam; pwidth = tip_diam; flux = 1; depth = 1; order = 1; vigor = b.vigor * 0.78; })
+            B(Bud { vigor = b.vigor * 0.78; order = 1; age = 0; yaw = az + 62; side = sgn; });
+        }
+      }
+      produce /(b.yaw + 60) &(3.5 + randn(0, 2.5))
+        B(Bud { vigor = b.vigor * 0.96; order = 0; age = 1; yaw = b.yaw + 60; side = -1; });
+    } else if b.order == 0 && b.age == 1 {
+      (* Staggered upper scaffold tier rotated 60 deg into the gaps + central dome leader *)
+      let l_mid = 1.00 + randn(0, 0.05);
+      produce &(randn(1.5, 2.0)) +(randn(0, 3.0))
+        I(Seg { len = l_mid; width = tip_diam; pwidth = tip_diam; flux = 1; depth = 1; order = 0; vigor = b.vigor; });
+      for k in 0..2 {
+        let az = b.yaw + k * 120 + randn(0, 11);
+        let spread = 46 + randn(0, 4.5);
+        let sc_len = 1.30 + randn(0, 0.08);
+        let sgn = if k % 2 == 0 { -1 } else { 1 };
+        produce_branch {
+          produce /(az) &(spread) $
+            I(Seg { len = sc_len; width = tip_diam; pwidth = tip_diam; flux = 1; depth = 1; order = 1; vigor = b.vigor * 0.74; })
+            B(Bud { vigor = b.vigor * 0.74; order = 1; age = 0; yaw = az + 74; side = sgn; });
+        }
+      }
+      produce /(b.yaw + 42) &(8 + randn(0, 3.0))
+        B(Bud { vigor = b.vigor * 0.94; order = 0; age = 2; yaw = b.yaw + 137.5; side = 1; });
+    } else if b.vigor >= vigor_min && b.order < max_order && b.age < 5 {
+      (* Vigorous scaffold/branch bud elongates and forks broadly across the dome *)
+      let ord_decay = 0.83 ^ b.order;
+      let seg_len = clamp((1.24 * ord_decay) * (0.72 + 0.20 * clamp(b.vigor, 0, 2.4)) + randn(0, 0.06), 0.36, 1.48);
+      let gnarl_lift = if b.order == 0 { randn(1.5, 3.5) } else { randn(0.5, 3.8) };
+      let gnarl_y = randn(0, 9.0);
+      produce ^(gnarl_lift) +(gnarl_y) $
+        I(Seg { len = seg_len; width = tip_diam; pwidth = tip_diam; flux = 1; depth = 1; order = b.order; vigor = b.vigor; });
+
+      (* Primary lateral branch sweeping sideways across the spreading crown *)
+      let lat_yaw = b.side * clamp(40 + 4.0 * b.order + randn(0, 6.0), 28, 58);
+      let lat_lift = if b.order == 0 { randn(-14, 5.0) } else { clamp(randn(5, 5.5), -4, 18) };
+      produce_branch {
+        produce +(lat_yaw) ^(lat_lift) $
+          B(Bud { vigor = b.vigor * 0.72; order = b.order + 1; age = 0; yaw = b.yaw + 114; side = -b.side; });
+      }
+
+      (* Opposite lateral branch on vigorous primary boughs *)
+      if b.vigor >= vigor_min * 1.40 && b.order <= 1 && b.age <= 2 {
+        let lat_yaw2 = -b.side * clamp(42 + 3.5 * b.order + randn(0, 6.0), 30, 60);
+        let lat_lift2 = if b.order == 0 { randn(-10, 5.0) } else { clamp(randn(8, 5.5), -2, 22) };
+        produce_branch {
+          produce +(lat_yaw2) ^(lat_lift2) $
+            B(Bud { vigor = b.vigor * 0.64; order = b.order + 1; age = 0; yaw = b.yaw + 232; side = b.side; });
+        }
+      }
+
+      (* Delicate mid-limb leafy sprig filling the interior canopy cloud *)
+      if b.order >= 1 && b.age >= 1 {
+        let spr_yaw = -b.side * (36 + randn(0, 12));
+        produce_branch {
+          produce +(spr_yaw) ^(14 + randn(0, 7)) $
+            Tw(clamp(0.46 + 0.08 * b.vigor, 0.40, 0.58));
+        }
+      }
+
+      let cont_yaw = -b.side * (12 + randn(0, 6.5));
+      let cont_lift = if b.order == 0 { randn(2.0, 4.0) } else { clamp(randn(1.0, 4.0), -8, 12) };
+      produce +(cont_yaw) ^(cont_lift) $
+        B(Bud { vigor = b.vigor * 0.85; order = b.order; age = b.age + 1; yaw = b.yaw + 137.5; side = -b.side; });
+    } else if b.age < 6 {
+      (* Fine terminal twig extension arching gently upward to hold oak leaves *)
+      let twig_len = clamp(0.42 * (0.88 ^ b.order) + randn(0, 0.04), 0.24, 0.54);
+      produce ^(randn(6, 5.0)) +(randn(0, 11)) $
+        I(Seg { len = twig_len; width = tip_diam; pwidth = tip_diam; flux = 1; depth = 1; order = b.order; vigor = b.vigor; })
+        B(Bud { vigor = b.vigor * 0.55; order = max_order; age = 6; yaw = b.yaw + 137.5; side = -b.side; });
+    } else {
+      produce B(b);
+    }
+  }
+}
+
+(* Pass 2 (backward): Single O(N) Pipe-Model caliper, flux & depth accumulation. *)
+group pipe backward {
+  consider: Base I B Tw;
+
+  I(s) -> do {
+    let mut area = 0;
+    let mut flux = 0;
+    let mut max_d = 0;
+    for_children {
+      I(c) => {
+        area += c.width ^ pipe_exp;
+        flux += c.flux;
+        if c.depth > max_d {
+          max_d = c.depth;
+        }
+      }
+      B(_) => {
+        area += tip_diam ^ pipe_exp;
+        flux += 1.0;
+      }
+      Tw(_) => {
+        area += (tip_diam * 0.65) ^ pipe_exp;
+        flux += 0.45;
+      }
+    }
+    if area <= 0 {
+      area = tip_diam ^ pipe_exp;
+      flux = 1.0;
+    }
+    let next_depth = max_d + 1;
+    let next_w = pipe_caliper(area, next_depth);
+    produce I(s with { width = next_w; pwidth = next_w; flux = flux; depth = next_depth; });
+  }
+
+  Base(s) -> do {
+    let mut area = 0;
+    let mut flux = 0;
+    let mut max_d = 0;
+    for_children {
+      I(c) => {
+        area += c.width ^ pipe_exp;
+        flux += c.flux;
+        if c.depth > max_d {
+          max_d = c.depth;
+        }
+      }
+      B(_) => {
+        area += tip_diam ^ pipe_exp;
+        flux += 1.0;
+      }
+    }
+    if area <= 0 {
+      area = (tip_diam * 2.5) ^ pipe_exp;
+      flux = 1.0;
+    }
+    let next_depth = max_d + 1;
+    let next_w = pipe_caliper(area, next_depth);
+    produce Base(s with { width = next_w; pwidth = next_w; flux = flux; depth = next_depth; });
+  }
+}
+
+(* Pass 3 (forward): Borchert-Honda acropetal vigor & parent collar width via `<<`. *)
+group vigor forward {
+  consider: Base I B;
+
+  Base(s) -> do {
+    let root_v = base_vigor * (max(s.flux, 1) ^ 0.88);
+    produce Base(s with { vigor = root_v; });
+  }
+
+  Base(p) << I(s) -> do {
+    let is_main = if s.order == p.order { 1 } else { 0 };
+    let v_next = bh_share(p.vigor, p.flux, s.flux, is_main);
+    produce I(s with { vigor = v_next; pwidth = p.width; });
+  }
+
+  I(p) << I(s) -> do {
+    let is_main = if s.order == p.order { 1 } else { 0 };
+    let v_next = bh_share(p.vigor, p.flux, s.flux, is_main);
+    let collar_w = if is_main > 0.5 { p.width } else { min(p.width * 0.78, s.width * 1.24) };
+    produce I(s with { vigor = v_next; pwidth = collar_w; });
+  }
+
+  I(p) << B(b) -> do {
+    let is_main = if b.order == p.order { 1 } else { 0 };
+    let v_next = bh_share(p.vigor, p.flux, 1, is_main);
+    produce B(b with { vigor = v_next; });
+  }
+}
+
+(* Interpretation rules: fluted buttress root collar morphing mid-GC to round
+   trunk & boughs, smooth caliper taper along every segment, and oak leaf rosettes. *)
+Base(s) as do {
+  let sub = 6;
+  let dl = s.len / sub;
+  let w0 = s.width * root_flare_scale(0);
+  produce '(2) ContourSides(15) Contour(root_flute) !(w0) StartGC;
+  for k in 1..sub {
+    let u = k / sub;
+    let w_k = s.width * root_flare_scale(u);
+    let blend_t = smoothstep(0.06, 0.92, u);
+    produce ContourBlend(root_flute, round_bark, blend_t) !(w_k) F(dl);
+  }
+  produce Contour(round_bark);
+}
+
+I(s) as do {
+  let sub = 2;
+  let dl = s.len / sub;
+  let w_start = max(s.width, s.pwidth);
+  for k in 1..sub {
+    let u = k / sub;
+    let w_k = lerp(w_start, s.width, smoothstep(0, 1, u));
+    produce !(w_k) F(dl);
+  }
+}
+
+B(b) as do {
+  let count = 3;
+  let sz = clamp(0.56 + 0.09 * clamp(b.vigor, 0, 2), 0.50, 0.72);
+  for j in 0..count - 1 {
+    let az = b.yaw + j * (360 / count) + 22 * sin(j * 97);
+    let tilt = 32 + 16 * (j % 2);
+    let l_sz = sz * (0.86 + 0.24 * hash2(j, b.yaw));
+    produce_branch {
+      produce EndGC /(az) &(tilt) '(1) ContourSides(5) Contour(oak_blade) !(0) StartGC;
+      for m in 1..5 {
+        let u = m / 5;
+        let w_u = leaf_w(u) * l_sz;
+        produce &(7.5) !(w_u) F(l_sz * 0.22);
+      }
+      produce EndGC;
+    }
+  }
+}
+
+Tw(sz) as do {
+  for j in 0..1 {
+    let az = j * 145 + 25;
+    let tilt = 38 + 14 * j;
+    produce_branch {
+      produce EndGC /(az) &(tilt) '(1) ContourSides(5) Contour(oak_blade) !(0) StartGC;
+      for m in 1..5 {
+        let u = m / 5;
+        let w_u = leaf_w(u) * sz;
+        produce &(7.5) !(w_u) F(sz * 0.22);
+      }
+      produce EndGC;
+    }
+  }
+}
