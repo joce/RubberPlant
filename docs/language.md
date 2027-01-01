@@ -1,6 +1,6 @@
 # RubberPlant L-system language
 
-Status: **v0.3 + BP.3.5, implemented** (BP.3.5 additions are specified in [`bp3.5-language-polish.md`](bp3.5-language-polish.md) and marked **(BP.3.5)** below; upcoming `v1.0-P1` scripting, type system, curves/contours, and FIT signaling extensions are specified in [`v1.0-p1-spec.md`](v1.0-p1-spec.md) and will be folded into Appendix A upon implementation). v0.1 covers ABOP Chapter 1 (§1.1–§1.10), v0.2 adds Chapters 2–3, and v0.3 adds Chapters 4–6 & Ch 8 L-systems ([`v0.3-organs-animation.md`](v0.3-organs-animation.md)). Geometry and output backends are specified in [`backends.md`](backends.md).
+Status: **v1.0-P1, implemented** (`v0.1` covers ABOP Ch 1 §1.1–§1.10; `v0.2` adds Ch 2–3; `v0.3` adds Ch 4–6 & Ch 8 L-systems in [`v0.3-organs-animation.md`](v0.3-organs-animation.md); `BP.3.5` adds positional built-ins, `fn` helpers, pinched-end pole welding, and `?P`/`?H` queries in [`bp3.5-language-polish.md`](bp3.5-language-polish.md); **`v1.0-P1`** adds unified `{ ... }` pure scripting, `Vec3`/named `record`/`let mut`/`module` zero-boxing flat lowering, full `fdlibm` determinism + stateless noise + production-only `rand`/`randn`, monotone PCHIP `curve` & custom 2D Catmull-Rom `contour`/`ContourBlend`, and `group`/`<<`/`>>`/`for_children`/`schedule` Fast Information Transfer in [`v1.0-p1-spec.md`](v1.0-p1-spec.md)). Geometry and output backends are specified in [`backends.md`](backends.md).
 
 Source of truth for semantics: *The Algorithmic Beauty of Plants* (Prusinkiewicz & Lindenmayer, 1990), "ABOP" below. Section refs like §1.8 point there.
 
@@ -12,16 +12,21 @@ A RubberPlant file (`.rp`) describes one L-system:
 
 - a **prelude** of declarations, in any order:
   - `settings { … }`: derivation count, angle, step, … (optional, at most one)
-  - `let name = expr;`: named numeric constants (any number)
-  - `fn name(p1, …) = expr;` **(BP.3.5)**: pure, non-recursive expression helpers (any number, $\ge 1$ parameter)
+  - `let name = expr;`: named constants (`float`, `Vec3`, or `record`; any number)
+  - `fn name(p1, …) = expr;` / `fn name(p1: Type, …) { … }` **(BP.3.5 / v1.0-P1)**: pure, non-recursive expression or block helpers (any number, $\ge 1$ parameter)
+  - `record Name { field: Type; … }` **(v1.0-P1)**: flat immutable value-type records (any number)
+  - `module Name(Type, …);` **(v1.0-P1)**: optional single-signature typed module declarations (any number)
+  - `curve name = [ (x, y), … ];` **(v1.0-P1)**: monotone 1D Fritsch-Carlson PCHIP curves (any number)
+  - `contour name = closed|open [ (x, y), … ];` **(v1.0-P1)**: custom 2D centripetal Catmull-Rom cross-section contours (any number)
+  - `schedule { … }` **(v1.0-P1)**: declarative multi-pass execution order (`init`, `repeat derivations`, `finalize`; optional, at most one)
   - `include Name = "path.s";` **(v0.3)**: predefined bicubic Bézier surface assets (any number)
   - `ignore: …;`: modules skipped during context matching (optional, at most one)
   - `consider: …;` **(v0.2)**: the only modules seen during context matching (optional, at most one; not with `ignore:`)
   - `axiom: …;`: the starting string (exactly one)
-- **productions**: rewrite rules, applied in parallel at each derivation step
-- **interpretation rules**: rewrite rules applied once, before drawing; they never change the derived string
+- **productions & groups**: rewrite rules (unscheduled parallel top-level `->` / `at` rules, or named `group name [forward|backward] { … }` blocks driven by `schedule`)
+- **interpretation rules**: top-level `as` / `as do { … }` rewrite rules applied once before drawing; they never change the derived string
 
-The prelude comes first and the rules come last. Every statement ends with `;` (only the `settings` block ends with `}`), and newlines are ordinary whitespace, so layout is free.
+The prelude comes first and the rules/groups come last. Every simple statement and module-string rule ends with `;`, while `{ … }` blocks (`settings`, `record`, `schedule`, `group`, block `fn`, `-> do { … }`, `as do { … }`, `if`, `else`, `for`, `for_children`, `produce_branch`) never end with `;`. Newlines are ordinary whitespace, so layout is free.
 
 Example (ABOP Fig 1.6, quadratic Koch island):
 
@@ -75,40 +80,49 @@ A file is a **prelude** (declarations) followed by **rules**. Both are terminate
 |---|---|---|
 | settings | `settings { key = expr; … }` | at most one (optional) |
 | constant | `let name = expr;` | any number |
-| helper function **(BP.3.5)** | `fn name(p1, …) = expr;` | any number ($\ge 1$ parameter) |
+| helper function **(BP.3.5 / v1.0-P1)** | `fn name(p1[: T], …) = expr;` or `fn name(p1[: T], …) { … }` | any number ($\ge 1$ parameter) |
+| record type **(v1.0-P1)** | `record Name { field: Type; … }` | any number (non-empty) |
+| typed module **(v1.0-P1)** | `module Name(Type, …);` | any number ($\ge 1$ parameter) |
+| 1D PCHIP curve **(v1.0-P1)** | `curve name = [ (x, y), … ];` | any number ($\ge 2$ knots) |
+| 2D contour **(v1.0-P1)** | `contour name = closed\|open [ (x, y), … ];` | any number ($\ge 2$ open / $\ge 3$ closed) |
+| pass schedule **(v1.0-P1)** | `schedule { [init { … }] repeat derivations { … } [finalize { … }] }` | at most one (optional) |
 | surface include **(v0.3)** | `include Name = "path.s";` | any number |
 | ignore list | `ignore: modules;` | at most one (optional), non-empty |
 | consider list **(v0.2)** | `consider: modules;` | at most one (optional), non-empty; not together with `ignore:` |
 | axiom | `axiom: modules;` | exactly one |
 
-- `=` introduces an **expression** (or quoted path in `include`), `:` introduces a **module string**.
-- `let`, `fn`, `include`, `ignore:`, `consider:` and `axiom:` end with `;`. The `settings` block ends with its `}`, and each entry inside it ends with `;`.
-- Grouping is a style choice, not a rule. By convention `axiom:` is the last item of the prelude, just before the rules.
-- A `let` or `fn` can only use earlier `let`s and earlier `fn`s (§4.2).
-- **The prelude must come before every rule.** A prelude statement after the first rule is an error ("declaration after rules").
+- `=` introduces an **expression**, pair list (`curve`/`contour`), or quoted path (`include`); `:` introduces a **module string** (or field/parameter type annotation).
+- Simple declarations (`let`, expression `fn`, `module`, `curve`, `contour`, `include`, `ignore:`, `consider:`, `axiom:`) end with `;`. Block declarations (`settings`, `record`, `schedule`, block `fn`) end with `}`, never `;`.
+- Grouping is a style choice, not a rule. By convention `axiom:` is the last item of the prelude, just before the rules or `group` blocks.
+- Source-order visibility applies across the prelude: `let`, `fn`, `record`, `module`, `curve`, and `contour` can only reference declarations defined earlier in the prelude (§4.2).
+- **The prelude must come before every rule and `group`.** A prelude statement after the first rule or `group` is an error ("declaration after rules").
 
-**Rules** (productions and interpretation rules):
-- End with `;`.
-- Newlines are ordinary whitespace inside a rule. Layout is free: wrap long successors anywhere, align columns, or put several rules on one line.
-- `->` and the rule keywords (`as`, `when`, `else`, `weight`) can't appear inside a successor. A missing `;` is therefore always detected, because the parser runs into the next rule's arrow (or a prelude keyword), and is reported as "missing `;`?".
+**Rules and groups** (productions, named groups, and interpretation rules):
+- Module-string and `:`-branched rules end with `;`; `-> do { … }`, `as do { … }`, and `group name { … }` end with `}`, never `;`.
+- Newlines are ordinary whitespace inside rules and blocks. Layout is free: wrap long successors anywhere, align columns, or put several statements on one line.
+- `->` and the rule keywords (`as`, `when`, `else`, `weight`) can't appear inside a successor. A missing `;` is therefore always detected and reported as "missing `;`?".
 - `#` is a reserved character with no meaning anywhere, so it is an error (§2.4).
 
 ### 2.3 Lexer modes
 
-Tokenization depends on position, so the lexer has two modes.
+Tokenization depends on position, so the lexer switches cleanly between module, expression, and **(v1.0-P1)** statement/block modes.
 
 | Mode | Where | Unit |
 |---|---|---|
-| **module mode** | after `axiom:` / `ignore:` / `consider:`, successor, context, predecessor | names and symbols |
-| **expression mode** | inside a module's `( … )`, guards, weights, `let` / `fn` bodies, setting values | numbers, identifiers, operators |
+| **module mode** | after `axiom:` / `ignore:` / `consider:`, after `produce`, rule heads/contexts/successors, `for_children` arm patterns | names, symbols, brackets, `%`, `?P`/`?H` |
+| **expression mode** | module `( … )`, guards, weights, `let`/`fn`/`curve`/`contour`/`settings` values, `if`/`for`/`return`/`LValue <op>=` expressions | numbers, identifiers, field access, operators |
+| **statement mode** **(v1.0-P1)** | inside `-> do { … }`, `as do { … }`, `fn (…) { … }`, `if`/`else`/`for`/`produce_branch`/`for_children` arm `{ … }` | statements (`let [mut]`, assignments, `if`, `for`, `for_children`, `produce`, `produce_branch`, `return`, `break`, `continue`) |
 
 Mode switches:
-- module mode → expression mode: `(` after a module name (trivia may come between: `F (1)` is `F(1)`), `when`, `weight`, the `=` of a `let`, `fn`, or settings entry
-- expression mode → module mode: the matching `)` of a module's parameter list, or the `->` / `as` / `weight` that ends a guard or weight
-- `axiom`, `ignore` and `consider` switch to module mode at their `:`. The `;` ends the string, and the lexer is back in prelude mode.
-- Inside a `settings { … }` block every value is in expression mode. `{` and `}` are structural there and are not turtle symbols. **(v0.2)** A vector setting's value is written `( Expr , Expr , Expr )`; its parentheses and commas are punctuation (§3.2).
+- module mode → expression mode: `(` after a module name (trivia may come between: `F (1)` is `F(1)`), `when`, `weight`, the `=` of `let`, expression `fn`, `curve`, `contour`, or settings entries.
+- expression mode → module mode: the matching `)` of a module's parameter list, or the `->` / `as` / `weight` that ends a guard or weight.
+- `axiom`, `ignore` and `consider` switch to module mode at their `:`. The `;` ends the string, and the lexer returns to prelude/group mode.
+- `-> do {`, `as do {`, and `fn (…) {` enter **statement mode** until the matching `}`. Inside statement mode, `let [mut] x =`, `LValue <op>=`, `return`, `if`, `for i in`, and `..` enter expression mode; `;` and `{` return to statement mode; `produce` enters **module mode** until `;`.
+- Inside `for_children { … }`, each arm begins in **module mode** (`FormalModule` or `*`), and `=> {` enters statement mode until matching `}`.
+- Inside `settings { … }`, `record`, `RecordLit`, `with`, `schedule`, and `group`, `{` and `}` are structural delimiters, never turtle polygon symbols. At the start of an item inside `group { … }` or an arm inside `for_children { … }`, `}` always closes the enclosing block (taking precedence over the turtle polygon-close module `}`).
+- **(v0.2 / v1.0-P1)** A vector setting (`tropism`) accepts either the legacy 3-tuple `( Expr , Expr , Expr )` (detected by speculative lookahead on `( Expr ,`) or any constant `Vec3` expression (e.g., `tropism = vec3(0, -1, 0);`).
 
-The same characters mean different things per mode. `+ - & ^ / | < > !` are turtle symbols in module mode and operators in expression mode (ABOP §1.10.3 notes this ambiguity too).
+The same characters mean different things per mode. `+ - & ^ / | < > !` are turtle symbols in module mode and operators in expression mode (ABOP §1.10.3 notes this ambiguity too). In rule heads, `<<` is matched before `<`, and `>>` before `>`. In expression mode, `0..10` and `s.x..s.y` tokenize `..` cleanly because `Number` requires a digit immediately after `.` and postfix `.` does not match before another `.`.
 
 ### 2.4 Module mode tokens
 
@@ -152,17 +166,20 @@ Tokenization never depends on declarations or other context. Whitespace is only 
 
 Transcribing book text: put spaces between adjacent letters that are separate modules. `FF` → `F F`, `FlFl` → `Fl Fl`, and `ABC` → `A B C`.
 
-### 2.5 Expression mode tokens
+### 2.5 Expression and statement mode tokens
 
 ```
-Number     = Digits [ "." Digits ] [ Exponent ] | "." Digits [ Exponent ]
-Exponent   = ("e" | "E") [ "+" | "-" ] Digits
-Ident      = (Letter | "_") (Letter | Digit | "_")*
-Operator   = "+" | "-" | "*" | "/" | "%" | "^"
-           | "<" | "<=" | ">" | ">=" | "==" | "!="
-           | "!" | "&&" | "||"
-Reserved   = "=" | "&" | "|"          (* no meaning in expressions yet *)
-Punct      = "(" | ")" | ","
+Number       = Digits [ "." Digits ] [ Exponent ] | "." Digits [ Exponent ]
+Exponent     = ("e" | "E") [ "+" | "-" ] Digits
+Ident        = (Letter | "_") (Letter | Digit | "_")*
+Operator     = "+" | "-" | "*" | "/" | "%" | "^"
+             | "<" | "<=" | ">" | ">=" | "==" | "!="
+             | "!" | "&&" | "||"
+AssignOp     = "=" | "+=" | "-=" | "*=" | "/="       (* statements only; RP0005 in Expr *)
+RangeOp      = ".."                                  (* `for` ranges *)
+ArmArrow     = "=>"                                  (* `for_children` arms *)
+ExprReserved = "=" | "+=" | "-=" | "*=" | "/=" | "&" | "|" | "#"
+Punct        = "(" | ")" | "{" | "}" | "[" | "]" | "," | ":" | ";" | "."
 ```
 
 `.33` is a valid number (ABOP writes probabilities that way).
@@ -171,40 +188,57 @@ Punct      = "(" | ")" | ","
 
 ### 2.6 Keywords
 
-All keywords are **fully reserved**: none can be used as a module name, a `let` name, a `fn` name or a parameter name.
+All global keywords are **fully reserved**: none can be used as a module name, `let` name, `fn` name, `record`/`curve`/`contour`/`group` name, parameter name, or field name.
 
 **Declaration keywords:**
 
 ```
-settings  let  fn  ignore  consider  axiom  include  (* consider: v0.2; include: v0.3; fn: BP.3.5 *)
-module                                               (* reserved, not yet used *)
+settings  let  fn  include  ignore  consider  axiom
+record  module  curve  contour  group  schedule          (* v1.0-P1 *)
 ```
 
-`module` is reserved for future module declarations; `include` loads predefined `.s` surfaces (Ch 5, v0.3).
-
-**Rule keywords**, inside rules (§3.4):
+**Rule keywords:**
 
 ```
-as  when  else  weight  at                       (* at: v0.3 *)
+as  when  else  weight  at                               (* at: v0.3 *)
 ```
 
-**String keyword (v0.2)**, wherever a module string is expected (axiom, successors):
+**Scripting, scheduling & built-in type keywords (v1.0-P1):**
+
+```
+run  init  finalize  repeat  forward  backward
+do  if  for  in  with  mut  return  break  continue
+produce  produce_branch  for_children
+float  Vec3
+```
+
+**Future-reserved keywords (v1.0-P1, reserved for P2/P3A):**
+
+```
+world  material                                          (* RP0013 everywhere *)
+```
+
+**String keyword (v0.2)**, wherever a module string is expected (axiom, successors, `produce`):
 
 ```
 empty
 ```
 
-**Setting names** are reserved too, in every context:
+**Contextual keywords (v1.0-P1, never globally reserved):**
+
+```
+closed  open                                             (* recognized only immediately after `contour <Ident> =` *)
+```
+
+**Setting names** are reserved in the global namespace (never a module, `let`, `fn`, parameter, `record`, `curve`, `contour`, or `group` name), but **(v1.0-P1)** are valid inside the **field-local namespace (`FieldName`)** of `record` declarations, record literals, `with` updates, `.field` access, and `LValue`s:
 
 ```
 derivations  angle  step  width  taper
-tropism  elasticity                              (* v0.2 *)
-time  width_scale                                (* v0.3 *)
+tropism  elasticity                                      (* v0.2 *)
+time  width_scale                                        (* v0.3 *)
 ```
 
-They can't be a module name, a `let` name, a parameter name or anything else. The `settings` block is the only place they can appear.
-
-**Built-in function names** are reserved as well (§4.1). There are no built-in constants.
+**Built-in function names** are reserved in the global namespace (§4.1), and are likewise valid as `FieldName`s (e.g., `s.length`, `s.width`). There are no built-in constants.
 
 ### 2.7 Unicode aliases
 
@@ -231,40 +265,60 @@ EBNF. Quoted strings are literal tokens. This section explains the grammar piece
 ### 3.1 File
 
 ```ebnf
-File        = { Prelude } { Rule ";" } ;
-Prelude     = Settings | Let | Fn | Include | Ignore | Consider | Axiom ;
+File        = { Prelude } { TopRule } EndOfFile ;
+Prelude     = Settings | Let | Fn | Include | Ignore | Consider
+            | RecordDecl | ModuleDecl | CurveDecl | ContourDecl
+            | ScheduleDecl | Axiom ;
+TopRule     = GroupDecl | Rule ;
 Rule        = Production | TimedProduction | Interpretation ;
 ```
 
-The prelude items can come in any order, and can be interleaved. Their counts are checked after parsing: at most one `settings`, at most one `ignore` or `consider` (not both), exactly one `axiom`. All of them come before the first rule.
+The prelude items can come in any order, and can be interleaved. Their counts are checked after parsing: at most one `settings`, at most one `ignore` or `consider` (not both), at most one `schedule`, and exactly one `axiom`. All of them come before the first rule or `group`.
 
 ### 3.2 Prelude
 
 ```ebnf
-Settings    = "settings" "{" { SettingEntry } "}" ;
-SettingEntry = ScalarKey "=" Expr ";"
-            | VectorKey "=" Vector ";" ;                 (* v0.2 *)
-ScalarKey   = "derivations" | "angle" | "step" | "width" | "taper"
-            | "elasticity"                               (* v0.2 *)
-            | "time" | "width_scale" ;                   (* v0.3 *)
-VectorKey   = "tropism" ;                                (* v0.2 *)
-Vector      = "(" Expr "," Expr "," Expr ")" ;
+Settings      = "settings" "{" { SettingEntry } "}" ;
+SettingEntry  = ScalarKey "=" Expr ";"
+              | VectorKey "=" ( Vector | Expr ) ";" ;    (* v0.2 tuple + v1.0-P1 Vec3 Expr *)
+ScalarKey     = "derivations" | "angle" | "step" | "width" | "taper"
+              | "elasticity"                             (* v0.2 *)
+              | "time" | "width_scale" ;                 (* v0.3 *)
+VectorKey     = "tropism" ;                              (* v0.2 *)
+Vector        = "(" Expr "," Expr "," Expr ")" ;
 
-Let         = "let" Ident "=" Expr ";" ;
+Let           = "let" Ident "=" Expr ";" ;
 
-Fn          = "fn" Ident "(" Ident { "," Ident } ")" "=" Expr ";" ;  (* BP.3.5 *)
+Fn            = "fn" Ident "(" FnParam { "," FnParam } ")"
+                ( "=" Expr ";" | "{" { FnStmt } "}" ) ;  (* BP.3.5 / v1.0-P1 *)
+FnParam       = Ident [ ":" TypeName ] ;                 (* omitted type defaults to float *)
 
-Include     = "include" ModuleName "=" StringLit ";" ;   (* v0.3 *)
+RecordDecl    = "record" Ident "{" RecordField { RecordField } "}" ;     (* v1.0-P1 *)
+RecordField   = FieldName ":" TypeName ";" ;
 
-Ignore      = "ignore" ":" ModuleName { ModuleName } ";" ;
-Consider    = "consider" ":" ModuleName { ModuleName } ";" ;   (* v0.2 *)
+ModuleDecl    = "module" Ident "(" TypeName { "," TypeName } ")" ";" ;   (* v1.0-P1 *)
 
-Axiom       = "axiom" ":" ActualString ";" ;
+CurveDecl     = "curve" Ident "=" "[" Pair { "," Pair } [ "," ] "]" ";" ; (* v1.0-P1 *)
+ContourDecl   = "contour" Ident "=" ( "closed" | "open" )
+                "[" Pair { "," Pair } [ "," ] "]" ";" ;                  (* v1.0-P1 *)
+Pair          = "(" Expr "," Expr ")" ;
+
+ScheduleDecl  = "schedule" "{" [ InitBlock ] RepeatDeriv [ FinalizeBlock ] "}" ; (* v1.0-P1 *)
+InitBlock     = "init" "{" ScheduleStmt { ScheduleStmt } "}" ;
+RepeatDeriv   = "repeat" "derivations" "{" ScheduleStmt { ScheduleStmt } "}" ;
+FinalizeBlock = "finalize" "{" ScheduleStmt { ScheduleStmt } "}" ;
+ScheduleStmt  = "run" Ident ";"
+              | "repeat" NoRecExpr "{" ScheduleStmt { ScheduleStmt } "}" ;
+
+Include       = "include" ModuleName "=" StringLit ";" ; (* v0.3 *)
+Ignore        = "ignore" ":" ModuleName { ModuleName } ";" ;
+Consider      = "consider" ":" ModuleName { ModuleName } ";" ; (* v0.2 *)
+Axiom         = "axiom" ":" ActualString ";" ;
 ```
 
-`let` defines a **numeric constant** whose value is an expression, evaluated once (§4.2). **(BP.3.5)** `fn` defines a pure, non-recursive helper function of one or more parameters (§4.2; zero-argument constants use `let`). Neither `let` nor `fn` is a macro: no text substitution happens. `ignore:` and `consider:` can't be empty, so omit them when there's nothing to list.
+`let` defines an immutable global constant (`float`, `Vec3`, or `record`), evaluated once in source order (§4.2). **(BP.3.5 / v1.0-P1)** `fn` defines a pure, non-recursive helper of one or more parameters (defaulting untyped parameters to `float`), written either as a one-liner `= expr;` or as a `{ … }` block ending every path with explicit `return expr;`. Neither `let` nor `fn` is a macro: no text substitution happens. `ignore:` and `consider:` can't be empty, so omit them when there's nothing to list.
 
-**(v0.2)** The grammar decides the shape of a setting's value from its key: `tropism` takes a vector, every other key a single expression. `tropism = 1;` and `angle = (1, 2, 3);` are syntax errors. Vectors exist only as setting values: they aren't expressions, and `let` can't name one.
+**(v0.2 / v1.0-P1)** `tropism` accepts either the legacy 3-tuple `( Expr , Expr , Expr )` or any constant `Vec3`-typed expression (such as `vec3(0, -1, 0)` or a `Vec3` `let` constant); every other setting key requires a `float` expression.
 
 ### 3.3 Module strings
 
@@ -291,18 +345,24 @@ InterpString  = "empty" | InterpElem { InterpElem } ;   (* as successors: no cut
 InterpElem    = ActualModule | "[" { InterpElem } "]" ;
 ```
 
-### 3.4 Rules
+### 3.4 Rules, groups & unified `{ ... }` scripting
 
-Two kinds of rule: **productions** (`->`, applied at every derivation step) and **interpretation rules** (`as`, applied once before drawing, §4.6). The grammar keeps them separate, so one rule can't mix `->` and `as` branches.
+Two kinds of rule: **productions** (`->`, applied at derivation passes) and **interpretation rules** (`as`, applied once before drawing, §4.6). The grammar keeps them separate, so one rule can't mix `->` and `as` branches. **(v1.0-P1)** Simple rules may use unified `{ … }` scripting blocks (`Head -> do { … }` and `Head as do { … }`, with no trailing `;`), while `:` branched rules (`when`/`weight`/`else`) remain strictly module-string-only. Scheduled models organize productions into named `group` blocks (`forward` default, or `backward`) with optional group-local `ignore:`/`consider:` filters.
 
 ```ebnf
-Production      = Head ( "->" ActualString                 (* simple form *)
-                       | ":" ProdBranches ) ;
-TimedProduction = ModuleName "at" Expr "->" ActualString ; (* v0.3 *)
-Interpretation  = Head ( "as" InterpString                 (* simple form *)
-                       | ":" InterpBranches ) ;
+GroupDecl       = "group" Ident [ "forward" | "backward" ] "{"
+                  [ Ignore | Consider ] { Production } "}" ;           (* v1.0-P1 *)
 
-Head           = [ LeftContext "<" ] FormalModule [ ">" RightContext ] ;
+Production      = Head "->" "do" "{" { ProdStmt } "}"                  (* v1.0-P1; no `;` *)
+                | Head "->" ActualString ";"
+                | Head ":" ProdBranches ";" ;
+TimedProduction = ModuleName "at" Expr "->" ActualString ";" ;         (* v0.3 *)
+Interpretation  = Head "as" "do" "{" { InterpStmt } "}"                (* v1.0-P1; no `;` *)
+                | Head "as" InterpString ";"
+                | Head ":" InterpBranches ";" ;
+
+Head            = [ LeftContext ( "<" | "<<" ) ] FormalModule
+                  [ ( ">" | ">>" ) RightContext ] ;
 
 (* production branches: all guarded, or all weighted *)
 ProdBranches   = GuardBranch  { GuardBranch }  [ ProdElse ]
@@ -319,6 +379,14 @@ InterpBranches = InterpGuard { InterpGuard } [ InterpElse ] ;
 InterpGuard    = "when" Expr "as" InterpString ;
 InterpElse     = "else" "as" InterpString ;
 ```
+
+Inside `{ … }` scripting blocks (`fn`, `-> do`, `as do`), simple statements end with `;` and block statements (`if`/`else`, `for`, `produce_branch`, `for_children`) end with `}`:
+- `let [mut] x = expr;` and `LValue (=|+=|-=|*=|/=) expr;` (locally scoped value-copy mutability; zero aliasing, §4.1),
+- `if cond { … } else if cond { … } else { … }` (conditions use `NoRecExpr`, preventing `Ident { … }` record-literal ambiguity),
+- `for i in start..end { … }` (inclusive integer range, bounded to `10_000` iterations per firing/eval, with `break;` and `continue;`),
+- `produce <ActualString|InterpString>;` (appends to rule output and continues; `produce empty;` erases; 0 `produce`s falls through) and `produce_branch { … }` (compile-time balanced `[ … ]` wrapper that rolls back its speculative `[` if 0 `produce`s execute inside, including on `break;`/`continue;`),
+- `for_children { FormalModule | * => { … } }` (in `backward` groups only; $O(N)$ left-to-right iteration over direct child modules, §4.4),
+- `return expr;` (in block `fn`s only; required on every control-flow path).
 
 What the grammar enforces:
 - A rule is **either** a production **or** an interpretation, never both.
@@ -383,70 +451,93 @@ Pattern      = Ident                       (* binds the value *)
 Precedence from lowest to highest:
 
 ```ebnf
-Expr     = Or ;
-Or       = And   { "||" And } ;
-And      = Not   { "&&" Not } ;
-Not      = "!" Not | Rel ;
-Rel      = Add   [ RelOp Add ] ;                   (* non-associative *)
-RelOp    = "<" | "<=" | ">" | ">=" | "==" | "!=" ;
-Add      = Mul   { ("+" | "-") Mul } ;
-Mul      = Unary { ("*" | "/" | "%") Unary } ;
-Unary    = "-" Unary | Pow ;
-Pow      = Atom  [ "^" Unary ] ;                   (* right-assoc; -2^2 = -4 *)
-Atom     = Number
-         | Ident
-         | Ident "(" [ Expr { "," Expr } ] ")"     (* built-in or user `fn` call *)
-         | "(" Expr ")" ;
+Expr        = Or ;
+Or          = And     { "||" And } ;
+And         = Not     { "&&" Not } ;
+Not         = "!" Not | Rel ;
+Rel         = Add     [ RelOp Add ] ;                     (* non-associative *)
+RelOp       = "<" | "<=" | ">" | ">=" | "==" | "!=" ;
+Add         = Mul     { ("+" | "-") Mul } ;
+Mul         = Unary   { ("*" | "/" | "%") Unary } ;
+Unary       = "-" Unary | Pow ;
+Pow         = Postfix [ "^" Unary ] ;                     (* right-assoc; -2^2 = -4 *)
+Postfix     = Atom    { "." FieldName
+                      | "with" "{" FieldAssign { FieldAssign } "}" } ;
+FieldAssign = FieldName "=" Expr ";" ;
+Atom        = Number
+            | Ident "(" [ Expr { "," Expr } ] ")"         (* built-in, `fn`, or `curve` call *)
+            | Ident "{" FieldAssign { FieldAssign } "}"   (* named record literal; omitted in NoRecExpr *)
+            | Ident
+            | "(" Expr ")"
+            | IfExpr ;
+IfExpr      = "if" NoRecExpr "{" Expr "}"
+              { "else" "if" NoRecExpr "{" Expr "}" }
+              "else" "{" Expr "}" ;
 ```
 
 - C-style operators, one spelling each: `==` for equality, `&&`, `||` and `!` for logic.
-- `=`, `&` and `|` are reserved in expressions, with no meaning yet. A stray `=` gets a helpful error: "use `==` for comparison".
+- `=`, `+=`, `-=`, `*=`, `/=`, `&`, and `|` are rejected inside expressions (`=` suggests `==`, compound assignment operators report statement-only usage).
+- `IfExpr` wraps every branch in `{ Expr }` and requires `else { Expr }`, so it is self-delimited and never collides with rule-branch `else ->`.
+- In `if <NoRecExpr> { … }`, `for i in <NoRecExpr>..<NoRecExpr> { … }`, and `schedule` `repeat <NoRecExpr> { … }`, top-level `Ident { … }` record literals are disabled so the grammar stays LL(1) (`(Seg { … }).len` works inside parentheses).
 - Transcribing ABOP: `t=0` → `t == 0`, `a & b` → `a && b`, `a | b` → `a || b`.
 
 ---
 
 ## 4. Semantics
 
-### 4.1 Values
+### 4.1 Values, static types & built-in functions
 
-- Every value is a 64-bit float.
-- Relational and logical operators return `1` (true) or `0` (false). Any non-zero value is true (ABOP §1.10.1).
-- Division by zero, or a NaN result, is a runtime error that reports the production and module involved.
-- Infinite results are allowed in expressions (`log(0)` is −∞). They're rejected where a finite value is required: weights (§4.4), widths and other turtle parameters (§5.2).
+- **Static value types (v1.0-P1):** Every expression has one of three static value types: `float` (64-bit IEEE-754 double), `Vec3` (three `float` components `.x`, `.y`, `.z`), or a user-declared flat non-recursive `record Name { field: Type; … }` (containing `float`, `Vec3`, or earlier `record` fields, capped at `128` flattened float slots per record/module and `1024` flat slots per rule/`fn` frame, `RP0132`).
+- **Zero-boxing flat lowering:** `Vec3` and `record` values have pure copy-by-value semantics with zero heap references or aliasing, and compile directly to contiguous flat `float[]` slices inside `Mod(name, args)`. Untyped modules remain `float`-only (`v0.3` compatible); modules carrying `Vec3` or `record` arguments declare a single fixed signature via `module Name(Type, …);` (`RP0138`).
+- **Named records & local mutability:** `Seg { len = l; width = w; }` requires every field of `Seg` exactly once (evaluated left-to-right in written order). `s with { width = w; }` returns a copy with updated fields. Inside `fn { … }`, `-> do { … }`, and `as do { … }`, locally scoped `let mut x = expr;` permits `=`, `+=`, `-=`, `*=`, `/=` (including nested fields `s.dir.y = …;`) with strict value-copy semantics and zero aliasing (`RP0141` on immutable targets; `RP0140` on nested shadowing).
+- Relational and logical operators (`< <= > >= == != && || !`) operate on `float` only (`RP0128`) and return `1` (true) or `0` (false). Any non-zero `float` is true (ABOP §1.10.1).
+- Division by zero (`RP0201`), or a NaN result (`RP0202`), is a runtime error reporting the production and module involved.
+- Infinite results are allowed in expressions (`log(0)` is −∞) and rejected where finite values are required: weights (§4.4), widths/turtle parameters (§5.2), `Vec3`/noise/RNG inputs, and curve/contour definitions.
 
-**Built-in functions:** `sin cos tan asin acos atan atan2 sqrt exp log abs floor ceil round min max` (v0.1), plus **(BP.3.5)** `clamp lerp smoothstep`. Trigonometry is in **degrees**, to match the turtle. `atan2(y, x)`, `min(a, b)` and `max(a, b)` take two arguments; `clamp(x, lo, hi)`, `lerp(a, b, t)` and `smoothstep(edge0, edge1, x)` take three; the others take one. `round` rounds halves away from zero: `round(2.5)` is 3, `round(-2.5)` is −3. `clamp` requires `lo <= hi`, and `smoothstep` requires finite edges with `edge0 < edge1`; violations are runtime domain errors (`RP0209`). See [`bp3.5-language-polish.md` §4.1](bp3.5-language-polish.md#41-deterministic-built-ins-builtinsfs--evalfs) for exact IEEE-754 edge cases.
+**Built-in functions:**
+- **Math (`float`):** `sin cos tan asin acos atan atan2 sqrt exp log abs floor ceil round min max` (v0.1), `clamp lerp smoothstep` **(BP.3.5)**. Trigonometry is in **degrees**, matching the turtle. `round` rounds halves away from zero. `clamp` requires `lo <= hi`, `smoothstep` requires finite `edge0 < edge1` (`RP0209`).
+- **`Vec3` operations (v1.0-P1):** `vec3(x, y, z)`, component access `.x`/`.y`/`.z`, `a + b`, `a - b`, `-v`, `k * v`, `v * k`, `v / k`, `dot(a, b)`, `cross(a, b)`, `length(v)` (power-of-two scale-safe), `normalize(v)` (zero/non-finite → `RP0209`), `rotate_axis(v, axis, deg)` (Rodrigues rotation via deterministic `sinCosDeg`; zero/non-finite `axis` → `RP0209`), and overloaded `lerp(a, b, t)` on `(Vec3, Vec3, float) -> Vec3`.
+- **Stateless deterministic hashing & noise (v1.0-P1, usable everywhere):**
+  - `hash(x)` / `hash2(x, y)` → `[0, 1)` via SplitMix64 on IEEE-754 bit patterns (`-0.0` normalized to `+0.0`; `hash(0) ≠ 0`; `hash2` asymmetric; non-finite → `RP0209`).
+  - `noise3(x, y, z)` → `[-1, 1]` Improved Perlin 3D gradient noise using a fixed SplitMix64 lattice hash and 12 canonical edge gradients (returns `0.0` when any coordinate has `|c| >= 2^52`; non-finite → `RP0209`).
+  - `fbm3(x, y, z, octaves)` → `[-1, 1]` normalized fractional Brownian motion (lacunarity `2.0`, persistence `0.5`; `octaves` must be a finite integer in `[1, 16]`, else `RP0209`; per-octave `>= 2^52` cutoff avoids overflow).
+- **Seeded production-only RNG (v1.0-P1):**
+  - `rand(lo, hi)` (`lo <= hi`, finite) and `randn(mu, sigma)` (`sigma >= 0`, finite; Box-Muller drawing 2 uniforms unconditionally via `1.0 - u1`, `Builtins.log`, and `Builtins.sinCosDeg`), threaded through the derivation's `SplitMix64` RNG (`RP0209` on invalid domain).
+  - Allowed **only** inside `->` production successor expressions and `-> do { … }` bodies (`RP0135` in `let`, `fn`, `settings`, `axiom:`, `curve`, `contour`, `schedule`, `when`, `weight`, `as`, or `at`). Draws executed before a 0-`produce` fallthrough advance the RNG monotonically.
 
-**Same results on every platform (v0.2 / v0.3 / BP.3.5).** IEEE 754 defines `+ − × ÷` and `sqrt` exactly, but not the transcendental functions: system math libraries (glibc, Microsoft's C runtime, …) differ in the last bit. So RubberPlant computes `sin`, `cos`, `tan`, and **(v0.3)** `exp` and `log` (plus `^ 0.5` via `sqrt` and all turtle rotations) itself, from exactly defined operations only: they give the same bits everywhere, within one ulp of the exact value. `sin`/`cos`/`tan` are exact at multiples of 90° (`sin(180) = 0`, `cos(90) = 0`, `tan(180) = 0`, `tan(90) = +∞`, `tan(-90) = -∞`), and `exp(0) = 1`, `log(1) = 0`, `log(0) = -∞`. **(BP.3.5)** `clamp`, `lerp`, and `smoothstep` use only IEEE-754 `+ − × ÷` and comparisons and are bit-identical everywhere. The remaining transcendental functions (`asin`, `acos`, `atan`, `atan2`, and non-`0.5` exponents of `^`) still use the system's math library, so their results may differ in the last bit between platforms. `sqrt`, `abs`, `floor`, `ceil`, `round`, `min` and `max` are exact everywhere.
+**Complete cross-platform determinism (v0.2 → v1.0-P1).** IEEE 754 fixes `+ − × ÷` and `sqrt` to the last bit, but system `libm` transcendentals vary across OSes. RubberPlant implements **every** transcendental built-in itself using pure IEEE-754 `fdlibm`/FreeBSD `msun` algorithms (`sin`, `cos`, `tan`, `exp`, `log`, and in **v1.0-P1** `asin`, `acos`, `atan`, `atan2`, and `pow` backing `^` with ≤ 0.51 ULP error, keeping `x ^ 0.5 -> sqrt` exact), plus deterministic `clamp`, `lerp`, `smoothstep`, `hash`/`hash2`/`noise3`/`fbm3`, `rand`/`randn`, PCHIP curves, and Catmull-Rom contours. Every computation in Core and Backends produces bit-identical results across Linux, Windows, and Native AOT.
+
+### 4.1.1 Curves & custom contours (v1.0-P1)
+
+- **Monotone 1D `curve name = [ (x0, y0), … ];`:** Precomputes Fritsch-Carlson / Butland monotone cubic Hermite (PCHIP) tangents at compile time (`2..1024` finite knots with strictly increasing `x_i` and finite slopes/tangents, `RP0133`). Calling `name(x)` evaluates in $O(\log n)$ using IEEE `+ - * /` only, hits every knot exactly, clamps outside `[x_0, x_{n-1}]` to `y_0`/`y_{n-1}`, and never overshoots `[min(y_k, y_{k+1}), max(y_k, y_{k+1})]`.
+- **Custom 2D `contour name = closed|open [ (x0, y0), … ];`:** Precomputes a centripetal Catmull-Rom ($\alpha = 0.5$) arc-length LUT in normalized diameter space (`+x` along `+L`, `+y` along `+U`; `2..512` open / `3..512` closed finite points, non-zero area for `closed` auto-canonicalized to CCW winding preserving `Points[0]`, `RP0134`). Referenced exclusively via turtle modules `Contour(name)` and `ContourBlend(c1, c2, t)` (§5.2, [`backends.md` §4.6](backends.md#46-generalized-cylinders-custom-2d-contours--0-pole-welding-v03--bp35--v10-p1)).
 
 ### 4.2 Names and scope
 
-- `let` constants are global numeric constants (not macros). They are evaluated in **source order**, and may reference only **earlier** `let`s and **(BP.3.5)** earlier `fn`s. A forward reference is an error ("`b` used before its definition"). Settings aren't values and can't be referenced.
-- **(BP.3.5)** `fn name(p1, …) = expr;` defines a pure, non-recursive expression helper of one or more parameters. Its body sees only its own formal parameters, earlier `let`s, and strictly earlier `fn`s (never itself and never later declarations), so the call graph is statically acyclic. Calls evaluate arguments eagerly (call-by-value) and are bounded deterministically (max call depth `64`, max `10_000` user `fn` calls per top-level expression evaluation, `RP0210`). See [`bp3.5-language-polish.md` §4.2](bp3.5-language-polish.md#42-pure-non-recursive-fn-helpers).
-- Settings values, `let` values and the axiom's parameters are constant expressions: they may use numbers, operators, built-in functions, earlier `let`s and earlier `fn`s.
-- **Source order everywhere in the prelude.** Every prelude statement sees only the `let`s and `fn`s defined **before** it, the axiom included: `axiom: F(k); let k = 2;` is an error, while `let k = 2; axiom: F(k);` is fine. Rules come after the whole prelude, so they see every `let` and every `fn`. (This matches F#, where a `let` is only visible below its definition.)
-- Formal parameters are bound by a rule head (left context, strict predecessor, right context) or a `fn` parameter list. Rule parameters are visible in guards, weights and successors; `fn` parameters are visible in that `fn`'s body.
-- Formal parameter names in one rule head or one `fn` must be distinct (`_` excepted in rule heads; `_` isn't allowed as a `fn` parameter).
-- **One namespace, no shadowing.** A name has exactly one role in the file. These roles are mutually exclusive:
-  - a module name (used anywhere in the file, or predefined by the turtle: `F`, `f`, …, or declared via `include`)
+- `let` constants are immutable global constants (`float`, `Vec3`, or `record`; not macros). They are evaluated in **source order**, and may reference only earlier prelude declarations (`let`, `fn`, `record`, `curve`). A forward reference is an error (`RP0104` / `RP0139`). Settings aren't values and can't be referenced.
+- **(BP.3.5 / v1.0-P1)** `fn name(p1[: Type], …) = expr;` or `fn name(p1[: Type], …) { … }` defines a pure, non-recursive helper of one or more parameters (defaulting untyped parameters to `float`). Its body sees only its own parameters, local variables, and strictly earlier `let`s/`fn`s/`record`s/`curve`s (never itself and never later declarations), so the call graph is statically acyclic. Calls are call-by-value and bounded deterministically (max call depth `64`, max `10_000` user `fn` calls per top-level expression evaluation, shared `10_000` `for`-loop iteration cap per firing/eval, `RP0210`). Block `fn`s must end every control-flow path with `return expr;` of a uniform inferred return type (`RP0142` / `RP0128`).
+- **Source order everywhere in the prelude.** Every prelude statement (`settings`, `let`, `fn`, `record`, `module`, `curve`, `contour`, `axiom:`) sees only declarations defined **before** it (`RP0104` / `RP0127` / `RP0139`), while `schedule` and `axiom:` may reference `group`s and rules defined after the prelude. Rules and `group`s come after the whole prelude, so they see every prelude declaration.
+- Formal parameters are bound by a rule head, `fn` parameter list, `for` header, or `for_children` arm pattern. Nested local shadowing within a rule or `fn` is forbidden (`RP0140`), while disjoint sibling scopes (sequential `for` loops, separate `if`/`else` branches, separate `for_children` arms) may reuse local variable names freely.
+- **One global namespace + field-local namespace.** Outside record fields (`FieldName`), a name has exactly one role in the file:
+  - a module name (used anywhere in the file, predefined by the turtle, declared via `module` or `include`)
   - a `let` constant
-  - a `fn` helper **(BP.3.5)**
-  - a formal parameter (of a rule head or `fn`)
-  - a built-in function (`sin`, `max`, `clamp`, …)
+  - a `fn` helper **(BP.3.5 / v1.0-P1)**
+  - a `record` type, `curve`, `contour`, or `group` **(v1.0-P1)**
+  - a formal parameter or local variable (of a rule or `fn`)
+  - a built-in function (`sin`, `max`, `clamp`, `vec3`, `noise3`, `rand`, …)
   - a setting name (`derivations`, `angle`, `step`, `width`, `taper`, `tropism`, `elasticity`, `time`, `width_scale`)
-  - a keyword (§2.6)
+  - a global keyword (§2.6)
 
-  Any clash is a compile-time error, e.g. "`L` is used as a module (line 12) and as a `let` (line 3)". Modules aren't declared, so the module checks run after the whole file is parsed.
-- Names are case-sensitive: `h` (parameter) and `H` (module) are different names. The book's convention of uppercase or word modules and lowercase parameters avoids clashes naturally.
-- Formal parameters are local to their rule or `fn`, so the same `x` or `t` can appear in many rules and `fn`s. That isn't shadowing, because each rule and `fn` is its own scope.
-- Each `let` or `fn` name is defined once. Redefining it is an error.
-- No namespaces.
+  Any clash in the global namespace is a compile-time error (`RP0101`). Record field names live in a separate per-record field namespace (`FieldName`), where setting names and built-in names are permitted.
+- Names are case-sensitive. Each `let` (`RP0105`), `fn` (`RP0124`), or `record`/`module`/`curve`/`contour`/`group` (`RP0131`) name is defined at most once.
 
 ### 4.3 Modules
 
-- A module is a name plus zero or more real parameters: `A`, `F(1.5)`, `B(2, 3)`.
-- A formal module **matches** an actual module when the names are equal **and** the parameter counts are equal (ABOP §1.10.1).
-- A module's identity is its **name plus parameter count**: `A`, `A(1)` and `A(2, 3)` are three different modules. A rule for `A(t)` never matches a bare `A` or `A(2, 3)`.
-- The turtle is the exception: it looks at the name only, and reads the first parameter if there is one (§5.2). `F`, `F(2)` and `F(2, 3)` all draw a segment.
+- A module is a name plus zero or more parameters: `A`, `F(1.5)`, `I(Seg { len = 1; width = 0.2; })`.
+- **Untyped modules (`v0.3`):** Undeclared modules take `float` parameters only; their identity is `(name, parameter count)`. Passing a `Vec3` or `record` to an undeclared module is an error (`RP0138`).
+- **Typed modules (`v1.0-P1`):** Declaring `module Name(Type, …);` fixes a single logical signature for `Name` across the entire file (`axiom:`, heads, contexts, successors, `produce`, `for_children`, `as`). Wrong logical arity raises `RP0138`; wrong parameter type raises `RP0128`. `Name` cannot name a predefined turtle module, `?P`/`?H`, or an `include` surface (`RP0138`).
+- **Lossless `derive` formatting (`Model.formatLString`):** `rubberplant derive` formats typed modules back into `vec3(…)` and `Record { f = v; }` syntax, and formats `Contour`/`ContourBlend` back into their declared contour names, so derived strings parse cleanly back as an `axiom:`.
+- The turtle looks at the module name only and reads its expected parameters (§5.2). `F`, `F(2)` and `F(2, 3)` all draw a segment (extra parameters warn `RP0302`).
 
 ### 4.4 Derivation
 
@@ -456,6 +547,7 @@ One derivation step rewrites every module of the current string **in parallel** 
 2. **Order.** Try matching rules **with context first**, then rules without context (ABOP §1.8). Within each group, use source order.
 3. **Branches.** For the first rule in that order that *fires*:
    - **Simple form:** always fires.
+   - **Block form (`-> do { … }`, v1.0-P1):** fires iff ≥ 1 `produce` statement executes (including `produce empty;`); executing 0 `produce` statements falls through to the next matching rule (while preserving any `rand`/`randn` RNG advances).
    - **Guarded:** the first `when` branch whose guard is true fires. Otherwise `else` fires if present.
    - **Weighted:** the eligible branches are those whose guard is true, or that have no guard. If there are any, pick one at random with probability proportional to its weight (weights are normalized and don't need to sum to 1; a zero weight never fires). Otherwise `else` fires if present.
    - If nothing fires (every guard is false and there is no `else`), **fall through** to the next matching rule.
@@ -502,6 +594,23 @@ Models using `?P(x, y, z)` (current 3D position) or `?H(hx, hy, hz)` (current 3D
 - **Stage `0 .. n` invariant:** The query pass runs on the axiom before step 1 when the axiom contains query modules (stage 0) and after each derivation step `1 .. n` (skipped when a step left the string unchanged or emitted no query modules), honoring `as` rules on the fly when present and counting the post-`as` virtual string length against `MaxModules` (`RP0206`).
 - **Disallowed positions:** `?P` and `?H` cannot be the strict predecessor of an `as` rule, appear in an `as` right context, or appear in an `as` successor (`RP0126`), cannot be an `include` surface name (`RP0119`), and cannot appear anywhere in timed `at` models (`RP0123`). They may appear in `ignore:` / `consider:` lists and `as` left contexts.
 - During final turtle drawing (§5), `?P` and `?H` are ignored and emit no geometry. See [`bp3.5-language-polish.md` §5](bp3.5-language-polish.md#5-minimal-environmentally-sensitive-turtle-queries-p--h) for complete kinematics, `%` cut, and fixed-point semantics.
+
+#### Fast Information Transfer (`group`, `<<`/`>>`, `for_children`, `schedule`) (v1.0-P1)
+
+Scheduled models partition productions into named `group name [forward|backward] { … }` blocks driven by a prelude `schedule { … }` block (`RP0137` if `group` and `schedule` are not paired or if ungrouped `->` rules are mixed with them; `as` rules remain top-level):
+
+- **Group-local context filter:** An optional `ignore:` or `consider:` at the top of a `group` overrides the file-level filter for that group; otherwise the group inherits the file-level filter.
+- **Forward & backward new contexts (`<<` / `>>`):**
+  - `forward` groups (default) rewrite left-to-right; `<<` matches the **newly rewritten** left context (while `<` / `>` match the pre-pass input string). `<<` is valid only in `forward` groups (`RP0136`).
+  - `backward` groups rewrite right-to-left; `>>` matches the **newly rewritten** right context. `>>` and `for_children` are valid only in `backward` groups (`RP0136`), and `<<` and `>>` cannot appear in the same rule head (`RP0030`).
+  - **Backward `%`-cut causality:** Before a `backward` pass scans right-to-left, an $O(N)$ pre-pass marks every `%` cut and the remainder of its branch dead; dead symbols never rewrite and never leak into `>>` or `for_children`.
+- **$O(N)$ `for_children { … }`:** Inside a `backward` group's `-> do { … }` block, `for_children` iterates in canonical left-to-right order over all direct non-skipped child modules (both inside `[ … ]` branches and on the continuing axis) using an arena-linked branch-entry stack with $O(1)$ prepend-splicing. The first matching arm executes (`*` matches any non-skipped child, including `%` under `ignore:`); `break;` and `continue;` control iteration; nesting `for_children` inside `for_children` is forbidden (`RP0136`).
+- **Declarative `schedule` & `MaxPasses`:**
+  - `init { … }` runs once before cycle 1 (producing `base_0`).
+  - `repeat derivations { … }` runs `derivations` biological growth cycles (`1..N`), supporting nested `repeat <const-expr> { … }` sub-loops (compile-time pruned when count is `0`).
+  - `finalize { … }` runs on a **non-destructive snapshot** of `(base_k, rng_k, passCount_k)` for each displayed developmental step `k` (`0..N`), so `RubberPlant.Viewer` stepping, `Derivation.deriveStepsWith`, and `rubberplant derive -n k` are bit-identical without mutating state carried into cycle `k + 1`.
+  - Every executed `run <group>;` counts toward the `--max-passes` budget (default `10_000`, `RP0210`). When `HasQueries` is true, `?P`/`?H` kinematics update automatically after any pass that modifies a query-bearing string.
+  - See [`v1.0-p1-spec.md` §7](v1.0-p1-spec.md#7-fast-information-transfer-group--for_children-schedule) for complete FIT and scheduling semantics.
 
 ### 4.5 Context matching
 
@@ -582,7 +691,7 @@ Interpretation rules:
 
 ### 4.7 Settings
 
-The optional `settings { … }` block holds scalar configuration. Every key is optional and has a default. An unknown key, or a key set twice, is an error.
+The optional `settings { … }` block holds scalar and vector configuration. Every key is optional and has a default. An unknown key, or a key set twice, is an error.
 
 
 | Key | Meaning | Default |
@@ -592,7 +701,7 @@ The optional `settings { … }` block holds scalar configuration. Every key is o
 | `step` | default step length *d* | `1` |
 | `width` | initial line width; finite and non-negative | `1` |
 | `taper` | width decrement applied by each bare `!`, as a **percentage**: the width is multiplied by (1 − taper/100). Must be in [0, 100]. | `30` |
-| `tropism` **(v0.2)** | direction of the tropism vector **T**, in world coordinates (§5.1); a vector `(x, y, z)` with finite components, not all zero. Only its direction matters: it is normalized (§5.5). | `(0, -1, 0)` (gravity) |
+| `tropism` **(v0.2 / v1.0-P1)** | direction of the tropism vector **T**, in world coordinates (§5.1); either `(x, y, z)` or a constant `Vec3` expression (e.g., `vec3(0, -1, 0)`) with finite components, not all zero. Only its direction matters: it is normalized (§5.5). | `(0, -1, 0)` (gravity) |
 | `elasticity` **(v0.2)** | elasticity *e*: how strongly segments bend toward **T** (§5.5). Finite; negative values bend away from **T**. `0` disables tropism. | `0` |
 | `time` **(v0.3)** | target evaluation time *t* for timed DOL-systems (finite, `>= 0`). Mutually exclusive with `derivations` and discrete `->` rules. | `0` (timed models) |
 | `width_scale` **(v0.3)** | fixed mesh width multiplier *k* (finite, `> 0`), overriding automatic SVG-matched width scaling (useful for world-unit leaves and Ch 6 animations). | auto |
@@ -628,7 +737,7 @@ Rotations use ABOP's matrices R<sub>U</sub> and R<sub>L</sub> (§1.5) with **H, 
 
 ### 5.2 Symbols
 
-When a turtle symbol has parameters, the first parameter overrides the default (ABOP §1.10.3). Extra parameters are ignored, with one warning per module name and parameter count. The value a symbol consumes, whether its parameter or the setting it defaults to, must be finite, and so must the turtle's position; otherwise it's a runtime error, so backends only ever receive finite geometry. Unused parameters (the extra ones, or any parameter of `|`, `{`, `}`) are ignored, even if they aren't finite. The initial width (from `#width` or a command-line override) must be finite and non-negative.
+When a turtle symbol has parameters, the first parameter overrides the default (ABOP §1.10.3). Extra parameters are ignored, with one warning per module name and parameter count. The value a symbol consumes, whether its parameter or the setting it defaults to, must be finite, and so must the turtle's position; otherwise it's a runtime error, so backends only ever receive finite geometry. Unused parameters (the extra ones, or any parameter of `|`, `{`, `}`) are ignored, even if they aren't finite. The initial width (from the `width` setting or a command-line override) must be finite and non-negative.
 
 | Symbol | Default | With parameter `(a)` | Effect |
 |---|---|---|---|
@@ -655,20 +764,22 @@ When a turtle symbol has parameters, the first parameter overrides the default (
 
 Every other module is **ignored** by the turtle. That's what makes node-rewriting symbols like `L`, `R`, `X` and `A` work (ABOP §1.4.2).
 
-#### v0.3 turtle modules (generalized cylinders & surfaces)
+#### v0.3 & v1.0-P1 turtle modules (generalized cylinders, custom contours & surfaces)
 
-See [`v0.3-organs-animation.md` §3–§4](v0.3-organs-animation.md) for full sweep, frame-transport, and patch-tessellation rules:
+See [`v0.3-organs-animation.md` §3–§4](v0.3-organs-animation.md) and [`v1.0-p1-spec.md` §6.2](v1.0-p1-spec.md#62-custom-2d-contour-splinefs-turtlefs-sweptmeshfs-statsfs) for full sweep, frame-transport, and patch-tessellation rules:
 
 | Symbol | Parameters | Effect |
 |---|---|---|
-| `StartGC` / `EndGC` | — | Open/close a generalized cylinder swept across `F`/`G` moves (locks contour & `Sides` at `StartGC`). |
+| `StartGC` / `EndGC` | — | Open/close a generalized cylinder swept across `F`/`G` moves (locks contour kind & `Sides` at `StartGC`; `[` automatically forks an active GC and `]` or `EndGC` closes it cleanly). |
 | `ContourCircle` / `ContourFlat` | — | Select closed circular (default) or open flat ribbon contour. |
 | `ContourCup` / `ContourV` | `[depth]` (default `0.5`) | Select open U-cup or V-fold contour (same-kind `depth` can morph mid-GC). |
+| `Contour` **(v1.0-P1)** | `(name)` | Select a prelude-declared custom 2D `contour` (`closed` or `open`); may transition mid-GC with other custom contours or `ContourBlend` of the same `closed`/`open` kind. |
+| `ContourBlend` **(v1.0-P1)** | `(c1, c2, t)` | Smoothly morph between two custom `contour`s of the same `closed`/`open` kind by blend factor `t` (clamped to `[0, 1]`) mid-GC. |
 | `ScaleContour` | `(sL, sU)` (`>= 0`, default `(1, 1)`) | Multiplicative aspect ratio applied on top of `Width` (`!(w)` / `!`). |
-| `ContourSides` | `(n)` (`>= 3`) | Facets around subsequent generalized cylinders. |
+| `ContourSides` | `(n)` (`>= 3`) | Facets around subsequent generalized cylinders (custom contours are uniformly arc-length-resampled to `n` points). |
 | `~` + surface `H` | `~H`, `~H(s)`, `~H(sx, sy)`, `~H(sx, sy, sz)` | Instantiate predefined `.s` surface declared via `include H = "path.s";` at `P` in `(-L, H, U)` without moving the turtle. |
 
-*(If `~` is not followed by an `include`-declared surface name, it warns `RP0306` and leaves the following symbol unconsumed.)*
+*(If `~` is not followed by an `include`-declared surface name, it warns `RP0306` and leaves the following symbol unconsumed. Switching between `closed` and `open` or custom and built-in contours mid-GC warns `RP0305` and is ignored.)*
 
 **(v0.2) Details of the new symbols:**
 
@@ -697,7 +808,7 @@ The turtle produces backend-neutral **geometry**:
 - `GeneralizedCylinder(sides, sections)` **(v0.3)**
 - `Surface(instance)` **(v0.3)**
 
-**(v0.2)** In 3D a segment is an **open cylinder** (a tube without end caps) of diameter `width` from p0 to p1, as in ABOP's own software (cpfg's and lpfg's cylinder line style). Mesh backends tessellate it; the SVG backend draws a line with straight (butt) ends, like the book's figures. Polygons are flat-shaded, two-sided, and may be concave. Widths are in *width units*: pixels for SVG, and world units times a scale factor for mesh backends (ABOP's widths are line widths in pixels, as in Fig 2.6, where a trunk 1 unit long is 10 wide). Later chapters add more primitives: generalized cylinders, surfaces.
+**(v0.2)** In 3D a segment is an **open cylinder** (a tube without end caps) of diameter `width` from p0 to p1, as in ABOP's own software (cpfg's and lpfg's cylinder line style). Mesh backends tessellate it; the SVG backend draws a line with straight (butt) ends, like the book's figures. Polygons are flat-shaded, two-sided, and may be concave. Widths are in *width units*: pixels for SVG, and world units times a scale factor for mesh backends (ABOP's widths are line widths in pixels, as in Fig 2.6, where a trunk 1 unit long is 10 wide).
 
 Backends (SVG, OBJ, glTF, …) consume this geometry; see [`backends.md`](backends.md). Scale and framing are backend concerns; SVG fits the drawing to the viewport, which replaces ABOP's "decrease *d* between images". SVG line widths are in pixels, so it reserves half the widest line around the drawing; if the image is too small for that, rendering fails rather than clipping.
 
@@ -745,7 +856,7 @@ Notes:
 | indexed symbols `K`<sub>i</sub> `→` `K`<sub>i+1</sub>, `A`<sub>7</sub> **(v0.2)** | parametric `K(i) -> K(i+1);`, `A(7)` |
 | `#define r`<sub>1</sub> `0.9`, `d`<sub>1</sub>, `l`<sub>r</sub> **(v0.2)** | `let r1 = 0.9;`, `d1`, `lr` |
 | `(t=m)&(c<e)`, `!(t=2)` **(v0.2)** | `t == m && c < e`, `t != 2` |
-| `#include K` and `∼K(t)` (predefined surface, Ch 5) **(v0.2)** | not supported yet: keep `~K(t)` and add a stand-in `K(t) as …;` |
+| `#include K` and `∼K(t)` (predefined surface, Ch 5) **(v0.3)** | `include K = "path.s";` and `~K(t)` |
 | tropism **T**, *e* (Table 2.3) **(v0.2)** | `settings { tropism = (0, -1, 0); elasticity = 0.22; }` |
 
 ### Worked examples
@@ -892,29 +1003,28 @@ K as [ '(4) { -(45) f +(90) f +(90) f } ];   (* stand-in flower: a red triangle 
 
 None.
 
-Not modeled yet:
-- **Predefined surfaces** (`~`, ABOP's `#include`) and **developmental stepping / animation** (Ch 5–6): specified for **v0.3** in [`v0.3-organs-animation.md`](v0.3-organs-animation.md). (The existing Chapter 3 examples temporarily keep their `as` stand-ins until PR 7 promotes the v0.3 `.s` assets.)
-- **Table L-systems** (ABOP §3.1.2, "the effect of environment"): no figure uses them. lpfg has groups; revisit with 1.0.
+Not modeled yet (see [`v1.0-battle-plan.md`](v1.0-battle-plan.md) for `v1.0-P2`–`P3C` plans):
+- **Spatial fields, obstacles & biomechanics (`v1.0-P2`):** `world { … }` blocks (`world` reserved now), 3D light/soil voxels, space colonization, SDF obstacles, and cantilever biomechanics.
+- **PBR materials, strands & morphoelastic organs (`v1.0-P3A`–`P3C`):** `material { … }` blocks (`material` reserved now), vascular-strand bark, GPU instancing, and native leaf/flower/fruit surface generators.
 - **Partial L-systems** (ABOP §3.1.1, §3.3): they are nondeterministic and have no geometry. They can be written as `weight` rules plus `as` rules, but the book's diagrams aren't transcribed as examples. The developmental sequences that the book prints in full (the signal example of §3.1.2, the lily-of-the-valley sequence of §3.3.1) are derivation tests instead.
-- **L-system schemata** (ABOP §3.1) give topology and timing but no geometry, by design: the book says a schema "must be completed with geometric information" before it can be drawn (p. 68), and does so for the crocus (Fig 3.2). Examples that draw a schema complete it with marked additions, in its productions where nothing else can reach (a branch's angle) and in `as` rules otherwise. L-system 3.1 (the dibotryoids, Figs 3.9 and 3.10) is the one with figures; its examples explain their additions in their comments. The printed schema doesn't reproduce the figures' stages, which were drawn from a fuller model; companion examples reconstruct that model from the figures themselves, marked as reconstructions.
+- **L-system schemata** (ABOP §3.1) give topology and timing but no geometry, by design: the book says a schema "must be completed with geometric information" before it can be drawn (p. 68), and does so for the crocus (Fig 3.2). Examples that draw a schema complete it with marked additions, in its productions where nothing else can reach (a branch's angle) and in `as` rules otherwise.
 - **Developmental sequences in one image** (Figs 3.5, 3.9, 3.10, 3.14, 3.17 show several stages side by side): handled via `RubberPlant.Viewer` developmental stepping and `sequence` export (**v0.3**, [`v0.3-organs-animation.md`](v0.3-organs-animation.md#53-rubberplantviewer-developmental-stepping--sequence)). Each `.rp` example renders one stage, chosen with `derivations`.
-- **Views** (v0.2): ABOP chose a view for each figure, and RubberPlant has no camera yet (backends draw a front view, looking down −Z). Fig 1.37b renders rotated 90°. Figs 2.6d and 2.7a–d are drawn from +X: their examples start the axiom with `/(90)`, which turns the tree a quarter turn about the vertical axis; that is exact because they have no tropism and `$` only depends on the vertical. Figs 2.8a and 2.8c are drawn from below (about 45–54° under the horizon) and Fig 2.8b from slightly below (about 20°), which a roll can't reproduce: a view setting is deferred.
+- **Views** (v0.2): backends draw a front view looking down −Z (`RubberPlant.Viewer` provides free 3D cameras and 2×2 `contact-sheet` rendering).
 
 Temporary decisions (may be revisited):
-- **Module declarations**: dropped. `module` stays reserved.
-- **Multiple L-systems per file and namespaces**: dropped.
+- **Multiple L-systems per file and namespaces**: deferred to Post-`v1.0` scene composition (`P4`).
 - **`` ` `` (book's `‘`, Fig 1.26)**: no meaning, not in ABOP's symbol table. Reserved; using it is an error.
 - **`#`**: no meaning anywhere; reserved, using it is an error.
 - **`seed`**: not part of the language; a host (CLI) parameter.
 - **`taper`**: name and 30% default chosen for now (ABOP never gives the decrement amount for `!`).
-- **Elasticity is global** (v0.2): a setting, not part of the turtle state. Per-branch elasticity (cpfg's `_`, lpfg's `SetElasticity`) can be added later without breaking files: the setting would become the initial value.
-- **No `g`** (v0.2): lpfg's `f` without a polygon vertex; no figure up to Chapter 3 needs it.
+- **Elasticity is global** (v0.2): a setting, not part of the turtle state.
+- **No `g`** (v0.2): lpfg's `f` without a polygon vertex; no figure needs it.
 
 ---
 
 ## Appendix A. Complete grammar
 
-This appendix is the **authoritative** grammar. §2 and §3 explain it piece by piece; if they disagree with this appendix, the appendix wins.
+This appendix is the **authoritative** grammar (`v1.0-P1`, matching [`v1.0-p1-spec.md` §3](v1.0-p1-spec.md#3-exact-ebnf-grammar--two-mode-lexer-specification) and [`Parser.fs`](../src/RubberPlant.Core/Parser.fs)). §2 and §3 explain it piece by piece; if they disagree with this appendix, the appendix wins.
 
 Notation: ISO-style EBNF. `"x"` is a literal, `{ x }` means zero or more, `[ x ]` optional, `( x | y )` alternatives, `? … ?` a prose description. `(* … *)` is an EBNF comment (also our language's comment syntax).
 
@@ -935,30 +1045,44 @@ CommentChar   = ? any character, unless it starts "(*" or "*)" ? ;
 Trivia        = Space | Newline | Comment ;    (* between tokens; newlines are never significant *)
 ```
 
-Tokens shared by both modes:
+Tokens shared across modes:
 
 ```ebnf
 Name          = ( Letter | "_" ) { Letter | Digit | "_" } ;    (* maximal munch *)
 Arrow         = "->" ;
 ```
 
-Reserved names (never a module name, `let` name, parameter or function name):
+Reserved names and namespaces:
 
 ```ebnf
-DeclKeyword   = "settings" | "let" | "fn" | "ignore" | "consider" | "axiom" | "include" | "module" ;
-RuleKeyword   = "as" | "when" | "else" | "weight" | "at" ;
-StringKeyword = "empty" ;
-SettingName   = "derivations" | "angle" | "step" | "width" | "taper"
-              | "tropism" | "elasticity" | "time" | "width_scale" ;
-BuiltinName   = "sin" | "cos" | "tan" | "asin" | "acos" | "atan" | "atan2" | "sqrt"
-              | "exp" | "log" | "abs" | "floor" | "ceil" | "round" | "min" | "max"
-              | "clamp" | "lerp" | "smoothstep" ;
-Reserved      = DeclKeyword | RuleKeyword | StringKeyword | SettingName ;   (* BuiltinName only as a call *)
-Wildcard      = "_" ;                (* a lone "_"; only valid as a Pattern *)
-StringLit     = '"' ? non-empty single-line, NUL-free path ? '"' ;         (* only after `include Name =` *)
+DeclKeyword    = "settings" | "let" | "fn" | "include" | "ignore" | "consider" | "axiom"
+               | "record" | "module" | "curve" | "contour" | "group" | "schedule" ;
+RuleKeyword    = "as" | "when" | "else" | "weight" | "at" ;
+ScriptKeyword  = "run" | "init" | "finalize" | "repeat" | "forward" | "backward"
+               | "do" | "if" | "for" | "in" | "with" | "mut"
+               | "return" | "break" | "continue"
+               | "produce" | "produce_branch" | "for_children" ;
+TypeKeyword    = "float" | "Vec3" ;
+StringKeyword  = "empty" ;
+FutureReserved = "world" | "material" ;              (* RP0013 everywhere, incl. FieldName *)
+SettingName    = "derivations" | "angle" | "step" | "width" | "taper"
+               | "tropism" | "elasticity" | "time" | "width_scale" ;
+BuiltinName    = "sin" | "cos" | "tan" | "asin" | "acos" | "atan" | "atan2" | "sqrt"
+               | "exp" | "log" | "abs" | "floor" | "ceil" | "round" | "min" | "max"
+               | "clamp" | "lerp" | "smoothstep"
+               | "hash" | "hash2" | "noise3" | "fbm3"
+               | "vec3" | "dot" | "cross" | "length" | "normalize" | "rotate_axis"
+               | "rand" | "randn" ;
+Keyword        = DeclKeyword | RuleKeyword | ScriptKeyword | TypeKeyword | StringKeyword ;
+Reserved       = Keyword | FutureReserved | SettingName ;  (* BuiltinName also reserved globally *)
+Wildcard       = "_" ;                               (* a lone "_"; only valid as a Pattern *)
+FieldName      = Name ;                              (* not Keyword, not FutureReserved, not "_" *)
+StringLit      = '"' ? non-empty single-line, NUL-free path ? '"' ; (* only after `include ModuleName =` *)
 ```
 
-Module mode (after `axiom:` / `ignore:` / `consider:`, successors, contexts, predecessors):
+*(Contextual keywords `"closed"` and `"open"` are recognized only immediately after `contour <Ident> =` and are ordinary identifiers everywhere else.)*
+
+Module mode (after `axiom:` / `ignore:` / `consider:`, after `produce`, rule heads/contexts/successors, `for_children` arm patterns):
 
 ```ebnf
 QueryModule   = "?P" | "?H" ;        (* BP.3.5: not immediately followed by a name char; other `?` forms are errors *)
@@ -966,12 +1090,15 @@ Symbol        = ? any single character that is not whitespace, Letter, Digit, "_
                   a Bracket, the Cut, "?", or a ModReserved character ? ;
 Bracket       = "[" | "]" ;
 Cut           = "%" ;                (* structural, like brackets *)
+ContextOp     = "<" | "<<" | ">" | ">>" ;   (* "<<" matched before "<"; ">>" before ">" in Head *)
 ModReserved   = "(" | ")" | "," | "#" | ":" | "<" | ">" | "*" | "=" | ";" | "`" ;
                 (* "(" ")" "," ":" "<" ">" "*" ";" are punctuation;
-                   "#" "=" "`" have no meaning and are errors *)
+                   "#" "=" "`" have no meaning and are errors;
+                   at item start inside `group { ... }` or arm start inside `for_children { ... }`,
+                   "}" closes the enclosing block instead of lexing as a Symbol *)
 ```
 
-Expression mode (module parameters, guards, weights, `let` values, `fn` bodies, settings values, vector components):
+Expression & statement modes:
 
 ```ebnf
 Number        = ( Digits [ "." Digits ] | "." Digits ) [ Exponent ] ;
@@ -980,8 +1107,11 @@ Ident         = Name ;               (* not Reserved, not a lone "_" *)
 Operator      = "+" | "-" | "*" | "/" | "%" | "^"
               | "<" | "<=" | ">" | ">=" | "==" | "!="
               | "!" | "&&" | "||" ;
-ExprReserved  = "=" | "&" | "|" | "#" ;    (* errors; "=" suggests "==" *)
-Punct         = "(" | ")" | "," ;
+AssignOp      = "=" | "+=" | "-=" | "*=" | "/=" ;          (* statements only; rejected in Expr as RP0005 *)
+RangeOp       = ".." ;                                     (* `for` ranges; "." postfix does not match before "." *)
+ArmArrow      = "=>" ;                                     (* `for_children` arms only *)
+ExprReserved  = "=" | "+=" | "-=" | "*=" | "/=" | "&" | "|" | "#" ;
+Punct         = "(" | ")" | "{" | "}" | "[" | "]" | "," | ":" | ";" | "." ;
 ```
 
 Unicode normalization, applied before tokenizing (outside comments):
@@ -989,35 +1119,57 @@ Unicode normalization, applied before tokenizing (outside comments):
 ```ebnf
 (* "→" ⇒ "->"   "−" (U+2212) ⇒ "-"   "∧" ⇒ "^"   "∼" ⇒ "~"
    "’" (U+2019) ⇒ "'"   "‘" (U+2018) ⇒ "`" (reserved, error)
-   "≤" ⇒ "<="   "≥" ⇒ ">="   "≠" ⇒ "!=" *)
+   "≤" ⇒ "<="   "≥" ⇒ ">="   "≠" ⇒ "!="   "−=" ⇒ "-=" *)
 ```
 
 ### A.2 Syntactic grammar
 
-File structure:
+File structure & prelude:
 
 ```ebnf
-File            = { Prelude } { Rule ";" } EndOfFile ;
-Prelude         = Settings | Let | Fn | Include | Ignore | Consider | Axiom ;
-Rule            = Production | TimedProduction | Interpretation ;
-```
+File            = { Prelude } { TopRule } EndOfFile ;
+Prelude         = Settings | Let | Fn | Include | Ignore | Consider
+                | RecordDecl | ModuleDecl | CurveDecl | ContourDecl
+                | ScheduleDecl | Axiom ;
+TopRule         = GroupDecl | Rule ;
 
-Prelude:
+TypeName        = "float" | "Vec3" | Ident ;
 
-```ebnf
 Settings        = "settings" "{" { SettingEntry } "}" ;
-SettingEntry    = ScalarKey "=" Expr ";" | VectorKey "=" Vector ";" ;
+SettingEntry    = ScalarKey "=" Expr ";"
+                | VectorKey "=" ( Vector | Expr ) ";" ;    (* legacy 3-tuple `(x, y, z)` + Vec3 Expr *)
 ScalarKey       = "derivations" | "angle" | "step" | "width" | "taper"
                 | "elasticity" | "time" | "width_scale" ;
 VectorKey       = "tropism" ;
 Vector          = "(" Expr "," Expr "," Expr ")" ;
+
 Let             = "let" Ident "=" Expr ";" ;
-Fn              = "fn" Ident "(" Ident { "," Ident } ")" "=" Expr ";" ;  (* BP.3.5 *)
+
+Fn              = "fn" Ident "(" FnParam { "," FnParam } ")"
+                  ( "=" Expr ";" | "{" { FnStmt } "}" ) ;
+FnParam         = Ident [ ":" TypeName ] ;
+
+RecordDecl      = "record" Ident "{" RecordField { RecordField } "}" ;
+RecordField     = FieldName ":" TypeName ";" ;
+
+ModuleDecl      = "module" Ident "(" TypeName { "," TypeName } ")" ";" ;
+
+CurveDecl       = "curve" Ident "=" "[" Pair { "," Pair } [ "," ] "]" ";" ;
+ContourDecl     = "contour" Ident "=" ( "closed" | "open" )
+                  "[" Pair { "," Pair } [ "," ] "]" ";" ;
+Pair            = "(" Expr "," Expr ")" ;
+
+ScheduleDecl    = "schedule" "{" [ InitBlock ] RepeatDeriv [ FinalizeBlock ] "}" ;
+InitBlock       = "init" "{" ScheduleStmt { ScheduleStmt } "}" ;
+RepeatDeriv     = "repeat" "derivations" "{" ScheduleStmt { ScheduleStmt } "}" ;
+FinalizeBlock   = "finalize" "{" ScheduleStmt { ScheduleStmt } "}" ;
+ScheduleStmt    = "run" Ident ";"
+                | "repeat" NoRecExpr "{" ScheduleStmt { ScheduleStmt } "}" ;
+
 Include         = "include" ModuleName "=" StringLit ";" ;
 Ignore          = "ignore" ":" ModuleName { ModuleName } ";" ;
 Consider        = "consider" ":" ModuleName { ModuleName } ";" ;
 Axiom           = "axiom" ":" ActualString ";" ;
-                  (* "module" is reserved, not yet valid *)
 ```
 
 Module strings:
@@ -1025,9 +1177,9 @@ Module strings:
 ```ebnf
 ModuleName      = Name | Symbol | QueryModule ;  (* Name: not Reserved, not a BuiltinName, not a lone "_" *)
 
-ActualString    = "empty" | ActualElem { ActualElem } ;      (* axioms, production successors *)
+ActualString    = "empty" | ActualElem { ActualElem } ;      (* axioms, production successors, `produce` in `-> do` *)
 ActualElem      = ActualModule | "[" { ActualElem } "]" | "%" ;
-InterpString    = "empty" | InterpElem { InterpElem } ;      (* as successors: no cut *)
+InterpString    = "empty" | InterpElem { InterpElem } ;      (* `as` successors & `produce` in `as do`: no cut *)
 InterpElem      = ActualModule | "[" { InterpElem } "]" ;
 ActualModule    = ModuleName [ "(" Expr { "," Expr } ")" ] ;
 
@@ -1040,13 +1192,25 @@ FormalModule    = ModuleName [ "(" Pattern { "," Pattern } ")" ] ;
 Pattern         = Ident | [ "-" ] Number | Wildcard ;
 ```
 
-Rules:
+Groups & rules:
 
 ```ebnf
-Head            = [ LeftContext "<" ] FormalModule [ ">" RightContext ] ;
+GroupDecl       = "group" Ident [ "forward" | "backward" ] "{"
+                  [ Ignore | Consider ]
+                  { Production }
+                  "}" ;
 
-Production      = Head ( "->" ActualString | ":" ProdBranches ) ;
-TimedProduction = ModuleName "at" Expr "->" ActualString ;
+Rule            = Production | TimedProduction | Interpretation ;
+
+Head            = [ LeftContext ( "<" | "<<" ) ] FormalModule
+                  [ ( ">" | ">>" ) RightContext ] ;
+
+Production      = Head "->" "do" "{" { ProdStmt } "}"        (* no trailing `;` *)
+                | Head "->" ActualString ";"
+                | Head ":" ProdBranches ";" ;                (* `:` rules strictly module-string-only *)
+
+TimedProduction = ModuleName "at" Expr "->" ActualString ";" ;
+
 ProdBranches    = GuardBranch { GuardBranch } [ ProdElse ]
                 | GWeightBranch { GWeightBranch } [ ProdElse ]
                 | { GWeightBranch } UWeightBranch { WeightBranch } ;
@@ -1056,28 +1220,68 @@ UWeightBranch   = "weight" Expr "->" ActualString ;
 WeightBranch    = GWeightBranch | UWeightBranch ;
 ProdElse        = "else" "->" ActualString ;
 
-Interpretation  = Head ( "as" InterpString | ":" InterpBranches ) ;
+Interpretation  = Head "as" "do" "{" { InterpStmt } "}"      (* no trailing `;` *)
+                | Head "as" InterpString ";"
+                | Head ":" InterpBranches ";" ;
 InterpBranches  = InterpGuard { InterpGuard } [ InterpElse ] ;
 InterpGuard     = "when" Expr "as" InterpString ;
 InterpElse      = "else" "as" InterpString ;
 ```
 
-Expressions (lowest to highest precedence):
+Statements (parameterized by block kind $S \in \{\text{FnStmt}, \text{ProdStmt}, \text{InterpStmt}\}$):
+
+```ebnf
+BaseStmt(S)     = "let" [ "mut" ] Ident "=" Expr ";"
+                | LValue AssignOp Expr ";"
+                | "if" NoRecExpr "{" { S } "}"
+                  { "else" "if" NoRecExpr "{" { S } "}" }
+                  [ "else" "{" { S } "}" ]
+                | "for" Ident "in" NoRecExpr ".." NoRecExpr "{" { S } "}"
+                | "break" ";"
+                | "continue" ";" ;
+
+LValue          = Ident { "." FieldName } ;
+AssignOp        = "=" | "+=" | "-=" | "*=" | "/=" ;
+
+FnStmt          = BaseStmt(FnStmt) | "return" Expr ";" ;
+ProdStmt        = BaseStmt(ProdStmt)
+                | "produce" ActualString ";"
+                | "produce_branch" "{" { ProdStmt } "}"
+                | "for_children" "{" ChildArm { ChildArm } "}" ;
+InterpStmt      = BaseStmt(InterpStmt)
+                | "produce" InterpString ";"                 (* no `%` cut *)
+                | "produce_branch" "{" { InterpStmt } "}" ;
+
+ChildArm        = ( FormalModule | "*" ) "=>" "{" { ProdStmt } "}" ;
+```
+
+Expressions (lowest to highest precedence; `NoRecExpr` is identical to `Expr` except top-level `Ident "{" … "}"` record literals are omitted from `Atom`, still allowed inside `"(" Expr ")"`):
 
 ```ebnf
 Expr            = Or ;
 Or              = And { "||" And } ;
 And             = Not { "&&" Not } ;
 Not             = "!" Not | Rel ;
-Rel             = Add [ RelOp Add ] ;                     (* non-associative *)
+Rel             = Add [ RelOp Add ] ;                        (* non-associative *)
 RelOp           = "<" | "<=" | ">" | ">=" | "==" | "!=" ;
 Add             = Mul { ( "+" | "-" ) Mul } ;
 Mul             = Unary { ( "*" | "/" | "%" ) Unary } ;
 Unary           = "-" Unary | Pow ;
-Pow             = Atom [ "^" Unary ] ;                    (* right-assoc; -2^2 = -4 *)
+Pow             = Postfix [ "^" Unary ] ;                    (* right-assoc; -2^2 = -4 *)
+Postfix         = Atom { "." FieldName
+                       | "with" "{" FieldAssign { FieldAssign } "}" } ;
+FieldAssign     = FieldName "=" Expr ";" ;
+
 Atom            = Number
-                | Ident [ "(" [ Expr { "," Expr } ] ")" ]   (* constant, parameter, or built-in / `fn` call *)
-                | "(" Expr ")" ;
+                | Ident "(" [ Expr { "," Expr } ] ")"        (* built-in / `fn` / `curve` call *)
+                | Ident "{" FieldAssign { FieldAssign } "}"  (* named record literal; omitted in NoRecExpr *)
+                | Ident
+                | "(" Expr ")"
+                | IfExpr ;
+
+IfExpr          = "if" NoRecExpr "{" Expr "}"
+                  { "else" "if" NoRecExpr "{" Expr "}" }
+                  "else" "{" Expr "}" ;
 ```
 
 ### A.3 Constraints outside the grammar
@@ -1085,27 +1289,31 @@ Atom            = Number
 These can't be expressed in a context-free grammar. They're checked after parsing, or at evaluation time.
 
 **After parsing (compile-time errors):**
-- **Prelude counts:** exactly one `axiom:` (its string may be `empty`); at most one `settings` block; at most one `ignore:` or `consider:`, and never both.
-- **Prelude before rules:** a prelude statement after the first rule ("declaration after rules").
-- **Settings keys:** each key at most once. (Unknown keys are already excluded by the grammar.)
-- **Reserved words** (`Reserved`, built-in function names) are never a module name, `let` name, `fn` name or parameter name.
-- **One namespace, no shadowing.** A name has exactly one role: module (or turtle-predefined / `include`), `let` constant, `fn` helper, formal parameter, built-in function, setting name or keyword (§4.2).
-- Formal parameter names in one rule head (`_` excepted) or one `fn` parameter list are distinct.
-- `let` and `fn` names are unique. A `let` value, `fn` body, settings value and the axiom's parameters only use `let`s and `fn`s defined **earlier** in the source (a `fn` can never call itself or a later `fn`, §4.2).
+- **Prelude counts:** exactly one `axiom:` (its string may be `empty`); at most one `settings` block; at most one file-level `ignore:` or `consider:` (never both); at most one `schedule` block (and at most one `init`, `repeat derivations`, and `finalize` inside it).
+- **Prelude before rules/groups:** a prelude statement after the first rule or `group` is an error ("declaration after rules").
+- **Settings keys:** each key at most once. `tropism` requires a `(float, float, float)` tuple or constant `Vec3` expression (`RP0128`); all other keys require constant `float` expressions.
+- **Reserved words & global namespace:** `Reserved` and `BuiltinName` are never a module, `let`, `fn`, `record`, `curve`, `contour`, `group`, parameter, or local variable name. Outside `FieldName`, every name has a single unique role (`RP0101`).
+- **Source-order prelude visibility:** `let`, `fn`, `record`, `module`, `curve`, and `contour` are visible strictly after their source position in the prelude (including in `axiom:`, forbidding self-recursive `record`s and `fn`s, `RP0104`/`RP0127`/`RP0139`).
+- **Static typing & flat-slot caps:** All expressions, `if`/`else` branches, `fn` `return`s, `AssignOp`s, record field initializers/updates, and module arguments must type-check (`RP0128`–`RP0130`). Each `record`, declared `module`, and `fn` parameter list is capped at `128` flat float slots; each rule/`fn` frame is capped at `1024` flat float slots (`RP0132`).
+- **Typed modules (`module`):** Declared modules have one fixed signature across the file and cannot name identifier turtle modules or `include` surfaces (`RP0138`). Undeclared modules accept `float` arguments only (`RP0138`).
+- **Local mutability & control flow:** Nested local shadowing is forbidden (`RP0140`). Assignments (`=`, `+=`, `-=`, `*=`, `/=`) require a `let mut` root (`RP0141`). Block `fn`s require definite `return expr;` on every path; `return` is forbidden outside block `fn`s; `break`/`continue` are forbidden outside `for`/`for_children` (`RP0142`).
+- **Curves & contours:** `curve` requires `2..1024` finite knots with strictly increasing `x` and finite PCHIP slopes/tangents (`RP0133`). `contour` requires `2..512` (`open`) or `3..512` (`closed`) finite points with positive arc length, non-zero area (`closed`), and non-degenerate relative centripetal chords (`RP0134`). `Contour`/`ContourBlend` require valid contour names (matching `closed`/`open` kind in `ContourBlend`) and cannot appear in rule heads or formal patterns (`RP0134`).
+- **Seeded RNG placement:** `rand` and `randn` are allowed only in `->` production successors and `-> do { … }` bodies (`RP0135`).
+- **FIT & scheduling:** `group` and `schedule` are strictly coupled (`RP0137`): if either is present, a `schedule` is required, all `->` productions must live inside named `group`s, `as` rules remain top-level, and every `run` must target a declared `group` (`RP0308` warns on unused groups). `<<` is valid only in `forward` groups; `>>` and `for_children` only in `backward` groups; nested `for_children` is forbidden (`RP0136`); `<<` and `>>` cannot appear in the same head (`RP0030`). Nested `repeat <expr>` counts must fold to a finite non-negative integer `<= Int32.MaxValue` (`RP0137`).
 - **(v0.3) `include`:** surface names are unique and valid module names (never a keyword, builtin, setting, turtle module, or query module `?P`/`?H`).
-- **(v0.3) Timed DOL-systems:** `at` rules and `settings { time = …; }` are mutually exclusive with discrete `->` rules and `settings { derivations = …; }`; at most one `at` rule per module name (`β > 0`); non-turtle modules in timed `axiom:` / `at` successors have arity 1 with constant `0 <= τ <= β` in `axiom:` and `0 <= α < β` in successors; turtle modules, `%`, and query modules `?P`/`?H` cannot be timed.
-- **(BP.3.5) Query modules (`?P`, `?H`):** always have arity 3 in `axiom:`, production heads/contexts/successors, and `as` left contexts; cannot be the strict predecessor of an `as` rule, appear in an `as` right context, or appear in an `as` successor; cannot appear anywhere in timed models.
-- A function call names a built-in function or an in-scope `fn` helper with the right number of arguments.
+- **(v0.3) Timed DOL-systems:** `at` rules and `settings { time = …; }` are mutually exclusive with discrete `->` rules, `settings { derivations = …; }`, `group`, and `schedule` (`RP0120`/`RP0123`); `at` rules cannot use `do { … }` or `<<`/`>>` (`RP0024`), and `rand`/`randn` are forbidden in `at` models (`RP0135`), while pure `v1.0-P1` prelude declarations and `as do { … }` are permitted.
+- **(BP.3.5) Query modules (`?P`, `?H`):** strict arity 3 in `axiom:`, production heads/contexts/successors, and `as` left contexts; disallowed as `as` predecessors, `as` right contexts, `as` successors, or anywhere in timed models.
 
 **At evaluation time (runtime errors):**
 - Weights are finite and non-negative, and at least one eligible weight is positive.
-- Turtle parameters are finite, `!(w)` has *w* ≥ 0, `ScaleContour(sL, sU)` has `sL, sU >= 0`, `ContourSides(n)` truncates to `>= 3`, and the turtle's position stays finite (including during `?P`/`?H` query passes).
-- No division by zero, no NaN results, no built-in domain errors (`clamp` `lo > hi`; `smoothstep` `edge0 >= edge1` or non-finite edges), and user `fn` calls stay within deterministic depth (`64`) and per-expression call (`10_000`) bounds.
-- `taper` is in [0, 100]; `derivations` is a non-negative integer; `width` is finite and non-negative; `time` **(v0.3)** is finite and non-negative; `width_scale` **(v0.3)** is finite and positive; `elasticity` and the components of `tropism` are finite, and `tropism` isn't the zero vector; the host-supplied seed is an integer with |seed| ≤ 2<sup>53</sup> − 1.
+- Turtle parameters are finite, `!(w)` has *w* ≥ 0, `ScaleContour(sL, sU)` has `sL, sU >= 0`, `ContourSides(n)` truncates to `>= 3`, `ContourBlend` `t` is finite (clamped to `[0, 1]`), and the turtle's position stays finite (including during `?P`/`?H` query passes).
+- No division by zero (`RP0201`), no NaN results (`RP0202`), no built-in/range domain errors (`RP0209`: `clamp` `lo > hi`, `smoothstep` `edge0 >= edge1`, `normalize(0)`, `rotate_axis(_, 0, _)`, non-finite `hash`/`hash2`/`noise3`/`fbm3`, `fbm3` `octaves` not integer in `[1, 16]`, `rand` `lo > hi`, `randn` `sigma < 0`, `for` non-integer/non-finite bounds or `|bound| > 2^53 - 1`).
+- Deterministic resource caps (`RP0206`/`RP0207`/`RP0210`): `MaxModules` (default `1_000_000`), `MaxPrimitives` (default `250_000`), `MaxPasses` (default `10_000`), user `fn` call depth `64`, `10_000` `fn` calls per top-level expression, shared `10_000` `for`-loop iterations per firing/eval, and per-pass `for_children` visit budget.
+- `taper` is in `[0, 100]`; `derivations` is a non-negative integer; `width` is finite and non-negative; `time` **(v0.3)** is finite and non-negative; `width_scale` **(v0.3)** is finite and positive; `elasticity` and the components of `tropism` are finite, and `tropism` isn't the zero vector; the host-supplied seed is an integer with `|seed| <= 2^53 - 1`.
 
 ### A.4 Parsing notes
 
-- **Lexer modes.** Module mode and expression mode tokenize differently (§2.3). The parser drives the switch: expression mode is entered for a module's `( … )`, after `when` / `weight`, after the `=` of a `let`, `fn`, or settings entry; module mode after the `:` of `axiom` / `ignore` / `consider`.
-- **Lookahead.** `GuardBranch` and `GWeightBranch` share the prefix `"when" Expr`. The parser decides after the guard, on `->` (guard) or `weight` (weighted). Everything else is LL(1). A prelude statement is recognized by its leading keyword. Since keywords are fully reserved, no rule can start with one.
+- **Lexer modes.** Module mode, expression mode, and statement mode tokenize differently (§2.3). The parser drives every switch deterministically from grammar position.
+- **Lookahead.** `GuardBranch` and `GWeightBranch` share `"when" Expr` (decided on `->` vs `weight`), and `VectorKey` settings peek speculatively for `( Expr ,` to distinguish legacy 3-tuples from `Vec3` expressions. `NoRecExpr` keeps `if`, `for`, and `schedule` `repeat` headers LL(1).
 - **No line sensitivity.** Newlines are trivia everywhere.
-- **`(*`** always opens a comment, in every mode. It can't start anything valid in the grammar.
+- **`(*`** always opens a nested block comment in every mode. It can't start anything valid in the grammar.

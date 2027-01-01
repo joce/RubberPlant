@@ -3,6 +3,7 @@ module RubberPlant.Cli.Tests.CliTests
 open System.IO
 open System.Text.Json
 open Expecto
+open RubberPlant
 open RubberPlant.Cli
 
 /// Runs the CLI in a fresh temporary directory containing `koch.rp`.
@@ -960,6 +961,98 @@ I(s) -> do {
                   Expect.equal codeRt 0 "round-trip derive exit 0"
                   Expect.equal errRt [||] "round-trip no stderr"
                   Expect.equal outRt outLines "round-trip output matches byte-for-byte")
+          }
+
+          test "v1.0-P1 showcase heroes: 0 warnings, derive->axiom round-trip, mutate not_applicable, and step 0..N parity" {
+              let repoRoot = Path.Combine(__SOURCE_DIRECTORY__, "..", "..")
+
+              for heroName in [ "hero_p1_pipe_oak"; "hero_p1_carbon_bough" ] do
+                  let heroPath = Path.Combine(repoRoot, "examples", heroName + ".rp")
+                  let src = File.ReadAllText heroPath
+
+                  // 1. CLI check: 0 errors, 0 warnings
+                  let chkCode, chkOut, chkErr = capturedRaw (fun () -> run [ "check"; heroPath ])
+                  Expect.equal chkCode 0 $"%s{heroName}: check exit 0"
+                  Expect.equal chkOut "" $"%s{heroName}: check empty stdout"
+                  Expect.equal chkErr "" $"%s{heroName}: check 0 warnings"
+
+                  // 2. Pipeline compile + full developmental step 0..N parity: 0 warnings on every step
+                  let model, compileWarnings =
+                      match Pipeline.compile src with
+                      | Ok r -> r
+                      | Error ds -> failtestf "%s compile failed: %A" heroName ds
+
+                  Expect.isEmpty compileWarnings $"%s{heroName}: 0 compile warnings"
+                  let steps = Expect.wantOk (Derivation.deriveStepsWith Model.Limits.defaults model) $"%s{heroName}: deriveStepsWith ok"
+                  Expect.equal steps.Length (model.Settings.Derivations + 1) $"%s{heroName}: steps 0..N"
+
+                  for k = 0 to model.Settings.Derivations do
+                      let mk = { model with Settings = { model.Settings with Derivations = k } }
+                      let outK = Expect.wantOk (Pipeline.run mk) $"%s{heroName} step %d{k}: Pipeline.run ok"
+                      Expect.isEmpty outK.Warnings $"%s{heroName} step %d{k}: 0 turtle/runtime warnings"
+                      Expect.equal (Model.formatLString mk outK.Derived) (Model.formatLString mk steps[k]) $"%s{heroName} step %d{k}: deriveStepsWith parity"
+
+                  // 3. CLI derive output re-parses and round-trips losslessly back as `axiom:`
+                  let drvCode, drvOut, drvErr = capturedRaw (fun () -> run [ "derive"; heroPath ])
+                  Expect.equal drvCode 0 $"%s{heroName}: derive exit 0"
+                  Expect.equal drvErr "" $"%s{heroName}: derive no stderr"
+                  let derivedStr = drvOut.Trim()
+                  let axiomIdx = src.IndexOf "\naxiom:"
+                  Expect.isGreaterThanOrEqual axiomIdx 0 $"%s{heroName}: found top-level axiom:"
+                  let endMarkerIdx = src.IndexOf("EndGC;", axiomIdx)
+                  Expect.isGreaterThanOrEqual endMarkerIdx 0 $"%s{heroName}: found EndGC; terminator"
+                  let axiomEnd = endMarkerIdx + "EndGC;".Length
+                  let prelude = System.Text.RegularExpressions.Regex.Replace(src.Substring(0, axiomIdx + 1), @"derivations\s*=\s*\d+\s*;", "derivations = 0;")
+                  let rtSrc = prelude + "axiom: " + derivedStr + ";" + src.Substring(axiomEnd)
+
+                  match Pipeline.compile rtSrc with
+                  | Ok(rtModel, rtWarnings) ->
+                      Expect.isEmpty rtWarnings $"%s{heroName}: derive->axiom 0 warnings"
+                      Expect.equal (Model.formatLString rtModel rtModel.Axiom) derivedStr $"%s{heroName}: lossless derive->axiom round-trip"
+                  | Error ds -> failtestf "%s derive->axiom compile failed: %A" heroName ds
+
+                  // 4. Biological invariants & alternate seeds (0 warnings under randn jitter)
+                  for extraSeed in [ 1L; 42L ] do
+                      let mSeed = { model with Settings = { model.Settings with Seed = extraSeed } }
+                      let outSeed = Expect.wantOk (Pipeline.run mSeed) $"%s{heroName} seed %d{extraSeed}: Pipeline.run ok"
+                      Expect.isEmpty outSeed.Warnings $"%s{heroName} seed %d{extraSeed}: 0 warnings"
+
+                  let finalOut = Expect.wantOk (Pipeline.run model) $"%s{heroName}: final Pipeline.run ok"
+
+                  if heroName = "hero_p1_pipe_oak" then
+                      // Pipe-Model caliper: trunk Base width > minimum branch I width
+                      let baseW =
+                          finalOut.Derived
+                          |> Array.pick (function
+                              | LString.Mod("Base", args) -> Some args[1]
+                              | _ -> None)
+
+                      let minBranchW =
+                          finalOut.Derived
+                          |> Array.choose (function
+                              | LString.Mod("I", args) -> Some args[1]
+                              | _ -> None)
+                          |> Array.min
+
+                      Expect.isGreaterThan baseW (minBranchW * 4.0) "pipe oak trunk caliper significantly exceeds twig caliper"
+                  else
+                      // Carbon-sink gradient: plump basal fruit mass > crowded distal fruit mass
+                      let fruitMasses =
+                          finalOut.Derived
+                          |> Array.choose (function
+                              | LString.Mod("Fr", args) -> Some args[0]
+                              | _ -> None)
+
+                      Expect.isGreaterThan fruitMasses.Length 5 "carbon bough bears multiple fruits"
+                      Expect.isGreaterThan fruitMasses[0] (fruitMasses[fruitMasses.Length - 1] * 3.0) "basal fruit grows significantly plumper than distal fruit"
+
+                  // 5. CLI mutate returns not_applicable cleanly
+                  let mutCode, mutOut, mutErr = capturedRaw (fun () -> run [ "mutate"; heroPath; "--op"; "param_let_single"; "--seed"; "0" ])
+                  Expect.equal mutCode 0 $"%s{heroName}: mutate exit 0"
+                  Expect.equal mutErr "" $"%s{heroName}: mutate empty stderr"
+                  use doc = JsonDocument.Parse mutOut
+                  Expect.isFalse (doc.RootElement.GetProperty("ok").GetBoolean()) $"%s{heroName}: mutate ok=false"
+                  Expect.equal (doc.RootElement.GetProperty("reason").GetString()) "not_applicable" $"%s{heroName}: mutate reason=not_applicable"
           } ]
 
 [<Tests>]

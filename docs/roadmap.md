@@ -1,6 +1,6 @@
 # Roadmap
 
-**Current version: 0.3** (`v0.3.0`, including `BP.3.5` and `batch --json`) — **ABOP string L-system coverage and pre-ML language polish complete.** ABOP Chapters 1–6 and the Chapter 8 self-similar L-system models are implemented, with SVG, OBJ, and glTF output, Native AOT CLI + `batch` / `batch --json`, execution budgets + `rubberplant stats`, the OpenGL 3.3 `RubberPlant.Viewer`, and `BP.3.5` (`clamp`/`lerp`/`smoothstep`, pure prelude `fn` helpers, pinched `!(0)` closed-`Circle` pole welding, and `?P`/`?H` environmental queries).
+**Current version: `v1.0-P1`** (building on `v0.3.0`, `BP.3.5`, and `BP.4`–`BP.6`) — **Phase 1 of `v1.0` complete.** ABOP Chapters 1–6 and Chapter 8's L-system models, SVG/OBJ/glTF output, Native AOT CLI + `batch` / `batch --json`, execution budgets + `rubberplant stats`, the OpenGL 3.3 `RubberPlant.Viewer`, `BP.3.5` (`clamp`/`lerp`/`smoothstep`, `fn`, pinched-end pole welding, `?P`/`?H`), and **`v1.0-P1`** (unified `{ ... }` pure scripting, `Vec3`/named `record`/`let mut`/`module` zero-boxing flat lowering, full `fdlibm` determinism + stateless noise + rule `rand`/`randn`, monotone PCHIP `curve` & centripetal Catmull-Rom `contour`/`ContourBlend`, and `group`/`<<`/`>>`/`for_children`/`schedule` Fast Information Transfer) are implemented.
 
 Version numbers below 1.0 are notional. What matters is the milestones and their order; see [`battle-plan.md`](battle-plan.md) for the post-ABOP phases (`BP.3.5`–`BP.6`).
 
@@ -12,7 +12,8 @@ Version numbers below 1.0 are notional. What matters is the milestones and their
 | `BP.4` | Zero-training AI harness, 67-family botanical corpus, frozen `benchmarks/v2/`, calibrated VLM judge & `4C` CMA-ES baselines | ✅ complete ([`bp4-v2-baseline-report.md`](bp4-v2-baseline-report.md)) |
 | `BP.5` | Synthetic dataset generation (`RubberPlant.Synth`), `165`-species `synth_corpus/`, and local `Qwen3.5-4B` Model v1 SFT + Native AOT GRPO | ✅ complete ([`bp5-v1-eval-report.md`](bp5-v1-eval-report.md)) |
 | `BP.6` | Model v2: Turn-1 best-of-$K$ (`#83`), grounded `<think>` scratchpad dataset, and local `Qwen3.5-9B` SFT + peak-selected GRPO | ✅ complete ([`bp6-v2-eval-report.md`](bp6-v2-eval-report.md)) |
-| 1.0 | Next-gen procedural botany (`P1` pure scripting & signaling → `P2` spatial/soil/biomechanics → `P3A` strands/strain bark/PBR/instancing/viewer → `P3B` morphoelastic leaves & flowers → `P3C` living coupled fruits; [`v1.0-battle-plan.md`](v1.0-battle-plan.md)) | planned |
+| `1.0-P1` | Pure built-in scripting (`{ ... }`, `let mut`, `Vec3`, `record`, `module`), full `fdlibm` math & noise/`rand`, PCHIP `curve` & Catmull-Rom `contour`, FIT (`group`/`<<`/`>>`/`for_children`/`schedule`), and 2 showcase heroes ([`v1.0-p1-spec.md`](v1.0-p1-spec.md)) | ✅ complete |
+| `1.0-P2..P3C` | Next-gen procedural botany (`P2` spatial/soil/biomechanics → `P3A` strands/strain bark/PBR/instancing/viewer → `P3B` morphoelastic leaves & flowers → `P3C` living coupled fruits; [`v1.0-battle-plan.md`](v1.0-battle-plan.md)) | planned |
 
 ## 0.1: Chapter 1 ✅
 
@@ -80,11 +81,11 @@ With `v0.3` and the Chapter 8 closeout, **100% of ABOP's string L-system chapter
 - ✅ Opt-in Turn-1 early-exit best-of-$K$ verification (`--draft-candidates K`, `#83`), grounded bounded `<think>` synthetic dataset pipeline (`bp6_v2_9b`, `#85`), and `--enable-thinking` Qwen3.5 Jinja loss masking + peak-selected Native AOT GRPO training harness (`#86`).
 - ✅ Trained `Qwen/Qwen3.5-9B` bf16 language-only LoRA SFT (`sft_v2_9b`, Colab G4 96 GB) + peak-selected Native AOT GRPO (`grpo_v2_9b_step75`, Colab A100-40GB), evaluated 100% locally on RTX 4070 (`Q4_K_M` + base `mmproj-BF16.gguf`, `6,987 MiB` VRAM, \$0 inference) under \$1.25 total external API spend ([`bp6-v2-eval-report.md`](bp6-v2-eval-report.md)).
 
-## Next: `1.0` (Next-Gen Procedural Botany)
+## `1.0` (Next-Gen Procedural Botany)
 
 Following `BP.6` (Model v2) is **`v1.0`**, specified in [`v1.0-battle-plan.md`](v1.0-battle-plan.md):
 
-- **`v1.0-P1`:** Pure built-in scripting in `.rp` (`do ... end` rule blocks with single `produce`, immutable `record`s & `Vec3`, monotone `curve`s & 2D `contour`s, `group` + `forward`/`backward` Fast Information Transfer, `sum_children`, declarative `schedule`, deterministic `noise3`/rule `rand`, and complete `fdlibm` determinism).
+- ✅ **`v1.0-P1`** ([`v1.0-p1-spec.md`](v1.0-p1-spec.md)): Pure built-in scripting in `.rp` (unified `{ ... }` blocks on `-> do { ... }`, `as do { ... }`, and block `fn`, locally scoped value-copy `let mut`, `produce`/`produce_branch`, `Vec3`, named `record`s & `with`, optional `module` declarations with zero-boxing flat-`float[]` lowering, monotone PCHIP `curve`s & custom 2D Catmull-Rom `contour`s/`ContourBlend`, `group [forward|backward]` + `<<`/`>>` + $O(N)$ `for_children` + declarative `schedule`/`finalize`, full `fdlibm` determinism + stateless `hash`/`noise3`/`fbm3` + rule-only `rand`/`randn`, and 2 showcase heroes: `hero_p1_pipe_oak.rp` & `hero_p1_carbon_bough.rp`).
 - **`v1.0-P2`:** Fixed-origin 3D light/shadow & soil voxels, self-pruning, space colonization, analytical SDF obstacles & climbing vines, shoot-root coupling, $O(N)$ cantilever biomechanics + reaction wood, and optional CLI Open L-systems JSON bridge.
 - **`v1.0-P3A`:** Continuous PBR `material`s, hybrid vascular-strand fluted sweeps & welded branch collars, circumferential-strain procedural bark (macro displacement + embedded CPU-baked PBR maps in `.glb`), automatic glTF `EXT_mesh_gpu_instancing` (50k+ leaves) + `_WIND_DATA`, and upgraded OpenGL 3.3 PBR + soft-shadow + canopy-AO + translucency + wind `RubberPlant.Viewer`.
 - **`v1.0-P3B`:** Morphoelastic / differential-growth leaves & flowers (venation relief/maps, margin buckling + optional bounded archetype relaxation, continuous bud-to-bloom unfolding).

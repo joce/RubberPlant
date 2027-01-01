@@ -488,14 +488,14 @@ let corpusRoundTripTests =
     testList
         "PrettyPrint corpus round-trip"
         [ test "expected corpus file counts are present" {
-              Expect.equal exampleFiles.Length 65 "65 examples/*.rp"
+              Expect.equal exampleFiles.Length 67 "67 examples/*.rp"
               Expect.equal corpusFiles.Length 67 "67 corpus/archetypes/*.rp"
               Expect.equal fullStarterFiles.Length 16 "16 benchmarks/v2/starters/full/*.rp"
               Expect.equal smokeStarterFiles.Length 13 "13 benchmarks/v2/starters/smoke/*.rp"
           }
 
           testList
-              "examples (65)"
+              "examples (67)"
               [ for path in exampleFiles do
                     let name = Path.GetFileNameWithoutExtension path
 
