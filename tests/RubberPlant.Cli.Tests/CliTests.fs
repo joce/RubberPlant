@@ -1305,6 +1305,77 @@ let batchJsonTests =
                   Expect.isTrue (d7.RootElement.GetProperty("ok").GetBoolean()) "ok true"
 
                   Expect.equal (parseResp lines[8]) (0, "", "") "quit ok")
+          }
+
+          test "--max-passes validates values, enforces command scoping, and bounds scheduled derivation across CLI and batch --json" {
+              withTempDir (fun dir ->
+                  let schedPath = Path.Combine(dir, "sched.rp")
+
+                  let schedSrc =
+                      """
+settings { derivations = 4; }
+schedule {
+  init { run g; }
+  repeat derivations { run g; }
+  finalize { run g; }
+}
+axiom: F(1);
+group g { F(x) -> F(x + 1); }
+"""
+
+                  File.WriteAllText(schedPath, schedSrc)
+                  let svgOut = Path.Combine(dir, "sched.svg")
+
+                  // Total passes = 1 (init) + 4 (derivations) + 1 (finalize) = 6.
+                  Expect.equal (run [ "derive"; schedPath; "--max-passes"; "5" ]) 1 "derive fails at --max-passes 5"
+                  Expect.equal (run [ "derive"; schedPath; "--max-passes"; "6" ]) 0 "derive succeeds at --max-passes 6"
+                  Expect.equal (run [ "derive"; schedPath; "--max-passes"; "unlimited" ]) 0 "derive succeeds at --max-passes unlimited"
+                  Expect.equal (run [ "render"; schedPath; "-o"; svgOut; "--max-passes"; "5" ]) 1 "render fails at --max-passes 5"
+                  Expect.equal (run [ "render"; schedPath; "-o"; svgOut; "--max-passes"; "6" ]) 0 "render succeeds at --max-passes 6"
+                  Expect.equal (run [ "stats"; schedPath; "--max-passes"; "5" ]) 1 "stats fails at --max-passes 5"
+                  Expect.equal (run [ "stats"; schedPath; "--max-passes"; "6" ]) 0 "stats succeeds at --max-passes 6"
+
+                  // Invalid values and command scoping -> usage error (exit 2)
+                  Expect.equal (run [ "derive"; schedPath; "--max-passes"; "0" ]) 2 "0 rejected"
+                  Expect.equal (run [ "derive"; schedPath; "--max-passes"; "-3" ]) 2 "negative rejected"
+                  Expect.equal (run [ "derive"; schedPath; "--max-passes"; "abc" ]) 2 "non-int rejected"
+                  Expect.equal (run [ "derive"; schedPath; "--max-passes" ]) 2 "missing value rejected"
+                  Expect.equal (run [ "check"; schedPath; "--max-passes"; "10" ]) 2 "check rejects --max-passes"
+                  Expect.equal (run [ "fmt"; schedPath; "--max-passes"; "10" ]) 2 "fmt rejects --max-passes"
+                  Expect.equal (run [ "mutate"; schedPath; "--op"; "alpha_rename"; "--max-passes"; "10" ]) 2 "mutate rejects --max-passes"
+
+                  // batch --json parity
+                  let reqs =
+                      [ JsonSerializer.Serialize({| cmd = "derive"; source = schedSrc; args = [| "--max-passes"; "5" |] |})
+                        JsonSerializer.Serialize({| cmd = "derive"; source = schedSrc; args = [| "--max-passes"; "6" |] |})
+                        JsonSerializer.Serialize({| cmd = "derive"; source = schedSrc; args = [| "--max-passes"; "unlimited" |] |})
+                        JsonSerializer.Serialize({| cmd = "check"; source = schedSrc; args = [| "--max-passes"; "6" |] |})
+                        JsonSerializer.Serialize({| cmd = "quit" |}) ]
+
+                  let bCode, raw = runBatchJson reqs
+                  Expect.equal bCode 0 "batch --json exits 0"
+                  let lines = parseLines raw
+                  Expect.equal lines.Length 5 "5 responses"
+
+                  let parseResp (s: string) =
+                      use d = JsonDocument.Parse s
+                      let r = d.RootElement
+                      r.GetProperty("exit").GetInt32(), r.GetProperty("stdout").GetString(), r.GetProperty("stderr").GetString()
+
+                  let e0, _, err0 = parseResp lines[0]
+                  Expect.equal e0 1 "batch derive fails at max-passes 5"
+                  Expect.stringContains err0 "RP0210" "reports RP0210"
+
+                  let e1, o1, err1 = parseResp lines[1]
+                  Expect.equal (e1, o1.Trim(), err1) (0, "F(7)", "") "batch derive succeeds at max-passes 6"
+
+                  let e2, o2, err2 = parseResp lines[2]
+                  Expect.equal (e2, o2.Trim(), err2) (0, "F(7)", "") "batch derive succeeds at unlimited"
+
+                  let e3, _, _ = parseResp lines[3]
+                  Expect.equal e3 2 "batch check rejects --max-passes"
+
+                  Expect.equal (parseResp lines[4]) (0, "", "") "quit ok")
           } ]
 
 // Native AOT: F# printf-style formatting of a value type (`%d`, `%g`, `%c`, `%x`, …) builds its

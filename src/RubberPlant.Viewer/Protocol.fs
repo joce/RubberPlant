@@ -52,6 +52,7 @@ Load options (override the file's settings; parity with `rubberplant`):
       --width-scale <k|auto>      world units per line width unit, or auto (default)
       --max-modules <n|unlimited>     max L-string symbols (default 1000000)
       --max-primitives <n|unlimited>  max turtle primitives (default 250000)
+      --max-passes <n|unlimited>      max scheduled derivation passes (default 10000)
 
 Viewer & render options:
   -o, --output <out.png|prefix>   output PNG path (or path prefix for sequence)
@@ -90,7 +91,9 @@ type LoadOptions =
       /// Some None: unlimited.
       MaxModules: int option option
       /// Some None: unlimited.
-      MaxPrimitives: int option option }
+      MaxPrimitives: int option option
+      /// Some None: unlimited.
+      MaxPasses: int option option }
 
 let emptyLoadOptions =
     { Derivations = None
@@ -106,7 +109,8 @@ let emptyLoadOptions =
       SurfaceDiv = None
       WidthScale = None
       MaxModules = None
-      MaxPrimitives = None }
+      MaxPrimitives = None
+      MaxPasses = None }
 
 let hasAnyLoadOption (o: LoadOptions) : bool =
     o.Derivations.IsSome
@@ -123,6 +127,7 @@ let hasAnyLoadOption (o: LoadOptions) : bool =
     || o.WidthScale.IsSome
     || o.MaxModules.IsSome
     || o.MaxPrimitives.IsSome
+    || o.MaxPasses.IsSome
 
 let applySettingsOverrides (o: LoadOptions) (s: Settings) : Settings =
     { s with
@@ -151,7 +156,7 @@ let toMeshOptions (o: LoadOptions) : Mesh.MeshOptions =
 let toLimits (o: LoadOptions) : Limits =
     { MaxModules = defaultArg o.MaxModules Limits.defaults.MaxModules
       MaxPrimitives = defaultArg o.MaxPrimitives Limits.defaults.MaxPrimitives
-      MaxPasses = Limits.defaults.MaxPasses }
+      MaxPasses = defaultArg o.MaxPasses Limits.defaults.MaxPasses }
 
 type CameraDist =
     | KeepOrAutoFit
@@ -471,6 +476,7 @@ let private tryParseLoadOption (args: string list) (o: LoadOptions) : (LoadOptio
             | _ -> fail $"--width-scale expects a number greater than 0 or 'auto', got '%s{v}'"
     | "--max-modules" :: v :: rest -> Some({ o with MaxModules = Some(parseLimit "--max-modules" v) }, rest)
     | "--max-primitives" :: v :: rest -> Some({ o with MaxPrimitives = Some(parseLimit "--max-primitives" v) }, rest)
+    | "--max-passes" :: v :: rest -> Some({ o with MaxPasses = Some(parseLimit "--max-passes" v) }, rest)
     | ("-n"
     | "--derivations"
     | "--time"
@@ -485,7 +491,8 @@ let private tryParseLoadOption (args: string list) (o: LoadOptions) : (LoadOptio
     | "--surface-div"
     | "--width-scale"
     | "--max-modules"
-    | "--max-primitives") as opt :: [] -> fail $"%s{opt} expects a value"
+    | "--max-primitives"
+    | "--max-passes") as opt :: [] -> fail $"%s{opt} expects a value"
     | _ -> None
 
 let private validateLoadOptions (o: LoadOptions) =

@@ -224,7 +224,29 @@ let private normItem =
               Closed = c.Closed
               Points = c.Points |> List.map (fun (x, y, _) -> normExpr x, normExpr y, dummyPos)
               Pos = dummyPos }
-    | (Schedule _ | Group _) as other -> other
+    | Schedule sched ->
+        let rec normSchedStmt =
+            function
+            | RunGroup(n, _) -> RunGroup(n, dummyPos)
+            | RepeatBlock(c, body, _) -> RepeatBlock(normExpr c, List.map normSchedStmt body, dummyPos)
+
+        Schedule
+            { Init = Option.map (List.map normSchedStmt) sched.Init
+              RepeatDerivations = List.map normSchedStmt sched.RepeatDerivations
+              Finalize = Option.map (List.map normSchedStmt) sched.Finalize
+              Pos = dummyPos }
+    | Group g ->
+        Group
+            { Name = g.Name
+              NamePos = dummyPos
+              Dir = g.Dir
+              Filter =
+                g.Filter
+                |> Option.map (function
+                    | GroupIgnore(ns, _) -> GroupIgnore(ns |> List.map (fun (n, _) -> n, dummyPos), dummyPos)
+                    | GroupConsider(ns, _) -> GroupConsider(ns |> List.map (fun (n, _) -> n, dummyPos), dummyPos))
+              Rules = List.map normRule g.Rules
+              Pos = dummyPos }
 
 let private normFile (f: Ast.File) : Ast.File = List.map normItem f
 
@@ -1177,6 +1199,116 @@ A -> Contour(bark) StartGC !(taper_c(0)) F(1) ContourBlend(bark, square, 0.5) !(
                               match Pipeline.run m1, Pipeline.run m2 with
                               | Ok r1, Ok r2 ->
                                   Expect.equal (Model.formatLString m2 r2.Derived) (Model.formatLString m1 r1.Derived) "derived matches"
+                                  Expect.equal r2.Geometry r1.Geometry "geometry matches bit-for-bit"
+                              | a, b -> failtestf "pipeline mismatch: %A vs %A" a b
+                          | a, b -> failtestf "checker mismatch: %A vs %A" a b
+          }
+
+          test "PR 5 group, <</>>, for_children, and schedule (incl. repeat k and RecordLit in NoRecExpr) parse -> PrettyPrint -> re-parse round-trip + Mutate NotApplicable" {
+              let src =
+                  """
+settings {
+  derivations = 2;
+}
+
+record Seg {
+  len: float;
+  area: float;
+}
+
+module I(Seg);
+
+let k = 2;
+
+schedule {
+  init {
+    run setup;
+  }
+  repeat derivations {
+    run grow;
+    repeat k {
+      run pipe;
+    }
+    repeat (Seg { len = 1; area = 0; }).len {
+      run vigor;
+    }
+  }
+  finalize {
+    run fin;
+  }
+}
+
+axiom: I(Seg { len = 1; area = 1; });
+
+group setup forward {
+  I(s) -> I(s) [ I(s) ] I(s);
+}
+
+group grow {
+  ignore: + -;
+  I(s) -> I(s with { len = s.len + 0.5; });
+}
+
+group pipe backward {
+  consider: I;
+  I(s) >> [ I(_) ] I(_) -> do {
+    let mut sum = 0;
+    for_children {
+      I(c) => {
+        sum += c.area;
+      }
+      * => { }
+    }
+    produce I(s with { area = if sum > 0 { sum } else { s.area }; });
+  }
+}
+
+group vigor forward {
+  I(p) << I(s) -> I(s with { len = (s.len + p.len) * 0.5; });
+}
+
+group fin backward {
+  I(s) -> I(s with { area = s.area + 1; });
+}
+
+I(s) as do {
+  produce !(s.area * 0.1) F(s.len);
+}
+"""
+
+              match Parser.parse src with
+              | Error ds -> failtestf "parse failed: %A" ds
+              | Ok ast1 ->
+                  Expect.isTrue (Types.hasV1Features ast1) "hasV1Features detects group/schedule/FIT"
+
+                  match Mutate.mutateAst Types.MutationOp.AlphaRename 0L [] ast1 with
+                  | Types.NotApplicable _ -> ()
+                  | other -> failtestf "expected NotApplicable on P1 FIT/schedule AST, got %A" other
+
+                  match PrettyPrint.formatFile ast1 with
+                  | Error err -> failtestf "formatFile failed: %s" err
+                  | Ok formatted ->
+                      Expect.isFalse (formatted.Contains "\r") "LF only"
+                      Expect.stringContains formatted "repeat (Seg { len = 1; area = 0; }).len {" "RecordLit parenthesized in NoRecExpr"
+                      Expect.stringContains formatted "I(p) << I(s)" "new left context formatted"
+                      Expect.stringContains formatted "I(s) >> [ I(_) ] I(_)" "new right context formatted"
+                      Expect.stringContains formatted "for_children {" "for_children formatted"
+
+                      match Parser.parse formatted with
+                      | Error ds -> failtestf "re-parse failed:\n%s\nerrors: %A" formatted ds
+                      | Ok ast2 ->
+                          Expect.equal (normFile ast2) (normFile ast1) "AST round-trip modulo Pos"
+
+                          match PrettyPrint.formatFile ast2 with
+                          | Error err -> failtestf "second format failed: %s" err
+                          | Ok formatted2 -> Expect.equal formatted2 formatted "canonical idempotence"
+
+                          match Checker.check ast1, Checker.check ast2 with
+                          | Ok(m1, _), Ok(m2, _) ->
+                              match Pipeline.run m1, Pipeline.run m2 with
+                              | Ok r1, Ok r2 ->
+                                  Expect.equal (Model.formatLString m2 r2.Derived) (Model.formatLString m1 r1.Derived) "derived matches"
+                                  Expect.equal (Model.formatLString m2 r2.Drawing) (Model.formatLString m1 r1.Drawing) "drawing matches"
                                   Expect.equal r2.Geometry r1.Geometry "geometry matches bit-for-bit"
                               | a, b -> failtestf "pipeline mismatch: %A vs %A" a b
                           | a, b -> failtestf "checker mismatch: %A vs %A" a b
